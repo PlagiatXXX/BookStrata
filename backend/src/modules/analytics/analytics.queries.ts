@@ -1,5 +1,8 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type {
+  AbBookTestDeviceRow,
+  AbBookTestResult,
+  AbBookTestVariantStats,
   CohortWindowStat,
   FunnelResult,
   FunnelStage,
@@ -808,4 +811,194 @@ export async function rollupDailyStatsSql(
     ON CONFLICT ("date", "metric_key", "dimension")
     DO UPDATE SET "count" = EXCLUDED."count", "unique_count" = EXCLUDED."unique_count"
   `;
+}
+
+function emptyAbVariantStats(): AbBookTestVariantStats {
+  return {
+    exposures: 0,
+    uniqueVisitors: 0,
+    dwellSamples: 0,
+    medianSeconds: null,
+    p75Seconds: null,
+    avgSeconds: null,
+    bounceRatePct: null,
+    avgScrollPct: null,
+    interactionRatePct: null,
+    ctaClicks: 0,
+  };
+}
+
+function round1(val: number | null | undefined): number | null {
+  if (val === null || val === undefined || Number.isNaN(Number(val))) return null;
+  return Math.round(Number(val) * 10) / 10;
+}
+
+export async function queryAbBookTest(
+  prisma: PrismaClient,
+  excludedIds: number[],
+  days: number,
+  experiment: string,
+): Promise<AbBookTestResult> {
+  const safeDays = Math.max(1, Math.min(days, 365));
+  const evFilter = excludedEventsFilterSql(excludedIds, "ae");
+
+  const [exposureRows, dwellRows, ctaRows, deviceRows] = await Promise.all([
+    prisma.$queryRaw<
+      Array<{ variant: string; exposures: bigint; unique_visitors: bigint }>
+    >`
+      SELECT
+        ae."meta"->>'variant' AS variant,
+        COUNT(*) AS exposures,
+        COUNT(DISTINCT COALESCE(ae."anonymous_id", ae."ip")) AS unique_visitors
+      FROM "analytics_events" ae
+      WHERE ae."event" = 'ab_book_exposure'
+        AND ae."meta"->>'experiment' = ${experiment}
+        AND ae."meta"->>'variant' IN ('A', 'B')
+        AND ae."created_at" >= NOW() - (${safeDays} * INTERVAL '1 day')
+        ${evFilter}
+      GROUP BY 1
+    `,
+    prisma.$queryRaw<
+      Array<{
+        variant: string;
+        samples: bigint;
+        median_sec: number | null;
+        p75_sec: number | null;
+        avg_sec: number | null;
+        bounce_pct: number | null;
+        avg_scroll: number | null;
+        interacted_pct: number | null;
+      }>
+    >`
+      SELECT
+        ae."meta"->>'variant' AS variant,
+        COUNT(*) AS samples,
+        PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY (ae."meta"->>'activeSeconds')::float) AS median_sec,
+        PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY (ae."meta"->>'activeSeconds')::float) AS p75_sec,
+        AVG((ae."meta"->>'activeSeconds')::float) AS avg_sec,
+        100.0 * AVG(CASE WHEN (ae."meta"->>'activeSeconds')::float < 10 THEN 1.0 ELSE 0.0 END) AS bounce_pct,
+        AVG(
+          CASE
+            WHEN (ae."meta"->>'maxScrollPct') ~ '^[0-9]+(\\.[0-9]+)?$'
+            THEN (ae."meta"->>'maxScrollPct')::float
+            ELSE NULL
+          END
+        ) AS avg_scroll,
+        100.0 * AVG(CASE WHEN (ae."meta"->>'interacted') = 'true' THEN 1.0 ELSE 0.0 END) AS interacted_pct
+      FROM "analytics_events" ae
+      WHERE ae."event" = 'book_page_dwell'
+        AND ae."meta"->>'experiment' = ${experiment}
+        AND ae."meta"->>'variant' IN ('A', 'B')
+        AND (ae."meta"->>'activeSeconds') ~ '^[0-9]+(\\.[0-9]+)?$'
+        AND ae."created_at" >= NOW() - (${safeDays} * INTERVAL '1 day')
+        ${evFilter}
+      GROUP BY 1
+    `,
+    prisma.$queryRaw<Array<{ variant: string; clicks: bigint }>>`
+      SELECT
+        ae."meta"->>'value' AS variant,
+        COUNT(*) AS clicks
+      FROM "analytics_events" ae
+      WHERE ae."event" LIKE 'cta.book.%'
+        AND ae."meta"->>'value' IN ('A', 'B')
+        AND ae."created_at" >= NOW() - (${safeDays} * INTERVAL '1 day')
+        ${evFilter}
+      GROUP BY 1
+    `,
+    prisma.$queryRaw<
+      Array<{
+        device_type: string;
+        variant: string;
+        samples: bigint;
+        median_sec: number | null;
+        bounce_pct: number | null;
+      }>
+    >`
+      SELECT
+        COALESCE(ae."device_type", 'desktop') AS device_type,
+        ae."meta"->>'variant' AS variant,
+        COUNT(*) AS samples,
+        PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY (ae."meta"->>'activeSeconds')::float) AS median_sec,
+        100.0 * AVG(CASE WHEN (ae."meta"->>'activeSeconds')::float < 10 THEN 1.0 ELSE 0.0 END) AS bounce_pct
+      FROM "analytics_events" ae
+      WHERE ae."event" = 'book_page_dwell'
+        AND ae."meta"->>'experiment' = ${experiment}
+        AND ae."meta"->>'variant' IN ('A', 'B')
+        AND (ae."meta"->>'activeSeconds') ~ '^[0-9]+(\\.[0-9]+)?$'
+        AND ae."created_at" >= NOW() - (${safeDays} * INTERVAL '1 day')
+        ${evFilter}
+      GROUP BY 1, 2
+    `,
+  ]);
+
+  const variants: { A: AbBookTestVariantStats; B: AbBookTestVariantStats } = {
+    A: emptyAbVariantStats(),
+    B: emptyAbVariantStats(),
+  };
+
+  for (const row of exposureRows) {
+    if (row.variant === "A" || row.variant === "B") {
+      variants[row.variant].exposures = Number(row.exposures ?? 0);
+      variants[row.variant].uniqueVisitors = Number(row.unique_visitors ?? 0);
+    }
+  }
+
+  for (const row of dwellRows) {
+    if (row.variant === "A" || row.variant === "B") {
+      variants[row.variant].dwellSamples = Number(row.samples ?? 0);
+      variants[row.variant].medianSeconds = round1(row.median_sec);
+      variants[row.variant].p75Seconds = round1(row.p75_sec);
+      variants[row.variant].avgSeconds = round1(row.avg_sec);
+      variants[row.variant].bounceRatePct = round1(row.bounce_pct);
+      variants[row.variant].avgScrollPct = round1(row.avg_scroll);
+      variants[row.variant].interactionRatePct = round1(row.interacted_pct);
+    }
+  }
+
+  for (const row of ctaRows) {
+    if (row.variant === "A" || row.variant === "B") {
+      variants[row.variant].ctaClicks = Number(row.clicks ?? 0);
+    }
+  }
+
+  const deviceMap = new Map<string, AbBookTestDeviceRow>();
+  for (const row of deviceRows) {
+    const dev = row.device_type || "desktop";
+    if (!deviceMap.has(dev)) {
+      deviceMap.set(dev, {
+        deviceType: dev,
+        aSamples: 0,
+        bSamples: 0,
+        aMedianSeconds: null,
+        bMedianSeconds: null,
+        aBounceRatePct: null,
+        bBounceRatePct: null,
+      });
+    }
+    const entry = deviceMap.get(dev)!;
+    if (row.variant === "A") {
+      entry.aSamples = Number(row.samples ?? 0);
+      entry.aMedianSeconds = round1(row.median_sec);
+      entry.aBounceRatePct = round1(row.bounce_pct);
+    } else if (row.variant === "B") {
+      entry.bSamples = Number(row.samples ?? 0);
+      entry.bMedianSeconds = round1(row.median_sec);
+      entry.bBounceRatePct = round1(row.bounce_pct);
+    }
+  }
+
+  const totalUnique = variants.A.uniqueVisitors + variants.B.uniqueVisitors;
+  const splitPctA = totalUnique > 0 ? round1((variants.A.uniqueVisitors / totalUnique) * 100) : null;
+  const splitPctB = totalUnique > 0 ? round1((variants.B.uniqueVisitors / totalUnique) * 100) : null;
+
+  return {
+    experiment,
+    days: safeDays,
+    splitPctA,
+    splitPctB,
+    variants,
+    byDevice: [...deviceMap.values()].sort(
+      (a, b) => b.aSamples + b.bSamples - (a.aSamples + a.bSamples),
+    ),
+  };
 }

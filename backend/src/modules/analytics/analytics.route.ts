@@ -347,4 +347,32 @@ export const adminAnalyticsRoutes: FastifyPluginAsync = async (fastify: FastifyI
       return reply.code(200).send({ data: result });
     },
   );
+
+  // GET /api/admin/analytics/ab-book-test — сводка A/B-теста страницы книги
+  fastify.get(
+    "/ab-book-test",
+    {
+      preHandler: [authMiddleware, requireRole("admin")],
+      schema: {
+        querystring: {
+          type: "object",
+          properties: {
+            days: { type: "number", minimum: 1, maximum: 365, default: 30 },
+            experiment: { type: "string", maxLength: 64 },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { days, experiment } = request.query as {
+        days?: number;
+        experiment?: string;
+      };
+      const result = await analytics.getAbBookTest(
+        days ? Number(days) : 30,
+        experiment || "book_page_comic_v1",
+      );
+      return reply.code(200).send({ data: result });
+    },
+  );
 };

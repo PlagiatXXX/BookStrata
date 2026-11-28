@@ -247,7 +247,9 @@ export async function booksRoutes(fastify: FastifyInstance) {
       if ("redirectTo" in page) {
         return reply.redirect(page.redirectTo, 301);
       }
-      reply.header("Cache-Control", "public, max-age=60, s-maxage=300");
+      // Ответ содержит актуальные правки админки (цикл, герои) и персональный userLike,
+      // поэтому не кешируем на минуты в браузере/прокси.
+      reply.header("Cache-Control", userId ? "private, no-store" : "no-cache");
       return reply.send(createSuccessResponse(page));
     },
   );

@@ -18,6 +18,11 @@ vi.mock("react-router-dom", async (importOriginal) => {
   };
 });
 
+vi.mock("./ab/useBookPageVariant", () => ({
+  BOOK_PAGE_EXPERIMENT_ID: "book_page_comic_v1",
+  useBookPageVariant: vi.fn(() => ({ variant: "A", isOverride: false })),
+}));
+
 vi.mock("@/hooks/useAuthContext", () => ({
   useAuth: vi.fn(() => ({ user: null, isLoading: false })),
 }));

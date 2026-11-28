@@ -187,3 +187,38 @@ export interface UserJourneyResult {
   devices: string[];
   events: AnalyticsEventRow[];
 }
+
+export interface AbBookTestVariantStats {
+  exposures: number;
+  uniqueVisitors: number;
+  dwellSamples: number;
+  medianSeconds: number | null;
+  p75Seconds: number | null;
+  avgSeconds: number | null;
+  bounceRatePct: number | null;
+  avgScrollPct: number | null;
+  interactionRatePct: number | null;
+  ctaClicks: number;
+}
+
+export interface AbBookTestDeviceRow {
+  deviceType: string;
+  aSamples: number;
+  bSamples: number;
+  aMedianSeconds: number | null;
+  bMedianSeconds: number | null;
+  aBounceRatePct: number | null;
+  bBounceRatePct: number | null;
+}
+
+export interface AbBookTestResult {
+  experiment: string;
+  days: number;
+  splitPctA: number | null;
+  splitPctB: number | null;
+  variants: {
+    A: AbBookTestVariantStats;
+    B: AbBookTestVariantStats;
+  };
+  byDevice: AbBookTestDeviceRow[];
+}

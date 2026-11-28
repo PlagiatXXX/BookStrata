@@ -27,6 +27,7 @@ import {
   apiGetAnalyticsRetention,
   apiGetAnalyticsTimeseries,
   apiGetAnalyticsInsights,
+  apiGetAbBookTest,
   type AnalyticsEvent,
 } from "@/lib/analyticsApi";
 import { apiGetOnlinePresence } from "@/lib/presenceApi";
@@ -36,9 +37,10 @@ import { sileo } from "sileo";
 import { TimeseriesChart } from "./components/TimeseriesChart";
 import { FunnelsAndRetentionTab } from "./components/FunnelsAndRetentionTab";
 import { InsightsTab } from "./components/InsightsTab";
+import { AbBookTestTab } from "./components/AbBookTestTab";
 import { UserJourneyDrawer } from "./components/UserJourneyDrawer";
 
-type AnalyticsTab = "overview" | "insights" | "funnels" | "events";
+type AnalyticsTab = "overview" | "ab-test" | "insights" | "funnels" | "events";
 
 function getMoscowDateString(offsetDays = 0): string {
   const MSK_OFFSET_MS = 3 * 60 * 60 * 1000;
@@ -129,6 +131,14 @@ function renderMetaSummary(event: string, meta?: Record<string, unknown> | null)
   if (event.startsWith("dna_") && typeof meta.archetype === "string") {
     return <span className="text-[11px] text-fuchsia-300">{meta.archetype}</span>;
   }
+  if (event === "ab_book_exposure" && typeof meta.variant === "string") {
+    return <span className="text-[11px] text-fuchsia-300">вариант {meta.variant}</span>;
+  }
+  if (event === "book_page_dwell" && typeof meta.variant === "string") {
+    const sec = typeof meta.activeSeconds === "number" ? `${meta.activeSeconds}с` : "";
+    const scroll = typeof meta.maxScrollPct === "number" ? `, скролл ${meta.maxScrollPct}%` : "";
+    return <span className="text-[11px] text-amber-300">вариант {meta.variant}: {sec}{scroll}</span>;
+  }
   return null;
 }
 
@@ -198,6 +208,14 @@ export default function AdminAnalyticsPage() {
     queryKey: ["admin-analytics-insights", periodDays],
     queryFn: () => apiGetAnalyticsInsights(periodDays),
     enabled: activeTab === "insights",
+    refetchOnWindowFocus: true,
+    placeholderData: keepPreviousData,
+  });
+
+  const { data: abBookTest, isLoading: abBookTestLoading } = useQuery({
+    queryKey: ["admin-analytics-ab-book-test", periodDays],
+    queryFn: () => apiGetAbBookTest(periodDays),
+    enabled: activeTab === "ab-test",
     refetchOnWindowFocus: true,
     placeholderData: keepPreviousData,
   });
@@ -306,6 +324,7 @@ export default function AdminAnalyticsPage() {
     void queryClient.invalidateQueries({ queryKey: ["admin-analytics-metrics"] });
     void queryClient.invalidateQueries({ queryKey: ["admin-analytics-timeseries"] });
     void queryClient.invalidateQueries({ queryKey: ["admin-analytics-insights"] });
+    void queryClient.invalidateQueries({ queryKey: ["admin-analytics-ab-book-test"] });
     void queryClient.invalidateQueries({ queryKey: ["admin-analytics-funnel"] });
     void queryClient.invalidateQueries({ queryKey: ["admin-analytics-retention"] });
     void queryClient.invalidateQueries({ queryKey: ["admin-analytics"] });
@@ -407,6 +426,7 @@ export default function AdminAnalyticsPage() {
           {(
             [
               { id: "overview", label: "Обзор и Live" },
+              { id: "ab-test", label: "A/B тест книги" },
               { id: "insights", label: "Контент, Поиск и Трафик" },
               { id: "funnels", label: "Воронки и Когорты" },
               { id: "events", label: "Лента событий" },
@@ -644,6 +664,10 @@ export default function AdminAnalyticsPage() {
               </div>
             )}
           </>
+        )}
+
+        {activeTab === "ab-test" && (
+          <AbBookTestTab data={abBookTest} isLoading={abBookTestLoading} />
         )}
 
         {activeTab === "insights" && (

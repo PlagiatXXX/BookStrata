@@ -2,6 +2,7 @@ import type { PrismaClient, Prisma } from "@prisma/client";
 import { config } from "../../config/env.js";
 import { isBotUserAgent, parseUserAgent } from "../../lib/user-agent.js";
 import type {
+  AbBookTestResult,
   AnalyticsEventRow,
   AnalyticsQuery,
   AnalyticsResult,
@@ -16,6 +17,7 @@ import type {
   UserJourneyResult,
 } from "./analytics.types.js";
 import {
+  queryAbBookTest,
   queryFunnels,
   queryInsights,
   queryMetrics,
@@ -544,6 +546,14 @@ export function createAnalyticsService(prisma: PrismaClient) {
     };
   };
 
+  const getAbBookTest = async (
+    days: number = 30,
+    experiment: string = "book_page_comic_v1",
+  ): Promise<AbBookTestResult> => {
+    const excludedIds = [...(await getExcludedUserIds(prisma))];
+    return queryAbBookTest(prisma, excludedIds, days, experiment);
+  };
+
   return {
     trackEvent,
     trackBatch,
@@ -557,5 +567,6 @@ export function createAnalyticsService(prisma: PrismaClient) {
     getTimeseries,
     getInsights,
     getUserJourney,
+    getAbBookTest,
   };
 }

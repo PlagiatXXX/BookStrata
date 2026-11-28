@@ -165,6 +165,41 @@ export interface UserJourneyResult {
   events: AnalyticsEvent[];
 }
 
+export interface AbBookTestVariantStats {
+  exposures: number;
+  uniqueVisitors: number;
+  dwellSamples: number;
+  medianSeconds: number | null;
+  p75Seconds: number | null;
+  avgSeconds: number | null;
+  bounceRatePct: number | null;
+  avgScrollPct: number | null;
+  interactionRatePct: number | null;
+  ctaClicks: number;
+}
+
+export interface AbBookTestDeviceRow {
+  deviceType: string;
+  aSamples: number;
+  bSamples: number;
+  aMedianSeconds: number | null;
+  bMedianSeconds: number | null;
+  aBounceRatePct: number | null;
+  bBounceRatePct: number | null;
+}
+
+export interface AbBookTestResult {
+  experiment: string;
+  days: number;
+  splitPctA: number | null;
+  splitPctB: number | null;
+  variants: {
+    A: AbBookTestVariantStats;
+    B: AbBookTestVariantStats;
+  };
+  byDevice: AbBookTestDeviceRow[];
+}
+
 export interface AnalyticsQuery {
   event?: string;
   excludeEvents?: string;
@@ -231,6 +266,10 @@ export function apiGetAnalyticsInsights(days: number = 30) {
 
 export function apiGetUserJourney(params: { userId?: number; anonymousId?: string }) {
   return apiClient.get<UserJourneyResult>("/admin/analytics/user-journey", params);
+}
+
+export function apiGetAbBookTest(days: number = 30) {
+  return apiClient.get<AbBookTestResult>("/admin/analytics/ab-book-test", { days });
 }
 
 // ── Тихая батч-очередь отправки событий (не триггерит UI-ошибки apiClient) ──

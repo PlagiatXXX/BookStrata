@@ -1,0 +1,164 @@
+import { useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuthContext";
+import {
+  useBookRatings,
+  useMyBookRating,
+  useRateBook,
+} from "@/hooks/useBookRating";
+import { Icon } from "@/components/Icon";
+import { pluralize } from "@/utils/pluralize";
+import { ComicButton, ComicPanel } from "../ui/ComicPrimitives";
+
+interface ComicRatingPanelProps {
+  bookId: number;
+  /** Рейтинг каталога (редакционный) — стартовое значение слайдера и фоллбек, если голосов 0 */
+  defaultRating: number | null;
+}
+
+const LS_PREFIX = "book-rating:";
+
+function readLocalRating(bookId: number): number | null {
+  try {
+    const raw = localStorage.getItem(`${LS_PREFIX}${bookId}`);
+    const value = raw === null ? null : Number(raw);
+    return value !== null && Number.isFinite(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function ComicRatingPanel({
+  bookId,
+  defaultRating,
+}: ComicRatingPanelProps) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { user } = useAuth();
+  const isAuthed = Boolean(user);
+
+  const ratingsQuery = useBookRatings(bookId);
+  const myQuery = useMyBookRating(bookId, isAuthed);
+  const rateMutation = useRateBook(bookId);
+
+  const myValue = myQuery.data?.ratings?.overall ?? null;
+  const localValue = readLocalRating(bookId);
+
+  const [value, setValue] = useState<number>(
+    () => localValue ?? defaultRating ?? 5,
+  );
+
+  const [prevMyValue, setPrevMyValue] = useState(myValue);
+  if (myValue !== null && myValue !== prevMyValue) {
+    setPrevMyValue(myValue);
+    setValue(myValue);
+  }
+
+  const average = ratingsQuery.data?.overall ?? null;
+  const votes = ratingsQuery.data?.count ?? 0;
+  const hasVoted = isAuthed && (myValue !== null || localValue !== null);
+  const displayRating = average !== null && votes > 0 ? average : defaultRating;
+
+  const handleSubmit = () => {
+    if (!isAuthed) {
+      navigate(`/auth?redirect=${encodeURIComponent(location.pathname)}`);
+      return;
+    }
+    try {
+      localStorage.setItem(`${LS_PREFIX}${bookId}`, String(value));
+    } catch {
+      // localStorage недоступен — оценка всё равно уйдёт в БД
+    }
+    rateMutation.mutate(value);
+  };
+
+  const pct = Math.min(Math.max((value / 10) * 100, 0), 100);
+
+  return (
+    <ComicPanel accent="magenta" hoverable={false} className="!p-4 space-y-3.5">
+      {/* Единый рейтинг книги (без дубля в правой колонке) */}
+      {displayRating !== null && displayRating !== undefined && (
+        <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-dashed border-white/20">
+          <div>
+            <span className="bpc-font-comic block text-[10px] text-(--bpc-muted)">
+              Рейтинг
+            </span>
+            <ComicStars rating={displayRating} />
+            {average !== null && votes > 0 && (
+              <span className="block text-[11px] text-(--bpc-faint) mt-0.5">
+                {votes} {pluralize(votes, "голос", "голоса", "голосов")}
+              </span>
+            )}
+          </div>
+          <div className="text-right leading-none">
+            <strong className="bpc-font-comic bpc-shadow-sm text-2xl sm:text-[26px] text-(--bpc-yellow)">
+              {displayRating.toFixed(1)}
+            </strong>
+            <span className="bpc-font-comic text-[11px] text-(--bpc-faint) ml-0.5">
+              /10
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Слайдер оценки читателя */}
+      <div>
+        <div className="flex items-baseline justify-between gap-2 mb-2">
+          <span className="bpc-font-comic text-[10px] text-(--bpc-muted)">
+            {hasVoted ? "Твоя оценка" : "Оценить книгу"}
+          </span>
+          <span className="bpc-font-comic text-lg text-white leading-none">
+            {value.toFixed(1)}
+          </span>
+        </div>
+
+        <input
+          type="range"
+          min={0}
+          max={10}
+          step={0.1}
+          value={value}
+          onChange={(e) => setValue(Number(e.target.value))}
+          aria-label="Оценка книги от 0 до 10"
+          className="bpc-range w-full"
+          style={{
+            background: `linear-gradient(to right, var(--bpc-yellow) 0%, var(--bpc-yellow) ${pct}%, rgba(255,255,255,0.14) ${pct}%, rgba(255,255,255,0.14) 100%)`,
+          }}
+        />
+      </div>
+
+      <ComicButton
+        variant={isAuthed ? "primary" : "ghost"}
+        onClick={handleSubmit}
+        disabled={rateMutation.isPending}
+        aria-disabled={!isAuthed}
+        className="w-full py-2.5! px-3! text-[11px]! disabled:opacity-60"
+      >
+        {!isAuthed && <Icon name="lock" className="text-sm" />}
+        {rateMutation.isPending
+          ? "Сохраняем..."
+          : isAuthed
+            ? hasVoted
+              ? "Изменить оценку"
+              : "Поставить оценку"
+            : "Сначала войти"}
+      </ComicButton>
+    </ComicPanel>
+  );
+}
+
+function ComicStars({ rating }: { rating: number }) {
+  const filled = Math.round(Math.min(Math.max(rating / 2, 0), 5));
+  return (
+    <div
+      role="img"
+      aria-label={`Рейтинг ${rating.toFixed(1)} из 10`}
+      className="text-(--bpc-yellow) text-xs tracking-[2px] mt-0.5 select-none"
+    >
+      <span aria-hidden="true">
+        {"★".repeat(filled)}
+        {"☆".repeat(5 - filled)}
+      </span>
+    </div>
+  );
+}

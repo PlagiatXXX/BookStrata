@@ -1,0 +1,620 @@
+/* ============================================================
+   BookPageComic — Вариант B (Pulp-Comic 1950-х)
+   Все токены и классы строго изолированы внутри .book-page-comic,
+   чтобы не затрагивать глобальную тему и другие страницы сайта.
+   ============================================================ */
+
+.book-page-comic {
+  --bpc-ink: #160a20;
+  --bpc-night: #1d0f2e;
+  --bpc-grape: #3c1145;
+  --bpc-wine: #61153f;
+  --bpc-yellow: #ffd23f;
+  --bpc-magenta: #e0245e;
+  --bpc-violet: #5a2bb8;
+  --bpc-green: #3fa372;
+  --bpc-paper: #ffffff;
+  --bpc-body: #e9d9ef;
+  --bpc-muted: #c9a9d8;
+  --bpc-faint: #a58fbd;
+  --bpc-dark-text: #241d14;
+
+  /* Кроссплатформенный кириллический акцентный шрифт (локально из public/fonts.css) */
+  --bpc-font-comic: "Unbounded", "Arial Black", Impact, sans-serif;
+  --bpc-font-body: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* Токены совместимости для встроенных модулей (BookMatch, BookComments, BookContextChain) */
+  --bp-background: #160a20;
+  --bp-surface: #160a20;
+  --bp-surface-container-lowest: #160a20;
+  --bp-surface-container-low: #1d0f2e;
+  --bp-surface-container: #26123a;
+  --bp-surface-container-high: #3c1145;
+  --bp-on-surface: #e9d9ef;
+  --bp-on-surface-variant: #c9a9d8;
+  --bp-primary: #ffd23f;
+  --bp-primary-container: #e0245e;
+  --bp-on-primary: #3c1145;
+  --bp-tertiary: #ffd23f;
+
+  min-height: 100dvh;
+  overflow-x: clip;
+  color: var(--bpc-body);
+  font-family: var(--bpc-font-body);
+  background-color: var(--bpc-night);
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1.6px),
+    linear-gradient(160deg, #1d0f2e 0%, #3c1145 45%, #61153f 85%, #4a1030 100%);
+  background-size: 14px 14px, cover;
+}
+
+.book-page-comic button:not(:disabled),
+.book-page-comic a,
+.book-page-comic [role="button"] {
+  cursor: pointer;
+}
+
+.book-page-comic button:disabled {
+  cursor: not-allowed;
+}
+
+.book-page-comic :focus-visible {
+  outline: 2px solid var(--bpc-yellow);
+  outline-offset: 2px;
+}
+
+/* ── Типографика ── */
+.bpc-font-comic {
+  font-family: var(--bpc-font-comic);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.bpc-shadow-title {
+  text-shadow: 4px 4px 0 var(--bpc-magenta), 8px 8px 0 rgba(0, 0, 0, 0.35);
+}
+
+.bpc-shadow-h2 {
+  text-shadow: 3px 3px 0 var(--bpc-magenta);
+}
+
+.bpc-shadow-sm {
+  text-shadow: 2px 2px 0 var(--bpc-magenta);
+}
+
+/* ── Контейнер секции ── */
+.bpc-wrap {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* ── Панель-комикс ── */
+.bpc-panel {
+  position: relative;
+  background: var(--bpc-ink);
+  border: 3px solid var(--bpc-paper);
+  border-radius: 4px;
+  box-shadow: 7px 7px 0 rgba(224, 36, 94, 0.7);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.bpc-panel--yellow {
+  box-shadow: 7px 7px 0 rgba(255, 210, 63, 0.55);
+}
+
+.bpc-panel--violet {
+  box-shadow: 6px 6px 0 rgba(90, 43, 184, 0.85);
+}
+
+.bpc-panel--neutral {
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.45);
+}
+
+.bpc-tilt-a {
+  transform: rotate(-0.5deg);
+}
+
+.bpc-tilt-b {
+  transform: rotate(0.5deg);
+}
+
+.bpc-tilt-nth:nth-child(odd) {
+  transform: rotate(-0.45deg);
+}
+
+.bpc-tilt-nth:nth-child(even) {
+  transform: rotate(0.45deg);
+}
+
+.bpc-panel-hover:hover {
+  transform: rotate(0deg) translateY(-3px);
+}
+
+.bpc-panel-num {
+  position: absolute;
+  top: -14px;
+  left: -10px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  background: var(--bpc-yellow);
+  color: var(--bpc-grape);
+  border: 2.5px solid var(--bpc-paper);
+  border-radius: 4px;
+  transform: rotate(-6deg);
+  font-size: 14px;
+  user-select: none;
+}
+
+/* ── Стикеры ── */
+.bpc-sticker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  border: 2.5px solid var(--bpc-paper);
+  border-radius: 10px;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.4);
+  font-size: 11px;
+  line-height: 1.1;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.bpc-sticker--yellow {
+  background: var(--bpc-yellow);
+  color: var(--bpc-grape);
+}
+
+.bpc-sticker--magenta {
+  background: var(--bpc-magenta);
+  color: var(--bpc-paper);
+}
+
+.bpc-sticker--violet {
+  background: var(--bpc-violet);
+  color: var(--bpc-paper);
+}
+
+/* ── Обложка в Hero ── */
+.bpc-cover-frame {
+  position: relative;
+  transform: rotate(-1.5deg);
+  transition: transform 0.25s ease;
+}
+
+.bpc-cover-frame:hover {
+  transform: rotate(0deg);
+}
+
+.bpc-cover-art {
+  position: relative;
+  border: 4px solid var(--bpc-paper);
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 10px 10px 0 var(--bpc-magenta), 18px 18px 0 rgba(0, 0, 0, 0.35);
+  background: var(--bpc-ink);
+}
+
+/* ── Caption-box «О чём это» ── */
+.bpc-caption {
+  position: relative;
+  background: var(--bpc-paper);
+  color: var(--bpc-dark-text);
+  font-size: 14.5px;
+  line-height: 1.65;
+  padding: 18px 18px 14px;
+  border-radius: 4px;
+  box-shadow: 6px 6px 0 var(--bpc-magenta);
+}
+
+.bpc-caption-label {
+  position: absolute;
+  top: -12px;
+  left: 14px;
+  background: var(--bpc-grape);
+  color: var(--bpc-yellow);
+  border: 2px solid var(--bpc-yellow);
+  padding: 2px 10px;
+  font-size: 10px;
+  user-select: none;
+}
+
+/* ── Кнопки ── */
+.bpc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 3px solid var(--bpc-paper);
+  font-size: 13px;
+  padding: 13px 22px;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.bpc-btn--primary {
+  background: var(--bpc-yellow);
+  color: var(--bpc-grape);
+  box-shadow: 6px 6px 0 var(--bpc-magenta);
+}
+
+.bpc-btn--primary:hover {
+  background: #ffe066;
+}
+
+.bpc-btn--primary:active {
+  transform: translate(3px, 3px);
+  box-shadow: 2px 2px 0 var(--bpc-magenta);
+}
+
+.bpc-btn--ghost {
+  background: rgba(22, 10, 32, 0.55);
+  color: var(--bpc-paper);
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.45);
+}
+
+.bpc-btn--ghost:hover {
+  background: var(--bpc-magenta);
+}
+
+.bpc-btn--ghost:active {
+  transform: translate(3px, 3px);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+.bpc-btn--mini {
+  border-width: 2px;
+  font-size: 10.5px;
+  padding: 8px 14px;
+  background: rgba(22, 10, 32, 0.55);
+  color: var(--bpc-paper);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.4);
+}
+
+.bpc-btn--mini:hover {
+  background: var(--bpc-yellow);
+  color: var(--bpc-grape);
+  border-color: var(--bpc-yellow);
+}
+
+/* ── Fact-боксы и Тикер ── */
+.bpc-fact {
+  border: 2.5px solid var(--bpc-paper);
+  border-radius: 12px;
+  padding: 9px 14px;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: 4px 4px 0 rgba(224, 36, 94, 0.55);
+  min-width: 96px;
+}
+
+.bpc-ticker {
+  border: 3px solid var(--bpc-paper);
+  background: var(--bpc-grape);
+  box-shadow: 7px 7px 0 rgba(224, 36, 94, 0.7);
+  padding: 14px 18px;
+}
+
+/* ── Полосатая шкала (StripedMeter) ── */
+.bpc-meter-bar {
+  height: 12px;
+  border: 2px solid var(--bpc-paper);
+  background: repeating-linear-gradient(
+    45deg,
+    #241334,
+    #241334 6px,
+    #2e1a42 6px,
+    #2e1a42 12px
+  );
+  overflow: hidden;
+}
+
+.bpc-meter-fill--hot {
+  height: 100%;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--bpc-magenta),
+    var(--bpc-magenta) 8px,
+    var(--bpc-yellow) 8px,
+    var(--bpc-yellow) 16px
+  );
+}
+
+.bpc-meter-fill--cool {
+  height: 100%;
+  background: repeating-linear-gradient(
+    45deg,
+    #7a4bb8,
+    #7a4bb8 8px,
+    var(--bpc-violet) 8px,
+    var(--bpc-violet) 16px
+  );
+}
+
+/* ── Спичбабл ── */
+.bpc-bubble {
+  position: relative;
+  background: var(--bpc-paper);
+  color: var(--bpc-dark-text);
+  font-size: 13.5px;
+  line-height: 1.55;
+  padding: 12px 15px;
+  border-radius: 14px;
+}
+
+.bpc-bubble::after {
+  content: "";
+  position: absolute;
+  top: -11px;
+  left: 24px;
+  border: 6px solid transparent;
+  border-bottom-color: var(--bpc-paper);
+}
+
+/* ── Мини-обложки похожих / автора ── */
+.bpc-book-card {
+  display: block;
+  transition: transform 0.2s ease;
+}
+
+.bpc-book-card:nth-child(odd) {
+  transform: rotate(-0.8deg);
+}
+
+.bpc-book-card:nth-child(even) {
+  transform: rotate(0.8deg);
+}
+
+.bpc-book-card:hover {
+  transform: rotate(0deg) translateY(-4px);
+}
+
+.bpc-book-card-img {
+  border: 3px solid var(--bpc-paper);
+  box-shadow: 6px 6px 0 rgba(224, 36, 94, 0.7);
+  overflow: hidden;
+  background: var(--bpc-ink);
+}
+
+/* ── Sticky CTA (только md+, чтобы не конфликтовать с MobileBottomNav) ── */
+.bpc-sticky-cta {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 45;
+  background: rgba(22, 10, 32, 0.94);
+  backdrop-filter: blur(10px);
+  border-top: 3px solid var(--bpc-yellow);
+  padding: 10px 20px;
+}
+
+/* ── Встроенные секции в комикс-оболочке ── */
+.book-page-comic .bpc-embedded-section > section {
+  border-top: none !important;
+  background: transparent !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+/* ── Адаптив для узких экранов (≤ 640px) ── */
+@media (max-width: 639.98px) {
+  .bpc-wrap {
+    padding: 0 14px;
+  }
+
+  .bpc-panel {
+    box-shadow: 4px 4px 0 rgba(224, 36, 94, 0.7);
+  }
+
+  .bpc-panel--yellow {
+    box-shadow: 4px 4px 0 rgba(255, 210, 63, 0.55);
+  }
+
+  .bpc-panel--violet {
+    box-shadow: 4px 4px 0 rgba(90, 43, 184, 0.85);
+  }
+
+  .bpc-cover-frame {
+    transform: rotate(-0.8deg);
+  }
+
+  .bpc-cover-art {
+    box-shadow: 6px 6px 0 var(--bpc-magenta), 11px 11px 0 rgba(0, 0, 0, 0.35);
+  }
+
+  .bpc-shadow-title {
+    text-shadow: 3px 3px 0 var(--bpc-magenta), 5px 5px 0 rgba(0, 0, 0, 0.35);
+  }
+
+  .bpc-sticker {
+    font-size: 9.5px;
+    padding: 5px 9px;
+  }
+
+  .bpc-panel-num {
+    top: -12px;
+    left: -6px;
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+  }
+
+  .bpc-btn {
+    font-size: 11.5px;
+    padding: 11px 14px;
+    box-shadow: 4px 4px 0 var(--bpc-magenta);
+  }
+
+  .bpc-btn--ghost {
+    box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45);
+  }
+
+  .bpc-ticker {
+    box-shadow: 4px 4px 0 rgba(224, 36, 94, 0.7);
+    padding: 12px 14px;
+  }
+
+  .bpc-book-card:nth-child(odd),
+  .bpc-book-card:nth-child(even) {
+    transform: none;
+  }
+
+  .bpc-book-card-img {
+    box-shadow: 4px 4px 0 rgba(224, 36, 94, 0.7);
+  }
+}
+
+/* ── Спойлер под скотчем ── */
+.bpc-spoiler {
+  position: relative;
+  border: 2px dashed rgba(255, 255, 255, 0.42);
+  border-radius: 10px;
+  padding: 13px 14px 11px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #cbb3d8;
+  transition: border-color 0.2s ease;
+}
+
+.bpc-spoiler:hover,
+.bpc-spoiler.open {
+  border-color: var(--bpc-yellow);
+}
+
+.bpc-spoiler-tag {
+  position: absolute;
+  top: -10px;
+  right: 12px;
+  background: var(--bpc-magenta);
+  color: var(--bpc-paper);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  padding: 3px 10px;
+  border-radius: 3px;
+  user-select: none;
+}
+
+.bpc-spoiler.open .bpc-spoiler-tag {
+  background: var(--bpc-yellow);
+  color: var(--bpc-grape);
+}
+
+.bpc-spoiler-txt {
+  filter: blur(6px);
+  user-select: none;
+  transition: filter 0.25s ease;
+}
+
+.bpc-spoiler.open .bpc-spoiler-txt {
+  filter: none;
+  user-select: text;
+}
+
+/* ── Взрыв-звезда (BurstBadge) для Совместимости ── */
+.bpc-burst {
+  width: 230px;
+  height: 230px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  background: var(--bpc-yellow);
+  color: var(--bpc-grape);
+  flex: none;
+  user-select: none;
+  clip-path: polygon(
+    50% 0%, 59% 12%, 72% 5%, 76% 19%, 91% 18%, 88% 32%, 100% 40%, 91% 51%,
+    100% 62%, 88% 69%, 91% 83%, 76% 82%, 72% 96%, 59% 89%, 50% 100%, 41% 89%,
+    28% 96%, 24% 82%, 9% 83%, 12% 69%, 0% 62%, 9% 51%, 0% 40%, 12% 32%,
+    9% 18%, 24% 19%, 28% 5%, 41% 12%
+  );
+  animation: bpc-pulse3 3.2s ease-in-out infinite;
+}
+
+@keyframes bpc-pulse3 {
+  0%, 100% {
+    transform: scale(1) rotate(-3deg);
+  }
+  50% {
+    transform: scale(1.05) rotate(2deg);
+  }
+}
+
+/* ── Полоса оси совместимости ── */
+.bpc-axis-bar {
+  position: relative;
+  height: 14px;
+  border: 2px solid var(--bpc-paper);
+  background: rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+}
+
+/* ── Комикс-слайдер оценки ── */
+.bpc-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 12px;
+  border: 2px solid var(--bpc-paper);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.bpc-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  background: var(--bpc-yellow);
+  border: 2.5px solid var(--bpc-paper);
+  border-radius: 3px;
+  box-shadow: 3px 3px 0 var(--bpc-magenta);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.bpc-range::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+.bpc-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  background: var(--bpc-yellow);
+  border: 2.5px solid var(--bpc-paper);
+  border-radius: 3px;
+  box-shadow: 3px 3px 0 var(--bpc-magenta);
+  cursor: pointer;
+}
+
+/* ── Доступность: prefers-reduced-motion ── */
+@media (prefers-reduced-motion: reduce) {
+  .bpc-panel,
+  .bpc-tilt-a,
+  .bpc-tilt-b,
+  .bpc-tilt-nth:nth-child(odd),
+  .bpc-tilt-nth:nth-child(even),
+  .bpc-cover-frame,
+  .bpc-book-card,
+  .bpc-burst {
+    transform: none !important;
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .bpc-panel-hover:hover,
+  .bpc-cover-frame:hover,
+  .bpc-book-card:hover {
+    transform: none !important;
+  }
+}
+
+@media (max-width: 639.98px) {
+  .bpc-burst {
+    width: 190px;
+    height: 190px;
+  }
+}

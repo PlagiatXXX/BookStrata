@@ -22,6 +22,7 @@ vi.mock("@/lib/analyticsApi", () => ({
   apiGetAnalyticsRetention: vi.fn(),
   apiGetAnalyticsTimeseries: vi.fn(),
   apiGetAnalyticsInsights: vi.fn(),
+  apiGetAbBookTest: vi.fn(),
   apiGetUserJourney: vi.fn(),
 }));
 
@@ -45,6 +46,7 @@ import {
   apiGetAnalyticsRetention,
   apiGetAnalyticsTimeseries,
   apiGetAnalyticsInsights,
+  apiGetAbBookTest,
   apiGetUserJourney,
 } from "@/lib/analyticsApi";
 import { apiGetOnlinePresence } from "@/lib/presenceApi";
@@ -161,6 +163,49 @@ describe("AdminAnalyticsPage", () => {
         donateOpens: 2,
         donateCopies: 1,
       },
+    });
+    vi.mocked(apiGetAbBookTest).mockResolvedValue({
+      experiment: "book_page_comic_v1",
+      days: 30,
+      splitPctA: 50,
+      splitPctB: 50,
+      variants: {
+        A: {
+          exposures: 100,
+          uniqueVisitors: 50,
+          dwellSamples: 45,
+          medianSeconds: 42,
+          p75Seconds: 95,
+          avgSeconds: 58,
+          bounceRatePct: 22,
+          avgScrollPct: 61,
+          interactionRatePct: 35,
+          ctaClicks: 14,
+        },
+        B: {
+          exposures: 104,
+          uniqueVisitors: 50,
+          dwellSamples: 48,
+          medianSeconds: 65,
+          p75Seconds: 130,
+          avgSeconds: 79,
+          bounceRatePct: 16,
+          avgScrollPct: 74,
+          interactionRatePct: 44,
+          ctaClicks: 21,
+        },
+      },
+      byDevice: [
+        {
+          deviceType: "mobile",
+          aSamples: 30,
+          bSamples: 32,
+          aMedianSeconds: 38,
+          bMedianSeconds: 60,
+          aBounceRatePct: 25,
+          bBounceRatePct: 18,
+        },
+      ],
     });
     vi.mocked(apiGetAnalyticsFunnel).mockResolvedValue({
       stages: [{ name: "Регистрация", count: 10 }],
