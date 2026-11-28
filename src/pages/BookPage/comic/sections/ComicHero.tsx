@@ -5,7 +5,8 @@ import { Icon } from "@/components/Icon";
 import { BookMatchBadge } from "@/features/book-match/components";
 import { pluralize } from "@/utils/pluralize";
 import type { BookPageViewProps } from "../../BookPageTypes";
-import { ComicButton, ComicSticker } from "../ui/ComicPrimitives";
+import { ComicButton } from "../ui/ComicPrimitives";
+import { ComicLiveCover } from "./ComicLiveCover";
 import { ComicRatingPanel } from "./ComicRatingPanel";
 
 interface ComicHeroProps extends BookPageViewProps {
@@ -69,62 +70,18 @@ export function ComicHero({
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(230px,290px)_1fr] gap-y-6 lg:gap-x-12 lg:gap-y-6 items-start">
-          {/* 1. Обложка в комикс-рамке со стикерами (на мобильных сверху, на lg+ левая колонка строка 1) */}
+          {/* 1. Обложка в комикс-рамке со стикерами и поддержкой живого видео (на мобильных сверху, на lg+ слева) */}
           <div className="w-full max-w-65 sm:max-w-75 lg:max-w-none mx-auto lg:col-start-1 lg:row-start-1">
-            <div className="bpc-cover-frame">
-              {book.ageRating && (
-                <ComicSticker
-                  color="magenta"
-                  rotate={6}
-                  className="absolute -top-3 -right-2 sm:-right-3 z-10"
-                >
-                  {book.ageRating}
-                </ComicSticker>
-              )}
-              {book.publishedYear && (
-                <ComicSticker
-                  color="yellow"
-                  rotate={-6}
-                  className="absolute top-[16%] -left-2 sm:-left-4 z-10"
-                >
-                  {book.publishedYear}
-                </ComicSticker>
-              )}
-              {series && book.seriesOrder != null && (
-                <ComicSticker
-                  color="violet"
-                  rotate={4}
-                  className="absolute bottom-[12%] -right-2 sm:-right-3 z-10"
-                >
-                  Цикл №
-                  {Number.isInteger(book.seriesOrder)
-                    ? book.seriesOrder
-                    : String(book.seriesOrder).replace(".", ",")}
-                </ComicSticker>
-              )}
-
-              <div className="bpc-cover-art aspect-2/3">
-                {book.coverImageUrl ? (
-                  <img
-                    src={book.coverImageUrl}
-                    alt={`Обложка книги «${book.title}»`}
-                    className="w-full h-full object-cover"
-                    fetchPriority="high"
-                  />
-                ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-linear-to-br from-(--bpc-grape) to-(--bpc-magenta)">
-                    <span className="bpc-font-comic text-xl text-(--bpc-yellow) bpc-shadow-sm">
-                      {book.title}
-                    </span>
-                    {book.author && (
-                      <span className="mt-2 text-xs text-white/80">
-                        {book.author}
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
+            <ComicLiveCover
+              coverImageUrl={book.coverImageUrl}
+              liveVideoUrl={book.animatedCoverUrl}
+              title={book.title}
+              author={book.author}
+              ageRating={book.ageRating}
+              publishedYear={book.publishedYear}
+              seriesOrder={book.seriesOrder}
+              hasSeries={Boolean(series)}
+            />
           </div>
 
           {/* 2. Основной контент: H1, автор, цикл, жанр/теги, описание, CTA, якоря и бейдж ДНК

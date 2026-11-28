@@ -66,7 +66,7 @@ export function ComicContextChain({ items }: ComicContextChainProps) {
 
                 {isQuote ? (
                   <SpeechBubble
-                    text={`«${item.text}»`}
+                    text={`«${item.text.trim().replace(/^[«"„]+|[»"“]+$/g, "")}»`}
                     className="mt-1 italic"
                   />
                 ) : (
