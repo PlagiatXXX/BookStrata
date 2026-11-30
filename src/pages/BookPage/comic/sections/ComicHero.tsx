@@ -123,6 +123,7 @@ export function ComicHero({
                       : String(book.seriesOrder).replace(".", ",")}
                   </span>
                 )}
+                {book.seriesRole === "prequel" && <span> · Приквел</span>}
                 <span>·</span>
                 <Link
                   to={`/series/${series.slug}?from=${canonicalSlug}`}

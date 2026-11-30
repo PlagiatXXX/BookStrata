@@ -184,6 +184,9 @@ export function BookEditModal({
   const [seriesOrderInput, setSeriesOrderInput] = useState<string>(
     book.seriesOrder != null ? String(book.seriesOrder) : "",
   );
+  const [seriesRoleInput, setSeriesRoleInput] = useState<"main" | "prequel">(
+    book.seriesRole === "prequel" ? "prequel" : "main",
+  );
 
   useEffect(() => {
     if (!seriesDropdownOpen) return;
@@ -524,6 +527,7 @@ export function BookEditModal({
                     setSelectedSeries(null);
                     setSeriesQuery("");
                     setSeriesOrderInput("");
+                    setSeriesRoleInput("main");
                     setSeriesDirty(true);
                   }}
                   className="rounded-lg border border-(--ink-3) px-2.5 text-(--ink-1) hover:bg-(--ink-3) hover:text-white cursor-pointer"
@@ -594,6 +598,24 @@ export function BookEditModal({
               placeholder="1, 2 или 1.5"
               className="w-full rounded-lg border border-(--ink-3) bg-(--bg-0) px-3 py-2 text-sm text-(--ink-0) outline-none focus:border-(--accent-main)"
             />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-sm text-(--ink-1)">
+              Тип в цикле
+            </span>
+            <select
+              aria-label="Тип в цикле"
+              value={seriesRoleInput}
+              onChange={(e) => {
+                setSeriesRoleInput(e.target.value as "main" | "prequel");
+                setSeriesDirty(true);
+              }}
+              disabled={!selectedSeries && !seriesQuery.trim()}
+              className="w-full rounded-lg border border-(--ink-3) bg-(--bg-0) px-3 py-2 text-sm text-(--ink-0) outline-none focus:border-(--accent-main)"
+            >
+              <option value="main">Основная книга</option>
+              <option value="prequel">Приквел</option>
+            </select>
           </label>
           <label className="block">
             <span className="mb-1 block text-sm text-(--ink-1)">
@@ -1193,6 +1215,8 @@ export function BookEditModal({
                         resolvedSeriesId !== null && parsedOrder !== null && Number.isFinite(parsedOrder)
                           ? parsedOrder
                           : null,
+                      seriesRole:
+                        resolvedSeriesId !== null ? seriesRoleInput : null,
                     }
                   : {}),
                 tags: tagsInput

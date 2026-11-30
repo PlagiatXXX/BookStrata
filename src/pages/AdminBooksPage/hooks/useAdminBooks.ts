@@ -26,6 +26,7 @@ import {
 export type StatusFilter = "all" | "published" | "draft";
 
 export type OriginFilter = "all" | "tier-list" | "catalog";
+export type SeriesRoleFilter = "all" | "main" | "prequel";
 
 export function useAdminBooks() {
   const queryClient = useQueryClient();
@@ -33,6 +34,7 @@ export function useAdminBooks() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [origin, setOrigin] = useState<OriginFilter>("all");
+  const [seriesRoleFilter, setSeriesRoleFilter] = useState<SeriesRoleFilter>("all");
   const [genre, setGenre] = useState("");
   const [duplicatesOnly, setDuplicatesOnly] = useState(false);
   const [sort, setSort] = useState("updatedAt");
@@ -45,12 +47,13 @@ export function useAdminBooks() {
   const [commentsBook, setCommentsBook] = useState<{ id: number; title: string } | null>(null);
 
   const listQuery = useQuery({
-    queryKey: ["admin-books", q, status, origin, genre, duplicatesOnly, sort, offset],
+    queryKey: ["admin-books", q, status, origin, seriesRoleFilter, genre, duplicatesOnly, sort, offset],
     queryFn: () =>
       listAdminBooks({
         q: q || undefined,
         status: status === "all" ? undefined : status,
         origin: origin === "all" ? undefined : origin,
+        seriesRole: seriesRoleFilter === "all" ? undefined : seriesRoleFilter,
         genre: genre || undefined,
         duplicatesOnly,
         sort,
@@ -206,6 +209,7 @@ export function useAdminBooks() {
     q, setQ,
     status, setStatus,
     origin, setOrigin,
+    seriesRoleFilter, setSeriesRoleFilter,
     genre, setGenre,
     duplicatesOnly, setDuplicatesOnly,
     sort, setSort,

@@ -86,6 +86,16 @@ export default function AdminBooksPage() {
             <option value="tier-list">Из тир-листов</option>
           </select>
           <select
+            value={h.seriesRoleFilter}
+            onChange={(e) => { h.setSeriesRoleFilter(e.target.value as typeof h.seriesRoleFilter); h.setOffset(0); }}
+            aria-label="Фильтр по роли в цикле"
+            className="rounded-lg border border-[var(--ink-3)] bg-[var(--bg-1)] px-3 py-2 text-sm text-[var(--ink-0)] outline-none"
+          >
+            <option value="all">Все роли</option>
+            <option value="main">Основные</option>
+            <option value="prequel">Приквелы</option>
+          </select>
+          <select
             value={h.genre}
             onChange={(e) => { h.setGenre(e.target.value); h.setOffset(0); }}
             aria-label="Фильтр по жанру"

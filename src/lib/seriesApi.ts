@@ -30,6 +30,7 @@ export interface SeriesBookItem {
   publishedYear: number | null;
   ageRating: string | null;
   seriesOrder: number | null;
+  seriesRole?: "main" | "prequel";
 }
 
 export interface SeriesDetail extends SeriesSummary {

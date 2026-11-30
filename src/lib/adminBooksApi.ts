@@ -87,6 +87,7 @@ export interface AdminBookDetail extends AdminBookListItem {
   readingProfile: ReadingProfile | null;
   seriesId?: number | null;
   seriesOrder?: number | null;
+  seriesRole?: "main" | "prequel" | null;
   series?: { id: number; name: string; slug: string } | null;
   createdAt: string;
   authorRel: { name: string } | null;
@@ -125,6 +126,8 @@ export interface BookListParams {
   origin?: "tier-list" | "catalog";
   /** Фильтр по автору (для выбора книг в админ-редакторе контента автора) */
   authorId?: number;
+  /** Фильтр по роли книги в цикле */
+  seriesRole?: "main" | "prequel";
   sort?: string;
   offset?: number;
   limit?: number;
@@ -151,6 +154,8 @@ export interface BookUpdateInput {
   seriesId?: number | null;
   /** Номер книги в цикле */
   seriesOrder?: number | null;
+  /** Роль книги в цикле (main/prequel) */
+  seriesRole?: "main" | "prequel" | null;
 }
 
 export interface AdminComment {
@@ -172,6 +177,7 @@ export async function listAdminBooks(params: BookListParams = {}) {
   if (params.duplicatesOnly) query.set("duplicatesOnly", "true");
   if (params.origin) query.set("origin", params.origin);
   if (params.authorId != null) query.set("authorId", String(params.authorId));
+  if (params.seriesRole) query.set("seriesRole", params.seriesRole);
   if (params.sort) query.set("sort", params.sort);
   if (params.offset) query.set("offset", String(params.offset));
   if (params.limit) query.set("limit", String(params.limit));

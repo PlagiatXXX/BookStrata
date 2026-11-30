@@ -200,6 +200,12 @@ export function BookPageClassic({
                         </span>
                       </>
                     )}
+                    {book.seriesRole === "prequel" && (
+                      <>
+                        <span className="text-white/35">·</span>
+                        <span className="text-sky-300 font-medium">Приквел</span>
+                      </>
+                    )}
                     <span className="text-white/35">·</span>
                     <Link
                       to={`/series/${series.slug}?from=${canonicalSlug}`}

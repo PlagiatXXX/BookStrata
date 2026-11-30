@@ -191,6 +191,11 @@ export default function SeriesPage() {
                           №{formatSeriesOrder(book.seriesOrder)}
                         </div>
                       )}
+                      {book.seriesRole === "prequel" && (
+                        <span className="shrink-0 rounded-lg bg-sky-400/15 border border-sky-400/35 px-2.5 py-1 text-xs font-semibold text-sky-300">
+                          Приквел
+                        </span>
+                      )}
 
                       {/* Обложка */}
                       <div className="w-16 aspect-2/3 rounded-lg overflow-hidden border border-white/10 shrink-0 bg-black/40">
