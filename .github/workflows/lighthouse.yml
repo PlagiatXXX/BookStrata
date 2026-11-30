@@ -14,7 +14,7 @@ concurrency:
 jobs:
   lighthouse:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v4
@@ -49,15 +49,22 @@ jobs:
       - name: Run Lighthouse
         run: |
           mkdir -p lighthouse-reports
-          # Desktop-пресет: стабильный, без мобильного троттлинга (CPU 4x / slow 4G),
-          # который даёт шумные регрессии в CI. Реальный мобильный UX контролируется RUM.
-          lighthouse --url-file=./lighthouse-urls.txt \
-            --only-categories=performance \
-            --preset=desktop \
-            --output=json \
-            --output-path=./lighthouse-reports \
-            --chrome-flags="--headless --no-sandbox --disable-gpu" \
-            --quiet
+          # Запускаем Lighthouse отдельно для каждого URL: общий --url-file
+          # переиспользует Chrome-инстанс и даёт нестабильные результаты
+          # (в CI /privacy доходил до 15.9 с LCP). Отдельные прогоны стабильны.
+          # Desktop-пресет: без мобильного троттлинга (CPU 4x / slow 4G).
+          # Реальный мобильный UX контролируется RUM (web-vitals).
+          while IFS= read -r url; do
+            [ -z "$url" ] && continue
+            slug=$(echo "$url" | sed 's|[^a-zA-Z0-9]|_|g')
+            lighthouse "$url" \
+              --only-categories=performance \
+              --preset=desktop \
+              --output=json \
+              --output-path="./lighthouse-reports/${slug}.json" \
+              --chrome-flags="--headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage" \
+              --quiet || exit 1
+          done < lighthouse-urls.txt
 
       - name: Check thresholds
         run: node scripts/check-lighthouse.mjs
