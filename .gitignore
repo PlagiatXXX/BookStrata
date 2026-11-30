@@ -85,3 +85,6 @@ backend/uploads/
 
 # Material Symbols full font backup (не коммитить — 4MB)
 public/fonts/material-symbols-outlined-latin-full.woff2
+
+# Lighthouse reports (generated in CI/local)
+lighthouse-reports/

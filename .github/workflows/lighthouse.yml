@@ -1,0 +1,71 @@
+name: Lighthouse
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: lighthouse-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Обычный build (без prerender) — лабораторный прогон оболочки SPA.
+      # Для полного prerender заменить на `npm run build:prod` (тяжелее, нужен backend).
+      - name: Build frontend
+        run: npm run build
+
+      - name: Setup Chrome
+        uses: browser-actions/setup-chrome@latest
+
+      - name: Install Lighthouse
+        run: npm install --global lighthouse@13.6.0
+
+      - name: Serve built app
+        run: |
+          npx --yes serve -s dist -l 4173 &
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:4173/ >/dev/null && break
+            sleep 1
+          done
+
+      - name: Run Lighthouse
+        run: |
+          mkdir -p lighthouse-reports
+          # Desktop-пресет: стабильный, без мобильного троттлинга (CPU 4x / slow 4G),
+          # который даёт шумные регрессии в CI. Реальный мобильный UX контролируется RUM.
+          lighthouse --url-file=./lighthouse-urls.txt \
+            --only-categories=performance \
+            --preset=desktop \
+            --output=json \
+            --output-path=./lighthouse-reports \
+            --chrome-flags="--headless --no-sandbox --disable-gpu" \
+            --quiet
+
+      - name: Check thresholds
+        run: node scripts/check-lighthouse.mjs
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-reports
+          path: lighthouse-reports/
+          retention-days: 14
