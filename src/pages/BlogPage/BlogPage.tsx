@@ -55,7 +55,7 @@ export default function BlogPage() {
                 <p className="mb-4 leading-relaxed text-[#94a3b8]">
                   {article.description}
                 </p>
-                <div className="flex items-center gap-4 text-xs text-[#64748b]">
+                <div className="flex items-center gap-4 text-xs text-[#94a3b8]">
                   <span className="flex items-center gap-1">
                     <Calendar size={12} />
                     {article.date}

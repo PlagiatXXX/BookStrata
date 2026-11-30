@@ -93,7 +93,7 @@
 }
 
 .landing-nav__cta--primary {
-  background: var(--accent-main);
+  background: #c2410c;
   color: #fff;
 }
 
@@ -250,9 +250,9 @@
 }
 
 .landing-hero__btn--primary {
-  background: var(--accent-main);
+  background: #c2410c;
   color: #fff;
-  box-shadow: 0 4px 24px rgba(217, 79, 43, 0.3);
+  box-shadow: 0 4px 24px rgba(194, 65, 12, 0.3);
 }
 
 .landing-hero__btn--primary:hover {

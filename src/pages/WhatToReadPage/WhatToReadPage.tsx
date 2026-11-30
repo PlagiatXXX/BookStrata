@@ -98,7 +98,7 @@ export default function WhatToReadPage() {
               <Link
                 key={mood.slug}
                 to={`/collections/${mood.slug}`}
-                className="brutal-card brutal-border p-5 sm:p-6 text-center hover-lift transition-all duration-200 group min-h-[180px] sm:min-h-0"
+                className="brutal-card brutal-border p-5 sm:p-6 text-center hover-lift transition-all duration-200 group min-h-45 sm:min-h-0"
               >
                 <div className="mb-3 group-hover:scale-110 transition-transform flex items-center justify-center">
                   {mood.image ? (
@@ -107,7 +107,7 @@ export default function WhatToReadPage() {
                     <span className="text-4xl">{mood.emoji}</span>
                   )}
                 </div>
-                <h3 className="text-sm font-bold mb-1">{mood.title}</h3>
+                <h2 className="text-sm font-bold mb-1">{mood.title}</h2>
                 <p className="text-xs text-(--ink-2) leading-relaxed">
                   {mood.description}
                 </p>
@@ -141,7 +141,7 @@ export default function WhatToReadPage() {
             </p>
             <Link
               to="/auth?mode=register&redirect=/what-to-read"
-              className="inline-flex items-center gap-2 px-6 py-3 text-sm font-bold uppercase tracking-wider bg-white text-black border-2 border-black shadow-[4px_4px_0_0_var(--accent-main)] hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none transition-all duration-100"
+              className="inline-flex items-center gap-2 px-6 py-3 text-sm font-bold uppercase tracking-wider bg-white text-black border-2 border-black shadow-[4px_4px_0_0_var(--accent-main)] hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all duration-100"
             >
               <BookOpen size={18} />
               Создать аккаунт
