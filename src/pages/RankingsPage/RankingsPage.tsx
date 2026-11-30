@@ -41,7 +41,7 @@ export default function RankingsPage() {
       <DashboardLayout showSearch={false}>
         <RankingsHero onAiOpen={handleAiOpen} />
 
-        <div className="max-w-7xl mx-auto px-4 md:px-16 pt-1 pb-8">
+        <div className="max-w-7xl mx-auto px-4 md:px-16 pt-1 pb-8 min-h-[260px]">
           {trendingLoading ? (
             <div>
               <h2 className="font-display text-xl md:text-2xl font-bold text-on-surface mb-6 text-glow-subtle">
@@ -49,7 +49,7 @@ export default function RankingsPage() {
               </h2>
               <div className="flex gap-4 py-6 px-4">
                 {[1, 2, 3, 4, 5, 6].map((i) => (
-                  <div key={i} className="shrink-0 w-28 md:w-40 aspect-[2/3] rounded-lg animate-pulse bg-white/5" />
+                  <div key={i} className="shrink-0 w-28 md:w-40 aspect-2/3 rounded-lg animate-pulse bg-white/5" />
                 ))}
               </div>
             </div>
@@ -58,9 +58,9 @@ export default function RankingsPage() {
           ) : null}
         </div>
 
-        <div className="max-w-7xl mx-auto px-4 md:px-16 py-8">
+        <div className="max-w-7xl mx-auto px-4 md:px-16 py-8 min-h-[560px]">
           {collLoading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 w-full">
               {[1, 2, 3, 4, 5, 6].map((i) => (
                 <div key={i} className="animate-pulse h-64 rounded-xl bg-white/5" />
               ))}
@@ -70,7 +70,7 @@ export default function RankingsPage() {
           ) : collections.length === 0 ? (
             <p className="text-center text-white/40 py-12">Редакционные подборки готовятся</p>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 w-full">
               {collections.map((collection, i) => (
                 <NeonFlipCollectionCard key={collection.id} collection={collection} index={i} />
               ))}
