@@ -15,32 +15,40 @@ import { apiTrackEvent } from "./analyticsApi";
  * - атрибуция показывает конкретный элемент/скрипт, который портит метрику.
  */
 
-function report(metric: MetricWithAttribution) {
-  // Пререндер-страницы не меряем (статический HTML, нет реального пользователя)
-  if (typeof window !== "undefined" && window.__PRERENDER__) return;
-  // Боты/автотесты не должны попадать в выборку
-  if (typeof navigator !== "undefined" && navigator.webdriver) return;
+function createReporter(url: string) {
+  return (metric: MetricWithAttribution) => {
+    // Пререндер-страницы не меряем (статический HTML, нет реального пользователя)
+    if (typeof window !== "undefined" && window.__PRERENDER__) return;
+    // Боты/автотесты не должны попадать в выборку
+    if (typeof navigator !== "undefined" && navigator.webdriver) return;
 
-  const meta: Record<string, unknown> = {
-    name: metric.name,
-    value: Math.round(metric.value),
-    rating: metric.rating,
-    id: metric.id,
-    navigationType: metric.navigationType,
+    const meta: Record<string, unknown> = {
+      name: metric.name,
+      value: Math.round(metric.value),
+      rating: metric.rating,
+      id: metric.id,
+      navigationType: metric.navigationType,
+    };
+
+    if (import.meta.env.DEV) {
+      // attribution доступна только в web-vitals/attribution — даёт target для LCP,
+      // largestShiftTarget для CLS и разбивку input/processing/presentation для INP
+      meta.attribution = metric.attribution;
+    }
+
+    // url передаём явно: метрики относятся к документу, в котором загрузилось
+    // приложение. Без этого при SPA-переходе apiTrackEvent подставил бы
+    // текущий location и метрика ушла бы на чужую страницу.
+    apiTrackEvent("web_vitals", meta, url);
   };
-
-  if (import.meta.env.DEV) {
-    // attribution доступна только в web-vitals/attribution — даёт target для LCP,
-    // largestShiftTarget для CLS и разбивку input/processing/presentation для INP
-    meta.attribution = metric.attribution;
-  }
-
-  apiTrackEvent("web_vitals", meta);
 }
 
 export function initWebVitals() {
   if (typeof window === "undefined") return;
   if (window.__PRERENDER__) return;
+
+  const url = `${window.location.pathname}${window.location.search}`;
+  const report = createReporter(url);
 
   onLCP(report);
   onINP(report);

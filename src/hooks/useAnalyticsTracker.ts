@@ -7,6 +7,34 @@ import { useAuth } from "@/hooks/useAuthContext";
 
 // Минимальный интервал между page_view для одного и того же пути (сек)
 const PAGE_VIEW_DEBOUNCE_MS = 10_000;
+// Ключ sessionStorage: переживает перезагрузку и ремаунт, поэтому защищает
+// от дублей page_view при reload/bfcache и повторной инициализации трекера.
+const PAGE_VIEW_STORAGE_KEY = "bookstrata:last_page_view";
+
+interface LastPageView {
+  path: string;
+  time: number;
+}
+
+function readLastPageView(): LastPageView | null {
+  try {
+    const raw = sessionStorage.getItem(PAGE_VIEW_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LastPageView>;
+    if (typeof parsed.path !== "string" || typeof parsed.time !== "number") return null;
+    return { path: parsed.path, time: parsed.time };
+  } catch {
+    return null;
+  }
+}
+
+function writeLastPageView(view: LastPageView): void {
+  try {
+    sessionStorage.setItem(PAGE_VIEW_STORAGE_KEY, JSON.stringify(view));
+  } catch {
+    // Приватный режим/запрет storage — дедуп работает только в памяти
+  }
+}
 
 /**
  * Централизованный обработчик кликов по элементам с data-analytics.
@@ -71,7 +99,7 @@ export function useAnalyticsTracker() {
     if (isLoading) return;
 
     const now = Date.now();
-    const last = lastTrackedRef.current;
+    const last = lastTrackedRef.current ?? readLastPageView();
     const isFirstLoad = prevPathnameRef.current === pathname;
     prevPathnameRef.current = pathname;
 
@@ -84,6 +112,7 @@ export function useAnalyticsTracker() {
     }
 
     lastTrackedRef.current = { path: pathname, time: now };
+    writeLastPageView({ path: pathname, time: now });
 
     const sessionCtx = getSessionContext();
     if (sessionCtx.isNewSession) {
