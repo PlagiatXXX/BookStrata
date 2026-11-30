@@ -129,7 +129,14 @@ async function updateCharacterIfNeeded(
 ): Promise<Character> {
   const mergedAliases = mergeUniqueStrings(existing.aliases, item.aliases);
   const mergedTraits = mergeUniqueStrings(existing.traits, item.traits);
-  const nextUniverseSlug = existing.universeSlug ?? item.universeSlug ?? null;
+  // universeSlug — свойство канонического героя. Значение из формы имеет
+  // приоритет (включая null — очистка), иначе сохраняем уже установленное.
+  // Раньше existing имел приоритет, из-за чего исправленный админом слаг
+  // откатывался к старому при повторном сохранении.
+  const nextUniverseSlug =
+    item.universeSlug === undefined
+      ? existing.universeSlug
+      : (item.universeSlug ?? null);
 
   const changed =
     !arraysEqual(existing.aliases, mergedAliases) ||

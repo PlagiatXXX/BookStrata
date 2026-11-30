@@ -450,6 +450,82 @@ describe("characters.service", () => {
       expect(mockTx.bookCharacter.create).toHaveBeenCalledTimes(1);
     });
 
+    it("перезаписывает universeSlug существующего персонажа значением из формы (исправление ошибочного слага)", async () => {
+      mockTx.character.findUnique.mockResolvedValue({
+        id: 1,
+        slug: "geralt",
+        name: "Геральт",
+        aliases: ["Белый Волк"],
+        universeSlug: "staryj-nepravilnyj-slug",
+        traits: ["стоический"],
+      });
+      mockTx.character.update.mockImplementation(
+        async (args: { where: { id: number }; data: Record<string, unknown> }) => ({
+          id: args.where.id,
+          slug: "geralt",
+          name: "Геральт",
+          aliases: args.data.aliases ?? [],
+          universeSlug: args.data.universeSlug ?? null,
+          traits: args.data.traits ?? [],
+        }),
+      );
+      mockTx.bookCharacter.create.mockResolvedValue({ id: 201, characterId: 1 });
+      mockPrisma.bookCharacter.findMany.mockResolvedValue([]);
+
+      await replaceBookCharacters(10, [
+        makeInput({
+          characterId: 1,
+          name: "Геральт",
+          aliases: ["Белый Волк"],
+          universeSlug: "pravilnyj-slug",
+          traits: ["стоический"],
+        }),
+      ]);
+
+      expect(mockTx.character.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: expect.objectContaining({ universeSlug: "pravilnyj-slug" }),
+      });
+    });
+
+    it("очищает universeSlug существующего персонажа, если в форме передан null", async () => {
+      mockTx.character.findUnique.mockResolvedValue({
+        id: 1,
+        slug: "geralt",
+        name: "Геральт",
+        aliases: ["Белый Волк"],
+        universeSlug: "staryj-slug",
+        traits: ["стоический"],
+      });
+      mockTx.character.update.mockImplementation(
+        async (args: { where: { id: number }; data: Record<string, unknown> }) => ({
+          id: args.where.id,
+          slug: "geralt",
+          name: "Геральт",
+          aliases: args.data.aliases ?? [],
+          universeSlug: args.data.universeSlug ?? null,
+          traits: args.data.traits ?? [],
+        }),
+      );
+      mockTx.bookCharacter.create.mockResolvedValue({ id: 201, characterId: 1 });
+      mockPrisma.bookCharacter.findMany.mockResolvedValue([]);
+
+      await replaceBookCharacters(10, [
+        makeInput({
+          characterId: 1,
+          name: "Геральт",
+          aliases: ["Белый Волк"],
+          universeSlug: null,
+          traits: ["стоический"],
+        }),
+      ]);
+
+      expect(mockTx.character.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: expect.objectContaining({ universeSlug: null }),
+      });
+    });
+
     it("использует фоллбэк slug 'character' при пустом slugify и разрешает коллизию двух слагов в одной транзакции", async () => {
       const createdBySlug = new Map<string, { id: number; slug: string; name: string }>();
       let nextCharId = 10;

@@ -168,7 +168,12 @@ export function CharacterCard({
     onUpdate({
       characterId: item.id,
       name: item.name,
-      universeSlug: item.universeSlug ?? character.universeSlug ?? null,
+      // Не затираем уже введённый админом слаг: если поле заполнено — оставляем,
+      // иначе подставляем слаг найденного канонического персонажа.
+      universeSlug:
+        character.universeSlug?.trim()
+          ? character.universeSlug
+          : (item.universeSlug ?? null),
       aliases: mergedAliases,
       traits: nextTraits,
     });
