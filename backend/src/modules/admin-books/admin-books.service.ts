@@ -55,6 +55,8 @@ export interface BookListParams {
   origin?: "tier-list" | "catalog";
   /** Фильтр по автору (для выбора книг в админ-редакторе контента автора) */
   authorId?: number;
+  /** Фильтр по роли книги в цикле */
+  seriesRole?: "main" | "prequel";
   sort?: string;
   offset?: number;
   limit?: number;
@@ -368,6 +370,9 @@ export async function listBooks(params: BookListParams) {
   if (params.status)
     where.status = params.status as Prisma.BookWhereInput["status"];
   if (params.genre) where.genre = params.genre;
+  if (params.seriesRole === "main" || params.seriesRole === "prequel") {
+    where.seriesRole = params.seriesRole;
+  }
   if (params.authorId != null && Number.isFinite(params.authorId))
     where.authorId = params.authorId;
   if (params.duplicatesOnly) where.mergedIntoId = { not: null };
@@ -511,6 +516,7 @@ export async function getBookAdmin(id: number) {
       updatedAt: true,
       seriesId: true,
       seriesOrder: true,
+      seriesRole: true,
       series: { select: { id: true, name: true, slug: true } },
       slugHistory: { select: { id: true, oldSlug: true, createdAt: true } },
       authorRel: { select: { name: true } },
@@ -562,6 +568,8 @@ export interface BookUpdateInput {
   seriesId?: number | null;
   /** Номер книги в цикле (допускает дробные, напр. 1.5) */
   seriesOrder?: number | null;
+  /** Роль книги в цикле (main / prequel) */
+  seriesRole?: "main" | "prequel" | null;
 }
 
 export interface BookCreateInput {
@@ -686,6 +694,15 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
       throw new ValidationError("Номер в цикле должен быть от 0 до 1000");
     }
     updateData.seriesOrder = data.seriesOrder;
+  }
+  if (data.seriesRole !== undefined) {
+    if (data.seriesRole === null) {
+      updateData.seriesRole = "main";
+    } else if (data.seriesRole !== "main" && data.seriesRole !== "prequel") {
+      throw new ValidationError("Некорректная роль книги в цикле");
+    } else {
+      updateData.seriesRole = data.seriesRole;
+    }
   }
   if (data.contextChain !== undefined) {
     updateData.contextChain =
@@ -1115,6 +1132,9 @@ export async function mergeBooksByIds(dupId: number, canonId: number) {
     canonPatch.series = { connect: { id: dup.seriesId } };
     if (canon.seriesOrder == null && dup.seriesOrder != null) {
       canonPatch.seriesOrder = dup.seriesOrder;
+    }
+    if (canon.seriesRole === "main" && dup.seriesRole === "prequel") {
+      canonPatch.seriesRole = "prequel";
     }
   }
   if (Object.keys(canonPatch).length > 0) {

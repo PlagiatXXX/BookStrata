@@ -141,6 +141,7 @@ collectionBooks CollectionBook[]
 celebrityBooks  CelebrityBook[]
 authorRel       Author?         @relation(fields: [authorId], references: [id], onDelete: Restrict)
 series          Series?         @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+seriesRole      SeriesRole      @default(main) @map("series_role")
 authorShowcase  AuthorShowcase[]
 characters      BookCharacter[]
 createdAt       DateTime        @default(now()) @map("created_at")
@@ -175,6 +176,12 @@ model Series {
 
   @@index([authorId])
   @@map("series")
+}
+
+// Роль книги в цикле (порядок чтения задаётся seriesOrder)
+enum SeriesRole {
+  main
+  prequel
 }
 
 // История slug: смена slug у published-книги не теряет проиндексированный URL (301)

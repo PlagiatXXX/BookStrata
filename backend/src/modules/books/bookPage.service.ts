@@ -44,6 +44,7 @@ export interface BookPageData {
     ageRating: string | null;
     isbn: string | null;
     seriesOrder: number | null;
+    seriesRole: string;
     contextChain: unknown;
     readingGuide: ReadingGuide | null;
     readingProfile: ReadingProfile | null;
@@ -100,6 +101,7 @@ export async function getBookPageData(
       contextChain: true,
       readingGuide: true,
       seriesOrder: true,
+      seriesRole: true,
       readingProfile: true,
       mergedIntoId: true,
       authorRel: { select: { id: true, name: true, slug: true } },
@@ -299,6 +301,7 @@ export async function getBookPageData(
       ageRating: book.ageRating,
       isbn: book.isbn,
       seriesOrder: book.seriesOrder,
+      seriesRole: book.seriesRole,
       contextChain: book.contextChain,
       readingGuide: book.readingGuide as ReadingGuide | null,
       readingProfile: book.readingProfile as ReadingProfile | null,

@@ -28,6 +28,7 @@ const SERIES_BOOK_SELECT = {
   publishedYear: true,
   ageRating: true,
   seriesOrder: true,
+  seriesRole: true,
 } satisfies Prisma.BookSelect;
 
 async function findAvailableSlug(baseName: string): Promise<string> {

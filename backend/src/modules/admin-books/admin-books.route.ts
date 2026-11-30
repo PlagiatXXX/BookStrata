@@ -93,6 +93,7 @@ export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
       duplicatesOnly?: string;
       origin?: string;
       authorId?: string;
+      seriesRole?: string;
       sort?: string;
       offset?: string;
       limit?: string;
@@ -109,6 +110,10 @@ export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
       duplicatesOnly: request.query.duplicatesOnly === "true",
       origin,
       authorId: request.query.authorId && Number.isInteger(authorId) ? authorId : undefined,
+      seriesRole:
+        request.query.seriesRole === "main" || request.query.seriesRole === "prequel"
+          ? request.query.seriesRole
+          : undefined,
       sort: request.query.sort,
       offset: Number(request.query.offset ?? 0),
       limit: Number(request.query.limit ?? 50),
