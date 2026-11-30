@@ -9,6 +9,7 @@ import { createLogger } from "@/lib/logger";
 import { StorageService } from "@/lib/storage";
 import { sileo } from "sileo";
 import { THEME_COLORS, normalizeTheme } from "@/lib/tierListApi";
+import { yieldToBrowser } from "@/utils/yieldToBrowser";
 
 // Логгер для хука drag-and-drop
 const logger = createLogger("TierEditorDrag", { color: "orange" });
@@ -207,6 +208,8 @@ export function useTierEditorDrag({
 
         // 5. Ждем немного для применения стилей и шрифтов
         await new Promise((resolve) => setTimeout(resolve, 100));
+        // Отдаём управление браузеру перед тяжёлым toPng (снижает INP)
+        await yieldToBrowser();
 
         // 6. Генерируем PNG
         const dataUrl = await toPng(element, {

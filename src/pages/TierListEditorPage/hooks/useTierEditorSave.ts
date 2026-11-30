@@ -7,6 +7,7 @@ import { reachYmGoal } from "@/lib/ym";
 import { apiTrackEvent } from "@/lib/analyticsApi";
 import { getAtomicSavePayload, type AtomicSavePayload } from "@/utils/saveDiff";
 import { stableStringify } from "@/utils/stableStringify";
+import { yieldToBrowser } from "@/utils/yieldToBrowser";
 import type { TierListData } from "@/types";
 import type { Action } from "@/hooks/useTierList";
 
@@ -103,6 +104,9 @@ export function useTierEditorSave({
     if (!tierListId || isLoading || isReadOnly) return false;
 
     setSaveStatus("saving");
+    // Даём браузеру отрисовать индикатор «сохранение...» до тяжёлой
+    // синхронной работы (дифф/сериализация) — снижает INP.
+    await yieldToBrowser();
     try {
       // Определяем, нужно ли создать тир-лист (форк или новый)
       const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

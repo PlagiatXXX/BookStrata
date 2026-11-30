@@ -19,6 +19,7 @@ import { useTierEditorActions } from "./hooks/useTierEditorActions";
 import { useTierEditorState } from "./hooks/useTierEditorState";
 import { buildTierListJsonLd } from "./buildTierListJsonLd";
 import { processBookFiles as processBookFilesUtil } from "./processBookFiles";
+import { yieldToBrowser } from "@/utils/yieldToBrowser";
 import { useUndoDeleteBook } from "./hooks/useUndoDeleteBook";
 import { useTierEditorQueries } from "./hooks/useTierEditorQueries";
 import { useTierEditorDrag } from "./hooks/useTierEditorDrag";
@@ -562,7 +563,10 @@ const TierListEditorContent = () => {
         return;
       }
 
-      // Один dispatch на весь пакет — без N лишних ререндеров
+      // Один dispatch на весь пакет — без N лишних ререндеров.
+      // Отдаём управление браузеру, чтобы он успел отрисовать тост/спиннер
+      // до тяжёлого ререндера списка книг (снижает INP).
+      await yieldToBrowser();
       dispatch({
         type: "ADD_BOOKS",
         payload: { newBooks: added },
@@ -618,9 +622,12 @@ const TierListEditorContent = () => {
   );
 
   // Обработчики с установкой hasUnsavedChanges
-  const handleDragEndWithUnsaved = (event: DragEndEvent) => {
+  const handleDragEndWithUnsaved = async (event: DragEndEvent) => {
     const changed = handleDragEnd(event);
     if (changed) {
+      // Сначала даём браузеру отрисовать новый порядок (dispatch уже прошёл
+      // синхронно в handleDragEnd), затем — побочные эффекты и аналитика.
+      await yieldToBrowser();
       setHasUnsavedChanges(true);
       const activeData = event.active.data.current;
       const overData = event.over?.data.current;
