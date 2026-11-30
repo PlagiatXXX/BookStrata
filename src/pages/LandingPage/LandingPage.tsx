@@ -222,6 +222,8 @@ export default function LandingPage() {
         description="Создавай тир-листы книг и делись вкусами: визуальные рейтинги, личная библиотека, подборки с ИИ и сообщество читателей. Бесплатно, без ограничений."
         image="/og-landing.webp"
         url="/"
+        preloadImage="/library-bg.webp"
+        preloadImageType="image/webp"
       />
       <LandingNav />
 

@@ -7,6 +7,7 @@ import { router } from "./router";
 import { initYandexMetrika } from "../lib/ym";
 import { AppErrorBoundary } from "../components/ErrorBoundary/AppErrorBoundary";
 import { removeCacheBustParam } from "../lib/lazy";
+import { initWebVitals } from "../lib/webVitals";
 
 // Бесшовная очистка служебного параметра ?__bust=... из адресной строки после перезагрузки
 if (typeof window !== "undefined" && window.location.search.includes("__bust")) {
@@ -59,3 +60,10 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     </AppErrorBoundary>
   </React.StrictMode>
 );
+
+// RUM: сбор Core Web Vitals (LCP/INP/CLS) у реальных пользователей.
+// Регистрируем рано, чтобы не пропустить LCP; сама отправка идёт через
+// батч-очередь аналитики (keepalive), не конкурируя с отрисовкой.
+if (typeof window !== "undefined" && !window.__PRERENDER__) {
+  initWebVitals();
+}

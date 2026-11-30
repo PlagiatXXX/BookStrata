@@ -55,7 +55,8 @@
     "roughjs": "^4.6.6",
     "sileo": "^0.1.5",
     "tailwind-merge": "^3.6.0",
-    "tailwindcss": "^4.1.18"
+    "tailwindcss": "^4.1.18",
+    "web-vitals": "^6.2.3"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.0.2",
