@@ -107,6 +107,14 @@ export default function ThemeGlasshouseHero({ collection, onViewBook }: Props) {
   }
 
   useEffect(() => {
+    // Во время пререндера не грузим изображения/шрифты асинхронно —
+    // canvas всё равно не отрисуется в статику, а преждевременное
+    // закрытие страницы обрывает загрузку и логирует ложную ошибку.
+    if (typeof window !== "undefined" && window.__PRERENDER__) {
+      const t = setTimeout(() => setState('nogl'), 0)
+      return () => clearTimeout(t)
+    }
+
     let alive = true
     let cleanup = () => {}
     Promise.all([loadImage(SHARP), loadImage(FOG), document.fonts?.load('italic 100px "Instrument Serif"').catch(() => null)])
@@ -188,7 +196,9 @@ export default function ThemeGlasshouseHero({ collection, onViewBook }: Props) {
         }
       })
       .catch((err) => {
-        logger.error(err)
+        if (!(typeof window !== "undefined" && window.__PRERENDER__)) {
+          logger.error(err)
+        }
         if (alive) setState('error')
       })
     return () => {
