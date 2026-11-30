@@ -8,18 +8,21 @@
 [![Fastify](https://img.shields.io/badge/Fastify-5.7-000000?logo=fastify)](https://www.fastify.io)
 [![Prisma](https://img.shields.io/badge/Prisma-4.16-2d3748?logo=prisma)](https://www.prisma.io)
 [![TailwindCSS](https://img.shields.io/badge/TailwindCSS-4.1-38b2ac?logo=tailwindcss)](https://tailwindcss.com)
-[![Tests](https://img.shields.io/badge/Tests-3190%2B_passed-brightgreen)](./README.md)
+[![Tests](https://img.shields.io/badge/Tests-3450%2B_passed-brightgreen)](./README.md)
 
 ---
 
 ## 📋 Содержание
 
 - [✨ Возможности](#-возможности)
-- [🛠️ Технологии](#️-технологии)
+- [🛠️ Технологии](#-технологии)
 - [🚀 Быстрый старт](#-быстрый-старт)
-- [🏗️ Архитектура](#️-архитектура)
+- [🏗️ Архитектура](#-архитектура)
 - [🔁 Пререндер без деплоя](#-пререндер-без-деплоя)
+- [🚢 Деплой](#-деплой)
+- [✅ CI и проверки качества](#-ci-и-проверки-качества)
 - [🧪 Тестирование](#-тестирование)
+- [📚 Документация](#-документация)
 - [💛 Поддержка проекта](#-поддержка-проекта)
 - [🤝 Вклад](#-вклад)
 - [📞 Контакты](#-контакты)
@@ -49,12 +52,14 @@
 - **Обсуждения и Форум** — Общий чат, топики форума с закреплением/удалением (модерация), комментарии под битвами.
 - **Шаблоны** — Быстрый старт с предустановленными наборами (Fiction, Sci-Fi и др.).
 - **Коллекции и знаменитости** — Редакционные подборки книг по жанрам и темам, а также страницы «что читает знаменитость» с тир-листами.
+- **Темы оформления коллекций** — выбор темы страницы в админке коллекций: «Осенний дизайн», «Теплица (Glasshouse)» с canvas-эффектом запотевшего стекла и «Хэллоуин» (`src/themes`, реестр тем + секции).
 - **Блог** — Статьи о книгах и проекте (`/blog`), RSS-лента новостей (`/rss.xml`).
 - **FAQ** — Страница «Вопросы и ответы» (`/faq`) с микроразметкой FAQPage для Яндекса и LLM.
 - **Поиск пользователей** — Поиск по нику на странице актива, просмотр публичных профилей с тир-листами, статистикой и совпадением вкусов.
 - **LiveLib импорт** — Загрузка книг из списков «прочитанное» и «хочу прочитать» с LiveLib (с пагинацией до ~100–125 книг).
 - **Прогресс-бар заполнения тир-листа** — счётчик добавленных книг в редакторе.
 - **Страницы книг** — Детальные страницы (`/books/:slug`) с 3D-обложкой, рейтингом, комментариями и похожими книгами.
+- **Серии книг** — Страницы циклов (`/series/:slug`) с порядком томов, связкой «из книги → в серию» и крошками.
 - **Рейтинги** — Топ книг на странице `/rankings` для поиска «что почитать».
 - **Что почитать** — Подборки книг по настроению (`/what-to-read`).
 - **Полка** — Личная полка книг для авторизованных пользователей (`/shelf`).
@@ -67,7 +72,7 @@
 - **Страница автора: аффилиат-ссылки** — партнёрские ссылки (Читай-город, ЛитРес) и disclaimer на странице автора.
 - **Бейджи пользователя** — отображение бейджей в своём профиле (`/profile`).
 - **Scroll restore** — восстановление позиции прокрутки при возвратах back из книги, поиска, рекомендаций и трендов.
-- **Внутренний чат поддержки и личные сообщения** — Виджет поддержки (`SupportWidget`) для пользователей и гостей с цитированием сообщений, адаптивным polling и Telegram-уведомлениями. Полноценная панель управления `/admin/support` с возможностью инициации диалога с любым читателем (поиск по нику/email, быстрые кнопки в панели пользователей `/admin/users` и в профиле `/user/:id`).
+- **Внутренний чат поддержки и личные сообщения** — Виджет поддержки (`SupportWidget`) для пользователей и гостей с цитированием сообщений, адаптивным polling и Telegram-уведомлениями. Полноценная панель управления `/admin/support` с возможностью инициации диалога с любым читателем (поиск по нику/email, быстрые кнопки в панели пользователей `/admin/users` и в профиле `/users/:id`).
 - **Обратная связь и опросы** — Интерактивный опрос читателей с админ-панелью аналитики ответов (`/admin/feedback`).
 
 ### 🤖 AI-библиотекарь
@@ -81,7 +86,7 @@
 
 ### 🧬 Reading DNA и Book Match
 - **Reading DNA** — Читательский геном пользователя (`/reading-dna`) с анализом вкусовых осей, визуализацией архетипов, архивацией персональных срезов и калибровкой совместимости.
-- **Читательский билет и дуэли** — Уникальный архивный читательский билет, дуэли вкусов читателей (`tab=duels`), история противостояний и бесшовный переход из профиля пользователя (`/user/:id`).
+- **Читательский билет и дуэли** — Уникальный архивный читательский билет, дуэли вкусов читателей (`tab=duels`), история противостояний и бесшовный переход из профиля пользователя (`/users/:id`).
 - **Архивная перекалибровка Reading DNA** — До 3 попыток повторного тестирования на аккаунт при сохранении номера билета, автоматическое предзаполнение осей и книг текущими данными, шлюз статуса калибровки с защитой от случайных сбросов и требованием авторизации для гостей.
 - **Жанровая ось** — словарь жанров и функция `genreSimilarity` в оценке совместимости (7-я ось matchScore).
 - **Жанровые предпочтения** — выбор жанров в профиле (`GET/PUT /api/users/me/genre-preferences`), учёт в `GET /api/books/match?genres=`.
@@ -92,26 +97,30 @@
 ## 🛠️ Технологии
 
 ### Frontend
-- **React 19.2** (с использованием новейших хуков и оптимизаций).
+- **React 19.2** + **React Compiler** (babel-плагин, автоматическая мемоизация).
 - **TypeScript 5.9** (strict mode, полная типизация бизнес-логики).
-- **Vite 7.2** (молниеносная сборка и HMR).
+- **Vite 7.3** (сборка, HMR, code-splitting; SRI-плагин для целостности ассетов).
+- **React Router 7** (ленивые маршруты через `src/lib/lazy.ts`).
 - **TanStack Query 5** (управление серверным состоянием и кэшированием).
 - **TailwindCSS 4** (современная стилизация с JIT).
+- **dnd-kit** (drag-and-drop), **Framer Motion / motion** (анимации), **TipTap** (WYSIWYG).
+- **web-vitals** (RUM: LCP/INP/CLS в аналитику).
 
 ### Backend
-- **Fastify 5.7** (высокопроизводительный Node.js фреймворк).
-- **Prisma ORM** (типобезопасная работа с PostgreSQL).
+- **Fastify 5.7** (высокопроизводительный Node.js фреймворк, модульные роутеры).
+- **Prisma ORM 4.16** (запинен на 4.x — типобезопасная работа с PostgreSQL).
 - **Zod 4** (валидация схем на уровне API).
 - **JWT + bcryptjs** (безопасная аутентификация и хранение паролей).
-- **Sharp** (обработка изображений на сервере).
-- **AI-провайдеры** (OpenRouter / кастомный OpenAI-совместимый, failover + стриминг).
-- **LiveLib Parser** (парсинг книг из списков пользователей LiveLib с пагинацией).
+- **Sharp** (обработка изображений), **nsfwjs + TensorFlow.js** (NSFW-классификатор).
+- **Redis + ioredis** (кэш, rate limiting).
+- **AI-провайдеры** (кастомный OpenAI-совместимый с запасным ключом → DeepSeek → OpenRouter, failover + стриминг).
+- **LiveLib Parser** (cheerio: парсинг книг из списков пользователей LiveLib с пагинацией).
 
 ### Инфраструктура
-- **Docker** (контейнеризация, docker-compose для PostgreSQL, Redis и nginx).
-- **Redis** (кэширование, rate limiting store).
-- **PostgreSQL 14+** (основная база данных через Prisma ORM).
+- **Docker** (`postgres:16-alpine`, `redis:7`, API-контейнер, `nginx:alpine`) — см. `backend/docker-compose.yml`.
+- **PostgreSQL 16** (основная база данных через Prisma ORM).
 - **Хранилище изображений** — S3-совместимое хранилище (Timeweb Cloud S3 + CDN, по умолчанию) или локальная ФС (переключается через `STORAGE_PROVIDER`).
+- **GitHub Actions** — CI (lint/test/build), E2E (Playwright + Postgres), Lighthouse CI.
 - **Яндекс.Метрика + Sentry + SmartCaptcha** — аналитика, мониторинг ошибок и антибот-защита.
 
 ---
@@ -119,9 +128,9 @@
 ## 🚀 Быстрый старт
 
 ### Требования
-- Node.js 20+
-- PostgreSQL 14+
-- npm
+- Node.js 20+ (CI использует 22)
+- PostgreSQL 16 (проще всего — контейнер из `backend/docker-compose.yml`)
+- npm 10+
 
 ### Установка и запуск
 
@@ -131,29 +140,37 @@ git clone https://github.com/PlagiatXXX/BookStrata.git
 cd BookStrata
 
 # 2. Установка зависимостей (frontend и backend)
-npm install
-cd backend && npm install && cd ..
+npm ci
+cd backend && npm ci && cd ..
 
 # 3. Настройка переменных окружения
-# Создайте .env в корне и в папке backend на основе .env.example
 cp .env.example .env.local
 cp backend/.env.example backend/.env
+# Локально без S3: в backend/.env поставьте STORAGE_PROVIDER=local
+# (файлы будут отдаваться через /uploads/). AI-фичи без ключей просто не работают.
 
-# 4. Инициализация базы данных
+# 4. База данных и Redis
+docker compose -f backend/docker-compose.yml up -d postgres redis
 cd backend
 npx prisma migrate dev
 npx prisma db seed
 cd ..
 
 # 5. Запуск разработки (два терминала)
-npm run dev            # Frontend на http://localhost:5173
-cd backend && npm run dev  # Backend на http://localhost:8080
+npm run dev                 # Frontend на http://localhost:5173 (проксирует /api и /uploads на :8080)
+cd backend && npm run dev   # Backend на http://localhost:8080
 
 # 6. Сборка
-npm run build          # Локальная сборка фронта (без артефактов)
-npm run build:prod     # Продакшен-сборка (с prerender, для деплоя)
-cd backend && npm run build  # Сборка бэкенда
+npm run build          # tsc -b + vite build → dist/
+npm run build:prod     # build + spa-index.html + prerender (для деплоя)
+cd backend && npm run build  # prisma generate + tsc
 ```
+
+> ⚠️ **Если `NODE_ENV=production` задан в окружении** (например, на сервере сборки), `npm ci` поставит только `dependencies`, а `prepare: husky` упадёт. Ставьте зависимости так:
+> ```bash
+> HUSKY=0 npm ci --include=dev
+> ```
+> Фронту для сборки нужны `devDependencies` (`vite`, `typescript`, `babel-plugin-react-compiler`), поэтому «прод-режим установки» на build-хосте всегда ошибка.
 
 ---
 
@@ -161,17 +178,37 @@ cd backend && npm run build  # Сборка бэкенда
 
 Проект следует принципам **чистой архитектуры** и модульности:
 
-- **Frontend:** Разделение на `pages/`, `components/`, `hooks/`, `contexts/`. Логика редактора вынесена в специализированные хуки (`useTierEditorState`, `useTierEditorSave`, `useTierEditorDraft` и др.).
-- **Backend:** Модульный подход (`modules/`). 36 модулей: `auth`, `users`, `books`, `bookPages`, `tier-lists`, `battles`, `discussions`, `forum`, `news`, `feedback`, `templates`, `avatars`, `achievements`, `ai-librarian`, `reading-dna`, `livelib`, `moderation`, `ratings`, `subscriptions`, `donors`, `roles`, `admin`, `admin-authors`, `admin-books`, `admin-stats`, `external-news`, `sitemap`, `proxy`, `image-proxy`, `authors`, `celebrities`, `collections`, `analytics`, `rss`, `shelf`, `support`.
-- **SEO:** prerender публичных маршрутов (включая коллекции и авторов), sitemap, RSS, экспортируемые маршруты коллекций/авторов из БД.
+```
+src/                    # Frontend (React SPA)
+  app/                  # main.tsx, router.tsx, провайдеры
+  pages/                # Страницы: папка на страницу (index.ts + hooks/ + спеки)
+  components/           # Общие UI-компоненты
+  features/             # Доменные фичи (book-match)
+  themes/               # Темы коллекций: registry + themes/ + sections/
+  lib/                  # *Api.ts сервисы, api-client, analytics, logger
+  hooks/ contexts/ ui/ utils/ layouts/ content/
+backend/src/
+  modules/              # Фича-модули: *.route.ts + *.service.ts + *.schema.ts
+  plugins/              # auth, requestContext и др.
+  repositories/ lib/ middleware/ utils/
+  tests/integration/    # *.integration.spec.ts (отдельный vitest-конфиг, реальная БД)
+shared/types.ts         # Общие типы фронта и бэка
+e2e/                    # Playwright (specs/, fixtures/, mocks/, global-setup.ts)
+scripts/                # prerender.mjs, deploy-server.sh, reprerender.sh и др.
+```
+
+- **Frontend:** разделение на `pages/`, `components/`, `hooks/`, `contexts/`. Логика редактора вынесена в специализированные хуки (`useTierEditorState`, `useTierEditorSave`, `useTierEditorDrag`, `useTierEditorQueries`, `useTierEditorActions`).
+- **Backend:** модульный подход (`modules/`). **39 модулей**: `achievements`, `admin`, `admin-authors`, `admin-books`, `admin-stats`, `ai-librarian`, `analytics`, `auth`, `authors`, `avatars`, `battles`, `bookPages`, `books`, `celebrities`, `characters`, `collections`, `discussions`, `donors`, `external-news`, `feedback`, `forum`, `image-proxy`, `livelib`, `moderation`, `news`, `presence`, `proxy`, `ratings`, `reading-dna`, `roles`, `rss`, `series`, `shelf`, `sitemap`, `subscriptions`, `support`, `templates`, `tier-lists`, `users`.
+- **Темы:** реестр `src/themes/registry.ts` (`autumn`, `glasshouse`, `halloween`), выбор темы — в админке коллекций.
+- **SEO:** prerender публичных маршрутов (книги, авторы, серии, коллекции, знаменитости), sitemap, RSS, экспорт маршрутов из БД скриптами `backend/scripts/export-*-routes.ts`.
 - **API:** RESTful API с автоматической Swagger-документацией на `/documentation`.
-- **Discussions:** Общий чат, топики форума, комментарии к битвам. CRUD сообщений, закрепление/удаление топиков (admin/mod).
+- **Discussions:** общий чат, топики форума, комментарии к битвам. CRUD сообщений, закрепление/удаление топиков (admin/mod).
 
 ---
 
 ## 🔁 Пререндер без деплоя
 
-Контент страниц (авторы, книги, коллекции, знаменитости) меняется в админке без деплоя. Чтобы боты не читали устаревший статичный HTML, есть `scripts/reprerender.sh`:
+Контент страниц (авторы, книги, серии, коллекции, знаменитости) меняется в админке без деплоя. Чтобы боты не читали устаревший статичный HTML, есть `scripts/reprerender.sh`:
 
 ```bash
 # полный прогон всех публичных маршрутов
@@ -196,21 +233,66 @@ PATH=/usr/local/bin:/usr/bin:/bin
 
 ---
 
-## 🧪 Тестирование
+## 🚢 Деплой
 
-Проект покрыт **3190+ unit-тестами** (1733 фронтенд + 1465 бэкенд unit) + 121 e2e — Vitest + React Testing Library + Playwright (e2e).
+Продакшен — Docker Compose (профиль `full`): `postgres`, `redis`, `app` (Fastify, `127.0.0.1:8080`), `nginx` (80/443, раздаёт `dist/` и проксирует `/api`, `/uploads`, `/health`, `/documentation`).
 
 ```bash
-# Запуск всех тестов
+cd "$PROJECT_DIR"
+bash scripts/deploy-server.sh                 # полный деплой
+bash scripts/deploy-server.sh --skip-build    # без сборки фронта
+bash scripts/deploy-server.sh --skip-prerender  # быстрый деплой без пререндера
+bash scripts/deploy-server.sh --full-prerender  # полный пререндер всех страниц
+bash scripts/deploy-server.sh --rollback      # откат фронта на dist.old
+```
+
+Скрипт: `git pull` → сборка фронта в `dist.tmp` → `docker compose build app` → перезапуск API → атомарный swap `dist.tmp → dist` (старая версия в `dist.old`) → `dist/spa-index.html` (SPA-fallback) → перезапуск nginx → healthcheck → экспорт маршрутов → prerender → IndexNow.
+
+> ⚠️ Скрипт **не устанавливает** npm-зависимости. После `git pull` с новыми пакетами выполните `HUSKY=0 npm ci --include=dev` (см. примечание в «Быстром старте»), иначе `vite build` упадёт на неразрешённом импорте.
+
+---
+
+## ✅ CI и проверки качества
+
+- **`.github/workflows/ci.yml`** (PR и push в `main`): `npm ci` для корня и `backend` → ESLint (не блокирует, `continue-on-error`) → commitlint (PR) → unit-тесты фронта и бэка → сборка фронта и бэка.
+- **`.github/workflows/e2e.yml`** (PR): Playwright на Chromium с сервисным Postgres 16.
+- **`.github/workflows/lighthouse.yml`** (PR, push, ручной запуск): Lighthouse по списку `lighthouse-urls.txt`, пороги — LCP ≤ 2.5 с, CLS ≤ 0.1, performance ≥ 85 (`scripts/check-lighthouse.mjs`).
+- **Локально:** Husky pre-commit запускает полный `npm test`, commit-msg — commitlint. Полная проверка: `npm run lint && npm test && npm run build` (и `cd backend && npm test`).
+
+---
+
+## 🧪 Тестирование
+
+Проект покрыт **3450+ unit-тестами** (1841 фронтенд + 1611 бэкенд unit) и e2e-набором (24 файла, 117 тестов) — Vitest + React Testing Library + Playwright.
+
+```bash
+# Запуск всех unit-тестов
 npm test && cd backend && npm test
 
 # Отдельно
-npm test              # Фронтенд
-cd backend && npm test  # Бэкенд unit
-cd backend && npm run test:integration  # Интеграционные (нужна БД)
-npm run test:e2e      # Playwright e2e
+npm test              # Фронтенд (happy-dom)
+cd backend && npm test  # Бэкенд unit (node)
+cd backend && npm run test:integration  # Интеграционные (нужна тестовая БД)
+npm run test:e2e      # Playwright e2e (нужны запущенные фронт + бэк + БД)
+
+# Подготовка окружения для e2e/интеграционных:
+# поднимает postgres:5433 + redis, применяет миграции, копирует backend/.env.test → backend/.env
+bash scripts/setup-test-env.sh
 ```
-*Статус: **3190+/3190+** unit-тестов проходят успешно ✅*
+
+*Статус: **3450+/3450+** unit-тестов проходят успешно ✅ (интеграционные и e2e запускаются отдельно, с поднятой БД)*
+
+---
+
+## 📚 Документация
+
+- [`docs/INDEX.md`](./docs/INDEX.md) — навигация по технической документации (архитектура, фронтенд, бэкенд, API).
+- [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md), [`docs/FRONTEND.md`](./docs/FRONTEND.md), [`docs/BACKEND.md`](./docs/BACKEND.md) — устройство приложения.
+- [`docs/API_REFERENCE.md`](./docs/API_REFERENCE.md) и [`backend/SWAGGER_DOCS.md`](./backend/SWAGGER_DOCS.md) — API.
+- [`docs/SECURITY_GUIDE.md`](./docs/SECURITY_GUIDE.md), [`docs/PERFORMANCE_OPTIMIZATION.md`](./docs/PERFORMANCE_OPTIMIZATION.md), [`docs/CDN_SETUP.md`](./docs/CDN_SETUP.md).
+- [`e2e/README.md`](./e2e/README.md) — как устроены e2e-тесты.
+- [`AGENTS.md`](./AGENTS.md) — соглашения проекта для разработчиков и AI-агентов.
+- [`CHANGELOG.md`](./CHANGELOG.md) — история изменений.
 
 ---
 
@@ -240,6 +322,6 @@ MIT License — подробности в файле [LICENSE](./LICENSE).
 
 ---
 
-**Последнее обновление:** 24 ноября 2026 г.
-**Статус:** Страницы книг и авторов, рейтинги, «Что почитать», полка, OAuth (VK/Google), коллекции, знаменитости, блог, FAQ-страница, AI-библиотекарь и AI-прожарка тир-листов, Reading DNA с читательскими билетами, дуэлями и архивом перекалибровки, Book Match с жанровой осью, LiveLib импорт, NSFW Detection, приватные тир-листы, внутренний чат поддержки и ЛС от администрации, опросы обратной связи, аффилиат-ссылки (Читай-город, ЛитРес) (3190+ тестов)
+**Последнее обновление:** 1 декабря 2026 г.
+**Статус:** Страницы книг, авторов и серий, рейтинги, «Что почитать», полка, OAuth (VK/Google), коллекции с темами оформления (autumn/glasshouse/halloween), знаменитости, блог, FAQ-страница, AI-библиотекарь и AI-прожарка тир-листов, Reading DNA с читательскими билетами, дуэлями и архивом перекалибровки, Book Match с жанровой осью, LiveLib импорт, NSFW Detection, приватные тир-листы, внутренний чат поддержки и ЛС от администрации, опросы обратной связи, аффилиат-ссылки (Читай-город, ЛитРес), Core Web Vitals RUM и Lighthouse CI (3450+ тестов)
 **Автор:** [@PlagiatXXX](https://github.com/PlagiatXXX)

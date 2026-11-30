@@ -271,8 +271,7 @@ export default function ThemeGlasshouseHero({ collection, onViewBook }: Props) {
       if (!reduced) {
         gsap.timeline({ defaults: { ease: 'expo.out' }, delay: 0.15 })
           .from('.cd-top > *', { opacity: 0, y: -8, duration: 1, stagger: 0.08 })
-          .from('.cd-head .li', { yPercent: 110, duration: 1.6, stagger: 0.1 }, 0.2)
-          .from('.cd-sub__in, .cd-dock__in', { opacity: 0, y: 10, duration: 1.2, stagger: 0.1 }, 0.8)
+          .from('.cd-dock__in', { opacity: 0, y: 10, duration: 1.2 }, 0.8)
       }
       apply(0)
     }, stageRef)
@@ -308,8 +307,6 @@ export default function ThemeGlasshouseHero({ collection, onViewBook }: Props) {
             </div>
           )}
 
-          {/* перегородки убраны */}
-
           <div ref={bladeRef} className="cd-blade" aria-hidden="true">
             <i className="cd-blade__handle" />
             <i className="cd-blade__bar" />
@@ -321,10 +318,6 @@ export default function ThemeGlasshouseHero({ collection, onViewBook }: Props) {
             </span>
           </header>
 
-          {/* cd-head убран: название выводится в тумане (writing) */}
-
-          {/* cd-sub (aside) убран */}
-
           <div className="cd-dock">
             <div className="cd-dock__in">
               {!cleared && (
@@ -332,8 +325,6 @@ export default function ThemeGlasshouseHero({ collection, onViewBook }: Props) {
               )}
             </div>
           </div>
-
-          {/* cd-note и cd-final убраны: скролл-история отключена */}
 
           {state === 'loading' && (
             <div className="cd-loader" role="status">
