@@ -84,6 +84,46 @@ export function stripToastMarkup(html) {
 }
 
 /**
+ * Удаляет modulepreload-ссылки, которые Vite-preload-хелпер добавляет
+ * в DOM во время исполнения страницы в Puppeteer. Они попадают в снимок
+ * page.content() как `<link rel="modulepreload" as="script">`, и браузер
+ * запрашивает все async-чанки параллельно с основным бандлом (у страницы
+ * книги — ~50 файлов), конкурируя за канал на медленных сетях.
+ * Исходные ссылки из index.html (без as="script") остаются — они грузят
+ * только vendor-чанки, нужные для первого рендера.
+ */
+export function stripDynamicModulepreloads(html) {
+  if (!html) return "";
+  return html.replace(/<link[^>]*rel="modulepreload"[^>]*as="script"[^>]*>\s*/gi, "");
+}
+
+/**
+ * Подстраивает preload шрифтов для /books/*: общий index.html предзагружает
+ * hero-шрифт лендинга (space-grotesk), который на страницах книг не используется,
+ * а основной шрифт тела книги (Manrope) — нет. Меняем только для книг.
+ */
+export function tuneBookFontPreloads(html, routePath) {
+  if (!html) return "";
+  if (typeof routePath !== "string" || !routePath.startsWith("/books/")) {
+    return html;
+  }
+
+  let result = html.replace(
+    /<link[^>]*rel="preload"[^>]*space-grotesk-latin\.woff2[^>]*>\s*/gi,
+    "",
+  );
+
+  if (!/manrope-cyrillic\.woff2/.test(result)) {
+    result = result.replace(
+      "</head>",
+      `    <link rel="preload" as="font" type="font/woff2" href="/fonts/manrope-cyrillic.woff2" crossorigin>\n  </head>`,
+    );
+  }
+
+  return result;
+}
+
+/**
  * CLI-флаг --core-only: рендерить только ключевые статические маршруты
  * (для сверхбыстрого деплоя за ~1-2 минуты вместо 40 минут).
  */
@@ -1327,8 +1367,12 @@ async function processRoute(browser, route) {
     // Получаем полный HTML страницы (с head-мета-тегами)
     let html = await page.content();
 
-    // Очищаем тоасты (sileo) и дублирующиеся теги в <head>
-    html = stripToastMarkup(deduplicateHeadTags(html));
+    // Очищаем тоасты (sileo), дублирующиеся теги в <head> и служебные
+    // modulepreload-ссылки, добавленные Vite во время исполнения страницы.
+    html = stripDynamicModulepreloads(stripToastMarkup(deduplicateHeadTags(html)));
+    // На страницах книг меняем preload шрифтов: убираем неиспользуемый
+    // лендинговый space-grotesk, добавляем Manrope (шрифт тела книги).
+    html = tuneBookFontPreloads(html, route.path);
 
     // Не инлайним весь CSS — внешние таблицы кэшируются браузером на год
     // (заголовок Cache-Control: public, immutable). Инлайн всего CSS раздувает

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 // escapeHtml экспортируется из prerender.mjs для тестирования
 // (импорт файла не запускает prerender: main() вызывается только напрямую)
-import { escapeHtml, filterRoutes, parseOnlyArgs, parseCoreOnlyArg, stripToastMarkup } from "./prerender.mjs";
+import { escapeHtml, filterRoutes, parseOnlyArgs, parseCoreOnlyArg, stripToastMarkup, stripDynamicModulepreloads, tuneBookFontPreloads } from "./prerender.mjs";
 
 describe("escapeHtml (prerender fallback XSS-гвард)", () => {
   it("экранирует HTML-инъекцию в заголовке тир-листа", () => {
@@ -138,5 +138,60 @@ describe("stripToastMarkup (очистка временных тоастов Sil
   it("обрабатывает пустую строку или undefined", () => {
     expect(stripToastMarkup("")).toBe("");
     expect(stripToastMarkup(undefined)).toBe("");
+  });
+});
+
+describe("stripDynamicModulepreloads (лишние preload из снимка DOM)", () => {
+  it("удаляет modulepreload, добавленные Vite-preload-хелпером (as=\"script\")", () => {
+    const raw = `<head><link rel="modulepreload" crossorigin href="/assets/react-vendor.js"><link rel="modulepreload" as="script" crossorigin="" href="/assets/BookPage.js"><link rel="modulepreload" as="script" crossorigin="" href="/assets/sentry.js"></head>`;
+    expect(stripDynamicModulepreloads(raw)).toBe(
+      `<head><link rel="modulepreload" crossorigin href="/assets/react-vendor.js"></head>`,
+    );
+  });
+
+  it("не трогает исходные modulepreload vendor-чанков (без as=\"script\")", () => {
+    const raw = `<link rel="modulepreload" crossorigin href="/assets/react-vendor.js">`;
+    expect(stripDynamicModulepreloads(raw)).toBe(raw);
+  });
+
+  it("не трогает stylesheet и font preload", () => {
+    const raw = `<link rel="stylesheet" href="/assets/index.css"><link rel="preload" as="font" type="font/woff2" href="/fonts/manrope-cyrillic.woff2" crossorigin>`;
+    expect(stripDynamicModulepreloads(raw)).toBe(raw);
+  });
+
+  it("обрабатывает пустую строку или undefined", () => {
+    expect(stripDynamicModulepreloads("")).toBe("");
+    expect(stripDynamicModulepreloads(undefined)).toBe("");
+  });
+});
+
+describe("tuneBookFontPreloads (шрифты на страницах книг)", () => {
+  const page = `<head><link rel="preload" as="font" type="font/woff2" href="/fonts/space-grotesk-latin.woff2" crossorigin><link rel="stylesheet" href="/fonts.css" integrity="sha384-x"></head><body></body>`;
+
+  it("для /books/* убирает preload space-grotesk и добавляет Manrope", () => {
+    const result = tuneBookFontPreloads(page, "/books/otdelenie-d");
+    expect(result).not.toContain("space-grotesk-latin.woff2");
+    expect(result).toContain('href="/fonts/manrope-cyrillic.woff2"');
+    expect(result).toContain('rel="preload"');
+    expect(result.indexOf("manrope-cyrillic.woff2")).toBeLessThan(result.indexOf("</head>"));
+  });
+
+  it("для остальных маршрутов ничего не меняет", () => {
+    expect(tuneBookFontPreloads(page, "/collections/horror")).toBe(page);
+    expect(tuneBookFontPreloads(page, "/")).toBe(page);
+  });
+
+  it("не дублирует Manrope, если он уже предзагружен", () => {
+    const withManrope = page.replace(
+      "</head>",
+      `<link rel="preload" as="font" type="font/woff2" href="/fonts/manrope-cyrillic.woff2" crossorigin></head>`,
+    );
+    const result = tuneBookFontPreloads(withManrope, "/books/x");
+    expect(result.match(/manrope-cyrillic\.woff2/g)).toHaveLength(1);
+  });
+
+  it("обрабатывает пустой html и нестроковый путь", () => {
+    expect(tuneBookFontPreloads("", "/books/x")).toBe("");
+    expect(tuneBookFontPreloads(page, undefined)).toBe(page);
   });
 });
