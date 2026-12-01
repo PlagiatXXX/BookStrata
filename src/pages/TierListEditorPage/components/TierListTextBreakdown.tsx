@@ -160,7 +160,17 @@ export function TierListTextBreakdown({
                       {hasAuthor && (
                         <span className="text-(--theme-text-muted)">
                           {" "}
-                          — {book.author}
+                          —{" "}
+                          {book.authorSlug ? (
+                            <Link
+                              to={`/authors/${book.authorSlug}`}
+                              className="underline-offset-2 hover:text-(--theme-accent-primary) hover:underline focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus-visible:outline-none"
+                            >
+                              {book.author}
+                            </Link>
+                          ) : (
+                            book.author
+                          )}
                         </span>
                       )}
                     </div>

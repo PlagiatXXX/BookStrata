@@ -71,6 +71,42 @@ describe("BookViewModal: ссылка на страницу книги (един
     expect(screen.queryByRole("link", { name: "Открыть страницу книги" })).not.toBeInTheDocument();
   });
 
+  it("автор есть в каталоге → имя автора и «ещё от автора» ведут на /authors/{slug}", () => {
+    render(
+      <MemoryRouter>
+        <BookViewModal
+          isOpen
+          book={{ ...baseBook, authorSlug: "george-orwell" } as never}
+          onClose={() => {}}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("link", { name: "Джордж Оруэлл" })).toHaveAttribute(
+      "href",
+      "/authors/george-orwell",
+    );
+    expect(screen.getByRole("link", { name: /ещё от автора/i })).toHaveAttribute(
+      "href",
+      "/authors/george-orwell",
+    );
+  });
+
+  it("автора нет в каталоге → имя текстом, «ещё от автора» нет", () => {
+    render(
+      <MemoryRouter>
+        <BookViewModal
+          isOpen
+          book={baseBook as never}
+          onClose={() => {}}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole("link", { name: "Джордж Оруэлл" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /ещё от автора/i })).not.toBeInTheDocument();
+  });
+
   it("published без slug → ссылки нет", () => {
     render(
       <MemoryRouter>

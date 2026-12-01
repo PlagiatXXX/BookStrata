@@ -434,6 +434,7 @@ export function transformApiToState(apiData: ApiTierListResponse): TierListData 
         thoughts: placement.thoughts || undefined,
         slug: placement.book.slug ?? undefined,
         status: placement.book.status ?? undefined,
+        authorSlug: placement.book.authorSlug ?? undefined,
       };
     }
     return bookId;

@@ -188,8 +188,25 @@ export const BookViewModal: React.FC<BookViewModalProps> = ({
           >
             {book.title}
           </h3>
-          <p className="mt-1 text-xs font-medium text-(--theme-text-muted) sm:text-sm">
-            {book.author || book.author_name || "Автор неизвестен"}
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-(--theme-text-muted) sm:text-sm">
+            {book.authorSlug ? (
+              <Link
+                to={`/authors/${book.authorSlug}`}
+                className="underline-offset-2 transition-colors hover:text-(--theme-accent-primary) hover:underline focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus-visible:outline-none"
+              >
+                {book.author || book.author_name || "Автор неизвестен"}
+              </Link>
+            ) : (
+              <span>{book.author || book.author_name || "Автор неизвестен"}</span>
+            )}
+            {book.authorSlug && (
+              <Link
+                to={`/authors/${book.authorSlug}`}
+                className="text-[10px] font-normal text-(--theme-text-muted)/80 transition-colors hover:text-(--theme-accent-primary) hover:underline underline-offset-2 focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus-visible:outline-none sm:text-[11px]"
+              >
+                ещё от автора →
+              </Link>
+            )}
           </p>
           {book.genre && (
             <p className="mt-1 text-xs text-(--theme-accent-primary)">

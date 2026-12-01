@@ -9,6 +9,7 @@ export interface ApiBook {
   createdAt: string;
   slug?: string | null; // Страница каталога /books/{slug} (Фаза 5.3)
   status?: string | null; // "published" | "draft"
+  authorSlug?: string | null; // Slug страницы автора /authors/{slug}
 }
 
 // Описывает размещение книги (BookPlacement)

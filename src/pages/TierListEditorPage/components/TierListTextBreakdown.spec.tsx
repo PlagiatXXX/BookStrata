@@ -138,6 +138,38 @@ describe("TierListTextBreakdown", () => {
     );
   });
 
+  it("делает автора ссылкой на /authors/:slug, если у книги есть authorSlug", () => {
+    const data = createData({
+      books: {
+        ...createData().books,
+        b1: {
+          ...createData().books.b1,
+          authorSlug: "edgar-allan-po",
+        },
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <TierListTextBreakdown
+          title="Мой топ детективов"
+          authorName="fedor"
+          listData={data}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.getByRole("link", { name: "Эдгар Аллан По" }),
+    ).toHaveAttribute("href", "/authors/edgar-allan-po");
+
+    // Без authorSlug автор остаётся текстом (в каталоге его нет)
+    expect(
+      screen.queryByRole("link", { name: "Агата Кристи" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Агата Кристи/).length).toBeGreaterThan(0);
+  });
+
   it("отображает мысли автора под соответствующей книгой", () => {
     render(
       <MemoryRouter>

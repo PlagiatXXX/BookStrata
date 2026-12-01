@@ -60,6 +60,30 @@ describe("transformApiToState — проброс каталога (Фаза 5.3)
     });
   });
 
+  it("пробрасывает authorSlug книги для ссылки на /authors/{slug}", () => {
+    const response: ApiTierListResponse = {
+      ...baseResponse,
+      tiers: [
+        {
+          ...baseResponse.tiers![0],
+          items: [
+            {
+              rank: 0,
+              book: {
+                ...baseResponse.tiers![0].items![0].book,
+                authorSlug: "lev-tolstoy",
+              },
+            },
+          ],
+        },
+      ],
+    };
+
+    const state = transformApiToState(response);
+
+    expect(state.books["10"].authorSlug).toBe("lev-tolstoy");
+  });
+
   it("не ломается, если slug/status отсутствуют (старые данные)", () => {
     const response: ApiTierListResponse = {
       ...baseResponse,
@@ -88,6 +112,7 @@ describe("transformApiToState — проброс каталога (Фаза 5.3)
 
     expect(state.books["11"].slug).toBeUndefined();
     expect(state.books["11"].status).toBeUndefined();
+    expect(state.books["11"].authorSlug).toBeUndefined();
   });
 });
 
