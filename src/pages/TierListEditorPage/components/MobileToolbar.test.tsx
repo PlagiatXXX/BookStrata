@@ -194,5 +194,18 @@ describe("MobileToolbar — настройки полки по шестерён�
     expect(onRoast).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: /Прожарить тир-лист/i })).not.toBeInTheDocument();
   });
+
+  it("выделяет кнопку «Найти книги» при пустом тир-листе (booksCount === 0) и вызывает onFindBook", () => {
+    const onFindBook = vi.fn();
+    render(
+      <MobileToolbar {...defaultProps} booksCount={0} onFindBook={onFindBook} />,
+    );
+
+    const findBtn = screen.getByRole("button", { name: "Найти книги" });
+    expect(findBtn.className).toContain("text-[#ffbd58]");
+
+    fireEvent.click(findBtn);
+    expect(onFindBook).toHaveBeenCalledTimes(1);
+  });
 });
 

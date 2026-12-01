@@ -26,6 +26,7 @@ interface MobileToolbarProps {
   saveStatus: SaveStatus;
   lastSaved: Date | null;
   hasUnsavedChanges: boolean;
+  booksCount?: number;
   onFindBook?: () => void;
   onAddRow?: () => void;
   onDownloadImage: () => void;
@@ -71,6 +72,7 @@ export const MobileToolbar = memo(function MobileToolbar({
   saveStatus,
   lastSaved,
   hasUnsavedChanges,
+  booksCount,
   onFindBook,
   onAddRow: _onAddRow,
   onDownloadImage,
@@ -255,7 +257,11 @@ export const MobileToolbar = memo(function MobileToolbar({
             <button
               type="button"
               onClick={() => onFindBook()}
-              className={`${btnBase} ${btnInactive} border-r border-white/6`}
+              className={`${btnBase} ${
+                booksCount === 0
+                  ? "text-[#ffbd58] bg-[#ffbd58]/10 hover:text-[#ffd285]"
+                  : "text-white/75 hover:text-white active:text-white"
+              } border-r border-white/6`}
               aria-label="Найти книги"
             >
               <Search size={20} />

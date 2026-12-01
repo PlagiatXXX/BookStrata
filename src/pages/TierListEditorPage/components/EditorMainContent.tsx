@@ -197,6 +197,7 @@ export const EditorMainContent = memo(
                   onDeleteBook={isReadOnly || isStreamMode ? undefined : onDeleteBook}
                   onEditBook={isReadOnly || isStreamMode ? undefined : onEditBook}
                   onViewBook={isStreamMode ? undefined : onViewBook}
+                  onFindBook={isReadOnly || isStreamMode ? undefined : onFindBook}
                   linkToBook={isReadOnly}
                   hideHeader={isStreamMode}
                 />
@@ -276,6 +277,7 @@ export const EditorMainContent = memo(
             saveStatus={saveStatus ?? "idle"}
             lastSaved={lastSaved ?? null}
             hasUnsavedChanges={hasUnsavedChanges ?? false}
+            booksCount={totalBooksCount}
             onFindBook={onFindBook}
             onAddRow={onAddRow}
             onDownloadImage={onDownloadImage}

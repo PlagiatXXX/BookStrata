@@ -185,3 +185,49 @@ describe("EditorLayout — сезонная атмосфера и ThemePicker", 
     expect(atmosphere.getAttribute("data-effects-enabled")).toBe("false");
   });
 });
+
+describe("EditorLayout — сворачивание панели оформления на мобильном", () => {
+  const setViewport = (width: number) => {
+    Object.defineProperty(window, "innerWidth", {
+      writable: true,
+      configurable: true,
+      value: width,
+    });
+  };
+
+  it("на мобильной ширине (< 1024px) при 0 книгах панель обложки и темы свёрнута по умолчанию", () => {
+    setViewport(390);
+    const { getByRole } = render(
+      <EditorLayout {...baseProps} isReadOnly={false} booksCount={0}>
+        <div>Контент</div>
+      </EditorLayout>,
+    );
+
+    const toggle = getByRole("button", { name: "Развернуть панель обложки и темы" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("на мобильной ширине при наличии книг (> 0) панель развёрнута по умолчанию", () => {
+    setViewport(390);
+    const { getByRole } = render(
+      <EditorLayout {...baseProps} isReadOnly={false} booksCount={3}>
+        <div>Контент</div>
+      </EditorLayout>,
+    );
+
+    const toggle = getByRole("button", { name: "Свернуть панель обложки и темы" });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("на десктопе (>= 1024px) даже при 0 книгах панель развёрнута по умолчанию", () => {
+    setViewport(1280);
+    const { getByRole } = render(
+      <EditorLayout {...baseProps} isReadOnly={false} booksCount={0}>
+        <div>Контент</div>
+      </EditorLayout>,
+    );
+
+    const toggle = getByRole("button", { name: "Свернуть панель обложки и темы" });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+  });
+});

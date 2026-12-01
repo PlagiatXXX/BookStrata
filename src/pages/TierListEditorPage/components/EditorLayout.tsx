@@ -94,7 +94,17 @@ export const EditorLayout = ({
   breadcrumbItems,
   modals,
 }: EditorLayoutProps) => {
-  const [isTopCollapsed, setIsTopCollapsed] = useState(false);
+  const [isTopCollapsed, setIsTopCollapsed] = useState(() => {
+    if (
+      !isReadOnly &&
+      booksCount === 0 &&
+      typeof window !== "undefined" &&
+      window.innerWidth < 1024
+    ) {
+      return true;
+    }
+    return false;
+  });
   const [effectsEnabled, setEffectsEnabled] = useState(() => {
     try {
       return (
@@ -272,7 +282,7 @@ export const EditorLayout = ({
                     : "Скрыть панель обложки и темы"
                 }
               >
-                {isTopCollapsed ? "Показать панель" : "Скрыть панель"}
+                {isTopCollapsed ? "Оформление и описание" : "Скрыть панель"}
               </button>
             </div>
           </div>

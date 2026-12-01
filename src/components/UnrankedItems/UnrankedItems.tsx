@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { SortableContext, rectSortingStrategy } from "@dnd-kit/sortable";
 import { useDndContext, useDroppable } from "@dnd-kit/core";
+import { Plus, Search } from "lucide-react";
 import type { Book } from "@/types";
 import { SortableBookCover } from "@/components/SortableBookCover/SortableBookCover";
 
@@ -13,6 +14,7 @@ interface UnrankedItemsProps {
   onDeleteBook?: (bookId: string) => void;
   onEditBook?: (book: Book) => void;
   onViewBook?: (book: Book) => void;
+  onFindBook?: () => void;
   /** Фаза 5.3: published-книги становятся ссылками на /books/{slug} (read-only просмотр) */
   linkToBook?: boolean;
   /** Скрыть заголовок «Книги без рейтинга» и счётчик (режим стрим) */
@@ -20,7 +22,7 @@ interface UnrankedItemsProps {
 }
 
 export const UnrankedItems = memo(
-  ({ books, booksCount, onDeleteBook, onEditBook, onViewBook, linkToBook = false, hideHeader = false }: UnrankedItemsProps) => {
+  ({ books, booksCount, onDeleteBook, onEditBook, onViewBook, onFindBook, linkToBook = false, hideHeader = false }: UnrankedItemsProps) => {
     const { over } = useDndContext();
     const { setNodeRef, isOver, active } = useDroppable({
       id: UNRANKED_AREA_ID,
@@ -55,31 +57,65 @@ export const UnrankedItems = memo(
         )}
 
         <div className="p-4">
-          <SortableContext
-            id={UNRANKED_AREA_ID}
-            items={books.map((b) => `book-${b.id}`)}
-            strategy={rectSortingStrategy}
-          >
-            <div className="nb-unranked-track relative flex flex-wrap gap-3">
-              {showEndInsertIndicator ? (
-                <div
-                  className="nb-book-track-end-indicator"
-                  aria-hidden="true"
-                />
-              ) : null}
-              {books.map((book) => (
-                <SortableBookCover
-                  key={book.id}
-                  book={book}
-                  onDelete={onDeleteBook}
-                  onEdit={onEditBook}
-                  onView={onViewBook}
-                  linkToBook={linkToBook}
-                  containerId={UNRANKED_AREA_ID}
-                />
-              ))}
+          {books.length === 0 && onFindBook ? (
+            <div className="flex flex-col items-center justify-center gap-3 py-5 text-center">
+              {displayBooksCount === 0 ? (
+                <>
+                  <p className="max-w-md text-sm leading-relaxed text-(--theme-text-muted)">
+                    В тир-листе пока нет книг — найдите их в каталоге или загрузите свои обложки, а затем перетащите на полки.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onFindBook}
+                    className="nb-btn-primary inline-flex min-h-[44px] w-full items-center justify-center gap-2 px-5 py-2.5 sm:w-auto"
+                  >
+                    <Search size={18} />
+                    <span>Найти и добавить книги</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs text-(--theme-text-muted)">
+                    Все книги расставлены по полкам.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onFindBook}
+                    className="nb-btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 px-4 py-2 text-xs"
+                  >
+                    <Plus size={16} />
+                    <span>Добавить ещё книги</span>
+                  </button>
+                </>
+              )}
             </div>
-          </SortableContext>
+          ) : (
+            <SortableContext
+              id={UNRANKED_AREA_ID}
+              items={books.map((b) => `book-${b.id}`)}
+              strategy={rectSortingStrategy}
+            >
+              <div className="nb-unranked-track relative flex flex-wrap gap-3">
+                {showEndInsertIndicator ? (
+                  <div
+                    className="nb-book-track-end-indicator"
+                    aria-hidden="true"
+                  />
+                ) : null}
+                {books.map((book) => (
+                  <SortableBookCover
+                    key={book.id}
+                    book={book}
+                    onDelete={onDeleteBook}
+                    onEdit={onEditBook}
+                    onView={onViewBook}
+                    linkToBook={linkToBook}
+                    containerId={UNRANKED_AREA_ID}
+                  />
+                ))}
+              </div>
+            </SortableContext>
+          )}
 
           <div className="mt-8">
             {!hideHeader && <BookCounter booksCount={displayBooksCount} />}
