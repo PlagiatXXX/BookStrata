@@ -251,4 +251,38 @@ describe("SEOHead", () => {
     const rssLink = document.querySelector('link[type="application/rss+xml"]');
     expect(rssLink).not.toBeNull();
   });
+
+  it("добавляет primaryImageOfPage в WebPage JSON-LD", () => {
+    render(
+      <SEOHead
+        title="Хранитель — Тана Френч"
+        url="/books/hranitel-tana-french"
+        image="https://bookstrata.ru/img/og-hranitel.webp"
+      />,
+    );
+
+    const webpage = getJsonLdScripts().find((s) => s["@type"] === "WebPage");
+    expect(webpage).toBeDefined();
+    expect(webpage!.primaryImageOfPage).toEqual({
+      "@type": "ImageObject",
+      url: "https://bookstrata.ru/img/og-hranitel.webp",
+    });
+  });
+
+  it("выставляет meta robots с max-image-preview:large для индексируемых страниц и noindex при флаге", () => {
+    const { rerender } = render(<SEOHead title="Книга" url="/books/test" />);
+    expect(
+      document.head.querySelector('meta[name="robots"]')?.getAttribute("content"),
+    ).toBe("index, follow, max-image-preview:large");
+
+    rerender(<SEOHead title="Скрытая" url="/auth" noindex />);
+    expect(
+      document.head.querySelector('meta[name="robots"]')?.getAttribute("content"),
+    ).toBe("noindex, nofollow");
+
+    rerender(<SEOHead title="Книга" url="/books/test" />);
+    expect(
+      document.head.querySelector('meta[name="robots"]')?.getAttribute("content"),
+    ).toBe("index, follow, max-image-preview:large");
+  });
 });

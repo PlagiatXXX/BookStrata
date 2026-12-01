@@ -33,16 +33,17 @@ describe("BookReadingGuide", () => {
     expect(screen.getAllByText("Цена американской мечты").length).toBeGreaterThan(0);
   });
 
-  it("маскот декоративный: без alt и скрыт от скринридеров", () => {
+  it("маскот декоративный: рендерится фоном без <img> и скрыт от скринридеров", () => {
     const { container } = render(<BookReadingGuide guide={guide} />);
-    const mascot = container.querySelector('img[src="/bookstrazh-books.webp"]');
+    // Декоративная картинка не должна быть <img> в DOM:
+    // Google выбирает миниатюру выдачи из <img> на странице,
+    // и квадратный маскот 1024×1024 перебивал вертикальную обложку книги.
+    expect(container.querySelector('img[src="/bookstrazh-books.webp"]')).toBeNull();
 
+    const mascot = container.querySelector('[data-mascot="reading-guide"]') as HTMLElement | null;
     expect(mascot).not.toBeNull();
-    // Декоративная картинка не должна попадать в семантику страницы:
-    // Google выбирает миниатюру выдачи из содержательных изображений,
-    // а alt="Маскот BookStrata" делал её кандидатом на превью.
-    expect(mascot?.getAttribute("alt")).toBe("");
     expect(mascot?.getAttribute("aria-hidden")).toBe("true");
+    expect(mascot?.style.backgroundImage).toContain("/bookstrazh-books.webp");
   });
 
   it("рендерит темп животными: быстрый — активный заяц (emerald), остальные приглушены", () => {
@@ -180,7 +181,7 @@ describe("BookReadingGuide", () => {
 
   it("показывает маскота между «Кому понравится» и «Кому пропустить»", () => {
     const { container } = render(<BookReadingGuide guide={guide} />);
-    const mascot = container.querySelector('img[src="/bookstrazh-books.webp"]');
+    const mascot = container.querySelector('[data-mascot="reading-guide"]');
     expect(mascot).toBeInTheDocument();
     // Только desktop (hidden md:block), на мобиле картинка не показывается
     expect(mascot?.className).toContain("hidden");
@@ -188,10 +189,10 @@ describe("BookReadingGuide", () => {
   });
 
   it("скрывает маскота, если friction_points пустой", () => {
-    render(
+    const { container } = render(
       <BookReadingGuide guide={{ ...guide, friction_points: "" }} />,
     );
-    expect(screen.queryByAltText(/маскот bookstrata/i)).not.toBeInTheDocument();
+    expect(container.querySelector('[data-mascot="reading-guide"]')).toBeNull();
   });
 
   it("имеет aria-label для доступности", () => {

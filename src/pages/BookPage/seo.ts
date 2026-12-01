@@ -110,6 +110,8 @@ export function buildBookJsonLd(book: {
   title: string;
   author: string | null;
   coverImageUrl: string | null;
+  /** OG-изображение книги 1200×630 (если сгенерировано) */
+  ogImageUrl?: string | null;
   description: string | null;
   genre: string | null;
   publishedYear: number | null;
@@ -169,12 +171,30 @@ export function buildBookJsonLd(book: {
         .join(", ")
     : null;
 
+  const validCover =
+    book.coverImageUrl && !book.coverImageUrl.includes("encrypted-tbn0.gstatic.com")
+      ? book.coverImageUrl
+      : null;
+  const validOg =
+    book.ogImageUrl && !book.ogImageUrl.includes("encrypted-tbn0.gstatic.com")
+      ? book.ogImageUrl
+      : null;
+  const images = Array.from(
+    new Set([validOg, validCover].filter((u): u is string => Boolean(u))),
+  );
+  const imageField =
+    images.length > 1
+      ? { image: images }
+      : images.length === 1
+        ? { image: images[0] }
+        : {};
+
   return {
     "@context": "https://schema.org",
     "@type": "Book",
     name: book.title,
     ...(book.author ? { author: { "@type": "Person", name: book.author } } : {}),
-    ...(book.coverImageUrl ? { image: book.coverImageUrl } : {}),
+    ...imageField,
     ...(enrichedDescription ? { description: enrichedDescription } : {}),
     ...(guide?.short_hook
       ? { disambiguatingDescription: guide.short_hook }

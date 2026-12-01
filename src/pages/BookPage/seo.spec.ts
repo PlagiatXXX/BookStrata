@@ -69,3 +69,42 @@ describe("buildBookJsonLd — character", () => {
     expect("character" in withBlankOnly).toBe(false);
   });
 });
+
+describe("buildBookJsonLd — image", () => {
+  it("возвращает массив [ogImageUrl, coverImageUrl], если оба заданы и различаются", () => {
+    const ld = buildBookJsonLd({
+      ...baseBook,
+      ogImageUrl: "https://bookstrata.ru/img/og-dante.webp",
+    });
+
+    expect(ld.image).toEqual([
+      "https://bookstrata.ru/img/og-dante.webp",
+      "https://example.com/dante.jpg",
+    ]);
+  });
+
+  it("возвращает строку coverImageUrl, если ogImageUrl не задан или совпадает с coverImageUrl", () => {
+    expect(buildBookJsonLd(baseBook).image).toBe("https://example.com/dante.jpg");
+    expect(
+      buildBookJsonLd({
+        ...baseBook,
+        ogImageUrl: "https://example.com/dante.jpg",
+      }).image,
+    ).toBe("https://example.com/dante.jpg");
+  });
+
+  it("исключает encrypted-tbn0.gstatic.com из Book.image", () => {
+    const ldWithOg = buildBookJsonLd({
+      ...baseBook,
+      coverImageUrl: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9Gc123",
+      ogImageUrl: "https://bookstrata.ru/img/og-dante.webp",
+    });
+    expect(ldWithOg.image).toBe("https://bookstrata.ru/img/og-dante.webp");
+
+    const ldWithoutOg = buildBookJsonLd({
+      ...baseBook,
+      coverImageUrl: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9Gc123",
+    });
+    expect("image" in ldWithoutOg).toBe(false);
+  });
+});

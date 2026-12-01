@@ -212,7 +212,10 @@ describe("AuthorPage", () => {
     renderPage();
 
     expect(await screen.findByRole("heading", { name: "Лев Толстой" })).toBeInTheDocument();
-    expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
+    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute(
+      "content",
+      "index, follow, max-image-preview:large",
+    );
   });
 
   it("404 от API → NotFoundPage", async () => {

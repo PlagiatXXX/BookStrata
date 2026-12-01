@@ -6,6 +6,8 @@ const DEFAULT_DESC = "BookStrata — твоё книжное пространс�
 const DEFAULT_IMAGE = "/og-landing.webp";
 const SITE_URL = import.meta.env.VITE_SITE_URL || "https://bookstrata.ru";
 const BRAND_SUFFIX = ` | ${SITE_NAME}`;
+const ROBOTS_INDEX = "index, follow, max-image-preview:large";
+const ROBOTS_NOINDEX = "noindex, nofollow";
 
 /** Обрезка под лимит соцсетей: режем заголовок, бренд оставляем целиком. */
 function truncateKeepingBrand(text: string, maxLength: number): string {
@@ -184,14 +186,7 @@ export function SEOHead({
     setMeta('meta[name="twitter:image"]', "content", imageUrl);
     setMeta('meta[name="twitter:image:alt"]', "content", description);
 
-    if (noindex) {
-      setMeta('meta[name="robots"]', "content", "noindex, nofollow");
-    } else {
-      const robots = head.querySelector('meta[name="robots"]');
-      if (robots?.getAttribute("content") === "noindex, nofollow") {
-        robots.remove();
-      }
-    }
+    setMeta('meta[name="robots"]', "content", noindex ? ROBOTS_NOINDEX : ROBOTS_INDEX);
 
     setLink('link[rel="canonical"]', "href", pageUrl);
   }, [pageTitle, socialTitleOg, socialTitleTwitter, socialDesc, description, imageUrl, pageUrl, type, noindex, title]);
@@ -246,6 +241,10 @@ export function SEOHead({
     name: pageTitle,
     description,
     url: pageUrl,
+    primaryImageOfPage: {
+      "@type": "ImageObject",
+      url: imageUrl,
+    },
     publisher: { "@id": `${SITE_URL}#organization` },
     ...(breadcrumbs
       ? { breadcrumb: { "@id": `${pageUrl}#breadcrumb` } }
@@ -299,7 +298,7 @@ export function SEOHead({
         <meta property="article:modified_time" content={dateModified} />
       )}
       {author && <meta name="author" content={author} />}
-      {noindex && <meta name="robots" content="noindex, nofollow" />}
+      <meta name="robots" content={noindex ? ROBOTS_NOINDEX : ROBOTS_INDEX} />
 
       <script type="application/ld+json">
         {JSON.stringify(organizationJsonLd)}
