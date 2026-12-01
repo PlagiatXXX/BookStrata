@@ -197,6 +197,7 @@ const ROUTES = [
   { path: "/blog",       name: "Блог" },
   { path: "/celebrities", name: "Знаменитости" },
   { path: "/authors",    name: "Все авторы" },
+  { path: "/series",     name: "Циклы книг" },
   { path: "/forum",      name: "Форум" },
   { path: "/about",      name: "О проекте" },
   { path: "/faq",        name: "Вопросы и ответы" },
@@ -1101,7 +1102,7 @@ async function processRoute(browser, route) {
 
     // ── Ждём реальный контент (проверка каждые 500 мс) ──
     // Для динамических страниц (тир-листы, коллекции) даём больше времени
-    const contentTimeout = (isTierList || isCollection || isCelebrity || isTopic || isNews || isSeries) ? PAGE_TIMEOUT_DYNAMIC : PAGE_TIMEOUT;
+    const contentTimeout = (isTierList || isCollection || isCelebrity || isTopic || isNews || isSeries || route.path === "/series") ? PAGE_TIMEOUT_DYNAMIC : PAGE_TIMEOUT;
     const contentLoaded = await waitForContent(page, contentTimeout, route.path);
 
     // ── Дожидаемся завершения in-flight API-запросов ──
@@ -1286,6 +1287,7 @@ async function processRoute(browser, route) {
   <p>Список книг цикла временно недоступен. Зайдите позже.</p>
   <nav>
     <a href="/">BookStrata — главная</a> |
+    <a href="/series">Все циклы книг</a> |
     <a href="/rankings">Рейтинг книг</a>
   </nav>
 </article>`;
