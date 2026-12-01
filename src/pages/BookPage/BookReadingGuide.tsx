@@ -246,11 +246,14 @@ function AudienceCard({ guide }: { guide: ReadingGuide }) {
           </p>
         </div>
 
-        {/* Маскот «раздвигает» блоки — только desktop, на мобиле скрыт */}
+        {/* Маскот «раздвигает» блоки — только desktop, на мобиле скрыт.
+            Декоративный: alt="" + aria-hidden, чтобы Google не выбирал его
+            миниатюрой поисковой выдачи вместо обложки книги. */}
         {hasAnti && (
           <img
             src="/bookstrazh-books.webp"
-            alt="Маскот BookStrata"
+            alt=""
+            aria-hidden="true"
             loading="lazy"
             className="hidden md:block self-center justify-self-center h-64 w-auto object-contain select-none pointer-events-none"
           />

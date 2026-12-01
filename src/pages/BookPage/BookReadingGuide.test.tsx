@@ -33,6 +33,18 @@ describe("BookReadingGuide", () => {
     expect(screen.getAllByText("Цена американской мечты").length).toBeGreaterThan(0);
   });
 
+  it("маскот декоративный: без alt и скрыт от скринридеров", () => {
+    const { container } = render(<BookReadingGuide guide={guide} />);
+    const mascot = container.querySelector('img[src="/bookstrazh-books.webp"]');
+
+    expect(mascot).not.toBeNull();
+    // Декоративная картинка не должна попадать в семантику страницы:
+    // Google выбирает миниатюру выдачи из содержательных изображений,
+    // а alt="Маскот BookStrata" делал её кандидатом на превью.
+    expect(mascot?.getAttribute("alt")).toBe("");
+    expect(mascot?.getAttribute("aria-hidden")).toBe("true");
+  });
+
   it("рендерит темп животными: быстрый — активный заяц (emerald), остальные приглушены", () => {
     render(
       <BookReadingGuide guide={{ ...guide, reading_pace: "быстрый" }} />,
@@ -167,12 +179,12 @@ describe("BookReadingGuide", () => {
   });
 
   it("показывает маскота между «Кому понравится» и «Кому пропустить»", () => {
-    render(<BookReadingGuide guide={guide} />);
-    const mascot = screen.getByAltText(/маскот bookstrata/i);
+    const { container } = render(<BookReadingGuide guide={guide} />);
+    const mascot = container.querySelector('img[src="/bookstrazh-books.webp"]');
     expect(mascot).toBeInTheDocument();
     // Только desktop (hidden md:block), на мобиле картинка не показывается
-    expect(mascot.className).toContain("hidden");
-    expect(mascot.className).toContain("md:block");
+    expect(mascot?.className).toContain("hidden");
+    expect(mascot?.className).toContain("md:block");
   });
 
   it("скрывает маскота, если friction_points пустой", () => {
