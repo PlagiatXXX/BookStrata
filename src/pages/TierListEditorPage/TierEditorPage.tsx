@@ -1028,6 +1028,7 @@ const TierListEditorContent = () => {
         onMyRatingsClick={handleMyRatingsClick}
       >
         <EditorLayout
+          modals={modals}
           activeItem={activeItem}
           onDragStart={wrappedHandleDragStart}
           onDragOver={handleDragOver}
@@ -1134,9 +1135,6 @@ const TierListEditorContent = () => {
             />
           )}
         </>
-
-          {/* Модалки внутри main[data-theme] — наследуют токены темы */}
-          {modals}
         </EditorLayout>
 
         {/* Режим стрим: кнопка выхода в углу экрана */}

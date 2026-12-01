@@ -602,7 +602,7 @@ export const BookSearchModal = ({
           className="relative mx-4 flex w-full max-w-3xl max-h-[90dvh] flex-col overflow-hidden nb-heavy-border bg-(--theme-surface-3) text-(--theme-text) shadow-(--theme-shadow-lg) animate-scale-in"
         >
           {/* Header */}
-          <div className="flex items-center justify-between border-b-(--theme-border-width) border-(--theme-border) bg-(--theme-surface-2) p-5">
+          <div className="flex shrink-0 items-center justify-between border-b-(--theme-border-width) border-(--theme-border) bg-(--theme-surface-2) p-5">
             <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-0.5">
               <div className="row-span-2 flex size-10 items-center justify-center nb-heavy-border bg-(--theme-accent-primary) text-(--theme-on-accent)">
                 <BookOpen className="h-4 w-4" />
@@ -628,7 +628,7 @@ export const BookSearchModal = ({
           </div>
 
           {/* Tabs — компактные пилюли + кнопка добавления */}
-          <div className="flex items-center gap-1.5 border-b-(--theme-border-width) border-(--theme-border) bg-(--theme-surface-2) px-5 py-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 border-b-(--theme-border-width) border-(--theme-border) bg-(--theme-surface-2) px-5 py-2.5">
             <button
               type="button"
               onClick={() => setActiveTab("search")}
@@ -675,7 +675,7 @@ export const BookSearchModal = ({
 
           {/* Search Tab */}
           {activeTab === "search" && (
-            <div className="border-b-(--theme-border-width) border-(--theme-border) bg-(--theme-surface-2) px-5 py-4">
+            <div className="shrink-0 border-b-(--theme-border-width) border-(--theme-border) bg-(--theme-surface-2) px-5 py-4">
               <div className="flex gap-2">
                 <div className="flex-1 relative">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-(--theme-text-muted)" />
@@ -713,7 +713,7 @@ export const BookSearchModal = ({
 
           {/* LiveLib Tab */}
           {activeTab === "livelib" && (
-            <div className="border-b-(--theme-border-width) border-(--theme-border) bg-(--theme-surface-2) px-5 py-4">
+            <div className="shrink-0 border-b-(--theme-border-width) border-(--theme-border) bg-(--theme-surface-2) px-5 py-4">
               <div className="flex gap-2">
                 <div className="flex-1 relative">
                   <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-(--theme-text-muted)" />
@@ -745,7 +745,7 @@ export const BookSearchModal = ({
           )}
 
           {/* Results */}
-          <div className="max-h-[55dvh] min-h-62.5 overflow-y-auto bg-(--theme-surface-3) p-5">
+          <div className="min-h-0 flex-1 overflow-y-auto bg-(--theme-surface-3) p-5">
             {activeTab === "search" && (
               <>
                 {/* Toolbar */}
@@ -994,7 +994,7 @@ export const BookSearchModal = ({
           </div>
 
           {/* Footer */}
-          <div className="flex items-center justify-between gap-3 border-t-(--theme-border-width) border-(--theme-border) bg-(--theme-surface-4) px-5 py-3">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t-(--theme-border-width) border-(--theme-border) bg-(--theme-surface-4) px-5 py-3">
             <div className="flex items-center gap-3">
               {totalSelectedCount > 0 && (
                 <button
