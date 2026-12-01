@@ -144,4 +144,63 @@ describe("useBookPageDwellTime", () => {
 
     expect(apiTrackEvent).not.toHaveBeenCalled();
   });
+
+  it("помечает scrolled=true, когда пользователь прокрутил страницу", () => {
+    Object.defineProperty(document.documentElement, "scrollHeight", {
+      configurable: true,
+      value: 2000,
+    });
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
+    Object.defineProperty(window, "scrollY", { configurable: true, value: 600 });
+
+    const { unmount } = renderHook(() =>
+      useBookPageDwellTime({
+        slug: "dune",
+        variant: "B",
+        isOverride: false,
+        enabled: true,
+      }),
+    );
+
+    window.dispatchEvent(new Event("scroll"));
+    vi.advanceTimersByTime(100);
+    vi.advanceTimersByTime(5_000);
+    unmount();
+
+    expect(apiTrackEvent).toHaveBeenCalledWith(
+      "book_page_dwell",
+      expect.objectContaining({
+        slug: "dune",
+        scrolled: true,
+      }),
+      "/books/dune",
+    );
+  });
+
+  it("помечает scrolled=false, когда пользователь не прокручивал страницу", () => {
+    Object.defineProperty(document.documentElement, "scrollHeight", {
+      configurable: true,
+      value: 800,
+    });
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
+    Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
+
+    const { unmount } = renderHook(() =>
+      useBookPageDwellTime({
+        slug: "dune",
+        variant: "B",
+        isOverride: false,
+        enabled: true,
+      }),
+    );
+
+    vi.advanceTimersByTime(5_000);
+    unmount();
+
+    expect(apiTrackEvent).toHaveBeenCalledWith(
+      "book_page_dwell",
+      expect.objectContaining({ scrolled: false }),
+      "/books/dune",
+    );
+  });
 });

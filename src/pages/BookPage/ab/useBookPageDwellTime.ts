@@ -100,6 +100,9 @@ export function useBookPageDwellTime({
       document.visibilityState === "visible" ? Date.now() : null;
     let maxScrollPct = getScrollPercent();
     let interacted = false;
+    // Отдельный сигнал вовлечённости: для читателя скролл важнее клика.
+    // interacted намеренно не трогаем — иначе смешаем семантику исторических данных.
+    let scrolled = false;
     let flushed = false;
     let scrollRaf: number | null = null;
 
@@ -139,6 +142,7 @@ export function useBookPageDwellTime({
           activeSeconds,
           maxScrollPct,
           interacted,
+          scrolled,
         },
         path,
       );
@@ -158,6 +162,7 @@ export function useBookPageDwellTime({
     };
 
     const onScroll = () => {
+      scrolled = true;
       if (scrollRaf !== null) return;
       scrollRaf = window.requestAnimationFrame(() => {
         scrollRaf = null;
