@@ -389,11 +389,18 @@ describe("tierList.service", () => {
           tiers: {
             orderBy: { rank: "asc" },
             include: {
-              items: { orderBy: { rank: "asc" }, include: { book: true } },
+              items: {
+                orderBy: { rank: "asc" },
+                include: {
+                  book: { include: { authorRel: { select: { slug: true } } } },
+                },
+              },
             },
           },
           placements: {
-            include: { book: true },
+            include: {
+              book: { include: { authorRel: { select: { slug: true } } } },
+            },
             orderBy: { rank: "asc" },
           },
         },
@@ -413,6 +420,41 @@ describe("tierList.service", () => {
         unrankedBooks: expect.any(Array),
         likesCount: 10,
       });
+    });
+
+    it("отдаёт book.authorSlug из каталога авторов и не светит relation authorRel", async () => {
+      (prisma.tierList.findUniqueOrThrow as any).mockResolvedValue({
+        ...mockFullTierList,
+        tiers: [
+          {
+            ...mockFullTierList.tiers[0],
+            items: [
+              {
+                id: 1,
+                book: { id: 1, title: "Book 1", authorRel: { slug: "stiven-king" } },
+              },
+            ],
+          },
+        ],
+        placements: [
+          {
+            id: 2,
+            tierId: null,
+            rank: 0,
+            book: { id: 2, title: "Unranked Book", authorRel: null },
+          },
+        ],
+      });
+
+      const result = await service.getFullTierList(mockTierListId);
+
+      expect(result.tiers[0].items[0].book).toMatchObject({
+        authorSlug: "stiven-king",
+      });
+      expect(
+        (result.tiers[0].items[0].book as { authorRel?: unknown }).authorRel,
+      ).toBeUndefined();
+      expect(result.unrankedBooks[0].book).toMatchObject({ authorSlug: null });
     });
 
     it("должен бросить ошибку если тир-лист не найден", async () => {

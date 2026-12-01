@@ -13,6 +13,18 @@ const getWhereClause = (id: string) => {
   return { slug: id };
 };
 
+/**
+ * Плоский authorSlug для ссылки на страницу автора: наружу отдаём только slug,
+ * саму relation authorRel — нет.
+ */
+function withAuthorSlug<
+  T extends { book: { authorRel?: { slug: string | null } | null } },
+>(placement: T) {
+  const { authorRel, ...book } = placement.book;
+  void authorRel;
+  return { ...placement, book: { ...book, authorSlug: authorRel?.slug ?? null } };
+}
+
 export class TierListRepository {
   constructor(private db: PrismaClient) {}
 
@@ -326,6 +338,12 @@ export class TierListRepository {
   // ─── Full fetch (for routes) ──────────────────────────────────
 
   async getFullTierList(id: string) {
+    // authorRel нужен только чтобы отдать плоский authorSlug (ссылка на
+    // страницу автора), саму relation наружу не светим
+    const bookInclude = {
+      include: { authorRel: { select: { slug: true } } },
+    } as const;
+
     const tierList = await this.db.tierList.findUniqueOrThrow({
       where: getWhereClause(id),
       include: {
@@ -333,14 +351,14 @@ export class TierListRepository {
         tiers: {
           orderBy: { rank: "asc" },
           include: {
-            items: { orderBy: { rank: "asc" }, include: { book: true } },
+            items: { orderBy: { rank: "asc" }, include: { book: bookInclude } },
           },
         },
         // Берём ВСЕ placements тир-листа, а не только tierId = null:
         // placement с tierId, указывающим на удалённый/чужой tier (осиротевший
         // после удаления тира или рассинхрона), иначе теряется при чтении.
         placements: {
-          include: { book: true },
+          include: { book: bookInclude },
           orderBy: { rank: "asc" },
         },
       },
@@ -353,7 +371,14 @@ export class TierListRepository {
 
     const { placements: _allPlacements, ...rest } = tierList;
     void _allPlacements;
-    return { ...rest, unrankedBooks };
+    return {
+      ...rest,
+      tiers: rest.tiers.map((tier) => ({
+        ...tier,
+        items: tier.items.map(withAuthorSlug),
+      })),
+      unrankedBooks: unrankedBooks.map(withAuthorSlug),
+    };
   }
 
   async getForkSource(id: string) {
