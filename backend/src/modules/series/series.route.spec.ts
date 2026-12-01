@@ -5,6 +5,7 @@ import { createApiError, type ErrorCode } from "../../lib/api-response.js";
 
 const serviceMock = vi.hoisted(() => ({
   listSeries: vi.fn(),
+  listPublicSeries: vi.fn(),
   getSeriesBySlug: vi.fn(),
   createSeries: vi.fn(),
   findOrCreateSeriesByName: vi.fn(),
@@ -44,14 +45,29 @@ describe("series.route", () => {
     vi.clearAllMocks();
   });
 
-  it("GET /api/series возвращает список циклов", async () => {
-    serviceMock.listSeries.mockResolvedValue({ items: [], total: 0, page: 1, limit: 20 });
+  it("GET /api/series возвращает публичный список циклов", async () => {
+    serviceMock.listPublicSeries.mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      limit: 48,
+      availableGenres: [],
+    });
     const app = await buildApp();
 
-    const res = await app.inject({ method: "GET", url: "/api/series?q=дюна" });
+    const res = await app.inject({ method: "GET", url: "/api/series?q=дюна&sort=books" });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json().data).toEqual({ items: [], total: 0, page: 1, limit: 20 });
+    expect(serviceMock.listPublicSeries).toHaveBeenCalledWith(
+      expect.objectContaining({ q: "дюна", sort: "books" }),
+    );
+    expect(res.json().data).toEqual({
+      items: [],
+      total: 0,
+      page: 1,
+      limit: 48,
+      availableGenres: [],
+    });
     await app.close();
   });
 

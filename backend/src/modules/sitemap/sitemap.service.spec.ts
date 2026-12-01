@@ -38,9 +38,10 @@ describe("generateSitemap — страницы авторов", () => {
     expect(xml).toContain("https://bookstrata.ru/authors/lev-tolstoy");
   });
 
-  it("включает страницу списка /authors", async () => {
+  it("включает страницу списка /authors и хаб /series", async () => {
     const xml = await generateSitemap();
     expect(xml).toContain("<loc>https://bookstrata.ru/authors</loc>");
+    expect(xml).toContain("<loc>https://bookstrata.ru/series</loc>");
   });
 
   it("включает хаб-страницу /collections", async () => {

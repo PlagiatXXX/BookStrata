@@ -494,6 +494,11 @@ fastify.register(tierListRedirectRoutes);
 import { readingDnaRedirectRoutes } from "./modules/reading-dna/readingDnaRedirect.route.js";
 fastify.register(readingDnaRedirectRoutes);
 
+// Публичные страницы циклов и хаб (/series и /series/:slug):
+// 404 для несуществующих, noindex при <2 книг и SEO-фолбэк для непререндеренных
+import { seriesRedirectRoutes } from "./modules/series/seriesRedirect.route.js";
+fastify.register(seriesRedirectRoutes);
+
 // Инициализация подписок на события
 registerAchievementSubscriptions();
 registerAnalyticsSubscriptions();

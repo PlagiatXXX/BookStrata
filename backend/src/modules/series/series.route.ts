@@ -11,11 +11,13 @@ import {
   deleteSeries,
   findOrCreateSeriesByName,
   getSeriesBySlug,
+  listPublicSeries,
   listSeries,
   updateSeries,
 } from "./series.service.js";
 import {
   listSeriesQuerySchema,
+  publicListSeriesQuerySchema,
   type CreateSeriesInput,
   type UpdateSeriesInput,
 } from "./series.schema.js";
@@ -26,10 +28,10 @@ function parsePositiveIntId(raw: string): number | null {
 }
 
 export const seriesRoutes: FastifyPluginAsync = async (fastify) => {
-  // GET /api/series — список циклов с поиском и пагинацией
+  // GET /api/series — публичный список циклов для хаба (≥2 опубликованных книг)
   fastify.get("/", async (request, reply) => {
-    const query = listSeriesQuerySchema.parse(request.query);
-    const result = await listSeries(query);
+    const query = publicListSeriesQuerySchema.parse(request.query);
+    const result = await listPublicSeries(query);
     reply.header("Cache-Control", "public, max-age=60, s-maxage=300");
     return reply.send(createSuccessResponse(result));
   });

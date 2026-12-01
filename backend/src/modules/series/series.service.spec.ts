@@ -29,6 +29,7 @@ import {
   deleteSeries,
   getSeriesBySlug,
   listSeries,
+  listPublicSeries,
 } from "./series.service.js";
 import { ConflictError, NotFoundError } from "../../lib/errors.js";
 
@@ -146,6 +147,140 @@ describe("series.service", () => {
     );
   });
 
+  it("getSeriesBySlug извлекает summary (analysis -> short_hook -> description), dnaAxes и readingMeta без утечки служебных полей", async () => {
+    prismaMock.series.findUnique.mockResolvedValue({
+      id: 1,
+      name: "Гарри Поттер",
+      slug: "garri-potter",
+      description: null,
+      coverImageUrl: null,
+      authorId: 1,
+      author: { id: 1, name: "Джоан Роулинг", slug: "dzhoan-rouling" },
+      books: [
+        {
+          id: 10,
+          slug: "kniga-1",
+          title: "Книга 1",
+          author: "Джоан Роулинг",
+          coverImageUrl: "/1.webp",
+          genre: "Фэнтези",
+          rating: 9.5,
+          publishedYear: 1997,
+          ageRating: "12+",
+          seriesOrder: 1,
+          seriesRole: "main",
+          description: "Длинное описание первой книги.",
+          readingProfile: {
+            analysis: "Атмосферное начало цикла с детективной интригой и тёплым юмором.",
+            knowledgeSource: "world_knowledge",
+            storyFocus: 30,
+            emotionalWeight: 35,
+            pace: 25,
+            darkness: 20,
+            scope: 45,
+            complexity: 25,
+            confidence: { storyFocus: 0.9 },
+            source: "ai",
+          },
+          readingGuide: {
+            short_hook: "Короткий хук первой книги",
+            reading_pace: "Динамичный",
+            difficulty: "Легкое чтение",
+            vibe: "Волшебство и тайна",
+          },
+        },
+        {
+          id: 11,
+          slug: "kniga-2",
+          title: "Книга 2",
+          author: "Джоан Роулинг",
+          coverImageUrl: "/2.webp",
+          genre: "Фэнтези",
+          rating: 9.2,
+          publishedYear: 2000,
+          ageRating: "12+",
+          seriesOrder: 2,
+          seriesRole: "main",
+          description: "Описание второй книги.",
+          readingProfile: null,
+          readingGuide: {
+            short_hook: "Турнир Трёх Волшебников меняет тон саги.",
+            reading_pace: "Динамичный",
+          },
+        },
+        {
+          id: 12,
+          slug: "kniga-3",
+          title: "Книга 3",
+          author: "Джоан Роулинг",
+          coverImageUrl: "/3.webp",
+          genre: "Фэнтези",
+          rating: 9.0,
+          publishedYear: 2003,
+          ageRating: "16+",
+          seriesOrder: 3,
+          seriesRole: "main",
+          description: "  Первое предложение описания третьей книги.   Второе предложение.  ",
+          readingProfile: {
+            analysis: "Коротко", // короче 20 символов — пропускаем
+            storyFocus: 40,
+            emotionalWeight: 60,
+            pace: 45,
+            darkness: 70,
+          },
+          readingGuide: null,
+        },
+      ],
+    });
+
+    const result = await getSeriesBySlug("garri-potter");
+
+    expect(result?.books[0]).toMatchObject({
+      id: 10,
+      summary: "Атмосферное начало цикла с детективной интригой и тёплым юмором.",
+      summarySource: "dna",
+      dnaAxes: {
+        storyFocus: 30,
+        emotionalWeight: 35,
+        pace: 25,
+        darkness: 20,
+        scope: 45,
+        complexity: 25,
+      },
+      readingMeta: {
+        pace: "Динамичный",
+        difficulty: "Легкое чтение",
+        vibe: "Волшебство и тайна",
+      },
+    });
+    expect((result?.books[0] as Record<string, unknown>).readingProfile).toBeUndefined();
+    expect((result?.books[0] as Record<string, unknown>).readingGuide).toBeUndefined();
+    expect((result?.books[0] as Record<string, unknown>).description).toBeUndefined();
+
+    expect(result?.books[1]).toMatchObject({
+      id: 11,
+      summary: "Турнир Трёх Волшебников меняет тон саги.",
+      summarySource: "hook",
+      dnaAxes: null,
+      readingMeta: { pace: "Динамичный" },
+    });
+
+    expect(result?.books[2]).toMatchObject({
+      id: 12,
+      summary: "Первое предложение описания третьей книги. Второе предложение.",
+      summarySource: "description",
+      dnaAxes: {
+        storyFocus: 40,
+        emotionalWeight: 60,
+        pace: 45,
+        darkness: 70,
+        scope: 50,
+        complexity: 50,
+      },
+      readingMeta: null,
+    });
+  });
+
   it("listSeries возвращает элементы и общее количество", async () => {
     prismaMock.series.findMany.mockResolvedValue([{ id: 1, name: "Дюна" }]);
     prismaMock.series.count.mockResolvedValue(1);
@@ -158,5 +293,78 @@ describe("series.service", () => {
       page: 1,
       limit: 10,
     });
+  });
+
+  it("listPublicSeries отсекает циклы с <2 опубликованными книгами, фильтрует по q/genre и сортирует", async () => {
+    prismaMock.series.findMany.mockResolvedValue([
+      {
+        id: 1,
+        name: "Одиночка",
+        slug: "odinochka",
+        description: null,
+        coverImageUrl: null,
+        authorId: 1,
+        author: { id: 1, name: "Автор А", slug: "avtor-a" },
+        createdAt: new Date("2026-01-01"),
+        updatedAt: new Date("2026-01-01"),
+        books: [
+          { id: 101, coverImageUrl: "/1.webp", rating: 9.8, publishedYear: 2020, genre: "Фэнтези" },
+        ],
+      },
+      {
+        id: 2,
+        name: "Гарри Поттер",
+        slug: "garri-potter",
+        description: null,
+        coverImageUrl: null,
+        authorId: 2,
+        author: { id: 2, name: "Джоан Роулинг", slug: "dzhoan-rouling" },
+        createdAt: new Date("2026-01-01"),
+        updatedAt: new Date("2026-01-01"),
+        books: [
+          { id: 201, coverImageUrl: "/hp1.webp", rating: 9.6, publishedYear: 1997, genre: "Фэнтези" },
+          { id: 202, coverImageUrl: "/hp2.webp", rating: 9.4, publishedYear: 1998, genre: "Фэнтези" },
+        ],
+      },
+      {
+        id: 3,
+        name: "Дюна",
+        slug: "dyuna",
+        description: "Космическая сага.",
+        coverImageUrl: null,
+        authorId: 3,
+        author: { id: 3, name: "Фрэнк Герберт", slug: "frenk-gerbert" },
+        createdAt: new Date("2026-01-01"),
+        updatedAt: new Date("2026-01-01"),
+        books: [
+          { id: 301, coverImageUrl: "/d1.webp", rating: 9.1, publishedYear: 1965, genre: "Научная фантастика" },
+          { id: 302, coverImageUrl: "/d2.webp", rating: 8.5, publishedYear: 1969, genre: "Научная фантастика" },
+          { id: 303, coverImageUrl: "/d3.webp", rating: 8.4, publishedYear: 1976, genre: "Научная фантастика" },
+        ],
+      },
+    ]);
+
+    const all = await listPublicSeries({ sort: "books" });
+    expect(all.total).toBe(2);
+    expect(all.items.map((i) => i.slug)).toEqual(["dyuna", "garri-potter"]);
+    expect(all.items[0]).toMatchObject({
+      booksCount: 3,
+      avgRating: 8.7,
+      yearRange: { from: 1965, to: 1976 },
+      previewCovers: ["/d1.webp", "/d2.webp", "/d3.webp"],
+      genres: ["Научная фантастика"],
+    });
+    expect(all.availableGenres).toContain("Фэнтези");
+    expect(all.availableGenres).toContain("Научная фантастика");
+
+    // Поиск по имени автора
+    const byAuthor = await listPublicSeries({ q: "роулинг" });
+    expect(byAuthor.total).toBe(1);
+    expect(byAuthor.items[0].slug).toBe("garri-potter");
+
+    // Фильтр по жанру
+    const byGenre = await listPublicSeries({ genre: "Научная фантастика" });
+    expect(byGenre.total).toBe(1);
+    expect(byGenre.items[0].slug).toBe("dyuna");
   });
 });

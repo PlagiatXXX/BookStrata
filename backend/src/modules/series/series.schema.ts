@@ -31,9 +31,19 @@ export const listSeriesQuerySchema = z.object({
   authorId: z.coerce.number().int().positive().optional(),
 });
 
+export const publicListSeriesQuerySchema = z.object({
+  q: z.string().trim().max(200).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(48),
+  authorId: z.coerce.number().int().positive().optional(),
+  sort: z.enum(["popular", "books", "name"]).optional(),
+  genre: z.string().trim().max(100).optional(),
+});
+
 export type CreateSeriesInput = z.infer<typeof createSeriesSchema>;
 export type UpdateSeriesInput = z.infer<typeof updateSeriesSchema>;
 export type ListSeriesQuery = z.infer<typeof listSeriesQuerySchema>;
+export type PublicListSeriesQuery = z.infer<typeof publicListSeriesQuerySchema>;
 
 export function slugifySeriesName(name: string): string {
   const base = slugify(name);
