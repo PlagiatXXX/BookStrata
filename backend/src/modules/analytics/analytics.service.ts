@@ -132,12 +132,22 @@ function isForeignKeyError(err: unknown): boolean {
 
 function buildEventData(payload: TrackPayload) {
   const parsedUa = parseUserAgent(payload.userAgent);
+  // Клиентское время события кладём в meta.clientTs: createdAt фиксирует момент
+  // записи батча (до 4 с позже), из-за чего интервалы между событиями искажаются.
+  const metaSource: Record<string, unknown> = { ...(payload.meta ?? {}) };
+  if (
+    typeof payload.clientTs === "number" &&
+    Number.isFinite(payload.clientTs) &&
+    payload.clientTs > 0
+  ) {
+    metaSource.clientTs = payload.clientTs;
+  }
   return {
     userId: payload.userId ?? null,
     anonymousId: truncate(payload.anonymousId, SHORT_STRING_MAX_LENGTH),
     sessionId: truncate(payload.sessionId, SHORT_STRING_MAX_LENGTH),
     event: payload.event,
-    meta: sanitizeMeta(payload.meta) as Prisma.InputJsonValue,
+    meta: sanitizeMeta(metaSource) as Prisma.InputJsonValue,
     url: truncate(payload.url, URL_MAX_LENGTH),
     ip: payload.ip ?? null,
     userAgent: truncate(payload.userAgent, USER_AGENT_MAX_LENGTH),

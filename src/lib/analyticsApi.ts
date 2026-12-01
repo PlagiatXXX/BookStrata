@@ -276,6 +276,7 @@ export function apiGetAbBookTest(days: number = 30) {
 
 interface QueuedAnalyticsItem {
   event: string;
+  clientTs: number;
   meta?: Record<string, unknown>;
   url?: string;
   anonymousId: string;
@@ -365,6 +366,10 @@ export async function apiTrackEvent(
 
   eventQueue.push({
     event,
+    // Клиентское время возникновения события: серверное createdAt фиксирует
+    // момент записи батча (задержка до 4 с), поэтому интервалы между событиями
+    // в аналитике искажаются.
+    clientTs: Date.now(),
     ...(meta !== undefined ? { meta } : {}),
     ...(currentUrl !== undefined ? { url: currentUrl } : {}),
     anonymousId: session.anonymousId,

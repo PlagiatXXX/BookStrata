@@ -8,6 +8,7 @@ const trackItemProperties = {
   event: { type: "string", minLength: 1, maxLength: 64, pattern: "^[a-z0-9_.:-]+$" },
   meta: { type: "object", maxProperties: 20, additionalProperties: true },
   url: { type: "string", maxLength: 512 },
+  clientTs: { type: "number" },
   anonymousId: { type: "string", maxLength: 128 },
   sessionId: { type: "string", maxLength: 128 },
   referrer: { type: "string", maxLength: 512 },
@@ -20,6 +21,7 @@ interface TrackBodyItem {
   event: string;
   meta?: Record<string, unknown>;
   url?: string;
+  clientTs?: number;
   anonymousId?: string;
   sessionId?: string;
   referrer?: string;
@@ -85,6 +87,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
           event: body.event,
           meta: body.meta,
           url: requestUrl,
+          clientTs: body.clientTs ?? null,
           ip,
           userAgent,
           referrer: body.referrer ?? null,
@@ -145,6 +148,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
             event: item.event,
             meta: item.meta,
             url: item.url || fallbackUrl,
+            clientTs: item.clientTs ?? null,
             ip,
             userAgent,
             referrer: item.referrer ?? null,

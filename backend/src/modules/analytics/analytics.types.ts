@@ -5,6 +5,8 @@ export interface TrackPayload {
   event: string;
   meta?: Record<string, unknown>;
   url?: string;
+  /** Клиентское время возникновения события (epoch ms). См. buildEventData. */
+  clientTs?: number | null;
   ip?: string;
   userAgent?: string;
   referrer?: string | null;

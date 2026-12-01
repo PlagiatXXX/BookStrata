@@ -50,6 +50,8 @@ describe("analyticsApi", () => {
       });
       expect(parsed.events[0].anonymousId).toBeTruthy();
       expect(parsed.events[0].sessionId).toBeTruthy();
+      expect(typeof parsed.events[0].clientTs).toBe("number");
+      expect(parsed.events[0].clientTs).toBeGreaterThan(0);
     });
 
     it("использует переданный явно url в приоритете", async () => {

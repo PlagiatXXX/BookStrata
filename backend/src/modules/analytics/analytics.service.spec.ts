@@ -50,6 +50,22 @@ describe("Analytics trackEvent: лимиты и защита от мусора",
     expect(JSON.stringify(saved.meta).length).toBeLessThanOrEqual(2048);
   });
 
+  it("сохраняет клиентское время события в meta.clientTs", async () => {
+    await service.trackEvent({ event: "book_page_dwell", clientTs: 1764552000000 });
+    const saved = prismaMock.analyticsEvent.create.mock.calls[0][0].data;
+    expect(saved.meta).toMatchObject({ clientTs: 1764552000000 });
+  });
+
+  it("payload.clientTs имеет приоритет над meta.clientTs", async () => {
+    await service.trackEvent({
+      event: "book_page_dwell",
+      meta: { clientTs: 111, slug: "dune" },
+      clientTs: 222,
+    });
+    const saved = prismaMock.analyticsEvent.create.mock.calls[0][0].data;
+    expect(saved.meta).toMatchObject({ clientTs: 222, slug: "dune" });
+  });
+
   it("обрезает userAgent до 256 символов", async () => {
     await service.trackEvent({ event: "page_view", userAgent: "UA/" + "u".repeat(1000) });
     const saved = prismaMock.analyticsEvent.create.mock.calls[0][0].data;
