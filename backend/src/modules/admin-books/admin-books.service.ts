@@ -31,6 +31,7 @@ import {
 import { createAuthorService } from "../authors/authors.service.js";
 import { createBookWithSlug } from "../../lib/slug.js";
 import { deleteIfOrphaned } from "../../lib/storage/file-cleanup.js";
+import { generateBookOgFromUrl } from "../../lib/og-image.js";
 import { ValidationError } from "../../lib/errors.js";
 import { validateRemoteImageDimensions } from "../../lib/validators.js";
 import {
@@ -498,6 +499,7 @@ export async function getBookAdmin(id: number) {
       tags: true,
       description: true,
       coverImageUrl: true,
+      ogImageUrl: true,
       animatedCoverUrl: true,
       publishedYear: true,
       ageRating: true,
@@ -628,10 +630,14 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
   if (data.tags !== undefined) {
     updateData.tags = data.tags.map((t) => t.trim()).filter(Boolean);
   }
+  const coverChanged =
+    data.coverImageUrl !== undefined &&
+    data.coverImageUrl.trim() !== book.coverImageUrl;
+
   if (data.coverImageUrl !== undefined) {
     // Проверяем только при смене URL — старые книги с мелкой обложкой
     // можно редактировать без замены картинки
-    if (data.coverImageUrl.trim() !== book.coverImageUrl) {
+    if (coverChanged) {
       const coverError = await validateRemoteImageDimensions(
         data.coverImageUrl,
       );
@@ -641,6 +647,12 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
   }
   if (data.ogImageUrl !== undefined) {
     updateData.ogImageUrl = data.ogImageUrl?.trim() || null;
+  } else if (coverChanged) {
+    // Обложку сменили по URL без отдельного upload-cover → best-effort
+    // генерируем 1200×630 OG (при ошибке старый ogImageUrl сбрасываем в null).
+    updateData.ogImageUrl = await generateBookOgFromUrl(
+      data.coverImageUrl!.trim(),
+    );
   }
   if (data.animatedCoverUrl !== undefined) {
     updateData.animatedCoverUrl = data.animatedCoverUrl?.trim() || null;
@@ -770,6 +782,7 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
   }
 
   const oldCover = book.coverImageUrl;
+  const oldOgCover = book.ogImageUrl;
   const oldAnimatedCover = book.animatedCoverUrl;
 
   const updated = await prisma.$transaction(async (tx) => {
@@ -792,6 +805,9 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
   // если на него никто больше не ссылается
   if (oldCover && oldCover !== updated.coverImageUrl) {
     await deleteIfOrphaned(oldCover);
+  }
+  if (oldOgCover && oldOgCover !== updated.ogImageUrl) {
+    await deleteIfOrphaned(oldOgCover);
   }
   const oldCleanAnimated = oldAnimatedCover?.split('#')[0]?.split('?')[0];
   const newCleanAnimated = updated.animatedCoverUrl?.split('#')[0]?.split('?')[0];
@@ -935,6 +951,7 @@ export async function publishBookById(id: number): Promise<PublishResult> {
       tags: true,
       description: true,
       coverImageUrl: true,
+      ogImageUrl: true,
       animatedCoverUrl: true,
       publishedYear: true,
       source: true,
@@ -990,8 +1007,18 @@ export async function publishBookById(id: number): Promise<PublishResult> {
     allAffectedTierListIds.push(...result.affectedTierListIds);
   }
 
-  // 3. Книга становится общей (каталоговой)
-  await prisma.book.update({ where: { id }, data: { userId: null } });
+  // 3. Книга становится общей (каталоговой) + best-effort OG при отсутствии
+  const generatedOg =
+    !book.ogImageUrl && book.coverImageUrl
+      ? await generateBookOgFromUrl(book.coverImageUrl)
+      : null;
+  await prisma.book.update({
+    where: { id },
+    data: {
+      userId: null,
+      ...(generatedOg ? { ogImageUrl: generatedOg } : {}),
+    },
+  });
 
   // 4. Публикация (поля проверены в шаге 0)
   const publishedBook = await publishBook(id);
@@ -1038,6 +1065,7 @@ export async function enrichBookFromGoogle(
   const cover = best.coverUrlLarge || best.coverUrl;
   if (cover && cover !== book.coverImageUrl) {
     updateData.coverImageUrl = cover;
+    updateData.ogImageUrl = await generateBookOgFromUrl(cover);
     updated.push("coverImageUrl");
   }
   if (best.publishYear && best.publishYear !== book.publishedYear) {
@@ -1055,9 +1083,12 @@ export async function enrichBookFromGoogle(
   }
   await prisma.book.update({ where: { id }, data: updateData });
 
-  // Обложка заменилась на внешнюю (Google Books) — старый файл чистим
+  // Обложка заменилась на внешнюю (Google Books) — старые файлы чистим
   if (updateData.coverImageUrl !== undefined) {
     await deleteIfOrphaned(book.coverImageUrl);
+    if (book.ogImageUrl && book.ogImageUrl !== updateData.ogImageUrl) {
+      await deleteIfOrphaned(book.ogImageUrl);
+    }
   }
   return { updated };
 }

@@ -137,6 +137,12 @@ export class LocalStorage implements ImageStorageService {
     return { ...mainResult, ogUrl: ogResult.url }
   }
 
+  async uploadOgFromBuffer(buffer: Buffer, folder = UPLOADS_SUBDIR): Promise<UploadResult | null> {
+    const { buffer: ogBuffer, contentType } = await prepareOgImage(buffer)
+    if (contentType !== 'image/webp') return null
+    return writeFile(ogBuffer, folder, 'webp')
+  }
+
   async uploadVideo(buffer: Buffer, folder = UPLOADS_SUBDIR): Promise<UploadResult> {
     return writeFile(buffer, folder, 'mp4')
   }

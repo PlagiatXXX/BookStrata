@@ -163,6 +163,12 @@ export class S3Storage implements ImageStorageService {
     return { ...mainResult, ogUrl: ogResult.url }
   }
 
+  async uploadOgFromBuffer(buffer: Buffer, folder = 'tiermaker-pro/book-covers-og'): Promise<UploadResult | null> {
+    const { buffer: ogBuffer, contentType } = await prepareOgImage(buffer)
+    if (contentType !== 'image/webp') return null
+    return uploadBuffer(ogBuffer, folder, 'image/webp')
+  }
+
   async uploadVideo(buffer: Buffer, folder = 'tiermaker-pro/uploads'): Promise<UploadResult> {
     const key = generateKey(folder, 'mp4')
     const command = new PutObjectCommand({

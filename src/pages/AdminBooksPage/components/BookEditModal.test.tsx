@@ -1,6 +1,17 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { BookEditModal } from "./BookEditModal";
+
+const mocks = vi.hoisted(() => ({
+  uploadBookCover: vi.fn(),
+  uploadBookAnimatedCover: vi.fn(),
+}));
+
+vi.mock("@/lib/adminBooksApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/adminBooksApi")>()),
+  uploadBookCover: mocks.uploadBookCover,
+  uploadBookAnimatedCover: mocks.uploadBookAnimatedCover,
+}));
 
 const baseBook = {
   id: 1,
@@ -404,5 +415,99 @@ describe("BookEditModal — animated cover prompt & upload", () => {
         animatedCoverUrl: "https://cdn.example.com/cover.mp4",
       }),
     );
+  });
+});
+
+describe("BookEditModal — ogImageUrl при загрузке и правке обложки", () => {
+  beforeEach(() => {
+    mocks.uploadBookCover.mockReset();
+    mocks.uploadBookAnimatedCover.mockReset();
+  });
+
+  it("сохраняет ogImageUrl после загрузки файла обложки", async () => {
+    mocks.uploadBookCover.mockResolvedValueOnce({
+      coverImageUrl: "https://bookstrata.ru/img/cover-new.webp",
+      ogImageUrl: "https://bookstrata.ru/img/cover-new-og.webp",
+    });
+
+    const onSave = vi.fn();
+    const { container } = render(
+      <BookEditModal
+        book={baseBook}
+        saving={false}
+        publishing={false}
+        unpublishing={false}
+        enriching={false}
+        enrichResult={null}
+        onSave={onSave}
+        onPublish={vi.fn()}
+        onUnpublish={vi.fn()}
+        onEnrich={vi.fn()}
+        onMerge={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const fileInput = container.querySelector('input[type="file"][accept="image/*"]') as HTMLInputElement;
+    const file = new File(["img"], "cover.png", { type: "image/png" });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(mocks.uploadBookCover).toHaveBeenCalledWith(file);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /сохранить/i }));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        coverImageUrl: "https://bookstrata.ru/img/cover-new.webp",
+        ogImageUrl: "https://bookstrata.ru/img/cover-new-og.webp",
+      }),
+    );
+  });
+
+  it("сбрасывает ogImageUrl из формы при ручной правке URL после загрузки файла", async () => {
+    mocks.uploadBookCover.mockResolvedValueOnce({
+      coverImageUrl: "https://bookstrata.ru/img/cover-new.webp",
+      ogImageUrl: "https://bookstrata.ru/img/cover-new-og.webp",
+    });
+
+    const onSave = vi.fn();
+    const { container } = render(
+      <BookEditModal
+        book={baseBook}
+        saving={false}
+        publishing={false}
+        unpublishing={false}
+        enriching={false}
+        enrichResult={null}
+        onSave={onSave}
+        onPublish={vi.fn()}
+        onUnpublish={vi.fn()}
+        onEnrich={vi.fn()}
+        onMerge={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const fileInput = container.querySelector('input[type="file"][accept="image/*"]') as HTMLInputElement;
+    const file = new File(["img"], "cover.png", { type: "image/png" });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(mocks.uploadBookCover).toHaveBeenCalled();
+    });
+
+    const urlInput = screen.getByPlaceholderText("/images/books/... или http(s)://");
+    fireEvent.change(urlInput, {
+      target: { value: "https://example.com/manual-cover.jpg" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /сохранить/i }));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        coverImageUrl: "https://example.com/manual-cover.jpg",
+      }),
+    );
+    expect(onSave.mock.calls[0]?.[0]?.ogImageUrl).toBeUndefined();
   });
 });

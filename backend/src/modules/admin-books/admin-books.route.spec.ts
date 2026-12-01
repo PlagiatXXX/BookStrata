@@ -42,6 +42,7 @@ const mocks = vi.hoisted(() => ({
   getBookCharactersView: vi.fn().mockResolvedValue([]),
   replaceBookCharacters: vi.fn().mockResolvedValue([]),
   transferCharactersIfCanonEmpty: vi.fn().mockResolvedValue(undefined),
+  generateBookOgFromUrl: vi.fn().mockResolvedValue(null),
 }));
 
 vi.mock("./video-processor.service.js", () => ({
@@ -93,6 +94,9 @@ vi.mock("../characters/characters.service.js", () => ({
 vi.mock("../../lib/validators.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/validators.js")>()),
   validateRemoteImageDimensions: mocks.validateRemoteImageDimensions,
+}));
+vi.mock("../../lib/og-image.js", () => ({
+  generateBookOgFromUrl: mocks.generateBookOgFromUrl,
 }));
 vi.mock("../auth/auth.middleware.js", () => ({
   authMiddleware: vi.fn((request: any, _reply: any, done: any) => {
@@ -970,6 +974,113 @@ describe("Admin Books Routes", () => {
       expect(mocks.deleteIfOrphaned).toHaveBeenCalledWith("/cover.jpg");
     });
 
+    it("смена coverImageUrl без ogImageUrl генерирует новый OG и чистит старый", async () => {
+      mocks.generateBookOgFromUrl.mockResolvedValueOnce(
+        "https://bookstrata.ru/img/og-new.webp",
+      );
+      mocks.prisma.book.findUnique.mockResolvedValueOnce({
+        ...bookRow,
+        id: 10,
+        ogImageUrl: "https://bookstrata.ru/img/og-old.webp",
+      });
+      mocks.prisma.book.update.mockResolvedValueOnce({
+        ...bookRow,
+        coverImageUrl: "https://example.com/new-cover.jpg",
+        ogImageUrl: "https://bookstrata.ru/img/og-new.webp",
+      });
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: "/api/admin/books/10",
+        headers: { authorization: "Bearer admin-token" },
+        payload: { coverImageUrl: "https://example.com/new-cover.jpg" },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(mocks.generateBookOgFromUrl).toHaveBeenCalledWith(
+        "https://example.com/new-cover.jpg",
+      );
+      expect(mocks.prisma.book.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            coverImageUrl: "https://example.com/new-cover.jpg",
+            ogImageUrl: "https://bookstrata.ru/img/og-new.webp",
+          }),
+        }),
+      );
+      expect(mocks.deleteIfOrphaned).toHaveBeenCalledWith(
+        "https://bookstrata.ru/img/og-old.webp",
+      );
+    });
+
+    it("явный ogImageUrl при смене обложки сохраняется без повторной генерации", async () => {
+      mocks.generateBookOgFromUrl.mockClear();
+      mocks.prisma.book.findUnique.mockResolvedValueOnce({
+        ...bookRow,
+        id: 10,
+        ogImageUrl: "https://bookstrata.ru/img/og-old.webp",
+      });
+      mocks.prisma.book.update.mockResolvedValueOnce({
+        ...bookRow,
+        coverImageUrl: "https://bookstrata.ru/img/cover-new.webp",
+        ogImageUrl: "https://bookstrata.ru/img/og-uploaded.webp",
+      });
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: "/api/admin/books/10",
+        headers: { authorization: "Bearer admin-token" },
+        payload: {
+          coverImageUrl: "https://bookstrata.ru/img/cover-new.webp",
+          ogImageUrl: "https://bookstrata.ru/img/og-uploaded.webp",
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(mocks.generateBookOgFromUrl).not.toHaveBeenCalled();
+      expect(mocks.prisma.book.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            ogImageUrl: "https://bookstrata.ru/img/og-uploaded.webp",
+          }),
+        }),
+      );
+      expect(mocks.deleteIfOrphaned).toHaveBeenCalledWith(
+        "https://bookstrata.ru/img/og-old.webp",
+      );
+    });
+
+    it("ошибка генерации OG при смене обложки не ломает сохранение и сбрасывает старый ogImageUrl", async () => {
+      mocks.generateBookOgFromUrl.mockResolvedValueOnce(null);
+      mocks.prisma.book.findUnique.mockResolvedValueOnce({
+        ...bookRow,
+        id: 10,
+        ogImageUrl: "https://bookstrata.ru/img/og-old.webp",
+      });
+      mocks.prisma.book.update.mockResolvedValueOnce({
+        ...bookRow,
+        coverImageUrl: "https://example.com/new-cover.jpg",
+        ogImageUrl: null,
+      });
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: "/api/admin/books/10",
+        headers: { authorization: "Bearer admin-token" },
+        payload: { coverImageUrl: "https://example.com/new-cover.jpg" },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(mocks.prisma.book.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ ogImageUrl: null }),
+        }),
+      );
+      expect(mocks.deleteIfOrphaned).toHaveBeenCalledWith(
+        "https://bookstrata.ru/img/og-old.webp",
+      );
+    });
+
     it("смена или удаление animatedCoverUrl → старый видеофайл чистится как осиротевший", async () => {
       mocks.prisma.book.findUnique.mockResolvedValue({
         ...bookRow,
@@ -1026,6 +1137,40 @@ describe("Admin Books Routes", () => {
 
       expect(mocks.publishBook).toHaveBeenCalledWith(10);
       expect(res.statusCode).toBe(200);
+    });
+
+    it("POST /:id/publish → при отсутствии ogImageUrl догенерирует его best-effort", async () => {
+      mocks.generateBookOgFromUrl.mockResolvedValueOnce(
+        "https://bookstrata.ru/img/og-pub.webp",
+      );
+      mocks.prisma.book.findUnique.mockResolvedValueOnce({
+        ...canonForPublish,
+        coverImageUrl: "https://bookstrata.ru/img/cover.webp",
+        ogImageUrl: null,
+      });
+      mocks.prisma.book.findFirst.mockResolvedValueOnce(null);
+      mocks.prisma.book.findMany.mockResolvedValueOnce([]);
+      mocks.prisma.book.update.mockResolvedValueOnce({ id: 10 });
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/admin/books/10/publish",
+        headers: { authorization: "Bearer admin-token" },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(mocks.generateBookOgFromUrl).toHaveBeenCalledWith(
+        "https://bookstrata.ru/img/cover.webp",
+      );
+      expect(mocks.prisma.book.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 10 },
+          data: {
+            userId: null,
+            ogImageUrl: "https://bookstrata.ru/img/og-pub.webp",
+          },
+        }),
+      );
     });
 
     it("неполная книга → 422 ДО мутаций: владелец и дубли не тронуты", async () => {

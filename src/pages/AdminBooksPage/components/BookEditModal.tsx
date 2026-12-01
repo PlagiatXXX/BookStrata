@@ -225,8 +225,11 @@ export function BookEditModal({
     setCoverUploading(true);
     setCoverError(null);
     try {
-      const { coverImageUrl } = await uploadBookCover(file);
+      const { coverImageUrl, ogImageUrl } = await uploadBookCover(file);
       set("coverImageUrl", coverImageUrl);
+      if (ogImageUrl) {
+        set("ogImageUrl", ogImageUrl);
+      }
     } catch {
       setCoverError("Не удалось загрузить обложку");
     } finally {
@@ -256,6 +259,9 @@ export function BookEditModal({
       setVideoSectionOpen(true);
       if (syncCoverPoster && res.coverImageUrl) {
         set("coverImageUrl", res.coverImageUrl);
+        if (res.ogImageUrl) {
+          set("ogImageUrl", res.ogImageUrl);
+        }
       }
     } catch {
       setVideoError("Не удалось обработать видео. Проверьте формат (MP4/WebM) и размер (до 35 МБ)");
@@ -624,7 +630,12 @@ export function BookEditModal({
             <div className="flex gap-2">
               <input
                 value={form.coverImageUrl ?? book.coverImageUrl}
-                onChange={(e) => set("coverImageUrl", e.target.value)}
+                onChange={(e) => {
+                  set("coverImageUrl", e.target.value);
+                  // Если до ручной правки успели загрузить файл, не тянем старый ogImageUrl —
+                  // бэкенд сгенерирует его заново для нового URL.
+                  set("ogImageUrl", undefined);
+                }}
                 placeholder="/images/books/... или http(s)://"
                 className="w-full rounded-lg border border-(--ink-3) bg-(--bg-0) px-3 py-2 text-sm text-(--ink-0) outline-none focus:border-(--accent-main)"
               />

@@ -87,6 +87,37 @@ describe("LocalStorage.uploadBase64WithOg: кастомный maxWidth", () => {
   });
 });
 
+describe("LocalStorage.uploadOgFromBuffer", () => {
+  it("генерирует и сохраняет OG-изображение 1200×630 WebP", async () => {
+    const storage = new LocalStorage();
+    const pngBuffer = await sharp({
+      create: {
+        width: 400,
+        height: 600,
+        channels: 3,
+        background: { r: 100, g: 150, b: 200 },
+      },
+    })
+      .png()
+      .toBuffer();
+
+    const result = await storage.uploadOgFromBuffer(pngBuffer, "covers-og");
+    expect(result).not.toBeNull();
+    const filePath = join(TEST_DIR, result!.publicId.replace(/^\/uploads\//, ""));
+    const meta = await sharp(filePath).metadata();
+    expect(meta.width).toBe(1200);
+    expect(meta.height).toBe(630);
+    expect(meta.format).toBe("webp");
+  });
+
+  it("возвращает null для битого буфера", async () => {
+    const storage = new LocalStorage();
+    await expect(
+      storage.uploadOgFromBuffer(Buffer.from("not-an-image"), "covers-og"),
+    ).resolves.toBeNull();
+  });
+});
+
 afterAll(async () => {
   await fs.rm(TEST_DIR, { recursive: true, force: true }).catch(() => {});
 });

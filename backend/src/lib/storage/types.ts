@@ -17,6 +17,8 @@ export interface ImageStorageService {
   uploadBase64WithOg(base64Data: string, folder?: string, maxWidth?: number): Promise<UploadWithOgResult>
   /** Загрузка по URL с OG-вариантом (1200×630) для обложек книг. */
   uploadFromUrlWithOg(url: string, folder?: string, maxWidth?: number): Promise<UploadWithOgResult>
+  /** Генерация и загрузка только OG-варианта (1200×630 WebP) из буфера изображения. */
+  uploadOgFromBuffer(buffer: Buffer, folder?: string): Promise<UploadResult | null>
   /** Загрузка MP4-видео без пережатия через sharp. */
   uploadVideo(buffer: Buffer, folder?: string): Promise<UploadResult>
   /** Удаляет файл по key (S3) или publicId/URL (/uploads/... для local). */

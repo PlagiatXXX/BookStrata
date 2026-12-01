@@ -140,6 +140,7 @@ export interface BookUpdateInput {
   genre?: string | null;
   tags?: string[];
   coverImageUrl?: string;
+  ogImageUrl?: string | null;
   animatedCoverUrl?: string | null;
   publishedYear?: number | null;
   ageRating?: string | null;
@@ -229,9 +230,9 @@ export async function enrichAdminBook(
 // Загрузить обложку книги (файл → base64 → S3/CDN)
 export async function uploadBookCover(
   file: File,
-): Promise<{ coverImageUrl: string }> {
+): Promise<{ coverImageUrl: string; ogImageUrl?: string }> {
   const base64 = await fileToBase64(file);
-  return apiClient.post<{ coverImageUrl: string }>(
+  return apiClient.post<{ coverImageUrl: string; ogImageUrl?: string }>(
     "/admin/books/upload-cover",
     { coverImageUrl: base64 },
   );
