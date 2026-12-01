@@ -67,7 +67,7 @@ export const UnrankedItems = memo(
                   <button
                     type="button"
                     onClick={onFindBook}
-                    className="nb-btn-primary inline-flex min-h-[44px] w-full items-center justify-center gap-2 px-5 py-2.5 sm:w-auto"
+                    className="nb-btn-primary inline-flex min-h-11 w-full items-center justify-center gap-2 px-5 py-2.5 sm:w-auto"
                   >
                     <Search size={18} />
                     <span>Найти и добавить книги</span>
@@ -81,7 +81,7 @@ export const UnrankedItems = memo(
                   <button
                     type="button"
                     onClick={onFindBook}
-                    className="nb-btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 px-4 py-2 text-xs"
+                    className="nb-btn-secondary inline-flex min-h-10 items-center justify-center gap-1.5 px-4 py-2 text-xs"
                   >
                     <Plus size={16} />
                     <span>Добавить ещё книги</span>
