@@ -31,6 +31,8 @@ interface UseTierEditorActionsParams {
   navigate: NavigateFunction;
   /** В демо-режиме открывает модалку регистрации вместо навигации на /auth */
   onRequireAuth?: () => void;
+  /** Вызывается при изменениях, не входящих в AtomicSavePayload (например, локальное редактирование книги) */
+  onNonLayoutChange?: () => void;
 }
 
 interface AddedBookPayload {
@@ -48,6 +50,7 @@ export function useTierEditorActions({
   setDeletedTierIds,
   navigate,
   onRequireAuth,
+  onNonLayoutChange,
 }: UseTierEditorActionsParams) {
   const queryClient = useQueryClient();
   const [isTogglingPublic, setIsTogglingPublic] = useState(false);
@@ -113,6 +116,7 @@ export function useTierEditorActions({
   const handleSaveBook = useCallback(
     (bookId: string, data: { title?: string; author?: string; description?: string; thoughts?: string; coverImageUrl?: string; genre?: string; tags?: string[] }) => {
       updateBook(bookId, data);
+      onNonLayoutChange?.();
       setHasUnsavedChanges(true);
 
       if (!tierListId || !isPersistedBookId(bookId)) {
@@ -153,7 +157,7 @@ export function useTierEditorActions({
         }
       })();
     },
-    [setHasUnsavedChanges, tierListId, updateBook, queryClient]
+    [setHasUnsavedChanges, onNonLayoutChange, tierListId, updateBook, queryClient]
   );
 
   const handleDeleteBook = useCallback(

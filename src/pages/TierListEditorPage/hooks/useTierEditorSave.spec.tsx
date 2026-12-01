@@ -232,4 +232,161 @@ describe("useTierEditorSave", () => {
       payload: [999],
     });
   });
+
+  it("hasChangesToSave возвращает false после возврата книги на исходную позицию", () => {
+    const twoTiersList: TierListData = {
+      ...initialListData,
+      id: "101",
+      tiers: {
+        "10": { id: "10", title: "S", color: "#ff7f7f", bookIds: ["200"] },
+        "20": { id: "20", title: "A", color: "#ffbf7f", bookIds: [] },
+      },
+      tierOrder: ["10", "20"],
+      books: {
+        "200": {
+          id: "200",
+          title: "Книга 200",
+          author: "Автор",
+          coverImageUrl: "https://example.com/cover.jpg",
+        },
+      },
+    };
+
+    const { result, rerender } = renderHook(
+      ({ data }) =>
+        useTierEditorSave({
+          tierListId: "101",
+          listData: data,
+          dispatch: mockDispatch,
+          isLoading: false,
+          isReadOnly: false,
+          setHasUnsavedChanges: mockSetHasUnsavedChanges,
+          logger: mockLogger as any,
+        }),
+      {
+        wrapper: createWrapper(),
+        initialProps: { data: twoTiersList },
+      },
+    );
+
+    expect(result.current.hasChangesToSave()).toBe(false);
+
+    // Перемещаем книгу в другой тир
+    const movedList: TierListData = {
+      ...twoTiersList,
+      tiers: {
+        "10": { ...twoTiersList.tiers["10"], bookIds: [] },
+        "20": { ...twoTiersList.tiers["20"], bookIds: ["200"] },
+      },
+    };
+    rerender({ data: movedList });
+    expect(result.current.hasChangesToSave()).toBe(true);
+
+    // Возвращаем книгу обратно на исходную полку
+    rerender({ data: twoTiersList });
+    expect(result.current.hasChangesToSave()).toBe(false);
+  });
+
+  it("hasChangesToSave возвращает false после сохранения новой книги и замены tempId на реальный ID", async () => {
+    vi.mocked(tierListApi.saveTierListAtomic).mockResolvedValueOnce({
+      bookReplacements: [{ tempId: "temp-book-1", realId: "501" }],
+      tierReplacements: [],
+    });
+
+    const listWithTempBook: TierListData = {
+      ...initialListData,
+      id: "101",
+      tiers: {
+        "10": { id: "10", title: "S", color: "#ff7f7f", bookIds: ["temp-book-1"] },
+      },
+      tierOrder: ["10"],
+      books: {
+        "temp-book-1": {
+          id: "temp-book-1",
+          title: "Новая книга",
+          author: "Автор",
+          coverImageUrl: "https://example.com/cover.jpg",
+        },
+      },
+    };
+
+    const { result, rerender } = renderHook(
+      ({ data }) =>
+        useTierEditorSave({
+          tierListId: "101",
+          listData: data,
+          dispatch: mockDispatch,
+          isLoading: false,
+          isReadOnly: false,
+          setHasUnsavedChanges: mockSetHasUnsavedChanges,
+          logger: mockLogger as any,
+        }),
+      {
+        wrapper: createWrapper(),
+        initialProps: { data: listWithTempBook },
+      },
+    );
+
+    await act(async () => {
+      await result.current.handleSave();
+    });
+
+    // Имитируем обновление listData после REPLACE_BOOK_IDS
+    const listAfterReplace: TierListData = {
+      ...listWithTempBook,
+      tiers: {
+        "10": { id: "10", title: "S", color: "#ff7f7f", bookIds: ["501"] },
+      },
+      books: {
+        "501": {
+          id: "501",
+          title: "Новая книга",
+          author: "Автор",
+          coverImageUrl: "https://example.com/cover.jpg",
+        },
+      },
+    };
+    rerender({ data: listAfterReplace });
+
+    expect(result.current.hasChangesToSave()).toBe(false);
+  });
+
+  it("инвалидирует кэш React Query и по UUID, и по slug из URL", async () => {
+    vi.mocked(tierListApi.saveTierListAtomic).mockResolvedValueOnce({
+      bookReplacements: [],
+      tierReplacements: [],
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+
+    const uuid = "11111111-1111-1111-1111-111111111111";
+    const slug = "osennij-dozhd-85k9lr";
+
+    const { result } = renderHook(
+      () =>
+        useTierEditorSave({
+          tierListId: slug,
+          listData: { ...initialListData, id: uuid },
+          dispatch: mockDispatch,
+          isLoading: false,
+          isReadOnly: false,
+          setHasUnsavedChanges: mockSetHasUnsavedChanges,
+          logger: mockLogger as any,
+        }),
+      { wrapper },
+    );
+
+    await act(async () => {
+      await result.current.handleSave();
+    });
+
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["tierList", uuid] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["tierList", slug] });
+  });
 });

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useBlocker } from 'react-router-dom';
 import type { SaveStatus } from './useTierEditorSave';
 
@@ -60,6 +60,8 @@ export function useTierEditorBlocker({
     };
   }, [hasUnsavedChanges, isUpdatingBook]);
 
+  const pendingNavigationRef = useRef<string | null>(null);
+
   const blocker = useBlocker(
     !isReadOnly &&
       !ignoreUnsavedBlocker &&
@@ -72,6 +74,20 @@ export function useTierEditorBlocker({
     }
   }, [blocker.state, setShowUnsavedModal]);
 
+  // Выполняем отложенную навигацию после того, как React применит ignoreUnsavedBlocker = true
+  // и useBlocker выйдет из состояния 'blocked'
+  useEffect(() => {
+    if (
+      ignoreUnsavedBlocker &&
+      blocker.state !== 'blocked' &&
+      pendingNavigationRef.current
+    ) {
+      const targetPath = pendingNavigationRef.current;
+      pendingNavigationRef.current = null;
+      navigate(targetPath);
+    }
+  }, [ignoreUnsavedBlocker, blocker.state, navigate]);
+
   const handleMyRatingsClick = () => {
     setDeletedTierIds([]);
     navigate('/');
@@ -82,20 +98,26 @@ export function useTierEditorBlocker({
     // Сохраняем target location пока blocker ещё в состоянии 'blocked'
     const targetLocation =
       blocker.state === 'blocked' ? blocker.location : undefined;
+    const targetPath = targetLocation
+      ? targetLocation.pathname + targetLocation.search + targetLocation.hash
+      : null;
     try {
-      await forceSave();
-      // После сохранения отключаем блокер и закрываем модалку
+      const saved = await forceSave();
+      if (saved === false) {
+        return;
+      }
+      if (targetPath) {
+        pendingNavigationRef.current = targetPath;
+      }
+      // После сохранения отключаем блокер, сбрасываем текущую блокировку и закрываем модалку;
+      // сам navigate выполнится в useEffect после обновления ignoreUnsavedBlocker
       setShowUnsavedModal(false);
       setIgnoreUnsavedBlocker(true);
-      // Продолжаем навигацию вручную (blocker.proceed может успеть сброситься)
-      if (targetLocation) {
-        navigate(
-          targetLocation.pathname +
-            targetLocation.search +
-            targetLocation.hash,
-        );
+      if (blocker.state === 'blocked') {
+        blocker.reset?.();
       }
     } catch (error) {
+      pendingNavigationRef.current = null;
       logger.error(error instanceof Error ? error : new Error(String(error)), {
         action: 'saveBeforeLeave',
       });

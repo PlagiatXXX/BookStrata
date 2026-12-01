@@ -38,6 +38,8 @@ interface UseTierEditorSaveParams {
   onTierListCreated?: (id: string) => void;
   /** Вызывается при первом успешном сохранении нового тир-листа (для модалки шеринга) */
   onFirstSaveSuccess?: (urlPath: string) => void;
+  /** Вызывается после любого успешного сохранения на сервер */
+  onSaveSuccess?: () => void;
 }
 
 /**
@@ -62,28 +64,32 @@ export function useTierEditorSave({
   description,
   onTierListCreated,
   onFirstSaveSuccess,
+  onSaveSuccess,
 }: UseTierEditorSaveParams): UseTierEditorSaveResult {
   const queryClient = useQueryClient();
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const savedSnapshotRef = useRef<string | null>(null);
+  const pendingSnapshotRefreshRef = useRef(false);
   const prevTierListIdRef = useRef<string | undefined>(undefined);
 
   const getSavePayload = useCallback((): AtomicSavePayload => {
     return getAtomicSavePayload(listData);
   }, [listData]);
 
-  // Инициализируем snapshot при первой загрузке данных и при смене тир-листа
+  // Инициализируем snapshot при первой загрузке данных, смене тир-листа и после сохранения
   useEffect(() => {
     if (!isLoading && listData.id) {
       if (prevTierListIdRef.current !== listData.id) {
         prevTierListIdRef.current = listData.id;
         savedSnapshotRef.current = null;
+        pendingSnapshotRefreshRef.current = false;
       }
 
-      if (savedSnapshotRef.current === null) {
+      if (savedSnapshotRef.current === null || pendingSnapshotRefreshRef.current) {
         const payload = getAtomicSavePayload(listData);
         savedSnapshotRef.current = serializeSnapshot(payload);
+        pendingSnapshotRefreshRef.current = false;
       }
     }
   }, [isLoading, listData]);
@@ -219,14 +225,22 @@ export function useTierEditorSave({
         });
       }
 
-      // Сохраняем snapshot для последующего сравнения
+      // Сохраняем snapshot для последующего сравнения;
+      // если dispatch выше обновит ID/список книг, useEffect пересчитает снимок по новому listData
       savedSnapshotRef.current = serializeSnapshot(payload);
+      pendingSnapshotRefreshRef.current = true;
+      onSaveSuccess?.();
 
-      // Обновляем кэш React Query — используем effectiveId (реальный ID после создания),
-      // а не tierListId (может быть "new" при первом сохранении демо-режима)
+      // Обновляем кэш React Query — используем и effectiveId (UUID/числовой ID),
+      // и tierListId из URL (может быть slug, под которым страница закэширована в useTierEditorQueries)
       await queryClient.invalidateQueries({
         queryKey: ["tierList", effectiveId],
       });
+      if (tierListId && tierListId !== effectiveId) {
+        await queryClient.invalidateQueries({
+          queryKey: ["tierList", tierListId],
+        });
+      }
       await queryClient.invalidateQueries({ queryKey: ["userTierLists"] });
 
       const savedPlacementsCount = payload.placements.filter(
@@ -252,7 +266,7 @@ export function useTierEditorSave({
       });
       return false;
     }
-  }, [tierListId, isLoading, isReadOnly, setHasUnsavedChanges, dispatch, queryClient, logger, theme, description, listData, onTierListCreated, onFirstSaveSuccess]);
+  }, [tierListId, isLoading, isReadOnly, setHasUnsavedChanges, dispatch, queryClient, logger, theme, description, listData, onTierListCreated, onFirstSaveSuccess, onSaveSuccess]);
 
   return {
     saveStatus,

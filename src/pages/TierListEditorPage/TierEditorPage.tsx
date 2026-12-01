@@ -398,7 +398,21 @@ const TierListEditorContent = () => {
     setShowShareSuccessModal(true);
   }, []);
 
-  const { saveStatus, lastSaved, handleSave } = useTierEditorSave({
+  const hasNonLayoutChangesRef = useRef(false);
+
+  useEffect(() => {
+    hasNonLayoutChangesRef.current = false;
+  }, [listData.id]);
+
+  const handleSaveSuccess = useCallback(() => {
+    hasNonLayoutChangesRef.current = false;
+  }, []);
+
+  const handleNonLayoutChange = useCallback(() => {
+    hasNonLayoutChangesRef.current = true;
+  }, []);
+
+  const { saveStatus, lastSaved, handleSave, hasChangesToSave } = useTierEditorSave({
     tierListId,
     listData,
     dispatch: dispatch as React.Dispatch<Action>,
@@ -410,7 +424,21 @@ const TierListEditorContent = () => {
     description: tierListDescription,
     onTierListCreated: setCreatedTierListId,
     onFirstSaveSuccess: handleFirstSaveSuccess,
+    onSaveSuccess: handleSaveSuccess,
   });
+
+  // Если все структурные изменения отменены (например, книгу перетянули и вернули назад)
+  // и не было не-структурных правок (редактирование книги), сбрасываем hasUnsavedChanges.
+  useEffect(() => {
+    if (
+      hasUnsavedChanges &&
+      saveStatus !== "saving" &&
+      !hasNonLayoutChangesRef.current &&
+      !hasChangesToSave()
+    ) {
+      setHasUnsavedChanges(false);
+    }
+  }, [hasUnsavedChanges, saveStatus, hasChangesToSave, setHasUnsavedChanges]);
 
   // Ref на handleSave для использования после обновления состояния (регистрация)
   const handleSaveRef = useRef(handleSave);
@@ -520,6 +548,7 @@ const TierListEditorContent = () => {
     setDeletedTierIds,
     navigate,
     onRequireAuth: openDemoAuthModal,
+    onNonLayoutChange: handleNonLayoutChange,
   });
 
   const processBookFiles = useCallback(
