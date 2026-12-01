@@ -7,12 +7,14 @@ import {
   createAdminSeries,
   updateAdminSeries,
   deleteAdminSeries,
+  getSeries,
   type SeriesSummary,
 } from "@/lib/seriesApi";
 import {
   listAdminAuthors,
   type AdminAuthorListItem,
 } from "@/lib/adminAuthorsApi";
+import { SeriesDescriptionPrompt } from "./SeriesDescriptionPrompt";
 
 interface SeriesFormState {
   name: string;
@@ -44,6 +46,12 @@ export default function AdminSeriesPage() {
   const { data, isLoading } = useQuery({
     queryKey: ["admin", "series", search],
     queryFn: () => listAdminSeries({ q: search.trim() || undefined, limit: 100 }),
+  });
+
+  const editingDetailQuery = useQuery({
+    queryKey: ["admin", "series", "detail", editing?.slug],
+    queryFn: () => getSeries(editing!.slug),
+    enabled: modalOpen && Boolean(editing?.slug),
   });
 
   useEffect(() => {
@@ -294,7 +302,7 @@ export default function AdminSeriesPage() {
           onClick={() => setModalOpen(false)}
         >
           <div
-            className="w-full max-w-lg rounded-2xl border border-gray-700 bg-[#151525] p-6 shadow-2xl"
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-gray-700 bg-[#151525] p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
@@ -338,6 +346,13 @@ export default function AdminSeriesPage() {
                   className="w-full resize-y rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white outline-none focus:border-amber-400"
                 />
               </label>
+
+              <SeriesDescriptionPrompt
+                name={form.name}
+                authorName={form.authorName || null}
+                books={editing ? (editingDetailQuery.data?.books ?? []) : []}
+                isLoadingBooks={Boolean(editing) && editingDetailQuery.isLoading}
+              />
 
               <label className="block">
                 <span className="mb-1 block text-sm text-gray-300">

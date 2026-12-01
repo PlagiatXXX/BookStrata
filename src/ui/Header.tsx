@@ -13,6 +13,7 @@ import {
   Pause,
   Play,
   BookMarked,
+  Library,
   Users,
   UserRound,
   Shield,
@@ -131,6 +132,8 @@ export const Header = ({
       if (path === "/celebrities" || path.startsWith("/celebrities/"))
         return "Рейтинги";
       if (path === "/authors" || path.startsWith("/authors/"))
+        return "Рейтинги";
+      if (path === "/series" || path.startsWith("/series/"))
         return "Рейтинги";
       if (path === "/community") return "Новости";
       if (path === "/templates" || path.startsWith("/templates/"))
@@ -428,6 +431,14 @@ export const Header = ({
                         >
                           <Users size={16} className="text-orange-400 shrink-0" />
                           <span>Все авторы</span>
+                        </button>
+                        <button
+                          data-analytics="nav.main.ratings_series"
+                          onClick={() => handleRatingsSubNav("/series")}
+                          className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-gray-300 hover:text-white hover:bg-slate-800/50 transition-colors text-left cursor-pointer"
+                        >
+                          <Library size={16} className="text-emerald-400 shrink-0" />
+                          <span>Циклы книг</span>
                         </button>
                       </div>
                     )}

@@ -21,7 +21,7 @@ function getArticleJsonLd(): JsonLdObject | undefined {
 }
 
 describe("SEOHead", () => {
-  it("SiteNavigationElement содержит раздел «Все авторы» (/authors)", () => {
+  it("SiteNavigationElement содержит раздел «Все авторы» (/authors) и «Циклы книг» (/series)", () => {
     render(<SEOHead title="Тест" url="/test" />);
     const nav = getJsonLdScripts().find(
       (s) => s["@type"] === "SiteNavigationElement",
@@ -30,6 +30,9 @@ describe("SEOHead", () => {
     const parts = (nav!.hasPart ?? []) as JsonLdObject[];
     expect(
       parts.some((p) => p.url === "https://bookstrata.ru/authors"),
+    ).toBe(true);
+    expect(
+      parts.some((p) => p.url === "https://bookstrata.ru/series"),
     ).toBe(true);
   });
 

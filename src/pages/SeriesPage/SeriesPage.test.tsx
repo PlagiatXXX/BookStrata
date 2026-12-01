@@ -122,4 +122,95 @@ describe("SeriesPage", () => {
       "Последнее желание",
     );
   });
+
+  it("рендерит summary, возрастной рейтинг, бейджи характера, авто-лид, блок Reading DNA и FAQ", async () => {
+    getSeriesMock.mockResolvedValue({
+      ...SAMPLE_SERIES,
+      description: null,
+      books: [
+        {
+          ...SAMPLE_SERIES.books[0],
+          seriesRole: "main",
+          summary: "Мрачное начало истории о ведьмаке Геральте с фокусом на моральных дилеммах.",
+          summarySource: "dna",
+          dnaAxes: {
+            storyFocus: 35,
+            emotionalWeight: 50,
+            pace: 30,
+            darkness: 55,
+            scope: 45,
+            complexity: 45,
+          },
+          readingMeta: {
+            pace: "Динамичный",
+            difficulty: "Средняя сложность",
+          },
+        },
+        {
+          ...SAMPLE_SERIES.books[1],
+          seriesRole: "main",
+          summary: "Сборник рассказов о предназначении и взрослении Цири.",
+          summarySource: "hook",
+          dnaAxes: {
+            storyFocus: 45,
+            emotionalWeight: 70,
+            pace: 35,
+            darkness: 75,
+            scope: 65,
+            complexity: 55,
+          },
+          readingMeta: {
+            pace: "Размеренный",
+          },
+        },
+      ],
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <HelmetProvider>
+        <QueryClientProvider client={qc}>
+          <MemoryRouter
+            initialEntries={[
+              { pathname: "/series/vedmak", state: { fromBookSlug: "poslednee-zhelanie" } },
+            ]}
+          >
+            <Routes>
+              <Route path="/series/:slug" element={<SeriesPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </HelmetProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Ведьмак" })).toBeInTheDocument();
+    });
+
+    // Авто-лид при пустом description
+    expect(screen.getByText(/включает 2 книги/i)).toBeInTheDocument();
+    // Сводка анализа книг
+    expect(
+      screen.getByText("Мрачное начало истории о ведьмаке Геральте с фокусом на моральных дилеммах."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Сборник рассказов о предназначении и взрослении Цири."),
+    ).toBeInTheDocument();
+    // Возрастной рейтинг и бейджи характера
+    expect(screen.getAllByText("16+").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("Динамичный")).toBeInTheDocument();
+    // Блок Reading DNA цикла
+    expect(
+      screen.getByRole("heading", { name: /характер и эволюция цикла/i }),
+    ).toBeInTheDocument();
+    // FAQ-секция
+    expect(
+      screen.getByRole("heading", { name: /частые вопросы о цикле/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Сколько книг в цикле «Ведьмак»?")).toBeInTheDocument();
+    // Подсветка через location.state
+    expect(screen.getByText("Текущая книга")).toBeInTheDocument();
+    // Крошка на хаб циклов
+    expect(screen.getByRole("link", { name: "Циклы книг" })).toHaveAttribute("href", "/series");
+  });
 });

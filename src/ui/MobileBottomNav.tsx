@@ -57,7 +57,9 @@ export function MobileBottomNav({ showTemplatesNav = true }: MobileBottomNavProp
         location.pathname === "/celebrities" ||
         location.pathname.startsWith("/celebrities/") ||
         location.pathname === "/authors" ||
-        location.pathname.startsWith("/authors/");
+        location.pathname.startsWith("/authors/") ||
+        location.pathname === "/series" ||
+        location.pathname.startsWith("/series/");
     }
     const item = NAV_ITEMS.find((i) => i.label === label);
     if (!item || !("path" in item) || !item.path) return false;
@@ -162,6 +164,18 @@ export function MobileBottomNav({ showTemplatesNav = true }: MobileBottomNavProp
                   >
                     <Users size={16} className="text-orange-400 shrink-0" />
                     <span>Все авторы</span>
+                  </button>
+                  <button
+                    data-analytics="nav.mobile.ratings_series"
+                    onClick={() => handleRatingsSubNav("/series")}
+                    className={`flex w-full items-center gap-3 px-4 py-2.5 text-sm transition-colors text-left cursor-pointer ${
+                      location.pathname === "/series" || location.pathname.startsWith("/series/")
+                        ? "text-cyan-400 bg-slate-800/50"
+                        : "text-gray-300 hover:text-white hover:bg-slate-800/50"
+                    }`}
+                  >
+                    <Library size={16} className="text-emerald-400 shrink-0" />
+                    <span>Циклы книг</span>
                   </button>
                 </div>
               )}

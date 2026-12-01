@@ -71,14 +71,16 @@ describe("Footer", () => {
     expect(link).toHaveAttribute("href", "/pricing");
   });
 
-  it("содержит ссылку на раздел авторов /authors (перелинковка)", () => {
+  it("содержит ссылку на раздел авторов /authors и циклов /series (перелинковка)", () => {
     mockedGetDonors.mockResolvedValue([])
     mockedGetCollections.mockResolvedValue([])
 
     renderFooter();
 
-    const link = screen.getByRole("link", { name: /Все авторы/i });
-    expect(link).toHaveAttribute("href", "/authors");
+    const authorsLink = screen.getByRole("link", { name: /Все авторы/i });
+    expect(authorsLink).toHaveAttribute("href", "/authors");
+    const seriesLink = screen.getByRole("link", { name: /Циклы книг/i });
+    expect(seriesLink).toHaveAttribute("href", "/series");
   });
 
   it("подпись «Меценаты проекта:» стоит слева от бегущей строки донаторов на одном уровне", async () => {

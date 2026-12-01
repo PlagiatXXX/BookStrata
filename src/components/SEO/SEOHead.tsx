@@ -97,6 +97,7 @@ const siteNavigationJsonLd = {
     { "@type": "SiteNavigationElement", name: "Новости и сообщество", url: `${SITE_URL}/community` },
     { "@type": "SiteNavigationElement", name: "Знаменитости", url: `${SITE_URL}/celebrities` },
     { "@type": "SiteNavigationElement", name: "Все авторы", url: `${SITE_URL}/authors` },
+    { "@type": "SiteNavigationElement", name: "Циклы книг", url: `${SITE_URL}/series` },
     { "@type": "SiteNavigationElement", name: "Угостить автора", url: `${SITE_URL}/pricing` },
     { "@type": "SiteNavigationElement", name: "О проекте", url: `${SITE_URL}/about` },
     { "@type": "SiteNavigationElement", name: "Контакты", url: `${SITE_URL}/contact` },

@@ -8,6 +8,7 @@ const listAdminSeriesMock = vi.fn();
 const createAdminSeriesMock = vi.fn();
 const updateAdminSeriesMock = vi.fn();
 const deleteAdminSeriesMock = vi.fn();
+const getSeriesMock = vi.fn();
 const listAdminAuthorsMock = vi.fn();
 
 vi.mock("@/lib/seriesApi", () => ({
@@ -15,6 +16,7 @@ vi.mock("@/lib/seriesApi", () => ({
   createAdminSeries: (...args: unknown[]) => createAdminSeriesMock(...args),
   updateAdminSeries: (...args: unknown[]) => updateAdminSeriesMock(...args),
   deleteAdminSeries: (...args: unknown[]) => deleteAdminSeriesMock(...args),
+  getSeries: (...args: unknown[]) => getSeriesMock(...args),
 }));
 
 vi.mock("@/lib/adminAuthorsApi", () => ({
@@ -145,5 +147,65 @@ describe("AdminSeriesPage", () => {
       coverImageUrl: null,
       authorId: 7,
     });
+  });
+
+  it("при редактировании цикла подгружает книги и копирует AI-промпт с ними", async () => {
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: writeTextMock },
+      configurable: true,
+    });
+
+    getSeriesMock.mockResolvedValue({
+      id: 1,
+      name: "Ведьмак",
+      slug: "vedmak",
+      description: "Сага о Геральте",
+      coverImageUrl: null,
+      authorId: 7,
+      author: { id: 7, name: "Анджей Сапковский", slug: "andzhej-sapkovskij" },
+      createdAt: "2026-11-28T00:00:00.000Z",
+      updatedAt: "2026-11-28T00:00:00.000Z",
+      books: [
+        {
+          id: 10,
+          slug: "poslednee-zhelanie",
+          title: "Последнее желание",
+          author: "Анджей Сапковский",
+          coverImageUrl: "/1.webp",
+          genre: "Фэнтези",
+          rating: 9.2,
+          publishedYear: 1993,
+          ageRating: "16+",
+          seriesOrder: 1,
+          seriesRole: "main",
+        },
+      ],
+    });
+
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByLabelText("Редактировать Ведьмак")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByLabelText("Редактировать Ведьмак"));
+
+    await waitFor(() => {
+      expect(getSeriesMock).toHaveBeenCalledWith("vedmak");
+    });
+
+    await screen.findByText(/\(1 кн\.\)/);
+
+    const copyButton = screen.getByRole("button", { name: /Скопировать AI-промпт/i });
+    fireEvent.click(copyButton);
+
+    await waitFor(() => {
+      expect(writeTextMock).toHaveBeenCalledTimes(1);
+    });
+    const copiedText = writeTextMock.mock.calls[0][0] as string;
+    expect(copiedText).toContain("«Ведьмак»");
+    expect(copiedText).toContain("Анджей Сапковский");
+    expect(copiedText).toContain("Последнее желание");
+    expect(copiedText).toContain("Эстель Маскейм");
   });
 });

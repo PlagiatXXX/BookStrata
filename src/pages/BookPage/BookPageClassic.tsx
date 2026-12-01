@@ -184,7 +184,8 @@ export function BookPageClassic({
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-white/80 mb-4">
                     <span className="text-white/55">Цикл:</span>
                     <Link
-                      to={`/series/${series.slug}?from=${canonicalSlug}`}
+                      to={`/series/${series.slug}`}
+                      state={{ fromBookSlug: canonicalSlug }}
                       className="font-semibold text-white hover:text-(--bp-primary) underline-offset-4 hover:underline transition-colors"
                     >
                       {series.name}
@@ -208,7 +209,8 @@ export function BookPageClassic({
                     )}
                     <span className="text-white/35">·</span>
                     <Link
-                      to={`/series/${series.slug}?from=${canonicalSlug}`}
+                      to={`/series/${series.slug}`}
+                      state={{ fromBookSlug: canonicalSlug }}
                       className="text-(--bp-primary) hover:underline underline-offset-4 transition-colors"
                     >
                       В каком порядке читать? →

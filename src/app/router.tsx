@@ -42,6 +42,7 @@ const NotFoundPage = lazy(() => import("@/pages/NotFoundPage/NotFoundPage"));
 const CollectionPage = lazy(() => import("@/pages/CollectionPage/CollectionPage"));
 const CollectionsPage = lazy(() => import("@/pages/CollectionsPage/CollectionsPage"));
 const BookPage = lazy(() => import("@/pages/BookPage/BookPage"));
+const SeriesHubPage = lazy(() => import("@/pages/SeriesHubPage"));
 const SeriesPage = lazy(() => import("@/pages/SeriesPage"));
 const AuthorPage = lazy(() => import("@/pages/AuthorPage"));
 const AuthorsPage = lazy(() => import("@/pages/AuthorsPage"));
@@ -94,6 +95,7 @@ export const router = createBrowserRouter([
       { path: "/collections", element: <CollectionsPage /> },
       { path: "/collections/:slug", element: <CollectionPage /> },
       { path: "/books/:slug", element: <BookPage /> },
+      { path: "/series", element: <SeriesHubPage /> },
       { path: "/series/:slug", element: <SeriesPage /> },
       { path: "/authors", element: <AuthorsPage /> },
       { path: "/authors/:slug", element: <AuthorPage /> },

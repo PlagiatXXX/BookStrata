@@ -51,6 +51,16 @@ describe("MobileBottomNav — drop-up «Рейтинги»", () => {
     expect(screen.getByTestId("location-path").textContent).toBe("/authors");
   });
 
+  it("пункт «Циклы книг» ведёт на /series", async () => {
+    const user = userEvent.setup();
+    renderNav();
+
+    await user.click(screen.getByRole("button", { name: "Рейтинги" }));
+    await user.click(screen.getByRole("button", { name: "Циклы книг" }));
+
+    expect(screen.getByTestId("location-path").textContent).toBe("/series");
+  });
+
   it("содержит безопасный отступ pb-[env(safe-area-inset-bottom,0px)] для iPhone", () => {
     renderNav();
     const nav = screen.getByRole("navigation");

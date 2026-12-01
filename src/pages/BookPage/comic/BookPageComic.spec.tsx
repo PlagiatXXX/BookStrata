@@ -189,6 +189,12 @@ describe("BookPageComic (Вариант B)", () => {
     // Кнопка «Хочу прочитать» работает
     await userEvent.click(screen.getByRole("button", { name: /Хочу прочитать/i }));
     expect(onWantToRead).toHaveBeenCalledTimes(1);
+
+    // Ссылка на цикл ведёт на чистый канонический URL без ?from=
+    expect(screen.getByRole("link", { name: "Oye, diabla" })).toHaveAttribute(
+      "href",
+      "/series/oye-diabla",
+    );
   });
 
   it("корректно рендерит книгу с пустыми опциональными полями (без гида, героев, цикла)", () => {

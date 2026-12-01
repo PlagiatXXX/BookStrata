@@ -110,7 +110,8 @@ export function ComicHero({
               <p className="text-[13.5px] text-(--bpc-muted) mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span>Цикл</span>
                 <Link
-                  to={`/series/${series.slug}?from=${canonicalSlug}`}
+                  to={`/series/${series.slug}`}
+                  state={{ fromBookSlug: canonicalSlug }}
                   className="text-(--bpc-yellow) font-semibold border-b-2 border-(--bpc-magenta) hover:text-white transition-colors"
                 >
                   {series.name}
@@ -126,7 +127,8 @@ export function ComicHero({
                 {book.seriesRole === "prequel" && <span> · Приквел</span>}
                 <span>·</span>
                 <Link
-                  to={`/series/${series.slug}?from=${canonicalSlug}`}
+                  to={`/series/${series.slug}`}
+                  state={{ fromBookSlug: canonicalSlug }}
                   className="text-(--bpc-yellow) border-b-2 border-(--bpc-magenta) hover:text-white transition-colors"
                 >
                   в каком порядке читать →

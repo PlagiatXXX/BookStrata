@@ -1,4 +1,9 @@
 import type { SeriesDetail } from "@/lib/seriesApi";
+import {
+  buildSeriesAutoSummary,
+  computeSeriesStats,
+  type SeriesFaqItem,
+} from "./seriesInsights";
 
 const SITE_URL = import.meta.env.VITE_SITE_URL || "https://bookstrata.ru";
 
@@ -11,13 +16,18 @@ export function buildSeriesJsonLd(
   heroCover: string | null,
 ): Record<string, unknown> {
   const url = `${SITE_URL}/series/${series.slug}`;
+  const stats = computeSeriesStats(series);
+  const description = series.description?.trim() || buildSeriesAutoSummary(series);
+
   return {
     "@context": "https://schema.org",
     "@type": "BookSeries",
     name: series.name,
     url,
     inLanguage: "ru",
-    ...(series.description ? { description: series.description } : {}),
+    description,
+    ...(stats.totalBooks > 0 ? { numberOfItems: stats.totalBooks } : {}),
+    ...(stats.genres.length > 0 ? { genre: stats.genres } : {}),
     ...(heroCover ? { image: heroCover } : {}),
     ...(series.author
       ? { author: { "@type": "Person", name: series.author.name } }
@@ -35,8 +45,27 @@ export function buildSeriesJsonLd(
             ...(book.publishedYear
               ? { datePublished: String(book.publishedYear) }
               : {}),
+            ...(book.summary ? { description: book.summary } : {}),
           })),
         }
       : {}),
+  };
+}
+
+export function buildSeriesFaqJsonLd(
+  faqItems: SeriesFaqItem[],
+): Record<string, unknown> | null {
+  if (faqItems.length === 0) return null;
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqItems.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.answer,
+      },
+    })),
   };
 }

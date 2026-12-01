@@ -17,6 +17,7 @@ import {
   CircleHelp,
   BarChart3,
   BookOpen,
+  Library,
   Coffee,
   Scale,
 } from "lucide-react";
@@ -58,6 +59,7 @@ const mainLinks = [
   { href: "/what-to-read", label: "Что почитать", analyticsKey: "what_to_read", icon: <BookOpen size={14} /> },
   { href: "/celebrities", label: "Знаменитости", analyticsKey: "celebrities", icon: <Star size={14} /> },
   { href: "/authors", label: "Все авторы", analyticsKey: "authors", icon: <Users size={14} /> },
+  { href: "/series", label: "Циклы книг", analyticsKey: "series", icon: <Library size={14} /> },
   { href: "/templates", label: "Тир-листы", analyticsKey: "tier_lists", icon: <Folder size={14} /> },
   { href: "/community", label: "Сообщество", analyticsKey: "community", icon: <Users size={14} /> },
 ];

@@ -19,6 +19,21 @@ export interface SeriesSummary {
   updatedAt: string;
 }
 
+export interface SeriesBookDnaAxes {
+  storyFocus: number;
+  emotionalWeight: number;
+  pace: number;
+  darkness: number;
+  scope: number;
+  complexity: number;
+}
+
+export interface SeriesBookReadingMeta {
+  pace?: string;
+  difficulty?: string;
+  vibe?: string;
+}
+
 export interface SeriesBookItem {
   id: number;
   slug: string | null;
@@ -31,11 +46,42 @@ export interface SeriesBookItem {
   ageRating: string | null;
   seriesOrder: number | null;
   seriesRole?: "main" | "prequel";
+  summary?: string | null;
+  summarySource?: "dna" | "hook" | "description" | null;
+  dnaAxes?: SeriesBookDnaAxes | null;
+  readingMeta?: SeriesBookReadingMeta | null;
 }
 
 export interface SeriesDetail extends SeriesSummary {
   books: SeriesBookItem[];
 }
+
+export interface PublicSeriesSummary {
+  id: number;
+  name: string;
+  slug: string;
+  description: string | null;
+  coverImageUrl: string | null;
+  authorId: number | null;
+  author: SeriesAuthor | null;
+  booksCount: number;
+  previewCovers: string[];
+  avgRating: number | null;
+  yearRange: { from: number; to: number } | null;
+  genres: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PublicSeriesListResult {
+  items: PublicSeriesSummary[];
+  total: number;
+  page: number;
+  limit: number;
+  availableGenres: string[];
+}
+
+export type PublicSeriesSort = "popular" | "books" | "name";
 
 export interface SeriesListResult {
   items: SeriesSummary[];
@@ -71,20 +117,24 @@ export async function getSeries(slug: string): Promise<SeriesDetail | null> {
   }
 }
 
-/** Публичный список циклов (с поиском и пагинацией). */
+/** Публичный список циклов для хаба /series (только с ≥2 опубликованными книгами). */
 export async function listSeries(params?: {
   q?: string;
   page?: number;
   limit?: number;
   authorId?: number;
-}): Promise<SeriesListResult> {
+  sort?: PublicSeriesSort;
+  genre?: string;
+}): Promise<PublicSeriesListResult> {
   const query = new URLSearchParams();
   if (params?.q?.trim()) query.set("q", params.q.trim());
   if (params?.page) query.set("page", String(params.page));
   if (params?.limit) query.set("limit", String(params.limit));
   if (params?.authorId != null) query.set("authorId", String(params.authorId));
+  if (params?.sort) query.set("sort", params.sort);
+  if (params?.genre?.trim()) query.set("genre", params.genre.trim());
   const qs = query.toString();
-  return apiClient.get<SeriesListResult>(qs ? `/series?${qs}` : "/series");
+  return apiClient.get<PublicSeriesListResult>(qs ? `/series?${qs}` : "/series");
 }
 
 /** Список циклов в админке. */
