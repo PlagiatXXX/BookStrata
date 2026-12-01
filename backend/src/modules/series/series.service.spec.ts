@@ -281,6 +281,82 @@ describe("series.service", () => {
     });
   });
 
+  it("getSeriesBySlug отклоняет analysis с мета-оговорками о нехватке данных и очищает вводные 'по аннотации'", async () => {
+    prismaMock.series.findUnique.mockResolvedValue({
+      id: 2,
+      name: "Тест",
+      slug: "test",
+      description: null,
+      coverImageUrl: null,
+      authorId: null,
+      author: null,
+      books: [
+        {
+          id: 20,
+          slug: "book-low-conf",
+          title: "Малоизвестная книга",
+          author: "Автор",
+          coverImageUrl: "/20.webp",
+          genre: "Фэнтези",
+          rating: 8.1,
+          publishedYear: 2024,
+          ageRating: "16+",
+          seriesOrder: 1,
+          seriesRole: "main",
+          description: "Длинное описание.",
+          readingProfile: {
+            analysis:
+              "По аннотации это сюжетное фэнтези. При этом без полного текста сложно судить о глубине, поэтому оценки этих параметров предварительные.",
+            knowledgeSource: "annotation_only",
+            storyFocus: 40,
+            emotionalWeight: 40,
+            pace: 40,
+            darkness: 40,
+          },
+          readingGuide: {
+            short_hook: "История о магии и поиске своего пути.",
+          },
+        },
+        {
+          id: 21,
+          slug: "book-clean-intro",
+          title: "Хорошая книга",
+          author: "Автор",
+          coverImageUrl: "/21.webp",
+          genre: "Фэнтези",
+          rating: 8.5,
+          publishedYear: 2024,
+          ageRating: "16+",
+          seriesOrder: 2,
+          seriesRole: "main",
+          description: "Описание.",
+          readingProfile: {
+            analysis:
+              "По аннотации это динамичное романтическое фэнтези. Повествование, судя по аннотации, ориентировано на развитие отношений; по аннотации книга выглядит доступной.",
+            knowledgeSource: "annotation_only",
+            storyFocus: 35,
+            emotionalWeight: 45,
+            pace: 30,
+            darkness: 40,
+          },
+          readingGuide: null,
+        },
+      ],
+    });
+
+    const res = await getSeriesBySlug("test");
+
+    expect(res?.books[0]).toMatchObject({
+      summary: "История о магии и поиске своего пути.",
+      summarySource: "hook",
+    });
+    expect(res?.books[1]).toMatchObject({
+      summary:
+        "Это динамичное романтическое фэнтези. Повествование ориентировано на развитие отношений; книга выглядит доступной.",
+      summarySource: "dna",
+    });
+  });
+
   it("listSeries возвращает элементы и общее количество", async () => {
     prismaMock.series.findMany.mockResolvedValue([{ id: 1, name: "Дюна" }]);
     prismaMock.series.count.mockResolvedValue(1);

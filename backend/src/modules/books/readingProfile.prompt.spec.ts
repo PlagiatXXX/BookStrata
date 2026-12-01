@@ -73,4 +73,11 @@ describe("buildReadingProfilePrompt", () => {
     expect(noAuthor).toContain("«Баллада о падающих драконах»");
     expect(noAuthor).not.toContain("— null");
   });
+
+  it("запрещает в analysis мета-оговорки про аннотацию и нехватку данных, а также выдумки", () => {
+    expect(prompt).toContain("ТРЕБОВАНИЯ К ПОЛЮ analysis");
+    expect(prompt).toContain("по аннотации");
+    expect(prompt).toContain("мало информации");
+    expect(prompt).toContain("НЕ выдумывай");
+  });
 });

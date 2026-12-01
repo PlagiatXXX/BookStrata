@@ -103,15 +103,43 @@ function truncateDescription(raw: string, maxLength = 240): string {
   return `${cut.replace(/[.,;:!?-]+$/, "").trimEnd()}…`;
 }
 
+const LOW_CONFIDENCE_ANALYSIS_RE =
+  /мало информац|информации мало|недостаточно|оценки[^.!?]*предварительн|без полного текста|сложно судить|сложно определить|world_knowledge|annotation_only|storyFocus|emotionalWeight|genreConfidence/i;
+
+function cleanPublicAnalysis(raw: string): string | null {
+  const normalized = raw.replace(/\s+/g, " ").trim();
+  if (normalized.length < 20 || LOW_CONFIDENCE_ANALYSIS_RE.test(normalized)) {
+    return null;
+  }
+
+  const stripped = normalized
+    .replace(
+      /,?\s*(?<![а-яёa-z0-9])судя по (?:аннотац(?:ии)?|описани(?:ю|ям)|тегам|жанру)(?:\s+и\s+(?:тегам|жанру))?,?\s*/giu,
+      " ",
+    )
+    .replace(
+      /(?<![а-яёa-z0-9])по (?:аннотац(?:ии)?|описани(?:ю|ям)|жанру)(?:\s+и\s+(?:тегам|жанру))?,?\s+/giu,
+      "",
+    )
+    .replace(/\s+/g, " ")
+    .replace(/\s+([.,;!?])/g, "$1")
+    .trim()
+    .replace(/(^|[.!?]\s+)([а-яёa-z])/gu, (_m, prefix: string, ch: string) =>
+      `${prefix}${ch.toUpperCase()}`,
+    );
+
+  return stripped.length >= 20 ? stripped : null;
+}
+
 function extractBookSummary(
   rawProfile: unknown,
   rawGuide: unknown,
   rawDescription: string | null | undefined,
 ): { summary: string | null; summarySource: SummarySource | null } {
   if (isRecord(rawProfile) && typeof rawProfile.analysis === "string") {
-    const analysis = rawProfile.analysis.replace(/\s+/g, " ").trim();
-    if (analysis.length >= 20) {
-      return { summary: analysis, summarySource: "dna" };
+    const cleaned = cleanPublicAnalysis(rawProfile.analysis);
+    if (cleaned) {
+      return { summary: cleaned, summarySource: "dna" };
     }
   }
 
