@@ -21,4 +21,11 @@ describe("buildPrompt (Reading DNA, админка)", () => {
     expect(prompt).toContain("storyFocus");
     expect(prompt).toContain("complexity");
   });
+
+  it("запрещает в analysis мета-оговорки про аннотацию и нехватку данных", () => {
+    expect(prompt).toContain("ТРЕБОВАНИЯ К ПОЛЮ analysis");
+    expect(prompt).toContain("по аннотации");
+    expect(prompt).toContain("мало информации");
+    expect(prompt).toContain("НЕ выдумывай");
+  });
 });

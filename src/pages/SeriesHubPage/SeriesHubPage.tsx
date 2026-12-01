@@ -9,6 +9,7 @@ import { MobileBottomNav } from "@/ui/MobileBottomNav";
 import { Spinner } from "@/components/Spinner";
 import { pluralize } from "@/utils/pluralize";
 import type { PublicSeriesSort, PublicSeriesSummary } from "@/lib/seriesApi";
+import { resolveGenreTopicHref } from "@/pages/SeriesPage/seriesInsights";
 import { useSeriesHub } from "./hooks/useSeriesHub";
 
 const SITE_URL = import.meta.env.VITE_SITE_URL || "https://bookstrata.ru";
@@ -371,14 +372,26 @@ export default function SeriesHubPage() {
                         )}
                         {item.genres.length > 0 && (
                           <div className="flex flex-wrap gap-1.5">
-                            {item.genres.slice(0, 3).map((g) => (
-                              <span
-                                key={g}
-                                className="text-[11px] px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-white/70"
-                              >
-                                {g}
-                              </span>
-                            ))}
+                            {item.genres.slice(0, 3).map((g) => {
+                              const topicHref = resolveGenreTopicHref(g);
+                              return topicHref ? (
+                                <Link
+                                  key={g}
+                                  to={topicHref}
+                                  title={`Подборки книг в жанре «${g}»`}
+                                  className="text-[11px] px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-white/80 hover:border-amber-400/50 hover:text-amber-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                                >
+                                  {g}
+                                </Link>
+                              ) : (
+                                <span
+                                  key={g}
+                                  className="text-[11px] px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-white/70"
+                                >
+                                  {g}
+                                </span>
+                              );
+                            })}
                           </div>
                         )}
                       </div>

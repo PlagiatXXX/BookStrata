@@ -5,6 +5,31 @@ import type {
   SeriesDetail,
 } from "@/lib/seriesApi";
 import { pluralize } from "@/utils/pluralize";
+import { CATEGORY_IDS } from "@/data/categories";
+import { parseBookGenre } from "@/data/genre-taxonomy";
+import { TAG_TO_CATEGORY } from "@/data/tag-to-category";
+
+/** Мапит название жанра книги на существующий топик (/topics/:id) или null. */
+export function resolveGenreTopicHref(genre: string | null | undefined): string | null {
+  const trimmed = genre?.trim();
+  if (!trimmed) return null;
+
+  const tagMatched = TAG_TO_CATEGORY[trimmed];
+  if (tagMatched === "slavic-fantasy" && CATEGORY_IDS.includes(tagMatched)) {
+    return `/topics/${tagMatched}`;
+  }
+
+  const parsed = parseBookGenre(trimmed).find((id) => CATEGORY_IDS.includes(id));
+  if (parsed) {
+    return `/topics/${parsed}`;
+  }
+
+  if (tagMatched && CATEGORY_IDS.includes(tagMatched)) {
+    return `/topics/${tagMatched}`;
+  }
+
+  return null;
+}
 
 export interface SeriesStats {
   totalBooks: number;

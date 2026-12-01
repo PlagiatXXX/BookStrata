@@ -93,6 +93,8 @@ describe("SeriesHubPage", () => {
     expect(screen.getByText("1997–2016")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Фэнтези" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Научная фантастика" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Фэнтези" })).toHaveAttribute("href", "/topics/fantasy");
+    expect(screen.getByRole("link", { name: "Научная фантастика" })).toHaveAttribute("href", "/topics/sci-fi");
   });
 
   it("переключает фильтр по жанру и сортировку через API", async () => {

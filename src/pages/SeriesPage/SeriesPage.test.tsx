@@ -212,5 +212,11 @@ describe("SeriesPage", () => {
     expect(screen.getByText("Текущая книга")).toBeInTheDocument();
     // Крошка на хаб циклов
     expect(screen.getByRole("link", { name: "Циклы книг" })).toHaveAttribute("href", "/series");
+    // Жанры кликабельны и ведут в соответствующий топик
+    const genreLinks = screen.getAllByRole("link", { name: "Фэнтези" });
+    expect(genreLinks.length).toBeGreaterThanOrEqual(2);
+    for (const link of genreLinks) {
+      expect(link).toHaveAttribute("href", "/topics/fantasy");
+    }
   });
 });

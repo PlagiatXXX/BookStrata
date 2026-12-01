@@ -29,6 +29,7 @@ import {
   computeSeriesDnaProfile,
   computeSeriesStats,
   pickBookMoodBadges,
+  resolveGenreTopicHref,
 } from "./seriesInsights";
 
 const DNA_DISPLAY_AXES: (keyof SeriesBookDnaAxes)[] = [
@@ -242,14 +243,26 @@ export default function SeriesPage() {
 
               {stats.genres.length > 0 && (
                 <div className="flex flex-wrap gap-2 mb-4">
-                  {stats.genres.slice(0, 4).map((genre) => (
-                    <span
-                      key={genre}
-                      className="text-xs px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-white/80"
-                    >
-                      {genre}
-                    </span>
-                  ))}
+                  {stats.genres.slice(0, 4).map((genre) => {
+                    const topicHref = resolveGenreTopicHref(genre);
+                    return topicHref ? (
+                      <Link
+                        key={genre}
+                        to={topicHref}
+                        title={`Подборки книг в жанре «${genre}»`}
+                        className="text-xs px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-white/85 hover:border-amber-400/50 hover:text-amber-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                      >
+                        {genre}
+                      </Link>
+                    ) : (
+                      <span
+                        key={genre}
+                        className="text-xs px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-white/80"
+                      >
+                        {genre}
+                      </span>
+                    );
+                  })}
                 </div>
               )}
 
@@ -427,9 +440,21 @@ export default function SeriesPage() {
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs md:text-sm text-white/65">
                           {book.author && <span>{book.author}</span>}
                           {book.publishedYear && <span>{book.publishedYear} г.</span>}
-                          {book.genre && (
-                            <span className="text-amber-300/80">{book.genre}</span>
-                          )}
+                          {book.genre &&
+                            (() => {
+                              const topicHref = resolveGenreTopicHref(book.genre);
+                              return topicHref ? (
+                                <Link
+                                  to={topicHref}
+                                  title={`Подборки книг в жанре «${book.genre}»`}
+                                  className="text-amber-300/85 hover:text-amber-200 hover:underline underline-offset-4 transition-colors"
+                                >
+                                  {book.genre}
+                                </Link>
+                              ) : (
+                                <span className="text-amber-300/80">{book.genre}</span>
+                              );
+                            })()}
                           {book.ageRating && (
                             <span className="px-1.5 py-0.5 rounded bg-white/8 text-white/75 text-[11px] font-medium">
                               {book.ageRating}

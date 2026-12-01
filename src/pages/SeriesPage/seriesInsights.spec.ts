@@ -6,6 +6,7 @@ import {
   pickBookMoodBadges,
   computeSeriesDnaProfile,
   buildSeriesFaq,
+  resolveGenreTopicHref,
 } from "./seriesInsights";
 
 const BASE_SERIES: SeriesDetail = {
@@ -166,5 +167,13 @@ describe("seriesInsights", () => {
     expect(faq[1].answer).toContain("Нулевой том");
     expect(faq[2].question).toContain("С какой книги");
     expect(faq[2].answer).toContain("Философский камень");
+  });
+
+  it("resolveGenreTopicHref мапит известные жанры на /topics/:id и возвращает null для неизвестных", () => {
+    expect(resolveGenreTopicHref("Фэнтези")).toBe("/topics/fantasy");
+    expect(resolveGenreTopicHref("Научная фантастика")).toBe("/topics/sci-fi");
+    expect(resolveGenreTopicHref("Славянское фэнтези")).toBe("/topics/slavic-fantasy");
+    expect(resolveGenreTopicHref("Пьеса")).toBeNull();
+    expect(resolveGenreTopicHref(null)).toBeNull();
   });
 });
