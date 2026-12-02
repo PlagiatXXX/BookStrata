@@ -58,7 +58,8 @@ export const characterRelationInputSchema = z.object({
 export const bookCharacterInputSchema = z.preprocess(
   normalizeCharacterInput,
   z.object({
-    characterId: z.number().int().positive().optional(),
+    // null — явное «не привязывать, создать нового канонического персонажа»
+    characterId: z.number().int().positive().nullable().optional(),
     name: z.string().trim().min(1).max(120),
     aliases: z
       .array(z.string().trim().min(1).max(120))

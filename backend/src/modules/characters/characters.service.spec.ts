@@ -296,7 +296,7 @@ describe("characters.service", () => {
       expect(result).toEqual([]);
     });
 
-    it("переиспользует Character по characterId и name (case-insensitive) с мержем aliases, создаёт нового с уникальным slug", async () => {
+    it("переиспользует Character только по characterId с мержем aliases, создаёт нового без ID", async () => {
       mockTx.character.findUnique.mockImplementation(
         async (args: { where: { id?: number; slug?: string } }) => {
           if (args.where.id === 1) {
@@ -309,6 +309,16 @@ describe("characters.service", () => {
               traits: ["стойкий"],
             };
           }
+          if (args.where.id === 2) {
+            return {
+              id: 2,
+              slug: "jennifer",
+              name: "Йеннифэр",
+              aliases: ["Йен"],
+              universeSlug: null,
+              traits: [],
+            };
+          }
           if (args.where.slug === "lyutik") {
             return { id: 999 };
           }
@@ -318,17 +328,6 @@ describe("characters.service", () => {
           return null;
         },
       );
-
-      mockTx.character.findFirst
-        .mockResolvedValueOnce({
-          id: 2,
-          slug: "jennifer",
-          name: "Йеннифэр",
-          aliases: ["Йен"],
-          universeSlug: null,
-          traits: [],
-        })
-        .mockResolvedValueOnce(null);
 
       mockTx.character.update.mockImplementation(
         async (args: { where: { id: number }; data: Record<string, unknown> }) => ({
@@ -366,6 +365,7 @@ describe("characters.service", () => {
           relations: [{ targetName: "Йеннифэр", label: "возлюбленная" }],
         }),
         makeInput({
+          characterId: 2,
           name: "йеннифэр",
           aliases: ["Чародейка из Венгерберга"],
           universeSlug: "the-witcher",
@@ -393,9 +393,7 @@ describe("characters.service", () => {
         },
       });
 
-      expect(mockTx.character.findFirst).toHaveBeenCalledWith({
-        where: { name: { equals: "йеннифэр", mode: "insensitive" } },
-      });
+      expect(mockTx.character.findFirst).not.toHaveBeenCalled();
       expect(mockTx.character.update).toHaveBeenCalledWith({
         where: { id: 2 },
         data: {
@@ -422,6 +420,67 @@ describe("characters.service", () => {
         ],
         skipDuplicates: true,
       });
+    });
+
+    it("без characterId не привязывает по имени — создаёт нового героя", async () => {
+      mockTx.character.findFirst.mockResolvedValue({
+        id: 2,
+        slug: "jennifer",
+        name: "Йеннифэр",
+        aliases: [],
+        universeSlug: null,
+        traits: [],
+      });
+      mockTx.character.findUnique.mockResolvedValue(null);
+      mockTx.character.create.mockResolvedValue({
+        id: 55,
+        slug: "jennifer",
+        name: "Йеннифэр",
+        aliases: [],
+        universeSlug: null,
+        traits: [],
+      });
+      mockTx.bookCharacter.create.mockResolvedValue({ id: 201, characterId: 55 });
+      mockPrisma.bookCharacter.findMany.mockResolvedValue([]);
+
+      await replaceBookCharacters(10, [makeInput({ name: "Йеннифэр" })]);
+
+      expect(mockTx.character.findFirst).not.toHaveBeenCalled();
+      expect(mockTx.character.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ name: "Йеннифэр" }),
+        }),
+      );
+    });
+
+    it("characterId: null явно создаёт нового героя, даже если имя совпадает", async () => {
+      mockTx.character.findFirst.mockResolvedValue({
+        id: 2,
+        slug: "jennifer",
+        name: "Йеннифэр",
+        aliases: [],
+        universeSlug: null,
+        traits: [],
+      });
+      mockTx.character.findUnique.mockResolvedValue(null);
+      mockTx.character.create.mockResolvedValue({
+        id: 56,
+        slug: "jennifer",
+        name: "Йеннифэр",
+        aliases: [],
+        universeSlug: null,
+        traits: [],
+      });
+      mockTx.bookCharacter.create.mockResolvedValue({ id: 202, characterId: 56 });
+      mockPrisma.bookCharacter.findMany.mockResolvedValue([]);
+
+      await replaceBookCharacters(10, [
+        makeInput({ characterId: null, name: "Йеннифэр" }),
+      ]);
+
+      expect(mockTx.character.findFirst).not.toHaveBeenCalled();
+      expect(mockTx.character.create).toHaveBeenCalled();
+      expect(mockTx.character.update).not.toHaveBeenCalled();
     });
 
     it("не вызывает tx.character.update, если aliases, traits и universeSlug не изменились", async () => {
@@ -767,60 +826,37 @@ describe("characters.service", () => {
       );
     });
 
-    it("не вызывает tx.character.update для дубля без characterId, разрешившегося к тому же Character", async () => {
-      mockTx.character.findFirst.mockResolvedValue({
+    it("пропускает второй элемент с тем же characterId, не создавая дубль связи", async () => {
+      mockTx.character.findUnique.mockResolvedValue({
         id: 7,
         slug: "geralt",
         name: "Геральт",
         aliases: [],
-        universeSlug: null,
-        traits: [],
+        universeSlug: "the-witcher",
+        traits: ["стоический"],
       });
       mockTx.character.update.mockResolvedValue({
         id: 7,
         slug: "geralt",
         name: "Геральт",
-        aliases: [],
+        aliases: ["Лишний алиас"],
         universeSlug: "the-witcher",
         traits: ["стоический"],
       });
-      mockTx.bookCharacter.create
-        .mockResolvedValueOnce({ id: 401, characterId: 7 })
-        .mockResolvedValueOnce({ id: 402, characterId: 8 });
-      mockTx.character.findUnique.mockResolvedValue({
-        id: 8,
-        slug: "lyutik",
-        name: "Лютик",
-        aliases: [],
-        universeSlug: "the-witcher",
-        traits: ["стоический"],
-      });
+      mockTx.bookCharacter.create.mockResolvedValue({ id: 401, characterId: 7 });
       mockPrisma.bookCharacter.findMany.mockResolvedValue([]);
 
       await replaceBookCharacters(10, [
-        makeInput({ name: "Геральт", aliases: [] }),
-        // Дубль без characterId, но с новым alias — НЕ должен мутировать Character id=7
-        makeInput({ name: "геральт", aliases: ["Лишний алиас"] }),
-        makeInput({ characterId: 8, name: "Лютик" }),
+        makeInput({ characterId: 7, name: "Геральт", aliases: ["Белый Волк"] }),
+        makeInput({ characterId: 7, name: "Геральт", aliases: ["Лишний алиас"] }),
       ]);
 
-      // update вызван ровно 1 раз — только для первого "Геральта" (дозаполнение universeSlug/traits),
-      // но НЕ для отброшенного второго "геральт"
+      expect(mockTx.bookCharacter.create).toHaveBeenCalledTimes(1);
       expect(mockTx.character.update).toHaveBeenCalledTimes(1);
       expect(mockTx.character.update).toHaveBeenCalledWith({
         where: { id: 7 },
-        data: expect.objectContaining({
-          aliases: [],
-        }),
+        data: expect.objectContaining({ aliases: ["Белый Волк"] }),
       });
-
-      expect(mockTx.bookCharacter.create).toHaveBeenCalledTimes(2);
-      expect(mockTx.bookCharacter.create).toHaveBeenNthCalledWith(
-        2,
-        expect.objectContaining({
-          data: expect.objectContaining({ characterId: 8, sortOrder: 1 }),
-        }),
-      );
     });
   });
 

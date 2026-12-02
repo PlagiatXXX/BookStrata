@@ -173,6 +173,17 @@ describe("characters.schema", () => {
     ).toThrow();
   });
 
+  it("принимает characterId: null как явное «создать нового героя» и положительный ID", () => {
+    expect(
+      bookCharacterInputSchema.parse(makeCharacter({ characterId: null }))
+        .characterId,
+    ).toBeNull();
+    expect(
+      bookCharacterInputSchema.parse(makeCharacter({ characterId: 7 }))
+        .characterId,
+    ).toBe(7);
+  });
+
   it("снимает markdown-обёртку ```json и вводную фразу при импорте ответа ИИ", () => {
     const raw = [
       "Вот извлечённые персонажи книги:",

@@ -108,18 +108,14 @@ async function findExistingCharacter(
   tx: Prisma.TransactionClient,
   item: BookCharacterInput,
 ): Promise<Character | null> {
-  if (item.characterId !== undefined) {
-    const byId = await tx.character.findUnique({
-      where: { id: item.characterId },
-    });
-    if (byId) {
-      return byId;
-    }
+  // null — админ явно выбрал «это новый герой»: не ищем совпадения по имени.
+  // Без ID тоже создаём нового: привязка к каноническому герою возможна только
+  // осознанным выбором в админке (иначе однофамильцы из разных книг склеивались).
+  if (item.characterId == null) {
+    return null;
   }
 
-  return tx.character.findFirst({
-    where: { name: { equals: item.name, mode: "insensitive" } },
-  });
+  return tx.character.findUnique({ where: { id: item.characterId } });
 }
 
 async function updateCharacterIfNeeded(
@@ -359,7 +355,7 @@ export async function replaceBookCharacters(
     let createdOrder = 0;
 
     for (const item of items) {
-      if (item.characterId !== undefined && seenCharacterIds.has(item.characterId)) {
+      if (item.characterId != null && seenCharacterIds.has(item.characterId)) {
         continue;
       }
 
