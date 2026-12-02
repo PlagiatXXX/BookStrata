@@ -99,6 +99,22 @@ describe("useFeedbackPrompt", () => {
     expect(result.current.isOpen).toBe(false);
   });
 
+  it.each(["/tier-lists/new", "/tier-lists/moy-top-2026-abc123"])(
+    "does not open in the tier list editor (%s)",
+    (editorPath) => {
+      const fourDaysAgo = new Date(Date.now() - 4 * 24 * 3600 * 1000).toISOString();
+      mockUser = { userId: 2, username: "veteran", createdAt: fourDaysAgo, feedbackDismissedAt: null };
+      mockPathname = editorPath;
+      const { result } = renderHook(() => useFeedbackPrompt());
+
+      act(() => {
+        vi.advanceTimersByTime(400_000);
+      });
+
+      expect(result.current.isOpen).toBe(false);
+    },
+  );
+
   it("opens after 60 seconds for an existing user (registered > 3 days ago) and tracks shown event", () => {
     const fourDaysAgo = new Date(Date.now() - 4 * 24 * 3600 * 1000).toISOString();
     mockUser = { userId: 2, username: "veteran", createdAt: fourDaysAgo, feedbackDismissedAt: null };

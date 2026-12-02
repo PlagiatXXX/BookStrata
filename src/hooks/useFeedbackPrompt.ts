@@ -13,7 +13,8 @@ const NEW_USER_MIN_PAGES = 2; // минимум 2 страницы
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
 
-const EXCLUDED_PREFIXES = ["/auth", "/forgot-password", "/reset-password", "/editor"];
+// /tier-lists/ — редактор тир-листа: опрос не должен прерывать расстановку книг
+const EXCLUDED_PREFIXES = ["/auth", "/forgot-password", "/reset-password", "/editor", "/tier-lists/"];
 
 interface StorageValue {
   status: "dismissed" | "submitted";
