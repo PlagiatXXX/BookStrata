@@ -21,7 +21,18 @@ export const BLOCKED_ROUTE_PREFIXES = [
   "/oauth",
   "/books/",
   "/blog/",
+  // Редактор тир-листа (создание и редактирование): не прерываем расстановку книг
+  "/tier-lists",
 ] as const;
+
+/**
+ * Проверяет, открыт ли уже какой-либо модальный диалог.
+ * Защита от наложения приветственного окна на карточку книги и других модалок.
+ */
+export function isAnotherDialogOpen(): boolean {
+  if (typeof document === "undefined") return false;
+  return Boolean(document.querySelector('[role="dialog"][aria-modal="true"]'));
+}
 
 /**
  * Проверяет, является ли User-Agent поисковым роботом или краулером.
@@ -161,7 +172,8 @@ export function useDnaWelcomeModal(
       if (
         !hasUserCompletedDna(userId) &&
         !isDismissedOnCooldown() &&
-        !isRouteBlocked(pathname)
+        !isRouteBlocked(pathname) &&
+        !isAnotherDialogOpen()
       ) {
         setIsOpenState(true);
       }

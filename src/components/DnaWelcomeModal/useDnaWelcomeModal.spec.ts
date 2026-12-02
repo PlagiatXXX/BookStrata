@@ -144,6 +144,12 @@ describe("useDnaWelcomeModal and helpers", () => {
         expect(isRouteBlocked("/rankings")).toBe(false);
         expect(isRouteBlocked("/")).toBe(false);
       });
+
+      it("blocks the tier-list editor (создание и редактирование)", () => {
+        expect(isRouteBlocked("/tier-lists")).toBe(true);
+        expect(isRouteBlocked("/tier-lists/new")).toBe(true);
+        expect(isRouteBlocked("/tier-lists/abc-123")).toBe(true);
+      });
     });
   });
 
@@ -326,5 +332,43 @@ describe("useDnaWelcomeModal and helpers", () => {
 
       expect(result.current.isOpen).toBe(false);
     });
+
+    it("10. Не открывается в редакторе тир-листа: создание и редактирование", () => {
+      const editorRoutes = ["/tier-lists", "/tier-lists/new", "/tier-lists/abc"];
+
+      for (const route of editorRoutes) {
+        mockPathname = route;
+        const { result, unmount } = renderHook(() => useDnaWelcomeModal());
+
+        act(() => {
+          vi.advanceTimersByTime(10_000);
+        });
+
+        expect(result.current.isOpen).toBe(false);
+        unmount();
+      }
+    });
+
+    it("11. Не открывается поверх уже открытого диалога", () => {
+      mockPathname = "/rankings";
+
+      const dialog = document.createElement("div");
+      dialog.setAttribute("role", "dialog");
+      dialog.setAttribute("aria-modal", "true");
+      document.body.appendChild(dialog);
+
+      try {
+        const { result } = renderHook(() => useDnaWelcomeModal());
+
+        act(() => {
+          vi.advanceTimersByTime(10_000);
+        });
+
+        expect(result.current.isOpen).toBe(false);
+      } finally {
+        document.body.removeChild(dialog);
+      }
+    });
+
   });
 });
