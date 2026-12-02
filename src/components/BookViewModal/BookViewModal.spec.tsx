@@ -4,6 +4,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { BookViewModal } from "./BookViewModal";
 import { UNRANKED_AREA_ID } from "@/constants/dnd";
+import { sileo } from "sileo";
 
 vi.mock("@/ui/Modal", () => ({
   Modal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -13,6 +14,9 @@ vi.mock("@/hooks/useBookshelf", () => ({
 }));
 vi.mock("@/lib/ratingsApi", () => ({
   getBookRatings: vi.fn().mockResolvedValue(null),
+}));
+vi.mock("sileo", () => ({
+  sileo: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
 const baseBook = {
@@ -191,6 +195,74 @@ describe("BookViewModal: ссылка на страницу книги (един
       );
 
       expect(screen.queryByText(/поставить на полку/i)).not.toBeInTheDocument();
+    });
+
+    it("показывает тост с названием книги и полки после переноса", () => {
+      const onMoveToTier = vi.fn();
+
+      render(
+        <MemoryRouter>
+          <BookViewModal
+            isOpen
+            book={baseBook as never}
+            onClose={vi.fn()}
+            tiers={tiers}
+            currentTierId="tier-a"
+            onMoveToTier={onMoveToTier}
+          />
+        </MemoryRouter>,
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: /Шедевр/ }));
+
+      expect(sileo.success).toHaveBeenCalledWith(
+        expect.objectContaining({
+          description: "«1984» → «Шедевр»",
+        }),
+      );
+    });
+
+    it("кнопки полок рассчитаны на тач: min-h-11 и перенос длинных названий", () => {
+      const longTitle =
+        "Очень длинное название полки, которое не должно ломать вёрстку";
+
+      render(
+        <MemoryRouter>
+          <BookViewModal
+            isOpen
+            book={baseBook as never}
+            onClose={vi.fn()}
+            tiers={[
+              { id: "tier-long", title: longTitle, color: "#000000", bookIds: [] },
+            ]}
+            currentTierId="tier-a"
+            onMoveToTier={vi.fn()}
+          />
+        </MemoryRouter>,
+      );
+
+      const longBtn = screen.getByRole("button", { name: /Очень длинное/ });
+
+      expect(longBtn).toHaveClass("min-h-11");
+      expect(longBtn).toHaveClass("max-w-full");
+      expect(screen.getByText(longTitle)).toHaveClass("break-words");
+    });
+
+    it("подписывает личные статусы как «Моя полка», чтобы не путать с полками тир-листа", () => {
+      render(
+        <MemoryRouter>
+          <BookViewModal
+            isOpen
+            book={baseBook as never}
+            onClose={vi.fn()}
+            tiers={tiers}
+            currentTierId="tier-a"
+            onMoveToTier={vi.fn()}
+          />
+        </MemoryRouter>,
+      );
+
+      expect(screen.getByText("Моя полка")).toBeInTheDocument();
     });
 
     it("вызывает onEdit и onDelete на мобильных (скрыты на десктопе через md:hidden) и закрывает просмотр", () => {

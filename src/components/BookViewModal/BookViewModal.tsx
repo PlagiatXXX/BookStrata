@@ -179,6 +179,17 @@ export const BookViewModal: React.FC<BookViewModalProps> = ({
   const pages = book.numberOfPages ?? book.number_of_pages ?? book.pageCount;
   const year = book.publishYear ?? book.publish_year;
 
+  /** Перенос книги в полку тир-листа: действие + подтверждение + закрытие */
+  const moveToTier = (destContainer: string, destTitle: string) => {
+    onMoveToTier?.(String(book.id), destContainer);
+    sileo.success({
+      title: "Книга перемещена",
+      description: `«${book.title}» → «${destTitle}»`,
+      duration: 2500,
+    });
+    onClose();
+  };
+
   return (
     <Modal
       isOpen={isOpen}
@@ -306,11 +317,8 @@ export const BookViewModal: React.FC<BookViewModalProps> = ({
                           key={tier.id}
                           type="button"
                           disabled={isCurrent}
-                          onClick={() => {
-                            onMoveToTier(String(book.id), tier.id);
-                            onClose();
-                          }}
-                          className={`inline-flex items-center gap-2 px-3 py-1.5 text-xs font-bold nb-heavy-border transition-colors focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus:outline-none ${
+                          onClick={() => moveToTier(tier.id, tier.title)}
+                          className={`inline-flex min-h-11 max-w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left text-xs font-bold nb-heavy-border transition-colors focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus:outline-none sm:min-h-0 ${
                             isCurrent
                               ? "bg-(--theme-surface-2) text-(--theme-text-muted) opacity-75 cursor-default"
                               : "bg-(--theme-surface-4) text-(--theme-text) hover:border-(--theme-accent-primary) active:scale-[0.98] cursor-pointer"
@@ -321,7 +329,7 @@ export const BookViewModal: React.FC<BookViewModalProps> = ({
                             style={{ backgroundColor: tier.color }}
                             aria-hidden="true"
                           />
-                          <span>{tier.title}</span>
+                          <span className="min-w-0 break-words">{tier.title}</span>
                           {isCurrent && (
                             <Check
                               size={12}
@@ -334,11 +342,8 @@ export const BookViewModal: React.FC<BookViewModalProps> = ({
                     {currentTierId && currentTierId !== UNRANKED_AREA_ID && (
                       <button
                         type="button"
-                        onClick={() => {
-                          onMoveToTier(String(book.id), UNRANKED_AREA_ID);
-                          onClose();
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold nb-heavy-border bg-(--theme-surface-2) text-(--theme-text-muted) hover:text-(--theme-text) hover:border-(--theme-accent-primary) transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus:outline-none"
+                        onClick={() => moveToTier(UNRANKED_AREA_ID, "Без рейтинга")}
+                        className="inline-flex min-h-11 max-w-full items-center gap-1.5 px-3 py-1.5 text-xs font-semibold nb-heavy-border bg-(--theme-surface-2) text-(--theme-text-muted) hover:text-(--theme-text) hover:border-(--theme-accent-primary) transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus:outline-none sm:min-h-0"
                       >
                         <Inbox size={13} />
                         <span>Без рейтинга</span>
@@ -392,7 +397,10 @@ export const BookViewModal: React.FC<BookViewModalProps> = ({
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t-(--theme-border-width) border-(--theme-border) px-5 py-3">
           {/* Кнопки статусов «Моей полки» (при клике по активному — снимают отметку) */}
-          <div className="mr-auto flex items-center gap-2">
+          <div className="mr-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <span className="w-full text-[10px] font-bold uppercase tracking-[0.14em] text-(--theme-text-muted) sm:mr-1 sm:w-auto">
+              Моя полка
+            </span>
             <Button
               onClick={() => handleToggleStatus("read")}
               variant={currentStatus === "read" ? "outline" : "ghost"}
