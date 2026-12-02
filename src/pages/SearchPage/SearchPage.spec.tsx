@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -114,5 +114,30 @@ describe("SearchPage", () => {
 
     await userEvent.type(input, "кинг");
     expect(input).toHaveValue("кинг");
+  });
+});
+
+describe("SearchPage — крошки при переходе из рейтингов", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(searchCatalogBooks).mockResolvedValue([]);
+    vi.mocked(searchAuthors).mockResolvedValue([]);
+  });
+
+  it("показывает «Рейтинги» в крошках при ?from=rankings", () => {
+    renderSearchPage("/search?q=дюна&from=rankings");
+
+    const nav = screen.getByRole("navigation", { name: /хлебные крошки/i });
+    const rankingsLink = within(nav).getByRole("link", { name: "Рейтинги" });
+    expect(rankingsLink).toHaveAttribute("href", "/rankings");
+  });
+
+  it("не показывает «Рейтинги», если пришли не из рейтингов", () => {
+    renderSearchPage("/search?q=дюна");
+
+    const nav = screen.getByRole("navigation", { name: /хлебные крошки/i });
+    expect(
+      within(nav).queryByRole("link", { name: "Рейтинги" }),
+    ).not.toBeInTheDocument();
   });
 });

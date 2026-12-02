@@ -245,7 +245,8 @@ describe("BookViewModal: ссылка на страницу книги (един
 
       expect(longBtn).toHaveClass("min-h-11");
       expect(longBtn).toHaveClass("max-w-full");
-      expect(screen.getByText(longTitle)).toHaveClass("break-words");
+      // Tailwind 4: и break-words, и wrap-break-word допустимы
+      expect(screen.getByText(longTitle).className).toMatch(/break-word/);
     });
 
     it("подписывает личные статусы как «Моя полка», чтобы не путать с полками тир-листа", () => {

@@ -1,7 +1,8 @@
-import { useRef, useEffect, useCallback } from "react";
+import { useRef, useEffect, useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, X, Star, Loader2 } from "lucide-react";
+import { Search, X, Star, Loader2, History } from "lucide-react";
 import { useCatalogSearch } from "@/hooks/useCatalogSearch";
+import { useSearchHistory } from "@/hooks/useSearchHistory";
 import { BookCoverPlaceholder } from "@/components/BookCoverPlaceholder/BookCoverPlaceholder";
 import { RetryableImage } from "@/ui/RetryableImage";
 import { rememberBookReturnScroll } from "@/utils/bookNavigation";
@@ -18,6 +19,8 @@ export function RankingsSearchBar() {
     activeIndex,
     setActiveIndex,
   } = useCatalogSearch();
+  const { history, remember, remove, clear } = useSearchHistory();
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -26,6 +29,7 @@ export function RankingsSearchBar() {
   // На мобилке при фокусе на инпуте — скроллим его в центр экрана,
   // чтобы клавиатура не перекрывала поле ввода
   const handleFocus = useCallback(() => {
+    setHistoryOpen(true);
     if (query.trim().length >= 2) setIsOpen(true);
 
     // scrollIntoView нужен с задержкой — клавиатура ещё анимируется
@@ -39,6 +43,7 @@ export function RankingsSearchBar() {
     function handleClickOutside(e: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setIsOpen(false);
+        setHistoryOpen(false);
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
@@ -50,25 +55,40 @@ export function RankingsSearchBar() {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         setIsOpen(false);
+        setHistoryOpen(false);
         inputRef.current?.blur();
       }
     }
-    if (isOpen) {
+    if (isOpen || historyOpen) {
       document.addEventListener("keydown", handleKeyDown);
       return () => document.removeEventListener("keydown", handleKeyDown);
     }
-  }, [isOpen, setIsOpen]);
+  }, [isOpen, historyOpen, setIsOpen]);
 
   const handleSelect = useCallback(
     (slug: string | null) => {
       if (slug) {
+        remember(query);
         rememberBookReturnScroll();
         navigate(`/books/${slug}`);
         setIsOpen(false);
+        setHistoryOpen(false);
         setQuery("");
       }
     },
-    [navigate, setIsOpen, setQuery],
+    [navigate, setIsOpen, setQuery, remember, query],
+  );
+
+  const handleHistorySelect = useCallback(
+    (value: string) => {
+      remember(value);
+      setQuery(value);
+      setIsOpen(false);
+      setHistoryOpen(false);
+      inputRef.current?.blur();
+      navigate(`/search?q=${encodeURIComponent(value)}&from=rankings`);
+    },
+    [navigate, remember, setIsOpen, setQuery],
   );
 
   const handleKeyDown = useCallback(
@@ -78,8 +98,10 @@ export function RankingsSearchBar() {
         if (isOpen && activeIndex >= 0 && results[activeIndex]) {
           handleSelect(results[activeIndex].slug);
         } else if (query.trim().length >= 2) {
+          remember(query);
           setIsOpen(false);
-          navigate(`/search?q=${encodeURIComponent(query.trim())}`);
+          setHistoryOpen(false);
+          navigate(`/search?q=${encodeURIComponent(query.trim())}&from=rankings`);
         }
         return;
       }
@@ -94,7 +116,17 @@ export function RankingsSearchBar() {
         setActiveIndex(Math.max(activeIndex - 1, -1));
       }
     },
-    [isOpen, results, activeIndex, setActiveIndex, handleSelect, query, navigate, setIsOpen],
+    [
+      isOpen,
+      results,
+      activeIndex,
+      setActiveIndex,
+      handleSelect,
+      query,
+      navigate,
+      setIsOpen,
+      remember,
+    ],
   );
 
   // Скролл активного элемента в видимую область
@@ -106,6 +138,8 @@ export function RankingsSearchBar() {
   }, [activeIndex]);
 
   const showDropdown = isOpen && query.trim().length >= 2;
+  const showHistory =
+    historyOpen && query.trim().length < 2 && history.length > 0;
 
   return (
     <div ref={containerRef} className="relative w-full">
@@ -140,6 +174,49 @@ export function RankingsSearchBar() {
           </button>
         )}
       </div>
+
+      {/* История поиска */}
+      {showHistory && (
+        <div className="absolute top-full left-0 right-0 mt-2 z-50 overflow-hidden rounded-xl bg-slate-800/95 backdrop-blur-sm border border-slate-700/50 shadow-xl animate-fade-in">
+          <div className="flex items-center justify-between border-b border-slate-700/50 px-4 py-2">
+            <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+              <History size={12} />
+              Недавние запросы
+            </span>
+            <button
+              type="button"
+              onClick={clear}
+              className="text-xs font-semibold text-cyan-400 hover:text-cyan-300 transition-colors cursor-pointer"
+            >
+              Очистить
+            </button>
+          </div>
+          <ul className="py-1">
+            {history.map((item) => (
+              <li
+                key={item}
+                className="flex items-center gap-2 px-4 py-1.5 hover:bg-slate-700/50"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleHistorySelect(item)}
+                  className="min-w-0 flex-1 truncate text-left text-sm text-gray-300 hover:text-white transition-colors cursor-pointer"
+                >
+                  {item}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => remove(item)}
+                  aria-label={`Удалить запрос «${item}»`}
+                  className="shrink-0 text-gray-500 hover:text-white transition-colors cursor-pointer"
+                >
+                  <X size={14} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Dropdown */}
       {showDropdown && (
@@ -213,8 +290,10 @@ export function RankingsSearchBar() {
               ))}
               <li
                 onClick={() => {
+                  remember(query);
                   setIsOpen(false);
-                  navigate(`/search?q=${encodeURIComponent(query.trim())}`);
+                  setHistoryOpen(false);
+                  navigate(`/search?q=${encodeURIComponent(query.trim())}&from=rankings`);
                 }}
                 className="border-t border-slate-700/50 px-4 py-2.5 text-center text-xs font-semibold text-cyan-400 transition-colors hover:bg-slate-700/50 cursor-pointer"
               >

@@ -25,6 +25,8 @@ export default function SearchPage() {
 
   const trimmedQuery = urlQuery.trim();
   const isSearchActive = trimmedQuery.length >= 2;
+  // Пришли из поиска на странице рейтингов — показываем это в крошках
+  const fromRankings = searchParams.get("from") === "rankings";
 
   // Поиск книг
   const { data: books = [], isLoading: isLoadingBooks } = useQuery<CatalogBook[]>({
@@ -49,11 +51,10 @@ export default function SearchPage() {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const next = inputValue.trim();
-    if (next) {
-      setSearchParams({ q: next }, { replace: true });
-    } else {
-      setSearchParams({}, { replace: true });
-    }
+    const params: Record<string, string> = {};
+    if (next) params.q = next;
+    if (fromRankings) params.from = "rankings";
+    setSearchParams(params, { replace: true });
   };
 
   const handleClear = () => {
@@ -82,6 +83,14 @@ export default function SearchPage() {
             Главная
           </Link>
           <span>/</span>
+          {fromRankings && (
+            <>
+              <Link to="/rankings" className="transition-colors hover:text-white">
+                Рейтинги
+              </Link>
+              <span>/</span>
+            </>
+          )}
           <span className="text-slate-200">Поиск</span>
         </nav>
 
