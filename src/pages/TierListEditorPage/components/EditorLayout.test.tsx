@@ -219,6 +219,31 @@ describe("EditorLayout — сворачивание панели оформле�
     expect(toggle).toHaveAttribute("aria-expanded", "true");
   });
 
+  it("на мобильной ширине в демо-режиме панель свёрнута даже с демо-книгами", () => {
+    setViewport(390);
+    const { getByRole } = render(
+      <EditorLayout {...baseProps} isReadOnly={false} isDemo booksCount={8}>
+        <div>Контент</div>
+      </EditorLayout>,
+    );
+
+    const toggle = getByRole("button", { name: "Развернуть панель обложки и темы" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveTextContent("Оформление и описание");
+  });
+
+  it("на десктопе в демо-режиме панель развёрнута по умолчанию", () => {
+    setViewport(1280);
+    const { getByRole } = render(
+      <EditorLayout {...baseProps} isReadOnly={false} isDemo booksCount={8}>
+        <div>Контент</div>
+      </EditorLayout>,
+    );
+
+    const toggle = getByRole("button", { name: "Свернуть панель обложки и темы" });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("на десктопе (>= 1024px) даже при 0 книгах панель развёрнута по умолчанию", () => {
     setViewport(1280);
     const { getByRole } = render(

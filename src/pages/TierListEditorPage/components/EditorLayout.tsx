@@ -59,6 +59,8 @@ interface EditorLayoutProps {
   description?: string;
   onDescriptionChange?: (value: string) => void;
   booksCount: number;
+  /** Демо-режим гостя: на мобильном панель оформления свёрнута, даже если есть демо-книги */
+  isDemo?: boolean;
   onCoverUpdated?: (url: string) => void;
   onThemeChanged?: (theme: string) => void;
   ownerUserId?: number;
@@ -87,6 +89,7 @@ export const EditorLayout = ({
   description = "",
   onDescriptionChange,
   booksCount = 0,
+  isDemo = false,
   onCoverUpdated,
   onThemeChanged,
   ownerUserId,
@@ -98,7 +101,7 @@ export const EditorLayout = ({
   const [isTopCollapsed, setIsTopCollapsed] = useState(() => {
     if (
       !isReadOnly &&
-      booksCount === 0 &&
+      (booksCount === 0 || isDemo) &&
       typeof window !== "undefined" &&
       window.innerWidth < 1024
     ) {

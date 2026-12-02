@@ -1159,6 +1159,7 @@ const TierListEditorContent = () => {
           hideCover={fromBattle}
           theme={normalizedDisplayTheme}
           booksCount={Object.keys(listData.books).length}
+          isDemo={isDemo}
           description={tierListDescription}
           onDescriptionChange={setTierListDescription}
           onCoverUpdated={setUserCoverOverride}
