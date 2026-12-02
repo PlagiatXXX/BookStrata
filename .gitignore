@@ -69,6 +69,9 @@ skills-lock.json
 # Agent configs (ctx7)
 .agents/
 
+# Локальные настройки Claude Code (не коммитить)
+.claude/settings.local.json
+
 # Temporary parser tests
 backend/tmp-test-*
 reference/
