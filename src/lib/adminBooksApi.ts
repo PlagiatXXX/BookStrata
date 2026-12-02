@@ -106,7 +106,8 @@ export interface AdminCharacterSearchItem {
 }
 
 export interface BookCharacterInput {
-  characterId?: number;
+  /** undefined — не выбрано, null — явно «создать нового», число — привязка к существующему */
+  characterId?: number | null;
   name: string;
   aliases: string[];
   universeSlug?: string | null;

@@ -113,16 +113,14 @@ export function CharacterCard({
     return () => document.removeEventListener("mousedown", handlePointerDown);
   }, [dropdownOpen]);
 
-  const handleNameChange = (nextName: string) => {
-    onUpdate({ name: nextName });
-
+  const runSearch = (rawQuery: string) => {
     if (searchTimerRef.current) {
       clearTimeout(searchTimerRef.current);
     }
     searchSeqRef.current += 1;
     const seq = searchSeqRef.current;
 
-    const q = nextName.trim();
+    const q = rawQuery.trim();
     if (q.length < 2) {
       setSuggestions([]);
       setDropdownOpen(false);
@@ -142,6 +140,29 @@ export function CharacterCard({
         }
       }
     }, 300);
+  };
+
+  const handleNameChange = (nextName: string) => {
+    onUpdate({ name: nextName });
+    runSearch(nextName);
+  };
+
+  // Для уже заполненного имени (например, после импорта JSON) показываем
+  // совпадения при фокусе — админ решает: связать или создать нового.
+  const handleNameFocus = () => {
+    if (character.characterId === undefined) {
+      runSearch(character.name);
+    }
+  };
+
+  const handleCreateNew = () => {
+    if (searchTimerRef.current) {
+      clearTimeout(searchTimerRef.current);
+    }
+    searchSeqRef.current += 1;
+    setSuggestions([]);
+    setDropdownOpen(false);
+    onUpdate({ characterId: null });
   };
 
   const handlePickSuggestion = (item: AdminCharacterSearchItem) => {
@@ -210,13 +231,18 @@ export function CharacterCard({
                 ID #{character.characterId}
                 <button
                   type="button"
-                  onClick={() => onUpdate({ characterId: undefined })}
+                  onClick={() => onUpdate({ characterId: null })}
                   aria-label="Отвязать персонажа"
-                  title="Отвязать от существующего персонажа"
+                  title="Отвязать и создать нового персонажа"
                   className="rounded-full p-0.5 hover:bg-emerald-500/20 cursor-pointer"
                 >
                   <X size={10} />
                 </button>
+              </span>
+            )}
+            {character.characterId === null && (
+              <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+                Новый герой
               </span>
             )}
           </div>
@@ -228,6 +254,7 @@ export function CharacterCard({
             aria-controls={dropdownOpen ? listboxId : undefined}
             value={character.name}
             onChange={(e) => handleNameChange(e.target.value)}
+            onFocus={handleNameFocus}
             onKeyDown={(e) => {
               if (e.key === "Escape" && dropdownOpen) {
                 e.stopPropagation();
@@ -270,6 +297,43 @@ export function CharacterCard({
               ))}
             </div>
           )}
+          {!dropdownOpen &&
+            character.characterId == null &&
+            suggestions.length > 0 && (
+              <div className="mt-1 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2">
+                <p className="mb-1 text-[11px] font-medium text-amber-200">
+                  Похожие герои уже есть в базе — свяжите или создайте нового
+                </p>
+                <div className="space-y-1">
+                  {suggestions.slice(0, 3).map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-2"
+                    >
+                      <span className="min-w-0 truncate text-[11px] text-(--ink-1)">
+                        #{item.id} · {item.name}
+                        {item.universeSlug ? ` · ${item.universeSlug}` : ""} ·
+                        книг: {item.bookCount}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handlePickSuggestion(item)}
+                        className="shrink-0 rounded border border-emerald-500/40 px-2 py-0.5 text-[11px] text-emerald-300 hover:bg-emerald-500/10 cursor-pointer"
+                      >
+                        Связать
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCreateNew}
+                  className="mt-1 w-full rounded border border-(--ink-3) px-2 py-1 text-[11px] text-(--ink-1) hover:bg-(--ink-3) cursor-pointer"
+                >
+                  Это новый герой
+                </button>
+              </div>
+            )}
         </div>
 
         <label className="w-40">

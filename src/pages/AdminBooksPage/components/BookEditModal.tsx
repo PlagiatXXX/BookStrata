@@ -19,13 +19,18 @@ import {
 } from "lucide-react";
 import type {
   AdminBookDetail,
+  AdminCharacterSearchItem,
   BookCharacterInput,
   BookUpdateInput,
   ContextChainItem,
   ReadingGuide,
   ReadingProfile,
 } from "@/lib/adminBooksApi";
-import { uploadBookCover, uploadBookAnimatedCover } from "@/lib/adminBooksApi";
+import {
+  searchAdminCharacters,
+  uploadBookCover,
+  uploadBookAnimatedCover,
+} from "@/lib/adminBooksApi";
 import {
   listAdminSeries,
   createAdminSeries,
@@ -150,6 +155,10 @@ export function BookEditModal({
   );
   const [charactersDirty, setCharactersDirty] = useState(false);
   const [charactersError, setCharactersError] = useState<string | null>(null);
+  // Группы совпадений по имени, требующие решения админа перед сохранением
+  const [characterMatches, setCharacterMatches] = useState<
+    Array<{ index: number; name: string; items: AdminCharacterSearchItem[] }>
+  >([]);
 
   useEffect(() => {
     if (!charactersDirty) {
@@ -359,6 +368,21 @@ export function BookEditModal({
     } catch {
       setProfileError("Невалидный JSON: проверьте синтаксис");
     }
+  };
+
+  // Решение админа по конкретному совпадению: связать с каноническим героем
+  // (число) или создать нового (null).
+  const resolveCharacterMatch = (index: number, characterId: number | null) => {
+    setCharacters((prev) =>
+      prev.map((item, i) => (i === index ? { ...item, characterId } : item)),
+    );
+    setCharacterMatches((prev) => {
+      const next = prev.filter((group) => group.index !== index);
+      if (next.length === 0) {
+        setCharactersError(null);
+      }
+      return next;
+    });
   };
 
   const isPublished = book.status === "published";
@@ -1108,6 +1132,7 @@ export function BookEditModal({
             setCharacters(next);
             setCharactersDirty(true);
             setCharactersError(null);
+            setCharacterMatches([]);
           }}
         />
 
@@ -1134,6 +1159,47 @@ export function BookEditModal({
           </span>
         </label>
 
+        {characterMatches.length > 0 && (
+          <div className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
+            <p className="text-xs font-medium text-amber-200">
+              Похожие герои с тем же именем, но другой вселенной — свяжите или
+              создайте нового
+            </p>
+            <div className="mt-2 space-y-3">
+              {characterMatches.map((group) => (
+                <div key={group.index}>
+                  <p className="text-xs font-semibold text-(--ink-0)">
+                    {group.name}
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    {group.items.slice(0, 3).map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-label={`Связать с #${item.id}`}
+                        onClick={() => resolveCharacterMatch(group.index, item.id)}
+                        className="rounded border border-emerald-500/40 px-2 py-0.5 text-[11px] text-emerald-300 hover:bg-emerald-500/10 cursor-pointer"
+                      >
+                        #{item.id} · {item.name}
+                        {item.universeSlug ? ` · ${item.universeSlug}` : ""} ·
+                        книг: {item.bookCount}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      aria-label={`Создать нового героя: ${group.name}`}
+                      onClick={() => resolveCharacterMatch(group.index, null)}
+                      className="rounded border border-(--ink-3) px-2 py-0.5 text-[11px] text-(--ink-1) hover:bg-(--ink-3) cursor-pointer"
+                    >
+                      Это новый герой
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {charactersError && (
           <p className="mt-4 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
             {charactersError}
@@ -1151,6 +1217,85 @@ export function BookEditModal({
                 }
               }
               setCharactersError(null);
+
+              // Совпадение по имени внутри одной вселенной — заведомо тот же
+              // герой: связываем автоматически. Если вселенные разные или не
+              // заполнены, решение остаётся за админом.
+              let charactersToSave = characters;
+
+              if (charactersDirty) {
+                const unresolved = characters
+                  .map((character, index) => ({ character, index }))
+                  .filter(
+                    ({ character }) =>
+                      character.characterId === undefined &&
+                      character.name.trim().length > 0,
+                  );
+
+                if (unresolved.length > 0) {
+                  try {
+                    const groups = await Promise.all(
+                      unresolved.map(async ({ character, index }) => ({
+                        index,
+                        name: character.name.trim(),
+                        universeSlug:
+                          character.universeSlug?.trim().toLowerCase() ?? "",
+                        items: (
+                          await searchAdminCharacters(character.name.trim())
+                        ).items,
+                      })),
+                    );
+
+                    const autoLinked = new Map<number, number>();
+                    const pending: typeof groups = [];
+
+                    for (const group of groups) {
+                      if (group.items.length === 0) continue;
+
+                      const sameUniverse = group.universeSlug
+                        ? group.items.filter(
+                            (item) =>
+                              (item.universeSlug ?? "").trim().toLowerCase() ===
+                              group.universeSlug,
+                          )
+                        : [];
+
+                      if (sameUniverse.length === 0) {
+                        pending.push(group);
+                        continue;
+                      }
+
+                      // Одинаковых имён в одной вселенной может быть несколько:
+                      // берём самого используемого, при равенстве — младшего.
+                      const best = [...sameUniverse].sort(
+                        (a, b) => b.bookCount - a.bookCount || a.id - b.id,
+                      )[0];
+                      autoLinked.set(group.index, best.id);
+                    }
+
+                    if (autoLinked.size > 0) {
+                      charactersToSave = characters.map((item, index) => {
+                        const linkedId = autoLinked.get(index);
+                        return linkedId === undefined
+                          ? item
+                          : { ...item, characterId: linkedId };
+                      });
+                      setCharacters(charactersToSave);
+                    }
+
+                    if (pending.length > 0) {
+                      setCharacterMatches(pending);
+                      return;
+                    }
+                  } catch {
+                    setCharactersError(
+                      "Не удалось проверить совпадения персонажей. Повторите сохранение.",
+                    );
+                    return;
+                  }
+                }
+              }
+              setCharacterMatches([]);
 
               // Синхронный парсинг полей AI-паспорта/профиля: даже если
               // пользователь вставил текст и сразу нажал «Сохранить» (без blur),
@@ -1239,7 +1384,7 @@ export function BookEditModal({
               try {
                 if (charactersDirty) {
                   await Promise.resolve(
-                    onSave(patch, normalizeCharactersForSave(characters)),
+                    onSave(patch, normalizeCharactersForSave(charactersToSave)),
                   );
                   setCharactersDirty(false);
                 } else {

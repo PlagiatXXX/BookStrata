@@ -1,16 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { BookEditModal } from "./BookEditModal";
+import type {
+  BookCharacterInput,
+  BookUpdateInput,
+} from "@/lib/adminBooksApi";
 
 const mocks = vi.hoisted(() => ({
   uploadBookCover: vi.fn(),
   uploadBookAnimatedCover: vi.fn(),
+  searchAdminCharacters: vi.fn(),
 }));
 
 vi.mock("@/lib/adminBooksApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/adminBooksApi")>()),
   uploadBookCover: mocks.uploadBookCover,
   uploadBookAnimatedCover: mocks.uploadBookAnimatedCover,
+  searchAdminCharacters: mocks.searchAdminCharacters,
 }));
 
 const baseBook = {
@@ -509,5 +515,218 @@ describe("BookEditModal — ogImageUrl при загрузке и правке �
       }),
     );
     expect(onSave.mock.calls[0]?.[0]?.ogImageUrl).toBeUndefined();
+  });
+});
+
+describe("BookEditModal — подтверждение объединения персонажей", () => {
+  const geraltMatch = {
+    id: 42,
+    slug: "geralt",
+    name: "Геральт из Ривии",
+    aliases: ["Белый Волк"],
+    universeSlug: "the-witcher",
+    traits: ["ведьмак"],
+    bookCount: 3,
+  };
+
+  const renderModal = (
+    onSave: (
+      patch: BookUpdateInput,
+      characters?: BookCharacterInput[],
+    ) => void | Promise<unknown>,
+  ) =>
+    render(
+      <BookEditModal
+        book={baseBook}
+        saving={false}
+        publishing={false}
+        unpublishing={false}
+        enriching={false}
+        enrichResult={null}
+        onSave={onSave}
+        onPublish={vi.fn()}
+        onUnpublish={vi.fn()}
+        onEnrich={vi.fn()}
+        onMerge={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+  const importGeralt = (universeSlug?: string) => {
+    fireEvent.click(
+      screen.getByRole("button", { name: /вставить json из ии/i }),
+    );
+    fireEvent.change(screen.getByLabelText(/json персонажей из ии/i), {
+      target: {
+        value: JSON.stringify([
+          {
+            name: "Геральт",
+            aliases: [],
+            universeSlug: universeSlug ?? "",
+            role: "protagonist",
+            summary: "Ведьмак из Ривии, охотник на чудовищ.",
+            traits: [],
+            relations: [],
+          },
+        ]),
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /применить json/i }));
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.searchAdminCharacters.mockResolvedValue({ items: [] });
+  });
+
+  it("блокирует сохранение, пока для совпавшего имени не выбран вариант", async () => {
+    mocks.searchAdminCharacters.mockResolvedValue({ items: [geraltMatch] });
+    const onSave = vi.fn();
+    renderModal(onSave);
+
+    importGeralt();
+    fireEvent.click(screen.getByRole("button", { name: /^сохранить$/i }));
+
+    await waitFor(() => {
+      expect(mocks.searchAdminCharacters).toHaveBeenCalledWith("Геральт");
+    });
+    expect(
+      await screen.findByText(/но другой вселенной/i),
+    ).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /связать с #42/i }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^сохранить$/i }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledTimes(1);
+    });
+    expect(onSave.mock.calls[0]?.[1]).toEqual([
+      expect.objectContaining({ characterId: 42, name: "Геральт" }),
+    ]);
+  });
+
+  it("связывает автоматически, если имя и universeSlug совпадают", async () => {
+    mocks.searchAdminCharacters.mockResolvedValue({ items: [geraltMatch] });
+    const onSave = vi.fn();
+    renderModal(onSave);
+
+    importGeralt("the-witcher");
+    fireEvent.click(screen.getByRole("button", { name: /^сохранить$/i }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledTimes(1);
+    });
+    expect(onSave.mock.calls[0]?.[1]).toEqual([
+      expect.objectContaining({ characterId: 42, universeSlug: "the-witcher" }),
+    ]);
+    expect(screen.queryByText(/но другой вселенной/i)).not.toBeInTheDocument();
+  });
+
+  it("спрашивает, если имя совпало, но вселенная другая", async () => {
+    mocks.searchAdminCharacters.mockResolvedValue({ items: [geraltMatch] });
+    const onSave = vi.fn();
+    renderModal(onSave);
+
+    importGeralt("dune");
+    fireEvent.click(screen.getByRole("button", { name: /^сохранить$/i }));
+
+    expect(
+      await screen.findByText(/но другой вселенной/i),
+    ).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("в одной вселенной выбирает самого используемого героя", async () => {
+    mocks.searchAdminCharacters.mockResolvedValue({
+      items: [geraltMatch, { ...geraltMatch, id: 77, bookCount: 9 }],
+    });
+    const onSave = vi.fn();
+    renderModal(onSave);
+
+    importGeralt("the-witcher");
+    fireEvent.click(screen.getByRole("button", { name: /^сохранить$/i }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledTimes(1);
+    });
+    expect(onSave.mock.calls[0]?.[1]).toEqual([
+      expect.objectContaining({ characterId: 77 }),
+    ]);
+  });
+
+  it("«Это новый герой» пропускает сохранение с characterId: null", async () => {    mocks.searchAdminCharacters.mockResolvedValue({ items: [geraltMatch] });
+    const onSave = vi.fn();
+    renderModal(onSave);
+
+    importGeralt();
+    fireEvent.click(screen.getByRole("button", { name: /^сохранить$/i }));
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: /создать нового героя: геральт/i,
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^сохранить$/i }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledTimes(1);
+    });
+    expect(onSave.mock.calls[0]?.[1]).toEqual([
+      expect.objectContaining({ characterId: null }),
+    ]);
+    expect(mocks.searchAdminCharacters).toHaveBeenCalledTimes(1);
+  });
+
+  it("не ищет совпадения для героя, уже связанного по ID", async () => {
+    const onSave = vi.fn();
+    render(
+      <BookEditModal
+        book={{
+          ...baseBook,
+          characters: [
+            {
+              id: 1,
+              characterId: 42,
+              slug: "geralt",
+              name: "Геральт",
+              aliases: [],
+              universeSlug: "the-witcher",
+              role: "protagonist",
+              summary: "Ведьмак из Ривии, охотник на чудовищ.",
+              traits: [],
+              relations: [],
+              otherBooks: [],
+            },
+          ],
+        }}
+        saving={false}
+        publishing={false}
+        unpublishing={false}
+        enriching={false}
+        enrichResult={null}
+        onSave={onSave}
+        onPublish={vi.fn()}
+        onUnpublish={vi.fn()}
+        onEnrich={vi.fn()}
+        onMerge={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText(/описание персонажа/i), {
+      target: { value: "Ведьмак из Ривии, охотник на чудовищ и людей." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^сохранить$/i }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledTimes(1);
+    });
+    expect(mocks.searchAdminCharacters).not.toHaveBeenCalled();
+    expect(onSave.mock.calls[0]?.[1]).toEqual([
+      expect.objectContaining({ characterId: 42 }),
+    ]);
   });
 });

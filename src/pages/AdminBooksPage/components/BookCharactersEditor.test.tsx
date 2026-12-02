@@ -475,9 +475,135 @@ describe("BookCharactersEditor", () => {
     );
     expect(onChange).toHaveBeenLastCalledWith([
       expect.objectContaining({
-        characterId: undefined,
+        characterId: null,
       }),
     ]);
+  });
+
+  it("показывает постоянную панель совпадений и позволяет связать или создать нового героя", async () => {
+    vi.useFakeTimers();
+    const onChange = vi.fn();
+    mockedSearch.mockResolvedValue({
+      items: [
+        {
+          id: 42,
+          slug: "geralt",
+          name: "Геральт из Ривии",
+          aliases: ["Белый Волк"],
+          universeSlug: "witcher",
+          traits: ["ведьмак"],
+          bookCount: 7,
+        },
+      ],
+    });
+
+    const initial = makeChar({ name: "" });
+    const { rerender } = render(
+      <BookCharactersEditor
+        {...baseProps}
+        value={[initial]}
+        onChange={onChange}
+      />,
+    );
+
+    const nameInput = screen.getByLabelText(/имя персонажа/i);
+    fireEvent.change(nameInput, { target: { value: "Геральт" } });
+
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+
+    const updated = { ...initial, name: "Геральт" };
+    rerender(
+      <BookCharactersEditor
+        {...baseProps}
+        value={[updated]}
+        onChange={onChange}
+      />,
+    );
+
+    // Закрываем выпадающий список — панель совпадений остаётся на экране
+    fireEvent.keyDown(nameInput, { key: "Escape" });
+
+    expect(
+      screen.getByText(/похожие герои уже есть в базе/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/книг: 7/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^связать$/i }));
+
+    expect(onChange).toHaveBeenLastCalledWith([
+      expect.objectContaining({
+        characterId: 42,
+        name: "Геральт из Ривии",
+      }),
+    ]);
+  });
+
+  it("«Это новый герой» скрывает панель и сохраняет null в payload", async () => {
+    vi.useFakeTimers();
+    const onChange = vi.fn();
+    mockedSearch.mockResolvedValue({
+      items: [
+        {
+          id: 42,
+          slug: "geralt",
+          name: "Геральт из Ривии",
+          aliases: ["Белый Волк"],
+          universeSlug: "witcher",
+          traits: ["ведьмак"],
+          bookCount: 7,
+        },
+      ],
+    });
+
+    const initial = makeChar({ name: "" });
+    const { rerender } = render(
+      <BookCharactersEditor
+        {...baseProps}
+        value={[initial]}
+        onChange={onChange}
+      />,
+    );
+
+    const nameInput = screen.getByLabelText(/имя персонажа/i);
+    fireEvent.change(nameInput, { target: { value: "Геральт" } });
+
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+
+    const updated = { ...initial, name: "Геральт" };
+    rerender(
+      <BookCharactersEditor
+        {...baseProps}
+        value={[updated]}
+        onChange={onChange}
+      />,
+    );
+    fireEvent.keyDown(nameInput, { key: "Escape" });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /это новый герой/i }),
+    );
+
+    expect(onChange).toHaveBeenLastCalledWith([
+      expect.objectContaining({ characterId: null }),
+    ]);
+
+    const unlinked = { ...updated, characterId: null };
+    rerender(
+      <BookCharactersEditor
+        {...baseProps}
+        value={[unlinked]}
+        onChange={onChange}
+      />,
+    );
+
+    expect(screen.getByText("Новый герой")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/похожие герои уже есть в базе/i),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -547,6 +673,10 @@ describe("validateBookCharacters", () => {
 });
 
 describe("BookEditModal — интеграция персонажей", () => {
+  beforeEach(() => {
+    mockedSearch.mockResolvedValue({ items: [] });
+  });
+
   it("блокирует сохранение при невалидных персонажах и сбрасывает charactersDirty после успешного сохранения", async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const { rerender } = render(
