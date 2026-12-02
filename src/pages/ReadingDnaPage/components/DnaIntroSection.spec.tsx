@@ -108,6 +108,24 @@ describe("DnaIntroSection", () => {
     expect(onStartTest).toHaveBeenCalledTimes(1);
   });
 
+  it("кнопки старта теста и дуэли идут раньше информационных плашек (видны на первом экране мобильных)", () => {
+    renderWithClient(
+      <DnaIntroSection
+        archetypes={mockArchetypes}
+        theme="dark"
+        onStartTest={vi.fn()}
+        onOpenDuel={vi.fn()}
+      />
+    );
+
+    const startButton = screen.getByRole("button", { name: /Начать тест \(2 минуты\)/i });
+    const featureCard = screen.getByText("6 дилемм вкуса");
+    expect(
+      startButton.compareDocumentPosition(featureCard) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("вызывает onOpenDuel при клике на кнопку дуэли", () => {
     const onOpenDuel = vi.fn();
     renderWithClient(

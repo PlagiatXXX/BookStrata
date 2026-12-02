@@ -51,7 +51,7 @@ export default function NewsPage() {
       <DashboardLayout
         showTemplatesNav={false}
         showSearch={false}
-        activeItem="Новости"
+        activeItem="Подборки"
         bgVariant="dark"
       >
         <div className="max-w-4xl mx-auto px-6 py-12">
@@ -89,7 +89,7 @@ export default function NewsPage() {
       <DashboardLayout
         showTemplatesNav={false}
         showSearch={false}
-        activeItem="Новости"
+        activeItem="Подборки"
         bgVariant="dark"
       >
       <article className="max-w-4xl mx-auto px-6 py-12">

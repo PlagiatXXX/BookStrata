@@ -4,13 +4,12 @@ import {
   useEffect,
   useRef,
   useState,
-  useCallback,
 } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 
 import { useAuth } from "@/hooks/useAuthContext";
-import { ArrowRight, Sparkles, ChevronUp, Menu, X } from "lucide-react";
+import { ArrowRight, ChevronUp, Menu, X, Dna } from "lucide-react";
 import { Logo } from "@/ui/Logo";
 import { Footer } from "@/ui/Footer";
 import { Spinner } from "@/components/Spinner";
@@ -25,16 +24,39 @@ import "./LandingPage.css";
 // Ленивая загрузка секций ниже фолда (motion, иконки, API-данные — в отдельном чанке)
 const LandingBody = lazy(() => import("./LandingBody"));
 
+const HERO_PREVIEW_TIERS = [
+  {
+    tier: "S",
+    color: "#FF6B6B",
+    covers: [
+      "/images/books/master-i-margarita.webp",
+      "/images/books/sto-let-odinochestva.webp",
+    ],
+  },
+  {
+    tier: "A",
+    color: "#4ECDC4",
+    covers: [
+      "/images/books/prestuplenie-i-nakazanie.webp",
+      "/images/books/imya-vetra.webp",
+      "/images/books/schegol.webp",
+    ],
+  },
+  {
+    tier: "B",
+    color: "#45B7D1",
+    covers: [
+      "/images/books/anna-karenina.webp",
+      "/images/books/voyna-i-mir.webp",
+      "/images/books/bratya-karamazovy.webp",
+    ],
+  },
+] as const;
+
 /* ---------- Nav ---------- */
 function LandingNav() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
-
-  const scrollTo = useCallback((id: string) => {
-    setMobileOpen(false);
-    const el = document.getElementById(id);
-    if (el) el.scrollIntoView({ behavior: "smooth" });
-  }, []);
 
   return (
     <nav className="landing-nav">
@@ -44,14 +66,6 @@ function LandingNav() {
         <div
           className={`landing-nav__links ${mobileOpen ? "landing-nav__links--open" : ""}`}
         >
-          <button
-            data-analytics="nav.landing.features"
-            onClick={() => scrollTo("scenarios")}
-            className="landing-nav__link"
-            type="button"
-          >
-            Возможности
-          </button>
           <button
             data-analytics="nav.landing.featured"
             onClick={() => navigate("/templates?section=public")}
@@ -248,7 +262,6 @@ export default function LandingPage() {
 
         <div className="landing-hero__content">
           <div className="landing-hero__badge">
-            <Sparkles size={14} />
             Пользовательские рейтинги книг
           </div>
 
@@ -281,34 +294,44 @@ export default function LandingPage() {
               <ArrowRight size={18} />
             </button>
             <button
-              data-analytics="cta.landing.how_it_looks"
-              onClick={() =>
-                document
-                  .getElementById("screenshots")
-                  ?.scrollIntoView({ behavior: "smooth" })
-              }
+              data-analytics="cta.landing.reading_dna_hero"
+              onClick={() => navigate("/reading-dna")}
               className="landing-hero__btn landing-hero__btn--secondary"
               type="button"
             >
-              Как это выглядит
+              <Dna size={18} />
+              Узнать свой Книжный ДНК
             </button>
           </div>
         </div>
 
-        {/* Floating mockup */}
-        <div className="landing-hero__mockup">
+        {/* Живое превью тир-листа (видимо на десктопе и мобильных) */}
+        <div className="landing-hero__mockup" aria-hidden="true">
           <div className="landing-hero__mockup-inner">
-            <div className="landing-hero__mockup-bar">
-              <span />
-              <span />
-              <span />
+            <div className="landing-hero__mockup-header">
+              <span>Пример тир-листа</span>
+              <span className="landing-hero__mockup-tag">S — B</span>
             </div>
-            {["S", "A", "B", "C"].map((tier) => (
-              <div key={tier} className="landing-hero__mockup-row">
-                <span className="landing-hero__mockup-tier">{tier}</span>
+            {HERO_PREVIEW_TIERS.map((row) => (
+              <div key={row.tier} className="landing-hero__mockup-row">
+                <span
+                  className="landing-hero__mockup-tier"
+                  style={{ backgroundColor: row.color }}
+                >
+                  {row.tier}
+                </span>
                 <div className="landing-hero__mockup-books">
-                  {Array.from({ length: tier === "S" ? 2 : 3 }).map((_, i) => (
-                    <div key={i} className="landing-hero__mockup-book" />
+                  {row.covers.map((src) => (
+                    <img
+                      key={src}
+                      src={src}
+                      alt=""
+                      width={40}
+                      height={58}
+                      loading="eager"
+                      decoding="async"
+                      className="landing-hero__mockup-cover"
+                    />
                   ))}
                 </div>
               </div>

@@ -41,4 +41,21 @@ describe("UnrankedItems — пустое состояние и CTA добавл�
     fireEvent.click(btn);
     expect(onFindBook).toHaveBeenCalledTimes(1);
   });
+
+  it("при 0 книгах и наличии книг на Полке показывает кнопку «Загрузить с Полки (N)»", () => {
+    const onImportFromShelf = vi.fn();
+    renderWithDnd(
+      <UnrankedItems
+        books={[]}
+        booksCount={0}
+        onFindBook={vi.fn()}
+        shelfBooksCount={5}
+        onImportFromShelf={onImportFromShelf}
+      />,
+    );
+
+    const shelfBtn = screen.getByRole("button", { name: /загрузить с полки \(5\)/i });
+    fireEvent.click(shelfBtn);
+    expect(onImportFromShelf).toHaveBeenCalledTimes(1);
+  });
 });

@@ -22,6 +22,7 @@ interface TierRowProps {
   onDeleteBook?: (bookId: string) => void;
   onEditBook?: (book: Book) => void;
   onViewBook?: (book: Book) => void;
+  onQuickMoveBook?: (book: Book) => void;
   /** Фаза 5.3: published-книги становятся ссылками на /books/{slug} (read-only просмотр) */
   linkToBook?: boolean;
 }
@@ -70,6 +71,7 @@ export const TierRow = memo(
     onDeleteBook,
     onEditBook,
     onViewBook,
+    onQuickMoveBook,
     linkToBook = false,
   }: TierRowProps) => {
     const {
@@ -135,6 +137,7 @@ export const TierRow = memo(
                 onDelete={onDeleteBook}
                 onEdit={onEditBook}
                 onView={onViewBook}
+                onQuickMove={onQuickMoveBook}
                 linkToBook={linkToBook}
                 containerId={tier.id}
               />

@@ -36,6 +36,8 @@ import {
 import { getBookViewAction } from "./bookClick";
 import { pushDataLayerEvent } from "@/lib/gtm";
 import { useBookshelf } from "@/hooks/useBookshelf";
+import { fetchShelfBooks } from "@/lib/shelfApi";
+import { linkSiteBooksToTierList } from "@/lib/bookSearchApi";
 import { TasteMatchBanner } from "@/components/TasteMatchBanner/TasteMatchBanner";
 import { SimilarTierListsCarousel } from "@/components/SimilarTierLists/SimilarTierListsCarousel";
 import { AiLibrarianModal } from "@/components/AiLibrarian/AiLibrarianModal";
@@ -183,7 +185,6 @@ const TierListEditorContent = () => {
   // Синхронизация описания с apiData
   useEffect(() => {
     if (apiData?.description !== undefined) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setTierListDescription(apiData.description || "");
     }
   }, [apiData?.description]);
@@ -232,7 +233,7 @@ const TierListEditorContent = () => {
 
   // Книги гостевой полки — для предзаполнения при ?from=shelf.
   // Гостевая полка живёт в localStorage (shelf + guestBookMeta).
-  const { shelf: guestShelf, guestBookMeta } = useBookshelf();
+  const { shelf: guestShelf, guestBookMeta, totalCount: shelfTotalCount } = useBookshelf();
   const shelfBooks = useMemo<Book[]>(() => {
     if (!fromShelf || !isDemo) return [];
     const books: Book[] = [];
@@ -318,6 +319,7 @@ const TierListEditorContent = () => {
     clearRows,
     removeTier,
     updateBook,
+    moveBookToContainer,
   } = useTierList(effectiveInitialData, !hasUnsavedChanges);
 
   // ========== ДЕМО-РЕЖИМ (часть 2: автосохранение и сохранение на сервер) ==========
@@ -369,6 +371,7 @@ const TierListEditorContent = () => {
   const [showShareSuccessModal, setShowShareSuccessModal] = useState(false);
   const [firstCreatedSharePath, setFirstCreatedSharePath] = useState<string | null>(null);
   const [isRoastModalOpen, setIsRoastModalOpen] = useState(false);
+  const [isImportingFromShelf, setIsImportingFromShelf] = useState(false);
 
   const orderedTiers = useMemo(() => {
     return (listData.tierOrder || []).map((id) => listData.tiers[id]).filter(Boolean);
@@ -728,6 +731,68 @@ const TierListEditorContent = () => {
     setShowDeleteRatingModal(false);
   };
 
+  const handleImportFromShelf = useCallback(async () => {
+    if (isImportingFromShelf) return;
+    setIsImportingFromShelf(true);
+    try {
+      if (isAuthenticated) {
+        const entries = await fetchShelfBooks();
+        const bookIds = entries.map((e) => e.bookId);
+        if (bookIds.length === 0) {
+          sileo.info({ title: "На Полке пока нет книг" });
+          return;
+        }
+        if (effectiveTierListId && effectiveTierListId !== "new") {
+          const linked = await linkSiteBooksToTierList(effectiveTierListId, bookIds);
+          handleBookAdded(linked);
+        } else {
+          handleBookAdded(
+            entries.map((e) => ({
+              id: e.bookId,
+              title: e.book.title,
+              author: e.book.author,
+              coverImageUrl: e.book.coverImageUrl,
+            })),
+          );
+        }
+        sileo.success({ title: `Загружено с Полки: ${entries.length}` });
+      } else {
+        const localBooks = Object.keys(guestShelf)
+          .map((bookKey) => {
+            const meta = guestBookMeta[bookKey];
+            if (!meta?.title) return null;
+            return {
+              id: bookKey,
+              title: meta.title,
+              author: meta.author ?? null,
+              coverImageUrl: meta.coverImageUrl ?? "",
+            };
+          })
+          .filter((b): b is NonNullable<typeof b> => Boolean(b));
+        if (localBooks.length === 0) {
+          sileo.info({ title: "На Полке пока нет книг" });
+          return;
+        }
+        handleBookAdded(localBooks);
+        sileo.success({ title: `Загружено с Полки: ${localBooks.length}` });
+      }
+    } catch (err) {
+      logger.error(err instanceof Error ? err : new Error(String(err)), {
+        action: "handleImportFromShelf",
+      });
+      sileo.error({ title: "Не удалось загрузить книги с Полки" });
+    } finally {
+      setIsImportingFromShelf(false);
+    }
+  }, [
+    isImportingFromShelf,
+    isAuthenticated,
+    effectiveTierListId,
+    handleBookAdded,
+    guestShelf,
+    guestBookMeta,
+  ]);
+
   const handleMyRatingsClick = () => {
     navigate(isAuthenticated ? "/dashboard" : "/");
   };
@@ -787,6 +852,52 @@ const TierListEditorContent = () => {
       }
     },
     [handleDragStart, onboardingStep, handleOnboardingSkip],
+  );
+
+  const bookToViewCurrentContainer = useMemo(() => {
+    if (!bookToView) return null;
+    if (listData.unrankedBookIds.includes(bookToView.id)) {
+      return UNRANKED_AREA_ID;
+    }
+    for (const tierId of listData.tierOrder) {
+      if (listData.tiers[tierId]?.bookIds.includes(bookToView.id)) {
+        return tierId;
+      }
+    }
+    return null;
+  }, [bookToView, listData.unrankedBookIds, listData.tierOrder, listData.tiers]);
+
+  const handleMoveBookToTier = useCallback(
+    (bookId: string, destContainer: string) => {
+      const changed = moveBookToContainer(bookId, destContainer);
+      if (!changed) return;
+      setHasUnsavedChanges(true);
+      if (onboardingStep !== null) {
+        handleOnboardingSkip();
+      }
+      const book = listData.books[bookId];
+      if (destContainer === UNRANKED_AREA_ID) {
+        apiTrackEvent("book_unranked", {
+          bookTitle: book?.title,
+          tierListId: listData.id,
+        });
+      } else {
+        apiTrackEvent("book_placed", {
+          tierTitle: listData.tiers[destContainer]?.title,
+          bookTitle: book?.title,
+          tierListId: listData.id,
+        });
+      }
+    },
+    [
+      moveBookToContainer,
+      setHasUnsavedChanges,
+      onboardingStep,
+      handleOnboardingSkip,
+      listData.books,
+      listData.id,
+      listData.tiers,
+    ],
   );
 
   const handleConfirmDelete = () => {
@@ -917,6 +1028,11 @@ const TierListEditorContent = () => {
         localMode={!createdTierListId && tierListId === "new"}
         tierListTheme={displayTheme}
         onRequireAuth={openDemoAuthModal}
+        tiers={orderedTiers}
+        bookToViewTierId={bookToViewCurrentContainer}
+        onMoveBookToTier={handleMoveBookToTier}
+        onEditBookFromView={(book) => setBookToEdit(book)}
+        onDeleteBookFromView={handleInstantDeleteBook}
       />
 
       {/* Онбординг демо-режима — внутри main[data-theme], наследует токены темы */}
@@ -1092,6 +1208,7 @@ const TierListEditorContent = () => {
             onDeleteBook={handleInstantDeleteBook}
             onEditBook={(book) => setBookToEdit(book)}
             onViewBook={handleViewBook}
+            onQuickMoveBook={!isReadOnly && !isStreamMode ? handleViewBook : undefined}
             activeTierId={activeTierId}
             onAddRow={addRowWithUnsaved}
             onChangeTierColor={(tierId, color) =>
@@ -1112,6 +1229,9 @@ const TierListEditorContent = () => {
             onTogglePublic={togglePublic}
             isTogglingPublic={isTogglingPublic}
             onFindBook={() => setIsSearchModalOpen(true)}
+            shelfBooksCount={shelfTotalCount}
+            onImportFromShelf={handleImportFromShelf}
+            isImportingFromShelf={isImportingFromShelf}
             saveStatus={saveStatus}
             lastSaved={lastSaved}
             hasUnsavedChanges={hasUnsavedChanges}
@@ -1158,7 +1278,7 @@ const TierListEditorContent = () => {
 
           {/* Плавающий виджет Букстража — скрыт в стрим-режиме, поднят над SupportWidget */}
           {!isReadOnly && !isStreamMode && (
-          <div className="fixed right-6 max-md:right-4 z-50 bottom-36 md:bottom-24">
+          <div className="fixed right-1.5 max-md:right-1 z-50 bottom-36 md:bottom-24">
             <AiLibrarianWidget onClick={handleAiLibrarianOpen} theme={normalizedDisplayTheme} />
           </div>
         )}

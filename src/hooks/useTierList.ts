@@ -46,7 +46,11 @@ export type Action =
   | { type: "REPLACE_BOOK_IDS"; payload: { tempId: string; realId: string }[] }
   | { type: "REPLACE_TIER_IDS"; payload: { tempId: string; realId: string }[] }
   | { type: "CLEAR_DELETED_BOOK_IDS" }
-  | { type: "PRUNE_MISSING_BOOKS"; payload: number[] };
+  | { type: "PRUNE_MISSING_BOOKS"; payload: number[] }
+  | {
+      type: "MOVE_BOOK_TO_CONTAINER";
+      payload: { bookId: string; destContainer: string };
+    };
 
 function removeBookIdsFromContainers(
   state: TierListData,
@@ -465,6 +469,51 @@ const tierListReducer = (state: TierListData, action: Action): TierListData => {
       };
     }
 
+    case "MOVE_BOOK_TO_CONTAINER": {
+      const { bookId, destContainer } = action.payload;
+      if (!state.books[bookId]) return state;
+
+      const destIsUnranked = destContainer === UNRANKED_AREA_ID;
+      if (!destIsUnranked && !state.tiers[destContainer]) return state;
+
+      const inUnranked = state.unrankedBookIds.includes(bookId);
+      if (destIsUnranked && inUnranked) return state;
+      if (!destIsUnranked && state.tiers[destContainer].bookIds.includes(bookId)) {
+        return state;
+      }
+
+      const newUnrankedBookIds = inUnranked
+        ? state.unrankedBookIds.filter((id) => id !== bookId)
+        : [...state.unrankedBookIds];
+
+      const newTiers = { ...state.tiers };
+      Object.keys(newTiers).forEach((tierId) => {
+        const tier = newTiers[tierId];
+        if (tier.bookIds.includes(bookId)) {
+          newTiers[tierId] = {
+            ...tier,
+            bookIds: tier.bookIds.filter((id) => id !== bookId),
+          };
+        }
+      });
+
+      if (destIsUnranked) {
+        newUnrankedBookIds.push(bookId);
+      } else {
+        const target = newTiers[destContainer];
+        newTiers[destContainer] = {
+          ...target,
+          bookIds: [...target.bookIds, bookId],
+        };
+      }
+
+      return {
+        ...state,
+        tiers: newTiers,
+        unrankedBookIds: newUnrankedBookIds,
+      };
+    }
+
     default:
       return state;
   }
@@ -636,6 +685,26 @@ export const useTierList = (
     dispatch({ type: "UPDATE_BOOK", payload: { bookId, updates } });
   };
 
+  const moveBookToContainer = (
+    bookId: string,
+    destContainer: string,
+  ): boolean => {
+    if (!listData.books[bookId]) return false;
+    const destIsUnranked = destContainer === UNRANKED_AREA_ID;
+    if (destIsUnranked) {
+      if (listData.unrankedBookIds.includes(bookId)) return false;
+    } else {
+      const target = listData.tiers[destContainer];
+      if (!target || target.bookIds.includes(bookId)) return false;
+    }
+
+    dispatch({
+      type: "MOVE_BOOK_TO_CONTAINER",
+      payload: { bookId, destContainer },
+    });
+    return true;
+  };
+
   return {
     listData,
     dispatch,
@@ -652,5 +721,6 @@ export const useTierList = (
     replaceBookIds,
     replaceTierIds,
     updateBook,
+    moveBookToContainer,
   };
 };

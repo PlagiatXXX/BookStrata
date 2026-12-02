@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { SortableContext, rectSortingStrategy } from "@dnd-kit/sortable";
 import { useDndContext, useDroppable } from "@dnd-kit/core";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, BookMarked } from "lucide-react";
 import type { Book } from "@/types";
 import { SortableBookCover } from "@/components/SortableBookCover/SortableBookCover";
 
@@ -14,7 +14,11 @@ interface UnrankedItemsProps {
   onDeleteBook?: (bookId: string) => void;
   onEditBook?: (book: Book) => void;
   onViewBook?: (book: Book) => void;
+  onQuickMoveBook?: (book: Book) => void;
   onFindBook?: () => void;
+  shelfBooksCount?: number;
+  onImportFromShelf?: () => void;
+  isImportingFromShelf?: boolean;
   /** Фаза 5.3: published-книги становятся ссылками на /books/{slug} (read-only просмотр) */
   linkToBook?: boolean;
   /** Скрыть заголовок «Книги без рейтинга» и счётчик (режим стрим) */
@@ -22,7 +26,7 @@ interface UnrankedItemsProps {
 }
 
 export const UnrankedItems = memo(
-  ({ books, booksCount, onDeleteBook, onEditBook, onViewBook, onFindBook, linkToBook = false, hideHeader = false }: UnrankedItemsProps) => {
+  ({ books, booksCount, onDeleteBook, onEditBook, onViewBook, onQuickMoveBook, onFindBook, shelfBooksCount = 0, onImportFromShelf, isImportingFromShelf = false, linkToBook = false, hideHeader = false }: UnrankedItemsProps) => {
     const { over } = useDndContext();
     const { setNodeRef, isOver, active } = useDroppable({
       id: UNRANKED_AREA_ID,
@@ -64,14 +68,31 @@ export const UnrankedItems = memo(
                   <p className="max-w-md text-sm leading-relaxed text-(--theme-text-muted)">
                     В тир-листе пока нет книг — найдите их в каталоге или загрузите свои обложки, а затем перетащите на полки.
                   </p>
-                  <button
-                    type="button"
-                    onClick={onFindBook}
-                    className="nb-btn-primary inline-flex min-h-11 w-full items-center justify-center gap-2 px-5 py-2.5 sm:w-auto"
-                  >
-                    <Search size={18} />
-                    <span>Найти и добавить книги</span>
-                  </button>
+                  <div className="flex flex-wrap items-center justify-center gap-3 w-full sm:w-auto">
+                    <button
+                      type="button"
+                      onClick={onFindBook}
+                      className="nb-btn-primary inline-flex min-h-11 w-full items-center justify-center gap-2 px-5 py-2.5 sm:w-auto"
+                    >
+                      <Search size={18} />
+                      <span>Найти и добавить книги</span>
+                    </button>
+                    {shelfBooksCount > 0 && onImportFromShelf && (
+                      <button
+                        type="button"
+                        onClick={onImportFromShelf}
+                        disabled={isImportingFromShelf}
+                        className="nb-btn-secondary inline-flex min-h-11 w-full items-center justify-center gap-2 px-5 py-2.5 sm:w-auto disabled:opacity-50"
+                      >
+                        <BookMarked size={18} />
+                        <span>
+                          {isImportingFromShelf
+                            ? "Загрузка..."
+                            : `Загрузить с Полки (${shelfBooksCount})`}
+                        </span>
+                      </button>
+                    )}
+                  </div>
                 </>
               ) : (
                 <>
@@ -109,6 +130,7 @@ export const UnrankedItems = memo(
                     onDelete={onDeleteBook}
                     onEdit={onEditBook}
                     onView={onViewBook}
+                    onQuickMove={onQuickMoveBook}
                     linkToBook={linkToBook}
                     containerId={UNRANKED_AREA_ID}
                   />

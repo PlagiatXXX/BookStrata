@@ -29,8 +29,10 @@ export function BookPageClassic({
   breadcrumbs,
   genreHref,
   isWantToRead,
+  isRead,
   onBack,
   onWantToRead,
+  onMarkRead,
   onOpenTierListDropdown,
   tierDropdownOpen,
   dropdownRef,
@@ -253,7 +255,7 @@ export function BookPageClassic({
                 {/* Действия */}
                 <div
                   ref={dropdownRef}
-                  className="relative flex items-center gap-2 sm:gap-4"
+                  className="relative flex flex-wrap items-center gap-2 sm:gap-4"
                 >
                   <button
                     type="button"
@@ -272,6 +274,29 @@ export function BookPageClassic({
                       }}
                     />
                     {isWantToRead ? "Уже в плане" : "Хочу прочитать"}
+                  </button>
+
+                  <button
+                    type="button"
+                    data-analytics="cta.book.mark_read"
+                    data-analytics-value="A"
+                    onClick={onMarkRead}
+                    className={`h-12 whitespace-nowrap backdrop-blur-md border text-white bp-label-caps bp-label-caps-compact px-3 sm:px-4 rounded-lg transition-all flex items-center gap-2 shadow-lg ${
+                      isRead
+                        ? "bg-emerald-500/20 border-emerald-400/60 hover:bg-emerald-500/30"
+                        : "bg-black/40 border-white/20 hover:border-white/50 hover:bg-white/5"
+                    }`}
+                  >
+                    <Icon
+                      name="check_circle"
+                      className="text-sm text-emerald-400"
+                      style={{
+                        fontVariationSettings: isRead
+                          ? "'FILL' 1"
+                          : "'FILL' 0",
+                      }}
+                    />
+                    {isRead ? "Прочитано" : "Прочитал"}
                   </button>
 
                   {/* «В тир-лист» — выпадающий список листов */}

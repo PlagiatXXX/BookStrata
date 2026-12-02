@@ -18,6 +18,7 @@ interface TierGridProps {
   onDeleteBook?: (bookId: string) => void;
   onEditBook?: (book: Book) => void;
   onViewBook?: (book: Book) => void;
+  onQuickMoveBook?: (book: Book) => void;
   /** Фаза 5.3: published-книги становятся ссылками на /books/{slug} (read-only просмотр) */
   linkToBook?: boolean;
 }
@@ -34,6 +35,7 @@ const TierGridRow = memo(
     onDeleteBook,
     onEditBook,
     onViewBook,
+    onQuickMoveBook,
     onSetActive,
     linkToBook,
   }: {
@@ -46,6 +48,7 @@ const TierGridRow = memo(
     onDeleteBook?: (bookId: string) => void;
     onEditBook?: (book: Book) => void;
     onViewBook?: (book: Book) => void;
+    onQuickMoveBook?: (book: Book) => void;
     onSetActive: (tierId: string) => void;
     linkToBook?: boolean;
   }) => {
@@ -66,6 +69,7 @@ const TierGridRow = memo(
         onDeleteBook={onDeleteBook}
         onEditBook={onEditBook}
         onViewBook={onViewBook}
+        onQuickMoveBook={onQuickMoveBook}
         linkToBook={linkToBook}
         onSetActive={onSetActive}
         isActive={isActive}
@@ -83,6 +87,7 @@ const TierGridRow = memo(
     if (prevProps.onDeleteBook !== nextProps.onDeleteBook) return false;
     if (prevProps.onEditBook !== nextProps.onEditBook) return false;
     if (prevProps.onViewBook !== nextProps.onViewBook) return false;
+    if (prevProps.onQuickMoveBook !== nextProps.onQuickMoveBook) return false;
     if (prevProps.onSetActive !== nextProps.onSetActive) return false;
 
     // Оптимизация Bolt: проверяем только книги, которые находятся в этом тире.
@@ -121,6 +126,7 @@ export const TierGrid = memo(
       onDeleteBook,
       onEditBook,
       onViewBook,
+      onQuickMoveBook,
       onSetActiveTier = () => {},
       linkToBook = false,
     } = props;
@@ -151,6 +157,7 @@ export const TierGrid = memo(
               onDeleteBook={onDeleteBook}
               onEditBook={onEditBook}
               onViewBook={onViewBook}
+              onQuickMoveBook={onQuickMoveBook}
               linkToBook={linkToBook}
               onSetActive={onSetActiveTier}
             />

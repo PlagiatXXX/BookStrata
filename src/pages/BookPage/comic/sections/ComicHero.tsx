@@ -20,8 +20,10 @@ export function ComicHero({
   breadcrumbs,
   genreHref,
   isWantToRead,
+  isRead,
   onBack,
   onWantToRead,
+  onMarkRead,
   onOpenTierListDropdown,
   tierDropdownOpen,
   dropdownRef,
@@ -220,6 +222,25 @@ export function ComicHero({
                   }}
                 />
                 {isWantToRead ? "Уже в плане" : "+ Хочу прочитать"}
+              </ComicButton>
+
+              <ComicButton
+                variant="ghost"
+                data-analytics="cta.book.mark_read"
+                data-analytics-value="B"
+                onClick={onMarkRead}
+                className="flex-1 sm:flex-none"
+              >
+                <Icon
+                  name="check_circle"
+                  className="text-base"
+                  style={{
+                    fontVariationSettings: isRead
+                      ? "'FILL' 1"
+                      : "'FILL' 0",
+                  }}
+                />
+                {isRead ? "Прочитано" : "Прочитал"}
               </ComicButton>
 
               <ComicButton

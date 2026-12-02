@@ -10,9 +10,14 @@ import {
   Check,
   Heart,
   ExternalLink,
+  Edit2,
+  Trash2,
+  Inbox,
 } from "lucide-react";
 import { Modal } from "@/ui/Modal";
 import { Button } from "@/ui/Button";
+import type { Tier } from "@/types";
+import { UNRANKED_AREA_ID } from "@/constants/dnd";
 import type { BookRatingsResult } from "@/lib/ratingsApi";
 import { getBookRatings } from "@/lib/ratingsApi";
 import { useBookshelf } from "@/hooks/useBookshelf";
@@ -34,6 +39,12 @@ export interface BookViewModalProps {
   hideThoughts?: boolean;
   /** Для published-книг: ?from= в ссылке на страницу книги (крошки тир-листа) */
   tierListId?: string;
+  /** Полки тир-листа для быстрого переноса книги прямо из модалки редактора */
+  tiers?: Tier[];
+  currentTierId?: string | null;
+  onMoveToTier?: (bookId: string, destContainer: string) => void;
+  onEdit?: (book: any) => void;
+  onDelete?: (bookId: string) => void;
 }
 
 const sectionTitleClass =
@@ -74,9 +85,15 @@ export const BookViewModal: React.FC<BookViewModalProps> = ({
   onClose,
   onAdd,
   isAdding = false,
+  isReadOnly = false,
   hideThoughts = false,
   className = "",
   tierListId,
+  tiers,
+  currentTierId,
+  onMoveToTier,
+  onEdit,
+  onDelete,
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [imageError, setImageError] = useState(false);
@@ -278,6 +295,59 @@ export const BookViewModal: React.FC<BookViewModalProps> = ({
             </div>
 
             <div className="flex flex-col gap-4 sm:gap-5">
+              {!isSearchPreview && !isReadOnly && tiers && tiers.length > 0 && onMoveToTier && (
+                <div>
+                  <span className={sectionTitleClass}>Поставить на полку</span>
+                  <div className="flex flex-wrap gap-2">
+                    {tiers.map((tier) => {
+                      const isCurrent = currentTierId === tier.id;
+                      return (
+                        <button
+                          key={tier.id}
+                          type="button"
+                          disabled={isCurrent}
+                          onClick={() => {
+                            onMoveToTier(String(book.id), tier.id);
+                            onClose();
+                          }}
+                          className={`inline-flex items-center gap-2 px-3 py-1.5 text-xs font-bold nb-heavy-border transition-colors focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus:outline-none ${
+                            isCurrent
+                              ? "bg-(--theme-surface-2) text-(--theme-text-muted) opacity-75 cursor-default"
+                              : "bg-(--theme-surface-4) text-(--theme-text) hover:border-(--theme-accent-primary) active:scale-[0.98] cursor-pointer"
+                          }`}
+                        >
+                          <span
+                            className="size-3 shrink-0 border border-black/30"
+                            style={{ backgroundColor: tier.color }}
+                            aria-hidden="true"
+                          />
+                          <span>{tier.title}</span>
+                          {isCurrent && (
+                            <Check
+                              size={12}
+                              className="text-(--theme-accent-primary) shrink-0"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                    {currentTierId && currentTierId !== UNRANKED_AREA_ID && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onMoveToTier(String(book.id), UNRANKED_AREA_ID);
+                          onClose();
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold nb-heavy-border bg-(--theme-surface-2) text-(--theme-text-muted) hover:text-(--theme-text) hover:border-(--theme-accent-primary) transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus:outline-none"
+                      >
+                        <Inbox size={13} />
+                        <span>Без рейтинга</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {isSearchPreview ? (
                 <p className="text-sm leading-relaxed text-(--theme-text-muted)">
                   Нажмите «Добавить», чтобы включить книгу в тир-лист
@@ -370,6 +440,36 @@ export const BookViewModal: React.FC<BookViewModalProps> = ({
               {currentStatus === "want_to_read" ? "В планах" : "Хочу прочитать"}
             </Button>
           </div>
+          {!isSearchPreview && !isReadOnly && onEdit && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                onClose();
+                onEdit(book);
+              }}
+              className="md:hidden text-xs font-bold text-(--theme-text-muted) hover:text-(--theme-accent-primary) focus-visible:ring-2 focus-visible:ring-(--theme-focus)"
+              aria-label="Редактировать"
+            >
+              <Edit2 size={14} />
+              Редактировать
+            </Button>
+          )}
+          {!isSearchPreview && !isReadOnly && onDelete && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                onClose();
+                onDelete(String(book.id));
+              }}
+              className="md:hidden text-xs font-bold text-(--theme-accent-secondary) hover:bg-(--theme-accent-secondary)/10 focus-visible:ring-2 focus-visible:ring-(--theme-focus)"
+              aria-label="Удалить книгу"
+            >
+              <Trash2 size={14} />
+              Удалить
+            </Button>
+          )}
           <Button
             variant="ghost"
             onClick={onClose}

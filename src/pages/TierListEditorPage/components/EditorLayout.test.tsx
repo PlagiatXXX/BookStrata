@@ -229,5 +229,10 @@ describe("EditorLayout — сворачивание панели оформле�
 
     const toggle = getByRole("button", { name: "Свернуть панель обложки и темы" });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(toggle).toHaveTextContent("Свернуть оформление");
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveTextContent("Оформление и описание");
   });
 });

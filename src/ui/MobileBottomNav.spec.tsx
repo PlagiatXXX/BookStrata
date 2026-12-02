@@ -72,4 +72,16 @@ describe("MobileBottomNav — drop-up «Рейтинги»", () => {
     const nav = screen.getByRole("navigation");
     expect(nav).toHaveAttribute("data-mobile-bottom-bar");
   });
+
+  it("в таббаре вместо «Новости» отображается «ДНК» и ведёт на /reading-dna", async () => {
+    const user = userEvent.setup();
+    renderNav();
+
+    expect(screen.queryByRole("button", { name: "Новости" })).not.toBeInTheDocument();
+    const dnaBtn = screen.getByRole("button", { name: "ДНК" });
+    expect(dnaBtn).toBeInTheDocument();
+
+    await user.click(dnaBtn);
+    expect(screen.getByTestId("location-path").textContent).toBe("/reading-dna");
+  });
 });

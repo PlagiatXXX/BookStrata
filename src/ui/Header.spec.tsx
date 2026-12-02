@@ -100,7 +100,7 @@ describe("Header — «Полка» и «Угостить» выделены в 
     expect(shelf.parentElement).not.toBe(nav);
   });
 
-  it("в навигации отображаются ссылки: Главная, Тир-листы, Рейтинги, Книжный ДНК, Новости", () => {
+  it("в навигации отображаются ссылки: Главная, Тир-листы, Рейтинги, Книжный ДНК, Подборки", () => {
     renderHeader();
 
     const nav = screen.getByRole("navigation");
@@ -113,31 +113,21 @@ describe("Header — «Полка» и «Угостить» выделены в 
     expect(labels.join(" ")).toContain("Тир-листы");
     expect(labels.join(" ")).toContain("Рейтинги");
     expect(labels.join(" ")).toContain("Книжный ДНК");
-    expect(labels.join(" ")).toContain("Новости");
+    expect(labels.join(" ")).toContain("Подборки");
+    expect(labels.join(" ")).not.toContain("Новости");
   });
 
-  it("пункт «Книжный ДНК» для обычных пользователей и гостей имеет бейдж «Новинка» и ведёт на /reading-dna (десктоп и мобайл)", async () => {
+  it("пункт «Книжный ДНК» в десктопном хедере имеет бейдж «Новинка» и ведёт на /reading-dna (без дубля в мобильной шапке)", async () => {
     const user = userEvent.setup();
     renderHeader();
 
     const dnaBtns = screen.getAllByRole("button", { name: /Книжный ДНК/i });
-    expect(dnaBtns.length).toBe(2);
-    for (const btn of dnaBtns) {
-      expect(btn).toBeInTheDocument();
-      expect(btn).toHaveTextContent("Новинка");
-      expect(btn).not.toBeDisabled();
-    }
+    expect(dnaBtns).toHaveLength(1);
+    expect(dnaBtns[0]).toBeInTheDocument();
+    expect(dnaBtns[0]).toHaveTextContent("Новинка");
+    expect(dnaBtns[0]).not.toBeDisabled();
 
     await user.click(dnaBtns[0]);
-    expect(screen.getByTestId("location-path").textContent).toBe("/reading-dna");
-  });
-
-  it("пункт «Книжный ДНК» в мобильном хедере ведёт на /reading-dna", async () => {
-    const user = userEvent.setup();
-    renderHeader();
-
-    const dnaBtns = screen.getAllByRole("button", { name: /Книжный ДНК/i });
-    await user.click(dnaBtns[1]);
     expect(screen.getByTestId("location-path").textContent).toBe("/reading-dna");
   });
 });

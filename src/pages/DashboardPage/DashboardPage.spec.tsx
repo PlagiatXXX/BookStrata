@@ -30,6 +30,7 @@ vi.mock("@/lib/tierListApi", async () => {
   return {
     ...actual,
     createTierList: vi.fn(),
+    getPublicTierLists: vi.fn().mockResolvedValue({ data: [] }),
   };
 });
 
@@ -251,8 +252,6 @@ describe("DashboardPage", () => {
 
     render(<DashboardPage />, { wrapper: createWrapper() });
 
-    fireEvent.click(screen.getByText("Создано тир-листов"));
-
     await waitFor(() => {
       expect(screen.getByText("У вас ещё нет тир-листов")).toBeInTheDocument();
       expect(screen.getByText("Создать первый тир-лист")).toBeInTheDocument();
@@ -289,7 +288,6 @@ describe("DashboardPage", () => {
 
     render(<DashboardPage />, { wrapper: createWrapper() });
 
-    fireEvent.click(screen.getByText("Создано тир-листов"));
     await waitFor(() => {
       expect(screen.getByText("У вас ещё нет тир-листов")).toBeInTheDocument();
     });
@@ -317,19 +315,7 @@ describe("DashboardPage", () => {
     expect(mockNavigate).toHaveBeenCalledWith("/community");
   });
 
-  it("должен показывать тир-листы при клике на 'Создано тир-листов'", async () => {
-    render(<DashboardPage />, { wrapper: createWrapper() });
-
-    fireEvent.click(screen.getByText("Создано тир-листов"));
-
-    await waitFor(() => {
-      expect(screen.getByText("Все тир-листы")).toBeInTheDocument();
-      expect(screen.getByText("Мой публичный")).toBeInTheDocument();
-      expect(screen.getByText("Мой черновик")).toBeInTheDocument();
-    });
-  });
-
-  it("должен прокручивать к раскрытой секции тир-листов и книг", async () => {
+  it("должен показывать 'Мои тир-листы' сразу при открытии дашборда выше секции 'Моя активность' без автоскролла", async () => {
     const scrollIntoView = vi.fn();
     Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
       configurable: true,
@@ -338,9 +324,40 @@ describe("DashboardPage", () => {
 
     render(<DashboardPage />, { wrapper: createWrapper() });
 
-    fireEvent.click(screen.getByText("Создано тир-листов"));
     await waitFor(() => {
-      expect(screen.getByText("Все тир-листы")).toBeInTheDocument();
+      expect(screen.getByText("Мои тир-листы")).toBeInTheDocument();
+      expect(screen.getByText("Мой публичный")).toBeInTheDocument();
+      expect(screen.getByText("Мой черновик")).toBeInTheDocument();
+    });
+
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    const tierListsHeading = screen.getByText("Мои тир-листы");
+    const activityHeading = screen.getByText("Моя активность");
+    expect(
+      tierListsHeading.compareDocumentPosition(activityHeading) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("должен прокручивать к раскрытой секции тир-листов и книг только после явного клика по плитке статистики", async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoView,
+    });
+
+    render(<DashboardPage />, { wrapper: createWrapper() });
+
+    await waitFor(() => {
+      expect(screen.getByText("Мои тир-листы")).toBeInTheDocument();
+      expect(screen.getByText("Мой публичный")).toBeInTheDocument();
+    });
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByText("Опубликовано"));
+    await waitFor(() => {
+      expect(screen.getByText("Опубликованные тир-листы")).toBeInTheDocument();
     });
     expect(scrollIntoView).toHaveBeenCalledWith({
       behavior: "smooth",
@@ -378,19 +395,47 @@ describe("DashboardPage", () => {
     });
   });
 
-  it("должен скрывать тир-листы при повторном клике", async () => {
+  it("карточка 'Создано тир-листов' информационная и не скрывает список тир-листов при клике", async () => {
     render(<DashboardPage />, { wrapper: createWrapper() });
 
-    // Первый клик — показываем
-    fireEvent.click(screen.getByText("Создано тир-листов"));
     await waitFor(() => {
-      expect(screen.getByText("Все тир-листы")).toBeInTheDocument();
+      expect(screen.getByText("Мои тир-листы")).toBeInTheDocument();
+      expect(screen.getByText("Мой публичный")).toBeInTheDocument();
     });
 
-    // Второй клик — скрываем
-    fireEvent.click(screen.getByText("Создано тир-листов"));
+    const statButton = screen.getByText("Создано тир-листов").closest("button");
+    expect(statButton).toBeDisabled();
+    fireEvent.click(statButton!);
+
+    expect(screen.getByText("Мои тир-листы")).toBeInTheDocument();
+    expect(screen.getByText("Мой публичный")).toBeInTheDocument();
+  });
+
+  it("повторный клик по фильтру 'Опубликовано' или 'Книг в подборках' возвращает к полному списку тир-листов", async () => {
+    render(<DashboardPage />, { wrapper: createWrapper() });
+
+    fireEvent.click(screen.getByText("Опубликовано"));
     await waitFor(() => {
-      expect(screen.queryByText("Все тир-листы")).not.toBeInTheDocument();
+      expect(screen.getByText("Опубликованные тир-листы")).toBeInTheDocument();
+      expect(screen.queryByText("Мой черновик")).not.toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText("Опубликовано"));
+    await waitFor(() => {
+      expect(screen.getByText("Мои тир-листы")).toBeInTheDocument();
+      expect(screen.getByText("Мой публичный")).toBeInTheDocument();
+      expect(screen.getByText("Мой черновик")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText("Книг в подборках"));
+    await waitFor(() => {
+      expect(screen.getByText("Все книги в подборках")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText("Книг в подборках"));
+    await waitFor(() => {
+      expect(screen.getByText("Мои тир-листы")).toBeInTheDocument();
+      expect(screen.getByText("Мой публичный")).toBeInTheDocument();
     });
   });
 
@@ -457,7 +502,7 @@ describe("DashboardPage", () => {
     fireEvent.click(screen.getByText("Скрыть все"));
     expect(screen.queryByText("Книга 1")).not.toBeInTheDocument();
 
-    // Закрываем секцию книг (повторный клик)
+    // Закрываем секцию книг (повторный клик возвращает к списку тир-листов)
     fireEvent.click(screen.getByText("Книг в подборках"));
     await waitFor(() => {
       expect(

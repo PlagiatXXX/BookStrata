@@ -282,6 +282,29 @@ describe("BookCover", () => {
       fireEvent.click(document.body);
       expect(card).toHaveAttribute("data-book-actions", "hidden");
     });
+
+    it("если передан onQuickMove, одиночный тап на мобильном вызывает его вместо раскрытия угловых кнопок", () => {
+      const onQuickMove = vi.fn();
+      render(<BookCover book={mockBook} onQuickMove={onQuickMove} onDelete={() => {}} />);
+      const card = screen.getByTestId("book-cover");
+
+      fireEvent.pointerDown(card, { clientX: 20, clientY: 20 });
+      fireEvent.click(card, { clientX: 20, clientY: 20 });
+
+      expect(onQuickMove).toHaveBeenCalledWith(mockBook);
+      expect(card).toHaveAttribute("data-book-actions", "hidden");
+    });
+
+    it("не вызывает onQuickMove, если палец сдвинулся (drag)", () => {
+      const onQuickMove = vi.fn();
+      render(<BookCover book={mockBook} onQuickMove={onQuickMove} />);
+      const card = screen.getByTestId("book-cover");
+
+      fireEvent.pointerDown(card, { clientX: 20, clientY: 20 });
+      fireEvent.click(card, { clientX: 20, clientY: 80 });
+
+      expect(onQuickMove).not.toHaveBeenCalled();
+    });
   });
 
   describe("linkToBook — ссылка на страницу книги (Фаза 5.3)", () => {

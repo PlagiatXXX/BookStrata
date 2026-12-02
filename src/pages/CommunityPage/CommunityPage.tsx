@@ -73,7 +73,7 @@ export default function CommunityPage() {
     <DashboardLayout
       showTemplatesNav={true}
       showSearch={false}
-      activeItem="Новости"
+      activeItem="Подборки"
       bgVariant="dark"
     >
       <SEOHead

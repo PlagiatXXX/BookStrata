@@ -1,5 +1,5 @@
 import { useState, useContext } from "react";
-import { RefreshCw, X, PlusCircle, Check } from "lucide-react";
+import { RefreshCw, X, PlusCircle, Check, ChevronDown } from "lucide-react";
 import { motion } from "motion/react";
 import { Modal } from "@/ui/Modal";
 import { AuthContext } from "@/contexts/auth.context";
@@ -123,6 +123,9 @@ export function CreateTierListModal({
   const [activeTab, setActiveTab] = useState<SeasonTab>(() =>
     getTabForTheme(defaultTheme),
   );
+  const [isOptionsOpen, setIsOptionsOpen] = useState(
+    () => defaultTheme !== "default",
+  );
 
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
   const [prevDefaultTheme, setPrevDefaultTheme] = useState(defaultTheme);
@@ -134,6 +137,7 @@ export function CreateTierListModal({
       const initialTheme = !isAdmin && isAdminOnlyTheme(defaultTheme) ? "autumn-rain" : defaultTheme;
       setSelectedTheme(initialTheme);
       setActiveTab(getTabForTheme(initialTheme));
+      setIsOptionsOpen(initialTheme !== "default");
     }
   }
 
@@ -185,170 +189,180 @@ export function CreateTierListModal({
           <h2 id="create-modal-title">Создать новый тир-лист</h2>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <motion.div
-            className="flex flex-col gap-1.5"
-            animate={showError ? { x: [-4, 4, -4, 4, 0] } : { x: 0 }}
-            transition={{ duration: 0.4 }}
-          >
-            <div className="flex items-center justify-between">
-              <label htmlFor="create-tierlist-title" className="text-sm font-medium text-gray-300">
-                Название
-              </label>
-              <span className="text-xs text-gray-500">
-                {createTitle.length}/50
-              </span>
-            </div>
-
-            <input
-              id="create-tierlist-title"
-              type="text"
-              value={createTitle}
-              onChange={(e) => onTitleChange(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Название тир-листа..."
-              className={`dashboard-modal__input transition-colors placeholder:text-gray-400 placeholder:opacity-60 ${showError ? "border-red-500! ring-2 ring-red-500/20" : ""}`}
-              maxLength={50}
-              disabled={isPending}
-              aria-label="Название тир-листа"
-            />
-          </motion.div>
-
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <label htmlFor="create-tierlist-description" className="text-sm font-medium text-gray-300">
-                Описание <span className="text-gray-500 font-normal text-xs">(не обязательно)</span>
-              </label>
-              <span className="text-xs text-gray-500">
-                {createDescription.length}/200
-              </span>
-            </div>
-            <textarea
-              id="create-tierlist-description"
-              value={createDescription}
-              onChange={(e) => onDescriptionChange?.(e.target.value)}
-              placeholder="О чём этот тир-лист…"
-              maxLength={200}
-              rows={1}
-              disabled={isPending}
-              className="dashboard-modal__input transition-colors resize-none placeholder:text-gray-400 placeholder:opacity-60 min-h-[42px] py-2.5"
-              aria-label="Описание тир-листа"
-            />
+        <motion.div
+          className="flex flex-col gap-1.5"
+          animate={showError ? { x: [-4, 4, -4, 4, 0] } : { x: 0 }}
+          transition={{ duration: 0.4 }}
+        >
+          <div className="flex items-center justify-between">
+            <label htmlFor="create-tierlist-title" className="text-sm font-medium text-gray-300">
+              Название
+            </label>
+            <span className="text-xs text-gray-500">
+              {createTitle.length}/50
+            </span>
           </div>
-        </div>
 
-        {/* Выбор сезонной темы */}
-        <div className="flex flex-col gap-2">
-          <span id="theme-group-label" className="text-sm font-medium text-gray-300">
-            Тема оформления
-          </span>
+          <input
+            id="create-tierlist-title"
+            type="text"
+            value={createTitle}
+            onChange={(e) => onTitleChange(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Название тир-листа..."
+            className={`dashboard-modal__input transition-colors placeholder:text-gray-400 placeholder:opacity-60 ${showError ? "border-red-500! ring-2 ring-red-500/20" : ""}`}
+            maxLength={50}
+            disabled={isPending}
+            autoFocus
+            aria-label="Название тир-листа"
+          />
+        </motion.div>
 
-          {/* Табы */}
-          <div
-            className="flex items-center gap-1 p-1 bg-white/5 rounded-lg border border-white/10"
-            role="tablist"
-            aria-label="Сезонные темы"
+        {/* Спойлер: Оформление и описание (не обязательно) */}
+        <div className="flex flex-col gap-3">
+          <button
+            type="button"
+            onClick={() => setIsOptionsOpen((prev) => !prev)}
+            aria-expanded={isOptionsOpen}
+            className="flex items-center justify-between w-full px-3 py-2 rounded-lg border border-white/10 bg-white/5 text-xs sm:text-sm font-medium text-gray-300 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
           >
-            {SEASON_TABS.map((tab) => {
-              const isTabActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  id={`theme-tab-${tab.id}`}
-                  aria-selected={isTabActive}
-                  aria-controls="theme-tabpanel"
-                  onClick={() => handleTabChange(tab.id)}
+            <span>Оформление и описание (не обязательно)</span>
+            <ChevronDown
+              size={16}
+              className={`transition-transform duration-200 ${isOptionsOpen ? "rotate-180" : ""}`}
+            />
+          </button>
+
+          {isOptionsOpen && (
+            <div className="flex flex-col gap-3 pt-1">
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="create-tierlist-description" className="text-sm font-medium text-gray-300">
+                    Описание <span className="text-gray-500 font-normal text-xs">(не обязательно)</span>
+                  </label>
+                  <span className="text-xs text-gray-500">
+                    {createDescription.length}/200
+                  </span>
+                </div>
+                <textarea
+                  id="create-tierlist-description"
+                  value={createDescription}
+                  onChange={(e) => onDescriptionChange?.(e.target.value)}
+                  placeholder="О чём этот тир-лист…"
+                  maxLength={200}
+                  rows={2}
                   disabled={isPending}
-                  className={`flex-1 py-1.5 px-2 text-xs font-medium rounded-md transition-all cursor-pointer text-center ${
-                    isTabActive
-                      ? "bg-white/15 text-white shadow-xs font-semibold"
-                      : "text-gray-400 hover:text-gray-200 hover:bg-white/5"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+                  className="dashboard-modal__input transition-colors resize-none placeholder:text-gray-400 placeholder:opacity-60 py-2.5"
+                  aria-label="Описание тир-листа"
+                />
+              </div>
 
-          {/* Карточки текущего таба */}
-          <div
-            role="tabpanel"
-            id="theme-tabpanel"
-            aria-labelledby={`theme-tab-${activeTab}`}
-          >
-            <div
-              role="radiogroup"
-              aria-labelledby="theme-group-label"
-              className={`grid gap-2.5 ${activeTab === "classic" ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"}`}
-            >
-            {TAB_THEMES_DATA[activeTab].map((card) => {
-              const isLocked = !isAdmin && isAdminOnlyTheme(card.theme);
-              const isSelected = selectedTheme === card.theme;
-              return (
-                <button
-                  key={card.theme}
-                  type="button"
-                  role="radio"
-                  aria-checked={isSelected}
-                  aria-disabled={isLocked}
-                  onClick={() => !isLocked && setSelectedTheme(card.theme)}
-                  disabled={isPending || isLocked}
-                  title={isLocked ? `${card.title} (в разработке — только для администраторов)` : card.title}
-                  className={`text-left relative flex flex-col justify-between p-3 rounded-xl border transition-all overflow-hidden ${
-                    isLocked
-                      ? "opacity-45 cursor-not-allowed border-white/5 bg-white/5 hover:border-white/5 hover:bg-white/5"
-                      : isSelected
-                        ? `${card.accentBorder} ${card.activeRing} bg-white/10 cursor-pointer`
-                        : "border-white/10 bg-white/5 hover:border-white/20 hover:bg-white/[0.07] cursor-pointer"
-                  }`}
+              {/* Выбор сезонной темы */}
+              <div className="flex flex-col gap-2">
+                <span id="theme-group-label" className="text-sm font-medium text-gray-300">
+                  Тема оформления
+                </span>
+
+                {/* Табы */}
+                <div
+                  className="flex items-center gap-1 p-1 bg-white/5 rounded-lg border border-white/10"
+                  role="tablist"
+                  aria-label="Сезонные темы"
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <div
-                        className="h-4 w-12 rounded border border-white/20 shadow-xs"
-                        style={{ background: card.gradient }}
-                      />
-                      <div className="flex items-center gap-1.5">
-                        {isLocked ? (
-                          <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                            🔒 В разработке
-                          </span>
-                        ) : card.badge ? (
-                          <span
-                            className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded ${card.badgeClass}`}
+                  {SEASON_TABS.map((tab) => {
+                    const isTabActive = activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        id={`theme-tab-${tab.id}`}
+                        aria-selected={isTabActive}
+                        aria-controls="theme-tabpanel"
+                        onClick={() => handleTabChange(tab.id)}
+                        disabled={isPending}
+                        className={`flex-1 py-1.5 px-2 text-xs font-medium rounded-md transition-all cursor-pointer text-center ${
+                          isTabActive
+                            ? "bg-white/15 text-white shadow-xs font-semibold"
+                            : "text-gray-400 hover:text-gray-200 hover:bg-white/5"
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Карточки текущего таба (скрываем админ-темы от обычных пользователей) */}
+                <div
+                  role="tabpanel"
+                  id="theme-tabpanel"
+                  aria-labelledby={`theme-tab-${activeTab}`}
+                >
+                  <div
+                    role="radiogroup"
+                    aria-labelledby="theme-group-label"
+                    className={`grid gap-2.5 ${activeTab === "classic" ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"}`}
+                  >
+                    {TAB_THEMES_DATA[activeTab]
+                      .filter((card) => isAdmin || !isAdminOnlyTheme(card.theme))
+                      .map((card) => {
+                        const isSelected = selectedTheme === card.theme;
+                        return (
+                          <button
+                            key={card.theme}
+                            type="button"
+                            role="radio"
+                            aria-checked={isSelected}
+                            onClick={() => setSelectedTheme(card.theme)}
+                            disabled={isPending}
+                            title={card.title}
+                            className={`text-left relative flex flex-col justify-between p-3 rounded-xl border transition-all overflow-hidden ${
+                              isSelected
+                                ? `${card.accentBorder} ${card.activeRing} bg-white/10 cursor-pointer`
+                                : "border-white/10 bg-white/5 hover:border-white/20 hover:bg-white/[0.07] cursor-pointer"
+                            }`}
                           >
-                            {card.badge}
-                          </span>
-                        ) : null}
-                        <span
-                          className={`w-4 h-4 rounded-full flex items-center justify-center border transition-colors ${
-                            isLocked
-                              ? "border-transparent bg-transparent text-amber-400 text-xs"
-                              : isSelected
-                                ? `${card.accentBorder} bg-white/20`
-                                : "border-gray-500 bg-transparent"
-                          }`}
-                        >
-                          {isLocked ? "🔒" : isSelected ? <Check size={10} className="text-white stroke-[3]" /> : null}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="text-sm font-semibold text-white mb-1 leading-snug flex items-center gap-1.5">
-                      {card.title}
-                      {isLocked && <span className="text-xs text-amber-400">🔒</span>}
-                    </div>
+                            <div>
+                              <div className="flex items-center justify-between gap-2 mb-2">
+                                <div
+                                  className="h-4 w-12 rounded border border-white/20 shadow-xs"
+                                  style={{ background: card.gradient }}
+                                />
+                                <div className="flex items-center gap-1.5">
+                                  {card.badge ? (
+                                    <span
+                                      className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded ${card.badgeClass}`}
+                                    >
+                                      {card.badge}
+                                    </span>
+                                  ) : null}
+                                  <span
+                                    className={`w-4 h-4 rounded-full flex items-center justify-center border transition-colors ${
+                                      isSelected
+                                        ? `${card.accentBorder} bg-white/20`
+                                        : "border-gray-500 bg-transparent"
+                                    }`}
+                                  >
+                                    {isSelected ? <Check size={10} className="text-white stroke-[3]" /> : null}
+                                  </span>
+                                </div>
+                              </div>
+                              <div className="text-sm font-semibold text-white mb-1 leading-snug">
+                                {card.title}
+                              </div>
+                            </div>
+                            <p className="text-xs text-gray-400 line-clamp-2 leading-relaxed m-0!">
+                              {card.description}
+                            </p>
+                          </button>
+                        );
+                      })}
                   </div>
-                  <p className="text-xs text-gray-400 line-clamp-2 leading-relaxed m-0!">
-                    {isLocked ? "Тема временно на доработке и доступна только администраторам." : card.description}
-                  </p>
-                </button>
-              );
-            })}
+                </div>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         <div className="dashboard-modal__actions">

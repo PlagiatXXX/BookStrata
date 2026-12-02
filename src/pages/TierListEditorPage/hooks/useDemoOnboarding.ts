@@ -5,7 +5,7 @@ const DEMO_ONBOARDING_SEEN_KEY = "bookstrata_demo_onboarding_seen";
 
 export interface UseDemoOnboardingResult {
   /** Текущий шаг тура; null — тур скрыт */
-  step: 0 | 1 | 2 | 3 | null;
+  step: 0 | 1 | null;
   /** Перейти к следующему шагу (на последнем шаге — закрыть тур) */
   next: () => void;
   /** Закрыть тур (пользователь сам отказался от тура через UI) */
@@ -22,14 +22,10 @@ function hasSeenOnboarding(): boolean {
 
 /**
  * Онбординг демо-режима: показывается ОДИН раз на браузер.
- *
- * Раньше тур стартовал на каждой загрузке демо-страницы (/new анонимно),
- * поэтому после закрытия и возврата в демо-режим он появлялся снова.
- * Теперь факт показа хранится в localStorage, и повторный показ
- * не происходит, пока флаг не будет сброшен.
+ * Состоит из 2 неблокирующих шагов, чтобы не мешать первому перетаскиванию.
  */
 export function useDemoOnboarding(isDemo: boolean): UseDemoOnboardingResult {
-  const [step, setStep] = useState<0 | 1 | 2 | 3 | null>(() => {
+  const [step, setStep] = useState<0 | 1 | null>(() => {
     if (!isDemo) return null;
     if (hasSeenOnboarding()) return null;
     return 0;
@@ -51,8 +47,8 @@ export function useDemoOnboarding(isDemo: boolean): UseDemoOnboardingResult {
 
   const next = useCallback(() => {
     setStep((prev) => {
-      if (prev === null || prev >= 3) return null;
-      return (prev + 1) as 0 | 1 | 2 | 3 | null;
+      if (prev === null || prev >= 1) return null;
+      return 1;
     });
   }, []);
 

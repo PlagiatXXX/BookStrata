@@ -36,29 +36,21 @@ describe("useDemoOnboarding", () => {
   });
 
   it("флаг переживает размонтирование: после показа тур не появляется при новом визите", () => {
-    // Первый визит — тур показан (флаг установлен)
     const first = renderHook(() => useDemoOnboarding(true));
     expect(first.result.current.step).toBe(0);
     first.unmount();
 
-    // Второй визит (как после навигации по сайту) — тур скрыт
     const second = renderHook(() => useDemoOnboarding(true));
     expect(second.result.current.step).toBeNull();
   });
 
-  it("next проходит по шагам 0→1→2→3 и закрывает тур на последнем", () => {
+  it("next проходит по 2 шагам 0→1 и закрывает тур на последнем", () => {
     const { result } = renderHook(() => useDemoOnboarding(true));
 
     act(() => result.current.next());
     expect(result.current.step).toBe(1);
 
-    act(() => result.current.next());
-    expect(result.current.step).toBe(2);
-
-    act(() => result.current.next());
-    expect(result.current.step).toBe(3);
-
-    // Клик по «Начать!» закрывает тур
+    // Клик по «Понятно, начать» закрывает тур
     act(() => result.current.next());
     expect(result.current.step).toBeNull();
   });

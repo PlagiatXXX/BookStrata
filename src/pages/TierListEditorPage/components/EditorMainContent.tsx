@@ -16,11 +16,12 @@ interface EditorMainContentProps {
   isStreamMode?: boolean;
   hideUnranked?: boolean;
   tierGridRef: React.RefObject<HTMLDivElement | null>;
-  onboardingStep?: 0 | 1 | 2 | 3 | null;
+  onboardingStep?: 0 | 1 | null;
   // Обработчики для TierGrid
   onDeleteBook?: (bookId: string) => void;
   onEditBook?: (book: Book) => void;
   onViewBook: (book: Book) => void;
+  onQuickMoveBook?: (book: Book) => void;
   activeTierId: string | null;
   onAddRow?: (title?: string) => void;
   onChangeTierColor?: (tierId: string, color: string) => void;
@@ -39,6 +40,9 @@ interface EditorMainContentProps {
   onTogglePublic?: (value: boolean) => void;
   isTogglingPublic: boolean;
   onFindBook?: () => void;
+  shelfBooksCount?: number;
+  onImportFromShelf?: () => void;
+  isImportingFromShelf?: boolean;
   saveStatus?: SaveStatus;
   lastSaved?: Date | null;
   hasUnsavedChanges?: boolean;
@@ -58,6 +62,7 @@ export const EditorMainContent = memo(
     onDeleteBook,
     onEditBook,
     onViewBook,
+    onQuickMoveBook,
     activeTierId,
     onAddRow,
     onChangeTierColor,
@@ -74,6 +79,9 @@ export const EditorMainContent = memo(
     onTogglePublic,
     isTogglingPublic,
     onFindBook,
+    shelfBooksCount,
+    onImportFromShelf,
+    isImportingFromShelf,
     saveStatus,
     lastSaved,
     hasUnsavedChanges,
@@ -90,7 +98,7 @@ export const EditorMainContent = memo(
         ? "ring-2 ring-(--theme-accent-primary) ring-offset-2 ring-offset-(--theme-border)/80 rounded-none transition-all duration-300"
         : "";
     const booksPulse =
-      onboardingStep === 2
+      onboardingStep === 0
         ? "animate-[onboarding-book-pulse_1.5s_ease-in-out_infinite]"
         : "";
     // Memoize derived data to prevent unnecessary re-renders
@@ -179,6 +187,7 @@ export const EditorMainContent = memo(
                 onDeleteBook={isReadOnly || isStreamMode ? undefined : onDeleteBook}
                 onEditBook={isReadOnly || isStreamMode ? undefined : onEditBook}
                 onViewBook={isStreamMode ? undefined : onViewBook}
+                onQuickMoveBook={isReadOnly || isStreamMode ? undefined : onQuickMoveBook}
                 linkToBook={isReadOnly}
                 activeTierId={activeTierId}
                 onAddRow={isReadOnly || isStreamMode ? undefined : handleAddRow}
@@ -197,7 +206,11 @@ export const EditorMainContent = memo(
                   onDeleteBook={isReadOnly || isStreamMode ? undefined : onDeleteBook}
                   onEditBook={isReadOnly || isStreamMode ? undefined : onEditBook}
                   onViewBook={isStreamMode ? undefined : onViewBook}
+                  onQuickMoveBook={isReadOnly || isStreamMode ? undefined : onQuickMoveBook}
                   onFindBook={isReadOnly || isStreamMode ? undefined : onFindBook}
+                  shelfBooksCount={isReadOnly || isStreamMode ? 0 : shelfBooksCount}
+                  onImportFromShelf={isReadOnly || isStreamMode ? undefined : onImportFromShelf}
+                  isImportingFromShelf={isImportingFromShelf}
                   linkToBook={isReadOnly}
                   hideHeader={isStreamMode}
                 />
@@ -214,7 +227,7 @@ export const EditorMainContent = memo(
                   sidebarCollapsed ? "w-0" : "w-80"
                 }`}
               >
-                <div className="max-h-[calc(100dvh-8rem)] overflow-y-auto">
+                <div className="max-h-[calc(100dvh-8rem)] flex flex-col">
                   <SettingsSidebar
                     key={activeTierData?.id}
                     activeTier={activeTierData || undefined}

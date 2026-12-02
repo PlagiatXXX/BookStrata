@@ -20,6 +20,8 @@ interface BookCoverProps {
   onDelete?: (bookId: string) => void;
   onEdit?: (book: Book) => void;
   onView?: (book: Book) => void;
+  /** Быстрый выбор полки по тапу на мобильных */
+  onQuickMove?: (book: Book) => void;
   shelfStatus?: ShelfStatus | null;
   /** Если true — ставит fetchpriority="high" (для first-view книг) */
   priority?: boolean;
@@ -57,6 +59,7 @@ export const BookCover = memo(
         onDelete,
         onEdit,
         onView,
+        onQuickMove,
         shelfStatus,
         priority = false,
         linkToBook = false,
@@ -158,7 +161,22 @@ export const BookCover = memo(
           return;
         }
 
-        // Мобильные: переключение кнопок действий
+        // Мобильные: если доступен быстрый выбор полки (Tap-to-Move), открываем шторку по одиночному тапу без сдвига
+        if (onQuickMove) {
+          const pos = pointerDownPos.current;
+          if (
+            pos &&
+            (Math.abs(e.clientX - pos.x) > CLICK_MOVE_THRESHOLD ||
+              Math.abs(e.clientY - pos.y) > CLICK_MOVE_THRESHOLD)
+          ) {
+            return;
+          }
+          e.preventDefault();
+          onQuickMove(book);
+          return;
+        }
+
+        // Мобильные (прочие экраны): переключение кнопок действий
         e.preventDefault();
         setShowActions((prev) => !prev);
       };

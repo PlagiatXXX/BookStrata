@@ -42,7 +42,7 @@ export function UserActivityStats({
         value={tierListsCount}
         icon={<Layers size={22} />}
         accent="#38bdf8"
-        isActive={activeStat === "tierlists"}
+        isActive={Boolean(onTierListsClick) && activeStat === "tierlists"}
         onClick={onTierListsClick}
       />
       <StatCard

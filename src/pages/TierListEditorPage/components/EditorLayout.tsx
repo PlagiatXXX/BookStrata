@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Palette, ChevronDown } from "lucide-react";
 import { useSensors, useSensor } from "@dnd-kit/core";
 import { MouseSensor, TouchSensor, KeyboardSensor } from "@dnd-kit/core";
 import {
@@ -265,10 +266,10 @@ export const EditorLayout = ({
             </div>
           </div>
 
-            <div className="flex justify-center -mt-4 mb-6">
+            <div className="flex justify-center -mt-1 mb-5">
               <button
                 onClick={() => setIsTopCollapsed((v) => !v)}
-                className="cursor-pointer text-sm font-semibold text-(--theme-accent-primary) hover:text-(--theme-text) transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--theme-focus)"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-(--theme-border) bg-(--theme-surface) px-3.5 py-1 text-xs font-semibold text-(--theme-text-muted) shadow-sm transition-colors hover:border-(--theme-accent-primary) hover:text-(--theme-accent-primary) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--theme-focus)"
                 type="button"
                 aria-label={
                   isTopCollapsed
@@ -282,7 +283,16 @@ export const EditorLayout = ({
                     : "Скрыть панель обложки и темы"
                 }
               >
-                {isTopCollapsed ? "Оформление и описание" : "Скрыть панель"}
+                <Palette size={13} className="shrink-0 text-(--theme-accent-primary)" />
+                <span>
+                  {isTopCollapsed ? "Оформление и описание" : "Свернуть оформление"}
+                </span>
+                <ChevronDown
+                  size={14}
+                  className={`shrink-0 transition-transform duration-200 ${
+                    isTopCollapsed ? "" : "rotate-180"
+                  }`}
+                />
               </button>
             </div>
           </div>

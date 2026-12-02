@@ -1,8 +1,9 @@
 // src/components/BookViewModal/BookViewModal.spec.tsx
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { BookViewModal } from "./BookViewModal";
+import { UNRANKED_AREA_ID } from "@/constants/dnd";
 
 vi.mock("@/ui/Modal", () => ({
   Modal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -118,5 +119,109 @@ describe("BookViewModal: ссылка на страницу книги (един
       </MemoryRouter>,
     );
     expect(screen.queryByRole("link", { name: "Открыть страницу книги" })).not.toBeInTheDocument();
+  });
+
+  describe("перенос книги в тир внутри модального окна редактора", () => {
+    const tiers = [
+      { id: "tier-s", title: "Шедевр", color: "#FF6B6B", bookIds: [] },
+      { id: "tier-a", title: "Отлично", color: "#4ECDC4", bookIds: ["1"] },
+    ];
+
+    it("показывает полки тир-листа в режиме редактирования и переносит книгу по клику", () => {
+      const onMoveToTier = vi.fn();
+      const onClose = vi.fn();
+
+      render(
+        <MemoryRouter>
+          <BookViewModal
+            isOpen
+            book={baseBook as never}
+            onClose={onClose}
+            tiers={tiers}
+            currentTierId="tier-a"
+            onMoveToTier={onMoveToTier}
+          />
+        </MemoryRouter>,
+      );
+
+      expect(screen.getByText(/поставить на полку/i)).toBeInTheDocument();
+      const tierSBtn = screen.getByRole("button", { name: /Шедевр/ });
+      const tierABtn = screen.getByRole("button", { name: /Отлично/ });
+
+      expect(tierSBtn).toBeEnabled();
+      expect(tierABtn).toBeDisabled();
+
+      fireEvent.click(tierSBtn);
+      expect(onMoveToTier).toHaveBeenCalledWith("1", "tier-s");
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("показывает кнопку «Без рейтинга», если книга сейчас в тире", () => {
+      const onMoveToTier = vi.fn();
+      render(
+        <MemoryRouter>
+          <BookViewModal
+            isOpen
+            book={baseBook as never}
+            onClose={vi.fn()}
+            tiers={tiers}
+            currentTierId="tier-a"
+            onMoveToTier={onMoveToTier}
+          />
+        </MemoryRouter>,
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: /без рейтинга/i }));
+      expect(onMoveToTier).toHaveBeenCalledWith("1", UNRANKED_AREA_ID);
+    });
+
+    it("не показывает выбор тира в режиме только чтения (isReadOnly)", () => {
+      render(
+        <MemoryRouter>
+          <BookViewModal
+            isOpen
+            book={baseBook as never}
+            onClose={vi.fn()}
+            isReadOnly
+            tiers={tiers}
+            currentTierId="tier-a"
+            onMoveToTier={vi.fn()}
+          />
+        </MemoryRouter>,
+      );
+
+      expect(screen.queryByText(/поставить на полку/i)).not.toBeInTheDocument();
+    });
+
+    it("вызывает onEdit и onDelete на мобильных (скрыты на десктопе через md:hidden) и закрывает просмотр", () => {
+      const onEdit = vi.fn();
+      const onDelete = vi.fn();
+      const onClose = vi.fn();
+
+      render(
+        <MemoryRouter>
+          <BookViewModal
+            isOpen
+            book={baseBook as never}
+            onClose={onClose}
+            onEdit={onEdit}
+            onDelete={onDelete}
+          />
+        </MemoryRouter>,
+      );
+
+      const editBtn = screen.getByRole("button", { name: /редактировать/i });
+      const deleteBtn = screen.getByRole("button", { name: /удалить книгу/i });
+
+      expect(editBtn).toHaveClass("md:hidden");
+      expect(deleteBtn).toHaveClass("md:hidden");
+
+      fireEvent.click(editBtn);
+      expect(onEdit).toHaveBeenCalledWith(baseBook);
+
+      fireEvent.click(deleteBtn);
+      expect(onDelete).toHaveBeenCalledWith("1");
+      expect(onClose).toHaveBeenCalledTimes(2);
+    });
   });
 });

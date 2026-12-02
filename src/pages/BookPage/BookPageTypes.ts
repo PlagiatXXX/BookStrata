@@ -18,9 +18,11 @@ export interface BookPageViewProps {
   breadcrumbs: BookBreadcrumb[];
   genreHref: string | null;
   isWantToRead: boolean;
+  isRead: boolean;
   isAuthenticated: boolean;
   onBack: () => void;
   onWantToRead: () => void;
+  onMarkRead: () => void;
   onOpenTierListDropdown: () => void;
   tierDropdownOpen: boolean;
   dropdownRef: RefObject<HTMLDivElement | null>;

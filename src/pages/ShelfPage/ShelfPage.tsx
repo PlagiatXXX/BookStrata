@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { BookMarked, Check, Heart, ListPlus, LogIn } from "lucide-react";
+import { BookMarked, Check, Heart, ListPlus, LogIn, Plus, Search } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { DashboardLayout } from "@/layouts/DashboardLayout/DashboardLayout";
 import { SEOHead } from "@/components/SEO/SEOHead";
@@ -13,6 +13,8 @@ import { useAuth } from "@/hooks/useAuthContext";
 import { fetchShelfBooks } from "@/lib/shelfApi";
 import type { Book } from "@/types";
 import { CreateTierListModal } from "./components/CreateTierListModal";
+import { ShelfBookSearchModal } from "./components/ShelfBookSearchModal";
+import { pluralize } from "@/utils/pluralize";
 import "./ShelfPage.css";
 
 /** Из снимка книги (таблица Book) в карточку BookCover */
@@ -46,6 +48,7 @@ export default function ShelfPage() {
   } = useBookshelf();
   const [viewedBook, setViewedBook] = useState<Book | null>(null);
   const [isClearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [isSearchOpen, setSearchOpen] = useState(false);
   const [tierListSource, setTierListSource] = useState<TierListSource | null>(
     null,
   );
@@ -195,7 +198,15 @@ export default function ShelfPage() {
                     : `${readCount} прочитано · ${wantToReadCount} в планах`}
                 </p>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(true)}
+                  className="clay-btn clay-btn-soft clay-btn-sm"
+                >
+                  <Plus size={14} />
+                  Найти книгу
+                </button>
                 {allBooks.length > 0 && (
                   <button
                     onClick={() =>
@@ -252,14 +263,45 @@ export default function ShelfPage() {
                     Полка пока пуста
                   </p>
                   <p className="text-sm text-(--theme-text-muted) mb-6 max-w-md mx-auto">
-                    Загляните в коллекции и тир-листы, открывайте книги и
-                    отмечайте их: «Прочитал» или «Хочу прочитать».
+                    Найдите любимые книги прямо здесь или загляните в подборки
+                    и отметьте 3+ книги — затем в один клик соберёте свой тир-лист.
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setSearchOpen(true)}
+                      className="clay-btn clay-btn-primary"
+                    >
+                      <Search size={16} />
+                      Найти и добавить книгу
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate("/rankings")}
+                      className="clay-btn clay-btn-soft"
+                    >
+                      Смотреть подборки
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {totalCount > 0 && totalCount < 3 && (
+                <div className="clay-card p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <p className="text-xs sm:text-sm text-(--theme-text-muted)">
+                    На полке {totalCount} {pluralize(totalCount, "книга", "книги", "книг")} — добавьте ещё{" "}
+                    <span className="font-bold text-(--theme-text)">
+                      {3 - totalCount}
+                    </span>
+                    , чтобы собрать полноценный тир-лист.
                   </p>
                   <button
-                    onClick={() => navigate("/rankings")}
-                    className="clay-btn clay-btn-primary"
+                    type="button"
+                    onClick={() => setSearchOpen(true)}
+                    className="clay-btn clay-btn-soft clay-btn-sm shrink-0"
                   >
-                    Найти книги
+                    <Plus size={14} />
+                    Добавить ещё
                   </button>
                 </div>
               )}
@@ -319,6 +361,11 @@ export default function ShelfPage() {
           defaultTitle={tierListSource.defaultTitle}
         />
       )}
+
+      <ShelfBookSearchModal
+        isOpen={isSearchOpen}
+        onClose={() => setSearchOpen(false)}
+      />
     </>
   );
 }

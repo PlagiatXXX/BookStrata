@@ -184,5 +184,31 @@ describe("ShelfPage — создание тир-листа", () => {
       });
       expect(mockNavigate).not.toHaveBeenCalled();
     });
+
+    it("открывает поиск книг прямо на странице Полки по кнопке '+ Найти книгу'", async () => {
+      render(<ShelfPage />, { wrapper: createWrapper() });
+
+      const addBtn = await screen.findByRole("button", { name: /найти книгу/i });
+      fireEvent.click(addBtn);
+
+      expect(screen.getByPlaceholderText(/название книги или автора/i)).toBeInTheDocument();
+    });
+
+    it("при пустой полке показывает кнопку поиска прямо на полке и подсказку про 3 книги", async () => {
+      vi.mocked(useBookshelf).mockReturnValue({
+        ...GUEST_BOOKSHELF,
+        shelf: {},
+        guestBookMeta: {},
+        totalCount: 0,
+        readCount: 0,
+        wantToReadCount: 0,
+      } as unknown as ReturnType<typeof useBookshelf>);
+
+      render(<ShelfPage />, { wrapper: createWrapper() });
+
+      const searchBtn = await screen.findByRole("button", { name: /найти и добавить книгу/i });
+      fireEvent.click(searchBtn);
+      expect(screen.getByPlaceholderText(/название книги или автора/i)).toBeInTheDocument();
+    });
   });
 });

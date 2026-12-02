@@ -76,7 +76,7 @@ export default function WhatToReadPage() {
       <Helmet>
         <script type="application/ld+json">{JSON.stringify(whatToReadFaqJsonLd)}</script>
       </Helmet>
-      <DashboardLayout showSearch={false} activeItem="Новости">
+      <DashboardLayout showSearch={false} activeItem="Подборки">
         <div className="px-6 pt-6 pb-4">
           <Breadcrumbs items={[{ label: "Главная", href: "/" }, { label: "Что почитать" }]} />
         </div>

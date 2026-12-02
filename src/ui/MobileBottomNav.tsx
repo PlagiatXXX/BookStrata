@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { List, Globe, Library, BarChart3, Star, ChevronDown, BookMarked, Users } from "lucide-react";
+import { List, Dna, Library, BarChart3, Star, ChevronDown, BookMarked, Users } from "lucide-react";
 import { useAuth } from "@/hooks/useAuthContext";
 import { useBookshelf } from "@/hooks/useBookshelf";
 import { useBottomSafeOffset } from "@/hooks/useBottomSafeOffset";
@@ -44,7 +44,7 @@ export function MobileBottomNav({ showTemplatesNav = true }: MobileBottomNavProp
     { label: "Рейтинги", analyticsKey: "ratings", icon: BarChart3 },
     { label: "Тир-листы", analyticsKey: "tier_lists", icon: Library, path: "/templates" },
     { label: "Полка", analyticsKey: "shelf", icon: BookMarked, path: "/shelf", badge: totalCount },
-    { label: "Новости", analyticsKey: "news", icon: Globe, path: "/community" },
+    { label: "ДНК", analyticsKey: "reading_dna", icon: Dna, path: "/reading-dna" },
   ] as const;
 
   const items = showTemplatesNav

@@ -15,7 +15,7 @@ import { UserActivityStats } from "@/components/DashboardHeroSection/components/
 import { ActivityChart } from "@/components/DashboardHeroSection/components/ActivityChart";
 import { LevelCard } from "@/components/DashboardHeroSection/components/LevelCard";
 import { AchievementsPanel } from "@/components/DashboardHeroSection/components/AchievementsPanel";
-import { TrendingNow } from "@/components/DashboardHeroSection/components/TrendingNow";
+import { PopularCommunityTierLists } from "@/components/DashboardHeroSection/components/PopularCommunityTierLists";
 import { TierListGrid } from "./components/TierListGrid";
 import { BookCard } from "./components/BookCard";
 import { EmptyStates } from "./components/EmptyStates";
@@ -53,8 +53,8 @@ export default function DashboardPage() {
   }, [user]);
 
   const [activeStat, setActiveStat] = useState<
-    "tierlists" | "published" | "drafts" | "books" | null
-  >(null);
+    "tierlists" | "published" | "drafts" | "books"
+  >("tierlists");
   const [viewingBook, setViewingBook] = useState<MyBook | null>(null);
   const [showBooks, setShowBooks] = useState(true);
   const [isAiLibrarianOpen, setIsAiLibrarianOpen] = useState(false);
@@ -63,9 +63,11 @@ export default function DashboardPage() {
   const [createDescription, setCreateDescription] = useState("");
   const tierListsSectionRef = useRef<HTMLDivElement>(null);
   const booksSectionRef = useRef<HTMLDivElement>(null);
+  const shouldScrollToSectionRef = useRef(false);
 
   useEffect(() => {
-    if (!activeStat) return;
+    if (!activeStat || !shouldScrollToSectionRef.current) return;
+    shouldScrollToSectionRef.current = false;
 
     const target =
       activeStat === "books"
@@ -128,19 +130,28 @@ export default function DashboardPage() {
   const totalBooks = stats?.totalBooks || 0;
   const likesCount = stats?.likesCount || 0;
 
-  // Обработчики кликов по статистике (toggle)
-  const handleTierListsClick = useCallback(() => {
-    setActiveStat((prev) => (prev === "tierlists" ? null : "tierlists"));
-  }, []);
+  // Обработчики кликов по статистике (фильтр + плавный скролл к секции, без скрытия тир-листов)
   const handlePublishedClick = useCallback(() => {
-    setActiveStat((prev) => (prev === "published" ? null : "published"));
+    setActiveStat((prev) => {
+      shouldScrollToSectionRef.current = true;
+      return prev === "published" ? "tierlists" : "published";
+    });
   }, []);
   const handleDraftsClick = useCallback(() => {
-    setActiveStat((prev) => (prev === "drafts" ? null : "drafts"));
+    setActiveStat((prev) => {
+      shouldScrollToSectionRef.current = true;
+      return prev === "drafts" ? "tierlists" : "drafts";
+    });
   }, []);
   const handleBooksClick = useCallback(() => {
-    setActiveStat((prev) => (prev === "books" ? null : "books"));
+    setActiveStat((prev) => {
+      shouldScrollToSectionRef.current = true;
+      return prev === "books" ? "tierlists" : "books";
+    });
     setShowBooks(true);
+  }, []);
+  const handleResetToAllTierLists = useCallback(() => {
+    setActiveStat("tierlists");
   }, []);
 
   // Стабилизируем обработчики
@@ -243,53 +254,30 @@ export default function DashboardPage() {
               </div>
             ) : (
               <>
-                {/* Моя активность: график + статистика + уровень + достижения */}
-                <section className="mb-8 sm:mb-10">
-                  <div className="mx-auto w-full max-w-7xl px-3 sm:px-6 lg:px-8">
-                    <h2 className="mb-4 text-xl font-bold text-white sm:text-2xl">
-                      Моя активность
-                    </h2>
-
-                    <ActivityChart
-                      data={timelineData ?? []}
-                      isLoading={isTimelineLoading}
-                    />
-
-                    <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-                      <div className="space-y-4">
-                        <MemoizedUserActivityStats
-                          tierListsCount={tierListsCount}
-                          publishedCount={publishedCount}
-                          draftsCount={draftsCount}
-                          totalBooks={totalBooks}
-                          likesCount={likesCount}
-                          totalActiveMinutes={stats?.totalActiveMinutes ?? 0}
-                          onTierListsClick={handleTierListsClick}
-                          onPublishedClick={handlePublishedClick}
-                          onDraftsClick={handleDraftsClick}
-                          onBooksClick={handleBooksClick}
-                          activeStat={activeStat}
-                        />
-                        <LevelCard />
-                      </div>
-                      <AchievementsPanel />
-                    </div>
-                  </div>
-                </section>
-
-                {/* Expandable section: tier lists grid */}
+                {/* Мои тир-листы — сразу на первом экране дашборда */}
                 {showTierLists && (
                   <div
                     ref={tierListsSectionRef}
-                    className="mt-6 sm:mt-8 mb-8 sm:mb-10"
+                    className="mt-2 sm:mt-4 mb-8 sm:mb-10"
                   >
                     <div className="mx-auto w-full max-w-7xl px-3 sm:px-6 lg:px-8">
-                      <h3 className="text-base sm:text-lg font-bold text-white mb-4">
-                        {activeStat === "tierlists" && "Все тир-листы"}
-                        {activeStat === "published" &&
-                          "Опубликованные тир-листы"}
-                        {activeStat === "drafts" && "Черновики"}
-                      </h3>
+                      <div className="flex items-center justify-between gap-3 mb-4">
+                        <h2 className="text-xl sm:text-2xl font-bold text-white">
+                          {activeStat === "tierlists" && "Мои тир-листы"}
+                          {activeStat === "published" &&
+                            "Опубликованные тир-листы"}
+                          {activeStat === "drafts" && "Черновики"}
+                        </h2>
+                        {activeStat !== "tierlists" && (
+                          <button
+                            type="button"
+                            onClick={handleResetToAllTierLists}
+                            className="text-xs font-medium text-[#60a5fa] hover:text-[#93bbfd] transition-colors cursor-pointer"
+                          >
+                            Показать все
+                          </button>
+                        )}
+                      </div>
                       {isTierListsLoading ? (
                         <SkeletonGrid count={6} />
                       ) : filteredTierLists.length === 0 ? (
@@ -337,25 +325,34 @@ export default function DashboardPage() {
                 {activeStat === "books" && (
                   <div
                     ref={booksSectionRef}
-                    className="mt-6 sm:mt-8 mb-8 sm:mb-10"
+                    className="mt-2 sm:mt-4 mb-8 sm:mb-10"
                   >
                     <div className="mx-auto w-full max-w-7xl px-3 sm:px-6 lg:px-8">
                       <div className="flex items-center justify-between mb-4">
-                        <h3 className="text-base sm:text-lg font-bold text-white">
+                        <h2 className="text-xl sm:text-2xl font-bold text-white">
                           Все книги в подборках
                           {myBooksData && (
                             <span className="text-sm font-normal text-[#94a3b8] ml-2">
                               ({myBooksData.length})
                             </span>
                           )}
-                        </h3>
-                        <button
-                          onClick={() => setShowBooks((prev) => !prev)}
-                          className="text-xs text-[#60a5fa] hover:text-[#93bbfd] transition-colors cursor-pointer"
-                          type="button"
-                        >
-                          {showBooks ? "Скрыть все" : "Развернуть"}
-                        </button>
+                        </h2>
+                        <div className="flex items-center gap-4">
+                          <button
+                            onClick={handleResetToAllTierLists}
+                            className="text-xs text-[#94a3b8] hover:text-white transition-colors cursor-pointer"
+                            type="button"
+                          >
+                            К тир-листам
+                          </button>
+                          <button
+                            onClick={() => setShowBooks((prev) => !prev)}
+                            className="text-xs text-[#60a5fa] hover:text-[#93bbfd] transition-colors cursor-pointer"
+                            type="button"
+                          >
+                            {showBooks ? "Скрыть все" : "Развернуть"}
+                          </button>
+                        </div>
                       </div>
                       {isBooksLoading ? (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -384,6 +381,39 @@ export default function DashboardPage() {
                   </div>
                 )}
 
+                {/* Моя активность: график + статистика + уровень + достижения */}
+                <section className="mb-8 sm:mb-10">
+                  <div className="mx-auto w-full max-w-7xl px-3 sm:px-6 lg:px-8">
+                    <h2 className="mb-4 text-xl font-bold text-white sm:text-2xl">
+                      Моя активность
+                    </h2>
+
+                    <ActivityChart
+                      data={timelineData ?? []}
+                      isLoading={isTimelineLoading}
+                    />
+
+                    <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+                      <div className="space-y-4">
+                        <MemoizedUserActivityStats
+                          tierListsCount={tierListsCount}
+                          publishedCount={publishedCount}
+                          draftsCount={draftsCount}
+                          totalBooks={totalBooks}
+                          likesCount={likesCount}
+                          totalActiveMinutes={stats?.totalActiveMinutes ?? 0}
+                          onPublishedClick={handlePublishedClick}
+                          onDraftsClick={handleDraftsClick}
+                          onBooksClick={handleBooksClick}
+                          activeStat={activeStat}
+                        />
+                        <LevelCard />
+                      </div>
+                      <AchievementsPanel />
+                    </div>
+                  </div>
+                </section>
+
                 {/* AI-библиотекарь */}
                 <AiLibrarianCard
                   isGuest={false}
@@ -392,8 +422,8 @@ export default function DashboardPage() {
               </>
             )}
 
-            {/* Trending Now (public) */}
-            <TrendingNow />
+            {/* Популярные тир-листы сообщества */}
+            <PopularCommunityTierLists />
           </div>
         </section>
 

@@ -120,4 +120,11 @@ describe("AuthForm", () => {
     expect(video?.getAttribute("poster")).toBe("/library.webp");
     expect(video?.getAttribute("preload")).toBe("metadata");
   });
+
+  it("не рендерит неактивные заглушки OAuth 'В разработке' и показывает осмысленный подзаголовок", () => {
+    renderForm("/?mode=register");
+    expect(screen.queryByTitle("В разработке")).toBeNull();
+    expect(screen.queryByText(/или войти с помощью/i)).toBeNull();
+    expect(screen.getByText(/сохраняйте тир-листы/i)).toBeInTheDocument();
+  });
 });

@@ -78,7 +78,7 @@ function StatCounter({ target, suffix = "", label }: { target: number; suffix?: 
 }
 
 /* ---------- Screenshot card ---------- */
-function ScreenshotCard({ title, description, gradient, icon, index, src, videoSrc, onOpen }: {
+function ScreenshotCard({ title, description, gradient, icon, index, src, videoSrc, badgeText, onOpen }: {
   title: string
   description: string
   gradient: string
@@ -86,11 +86,12 @@ function ScreenshotCard({ title, description, gradient, icon, index, src, videoS
   index: number
   src?: string
   videoSrc?: string
+  badgeText?: string
   onOpen?: () => void
 }) {
   const hasMedia = !!(src || videoSrc)
   return (
-    <RevealBox className={`group ${hasMedia ? "cursor-pointer" : ""}`}>
+    <RevealBox className={`group ${hasMedia || onOpen ? "cursor-pointer" : ""}`}>
       <div style={{ animationDelay: `${index * 0.1}s` }} onClick={onOpen}>
         <div
           className={`relative overflow-hidden rounded-2xl shadow-md group-hover:shadow-xl transition-shadow duration-300 bg-[rgba(15,30,50,0.6)] aspect-4/3 flex items-center justify-center ${hasMedia ? "" : gradient}`}
@@ -134,7 +135,9 @@ function ScreenshotCard({ title, description, gradient, icon, index, src, videoS
                 <div className="w-16 h-16 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
                   {icon}
                 </div>
-                <span className="text-sm font-medium opacity-80">Скоро</span>
+                <span className="text-sm font-semibold opacity-90">
+                  {badgeText ?? "Скоро"}
+                </span>
               </div>
             </>
           )}
@@ -377,19 +380,6 @@ export default function LandingBody({ tierLists, collections, forumStats }: Land
           </div>
 
           <RevealBox className="landing-section__action">
-            <p className="landing-section__subtitle mb-4!">Понравилось? Зарегистрируйтесь, чтобы сохранить свою подборку</p>
-            <button
-              data-analytics="cta.landing.register_after_try"
-              onClick={() => navigate("/auth?mode=register&redirect=/")}
-              className="landing-hero__btn landing-hero__btn--primary"
-              type="button"
-            >
-              Зарегистрироваться бесплатно
-              <Zap size={18} />
-            </button>
-          </RevealBox>
-
-          <RevealBox className="landing-section__action">
             <button
               data-analytics="cta.landing.try_templates_all"
               onClick={() => navigate("/templates")}
@@ -486,34 +476,19 @@ export default function LandingBody({ tierLists, collections, forumStats }: Land
                 gradient={shot.gradient}
                 icon={shot.icon}
                 index={i}
-                src={"src" in shot ? shot.src : undefined}
-                videoSrc={"videoSrc" in shot ? (shot as { videoSrc: string }).videoSrc : undefined}
-                onOpen={shot.src || shot.videoSrc ? () => setActiveScreenshot(i) : undefined}
+                src={shot.src}
+                videoSrc={shot.videoSrc}
+                badgeText={shot.badgeText}
+                onOpen={
+                  shot.src || shot.videoSrc
+                    ? () => setActiveScreenshot(i)
+                    : shot.to
+                      ? () => navigate(shot.to!)
+                      : undefined
+                }
               />
             ))}
           </div>
-        </div>
-      </section>
-
-      <div className="landing-divider" />
-
-      {/* ============ FINAL CTA ============ */}
-      <section className="landing-cta">
-        <div className="landing-cta__bg" />
-        <div className="landing-cta__content">
-          <RevealBox><h2 className="landing-cta__title">Ваши книги ждут</h2></RevealBox>
-          <RevealBox><p className="landing-cta__subtitle">Начните бесплатно — без ограничений и скрытых платежей.</p></RevealBox>
-          <RevealBox>
-            <button
-              data-analytics="cta.landing.create_account_final"
-              onClick={() => navigate("/auth?mode=register&redirect=/")}
-              className="landing-cta__btn"
-              type="button"
-            >
-              Создать аккаунт
-              <Zap size={20} />
-            </button>
-          </RevealBox>
         </div>
       </section>
 
@@ -725,6 +700,28 @@ export default function LandingBody({ tierLists, collections, forumStats }: Land
                 </ul>
               </div>
             ))}
+          </RevealBox>
+        </div>
+      </section>
+
+      <div className="landing-divider" />
+
+      {/* ============ FINAL CTA ============ */}
+      <section className="landing-cta">
+        <div className="landing-cta__bg" />
+        <div className="landing-cta__content">
+          <RevealBox><h2 className="landing-cta__title">Ваши книги ждут</h2></RevealBox>
+          <RevealBox><p className="landing-cta__subtitle">Начните бесплатно — без ограничений и скрытых платежей.</p></RevealBox>
+          <RevealBox>
+            <button
+              data-analytics="cta.landing.create_account_final"
+              onClick={() => navigate("/auth?mode=register&redirect=/")}
+              className="landing-cta__btn"
+              type="button"
+            >
+              Создать аккаунт
+              <Zap size={20} />
+            </button>
           </RevealBox>
         </div>
       </section>

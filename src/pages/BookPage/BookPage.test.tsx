@@ -472,14 +472,8 @@ describe("BookPage", () => {
     mockedUseBookshelf.mockReturnValue({ shelf: {}, slugShelf: {}, toggleStatus: toggleStatusMock } as never);
   });
 
-  it("повторный клик снимает отметку и показывает короткий тост на 3 секунды", async () => {
-    vi.mocked(sileo.success).mockClear();
+  it("кнопка «Прочитал» рядом с «Хочу прочитать» добавляет книгу со статусом read", async () => {
     toggleStatusMock.mockClear();
-    mockedUseBookshelf.mockReturnValue({
-      shelf: { "1": "want_to_read" },
-      slugShelf: {},
-      toggleStatus: toggleStatusMock,
-    } as never);
     mockedUseAuth.mockReturnValue({ user: null, isLoading: false } as never);
     mockedUseBook.mockReturnValue({
       data: bookPageData,
@@ -489,18 +483,14 @@ describe("BookPage", () => {
     } as never);
     renderPage();
 
-    const button = await screen.findByText("Уже в плане");
-    await userEvent.click(button);
+    const readBtn = await screen.findByRole("button", { name: /прочитал/i });
+    await userEvent.click(readBtn);
 
-    // Статус снимается (toggleStatus → removeStatus при совпадающем статусе)
-    expect(toggleStatusMock).toHaveBeenCalledWith("1", "want_to_read", expect.anything());
-    // Тост «убрана с полки» на 3 секунды, без кнопок
-    expect(sileo.success).toHaveBeenCalledWith(
-      expect.objectContaining({ duration: 3000 }),
+    expect(toggleStatusMock).toHaveBeenCalledWith(
+      "1",
+      "read",
+      expect.objectContaining({ title: "Великий Гэтсби" }),
     );
-    expect(vi.mocked(sileo.success).mock.calls[0][0].title).toMatch(/убран|снят/i);
-
-    mockedUseBookshelf.mockReturnValue({ shelf: {}, slugShelf: {}, toggleStatus: toggleStatusMock } as never);
   });
 
   it("показывает ошибку с кнопкой повтора при сбое загрузки", () => {

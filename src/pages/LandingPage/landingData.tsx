@@ -1,4 +1,4 @@
-import { BookOpen, Layers, Heart, Sparkles, MessageSquare, BarChart3, Swords } from "lucide-react";
+import { BookOpen, Layers, Heart, Sparkles, MessageSquare, BarChart3, Dna } from "lucide-react";
 
 /* ---------- Scenario card ---------- */
 export interface ScenarioItem {
@@ -52,12 +52,12 @@ export const scenarios: ScenarioItem[] = [
     gradient: "from-sky-500 to-indigo-600",
   },
   {
-    icon: Swords,
-    title: "Участвуйте в баттлах",
+    icon: Dna,
+    title: "Узнайте свой Книжный ДНК",
     points: [
-      "Соревнуйтесь с другими читателями в подборках",
-      "Обсуждайте книги и голосуйте за любимые",
-      "Находите новые книги через баттлы",
+      "Пройдите 6 дилемм и откройте свой читательский архетип",
+      "Получите винтажный читательский билет с личным кодом",
+      "Сравните совпадение вкусов с друзьями в дуэли",
     ],
     gradient: "from-amber-500 to-orange-600",
   },
@@ -73,7 +73,7 @@ export const allFeatures = [
   "Букстраж (AI-рекомендации)",
   "Добавление книг через Google Books и LiveLib",
   "AI-генерация аватарок",
-  "Баттлы и обсуждения",
+  "Книжный ДНК и дуэли вкусов",
   "Коллекции и знаменитости",
   "Страницы книг и авторов",
   "Достижения и бейджи",
@@ -154,6 +154,8 @@ export interface ScreenshotItem {
   icon: React.ReactNode;
   src?: string;
   videoSrc?: string;
+  badgeText?: string;
+  to?: string;
 }
 
 export const screenshots: ScreenshotItem[] = [
@@ -193,10 +195,11 @@ export const screenshots: ScreenshotItem[] = [
     src: "/screenshots/AI.webp",
   },
   {
-    title: "Баттлы",
-    description: "Соревнования тир-листов",
+    title: "Книжный ДНК",
+    description: "Читательский архетип и билет",
     gradient: "bg-linear-to-br from-amber-900/80 to-orange-900/80",
-    icon: <Swords size={28} />,
-    src: "/screenshots/battles.webp",
+    icon: <Dna size={28} />,
+    badgeText: "Пройти тест →",
+    to: "/reading-dna",
   },
 ];

@@ -171,13 +171,76 @@ export function DnaIntroSection({
             }`}
           >
             Расшифруйте свой литературный вкус по 6 осям, откройте свой архетип из 4 великих
-            Орденов, получите персональный винтажный читательский билет и сравните читательские
-            вкусы с друзьями. Хотите узнать, какой вы читатель? Пройдите тест «Какой я читатель» —
-            и получите свой читательский ДНК.
+            Орденов, получите персональный винтажный читательский билет и сравните вкусы с друзьями.
           </p>
 
+          {/* Кнопки действий (на первом экране без скролла на мобильных) */}
+          {hasTicket ? (
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
+              <button
+                type="button"
+                onClick={onGoToTicket ?? onStartTest}
+                className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3 sm:py-3.5 rounded-xl text-xs sm:text-base font-semibold transition-all shadow-lg cursor-pointer bg-linear-to-r from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 text-white shadow-amber-900/30 hover:shadow-amber-900/50 hover:scale-[1.02] active:scale-[0.98]"
+              >
+                <Ticket size={18} className="shrink-0" />
+                <span>Мой билет №{userTicket?.ticketNumber}</span>
+                <ArrowRight size={18} className="shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenDuel}
+                className={`inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-3 sm:py-3.5 rounded-xl text-xs sm:text-base font-medium transition-colors border cursor-pointer ${
+                  isDark
+                    ? "border-amber-900/50 hover:bg-amber-950/40 text-amber-200"
+                    : "border-[#d8c7a5] hover:bg-[#f4ebe1] text-[#2e2a24]"
+                }`}
+              >
+                <Swords size={18} className="shrink-0" />
+                <span>Сравнить по номеру билета</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onStartTest}
+                className={`inline-flex items-center justify-center gap-1.5 px-3 py-3 sm:py-3.5 rounded-xl text-xs font-medium opacity-70 hover:opacity-100 transition-opacity cursor-pointer ${
+                  isDark ? "text-amber-300" : "text-amber-900"
+                }`}
+                title="Пройти опросник заново и обновить свой читательский профиль"
+              >
+                <RotateCcw size={14} className="shrink-0" />
+                <span>Пройти заново</span>
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
+              <button
+                type="button"
+                onClick={onStartTest}
+                className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3 sm:py-3.5 rounded-xl text-xs sm:text-base font-semibold transition-all shadow-lg cursor-pointer bg-linear-to-r from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 text-white shadow-amber-900/30 hover:shadow-amber-900/50 hover:scale-[1.02] active:scale-[0.98]"
+              >
+                <Compass size={18} className="shrink-0" />
+                <span>Начать тест (2 минуты)</span>
+                <ArrowRight size={18} className="shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenDuel}
+                className={`inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-3 sm:py-3.5 rounded-xl text-xs sm:text-base font-medium transition-colors border cursor-pointer ${
+                  isDark
+                    ? "border-amber-900/50 hover:bg-amber-950/40 text-amber-200"
+                    : "border-[#d8c7a5] hover:bg-[#f4ebe1] text-[#2e2a24]"
+                }`}
+              >
+                <Swords size={18} className="shrink-0" />
+                <span>Сравнить по номеру билета</span>
+              </button>
+            </div>
+          )}
+
           {/* Информационные плашки фич */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 pt-2">
             <div
               className={`p-3 sm:p-3.5 rounded-lg sm:rounded-xl border ${
                 isDark
@@ -235,71 +298,6 @@ export function DnaIntroSection({
               </p>
             </div>
           </div>
-
-          {/* Кнопки действий */}
-          {hasTicket ? (
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 pt-2">
-              <button
-                type="button"
-                onClick={onGoToTicket ?? onStartTest}
-                className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3 sm:py-3.5 rounded-xl text-xs sm:text-base font-semibold transition-all shadow-lg cursor-pointer bg-linear-to-r from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 text-white shadow-amber-900/30 hover:shadow-amber-900/50 hover:scale-[1.02] active:scale-[0.98]"
-              >
-                <Ticket size={18} className="shrink-0" />
-                <span>Мой билет №{userTicket?.ticketNumber}</span>
-                <ArrowRight size={18} className="shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                onClick={onOpenDuel}
-                className={`inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-3 sm:py-3.5 rounded-xl text-xs sm:text-base font-medium transition-colors border cursor-pointer ${
-                  isDark
-                    ? "border-amber-900/50 hover:bg-amber-950/40 text-amber-200"
-                    : "border-[#d8c7a5] hover:bg-[#f4ebe1] text-[#2e2a24]"
-                }`}
-              >
-                <Swords size={18} className="shrink-0" />
-                <span>Сравнить по номеру билета</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onStartTest}
-                className={`inline-flex items-center justify-center gap-1.5 px-3 py-3 sm:py-3.5 rounded-xl text-xs font-medium opacity-70 hover:opacity-100 transition-opacity cursor-pointer ${
-                  isDark ? "text-amber-300" : "text-amber-900"
-                }`}
-                title="Пройти опросник заново и обновить свой читательский профиль"
-              >
-                <RotateCcw size={14} className="shrink-0" />
-                <span>Пройти заново</span>
-              </button>
-            </div>
-          ) : (
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 pt-2">
-              <button
-                type="button"
-                onClick={onStartTest}
-                className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3 sm:py-3.5 rounded-xl text-xs sm:text-base font-semibold transition-all shadow-lg cursor-pointer bg-linear-to-r from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 text-white shadow-amber-900/30 hover:shadow-amber-900/50 hover:scale-[1.02] active:scale-[0.98]"
-              >
-                <Compass size={18} className="shrink-0" />
-                <span>Начать тест (2 минуты)</span>
-                <ArrowRight size={18} className="shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                onClick={onOpenDuel}
-                className={`inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-3 sm:py-3.5 rounded-xl text-xs sm:text-base font-medium transition-colors border cursor-pointer ${
-                  isDark
-                    ? "border-amber-900/50 hover:bg-amber-950/40 text-amber-200"
-                    : "border-[#d8c7a5] hover:bg-[#f4ebe1] text-[#2e2a24]"
-                }`}
-              >
-                <Swords size={18} className="shrink-0" />
-                <span>Сравнить по номеру билета</span>
-              </button>
-            </div>
-          )}
         </div>
       </section>
 

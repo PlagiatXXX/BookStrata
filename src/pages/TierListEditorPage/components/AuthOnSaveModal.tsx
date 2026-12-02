@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { X, Mail, User, Lock, Loader } from "lucide-react";
-import { apiRegister, setAuthToken } from "@/lib/authApi";
+import { apiLogin, apiRegister, setAuthToken } from "@/lib/authApi";
 import { StorageService } from "@/lib/storage";
 import { useAuth } from "@/hooks/useAuthContext";
 import { sileo } from "sileo";
@@ -12,13 +12,15 @@ const logger = createLogger("AuthOnSaveModal", { color: "purple" });
 interface AuthOnSaveModalProps {
   isOpen: boolean;
   onClose: () => void;
-  /** Вызывается после успешной регистрации */
+  /** Вызывается после успешной регистрации или входа */
   onSuccess: () => void;
   /** Предзаполненное название тир-листа */
   initialTitle: string;
   /** Обновить название перед сохранением */
   onTitleChange: (title: string) => void;
 }
+
+type AuthMode = "register" | "login";
 
 export function AuthOnSaveModal({
   isOpen,
@@ -28,7 +30,8 @@ export function AuthOnSaveModal({
   onTitleChange,
 }: AuthOnSaveModalProps) {
   const { loginWithData } = useAuth();
-  const [step, setStep] = useState<"title" | "register">("title");
+  const [step, setStep] = useState<"title" | "auth">("title");
+  const [authMode, setAuthMode] = useState<AuthMode>("register");
   const [title, setTitle] = useState(initialTitle);
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -48,12 +51,57 @@ export function AuthOnSaveModal({
       return;
     }
     onTitleChange(title.trim());
-    setStep("register");
+    setStep("auth");
   };
 
-  const handleRegister = async (e: React.FormEvent) => {
+  const handleModeChange = (mode: AuthMode) => {
+    setAuthMode(mode);
+    setError(null);
+  };
+
+  const handleSubmitAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (authMode === "login") {
+      if (!username.trim() || !password.trim()) {
+        setError("Введите логин (или email) и пароль");
+        return;
+      }
+
+      setIsSubmitting(true);
+      try {
+        const result = await apiLogin({
+          username: username.trim(),
+          password,
+        });
+        setAuthToken(result.accessToken);
+        StorageService.setString("username", result.username);
+        loginWithData({
+          userId: result.userId,
+          username: result.username,
+          role: result.role,
+        });
+
+        logger.info("Вход в модалке успешен", {
+          userId: result.userId,
+          username: result.username,
+        });
+        sileo.success({
+          title: "Вход выполнен!",
+          description: "Сохраняем ваш тир-лист...",
+        });
+        onSuccess();
+      } catch (err) {
+        logger.error(err instanceof Error ? err : new Error(String(err)), {
+          action: "login",
+        });
+        setError(err instanceof Error ? err.message : "Ошибка входа");
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
 
     if (!username.trim() || !email.trim() || !password.trim()) {
       setError("Заполните все поля");
@@ -73,15 +121,10 @@ export function AuthOnSaveModal({
         acceptedTerms: true,
       });
 
-      // Устанавливаем токен в память
+      // Устанавливаем токен в память и контекст сразу —
+      // ProtectedRoute и редактор увидят isAuthenticated=true без гонки с apiGetMe.
       setAuthToken(result.accessToken);
       StorageService.setString("username", result.username);
-
-      // Мгновенно ставим пользователя в контекст — аналогично AuthForm.
-      // Это гарантирует, что ProtectedRoute увидит isAuthenticated=true
-      // и тир-лист будет распознан как свой (isOwner=true).
-      // Старый подход (refreshUser → apiGetMe) мог молча упасть на 401/сети
-      // и оставить пользователя «гостем».
       loginWithData({ userId: result.userId, username: result.username });
 
       logger.info("Регистрация в модалке успешна", {
@@ -106,12 +149,20 @@ export function AuthOnSaveModal({
   const handleClose = () => {
     if (!isSubmitting) {
       setStep("title");
+      setAuthMode("register");
       setError(null);
       onClose();
     }
   };
 
   if (!isOpen) return null;
+
+  const modalTitle =
+    step === "title"
+      ? "Назовите тир-лист"
+      : authMode === "register"
+        ? "Сохранить в профиль"
+        : "Войти и сохранить";
 
   return (
     <div className="fixed inset-0 z-70 flex items-center justify-center">
@@ -129,7 +180,7 @@ export function AuthOnSaveModal({
         {/* Header */}
         <div className="flex items-center justify-between border-b-(--theme-border-width) border-(--theme-border) bg-(--theme-surface-2) p-5">
           <h2 className="text-lg font-black tracking-[-0.02em]">
-            {step === "title" ? "Назовите тир-лист" : "Создать аккаунт"}
+            {modalTitle}
           </h2>
           <button
             type="button"
@@ -147,14 +198,15 @@ export function AuthOnSaveModal({
           {step === "title" ? (
             <div className="space-y-4">
               <p className="text-sm text-(--theme-text-muted)">
-                Ваш тир-лист пока сохранён только в браузере. Дайте ему
-                название, чтобы после регистрации он получил красивый адрес.
+                Ваш тир-лист пока хранится в браузере. Дайте ему название — и
+                после входа мы сохраним его в профиль с красивой ссылкой для
+                друзей.
               </p>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Название тир-листа"
+                placeholder="Например: Мои лучшие книги 2026"
                 maxLength={100}
                 autoFocus
                 className="nb-input w-full px-4 py-3 text-sm placeholder:text-(--theme-text-muted) focus-within:ring-2 focus-within:ring-(--theme-focus)"
@@ -168,10 +220,47 @@ export function AuthOnSaveModal({
               </button>
             </div>
           ) : (
-            <form onSubmit={handleRegister} className="space-y-4">
+            <form onSubmit={handleSubmitAuth} className="space-y-4">
+              {/* Переключатель: новый или существующий аккаунт */}
+              <div
+                className="grid grid-cols-2 gap-2"
+                role="tablist"
+                aria-label="Способ сохранения"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={authMode === "register"}
+                  onClick={() => handleModeChange("register")}
+                  disabled={isSubmitting}
+                  className={`cursor-pointer nb-heavy-border px-3 py-2 text-xs font-bold transition-colors focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus:outline-none ${
+                    authMode === "register"
+                      ? "bg-(--theme-accent-primary) text-(--theme-on-accent)"
+                      : "bg-(--theme-surface-4) text-(--theme-text-muted) hover:text-(--theme-text)"
+                  }`}
+                >
+                  Создать аккаунт
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={authMode === "login"}
+                  onClick={() => handleModeChange("login")}
+                  disabled={isSubmitting}
+                  className={`cursor-pointer nb-heavy-border px-3 py-2 text-xs font-bold transition-colors focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus:outline-none ${
+                    authMode === "login"
+                      ? "bg-(--theme-accent-primary) text-(--theme-on-accent)"
+                      : "bg-(--theme-surface-4) text-(--theme-text-muted) hover:text-(--theme-text)"
+                  }`}
+                >
+                  Уже есть аккаунт
+                </button>
+              </div>
+
               <p className="text-sm text-(--theme-text-muted)">
-                Создайте аккаунт, чтобы сохранить тир-лист «{title}» и получить
-                доступ ко всем возможностям BookStrata.
+                {authMode === "register"
+                  ? `Создайте аккаунт, чтобы сохранить тир-лист «${title}» и получить ссылку.`
+                  : `Войдите в свой профиль — тир-лист «${title}» сразу сохранится в вашу коллекцию.`}
               </p>
 
               {error && (
@@ -185,7 +274,7 @@ export function AuthOnSaveModal({
                   htmlFor="auth-username"
                   className="text-xs font-bold uppercase tracking-widest text-(--theme-accent-primary)"
                 >
-                  Имя пользователя
+                  {authMode === "login" ? "Логин или email" : "Имя пользователя"}
                 </label>
                 <div className="relative">
                   <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-(--theme-text-muted)" />
@@ -194,32 +283,38 @@ export function AuthOnSaveModal({
                     type="text"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="username"
+                    placeholder={
+                      authMode === "login" ? "username или email" : "username"
+                    }
+                    autoComplete="username"
                     autoFocus
                     className="nb-input w-full py-3 pl-10 pr-4 text-sm placeholder:text-(--theme-text-muted) focus-within:ring-2 focus-within:ring-(--theme-focus)"
                   />
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <label
-                  htmlFor="auth-email"
-                  className="text-xs font-bold uppercase tracking-widest text-(--theme-accent-primary)"
-                >
-                  Email
-                </label>
-                <div className="relative">
-                  <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-(--theme-text-muted)" />
-                  <input
-                    id="auth-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    className="nb-input w-full py-3 pl-10 pr-4 text-sm placeholder:text-(--theme-text-muted) focus-within:ring-2 focus-within:ring-(--theme-focus)"
-                  />
+              {authMode === "register" && (
+                <div className="space-y-1">
+                  <label
+                    htmlFor="auth-email"
+                    className="text-xs font-bold uppercase tracking-widest text-(--theme-accent-primary)"
+                  >
+                    Email
+                  </label>
+                  <div className="relative">
+                    <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-(--theme-text-muted)" />
+                    <input
+                      id="auth-email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      autoComplete="email"
+                      className="nb-input w-full py-3 pl-10 pr-4 text-sm placeholder:text-(--theme-text-muted) focus-within:ring-2 focus-within:ring-(--theme-focus)"
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="space-y-1">
                 <label
@@ -235,10 +330,31 @@ export function AuthOnSaveModal({
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Не менее 6 символов"
+                    placeholder={
+                      authMode === "register"
+                        ? "Не менее 6 символов"
+                        : "Ваш пароль"
+                    }
+                    autoComplete={
+                      authMode === "register"
+                        ? "new-password"
+                        : "current-password"
+                    }
                     className="nb-input w-full py-3 pl-10 pr-4 text-sm placeholder:text-(--theme-text-muted) focus-within:ring-2 focus-within:ring-(--theme-focus)"
                   />
                 </div>
+                {authMode === "login" && (
+                  <div className="flex justify-end pt-1">
+                    <a
+                      href="/forgot-password"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs text-(--theme-text-muted) underline hover:text-(--theme-accent-primary)"
+                    >
+                      Забыли пароль?
+                    </a>
+                  </div>
+                )}
               </div>
 
               <button
@@ -251,31 +367,35 @@ export function AuthOnSaveModal({
                     <Loader className="h-4 w-4 animate-spin" />
                     <span>Сохранение...</span>
                   </>
-                ) : (
+                ) : authMode === "register" ? (
                   "Создать аккаунт и сохранить"
+                ) : (
+                  "Войти и сохранить"
                 )}
               </button>
 
-              <p className="text-xs text-center text-(--theme-text-muted) leading-relaxed">
-                Нажимая «Создать аккаунт и сохранить», вы принимаете{" "}
-                <a
-                  href="/terms"
-                  target="_blank"
-                  className="text-(--theme-accent-primary) underline"
-                  rel="noreferrer"
-                >
-                  условия использования
-                </a>{" "}
-                и{" "}
-                <a
-                  href="/privacy"
-                  target="_blank"
-                  className="text-(--theme-accent-primary) underline"
-                  rel="noreferrer"
-                >
-                  политику конфиденциальности
-                </a>
-              </p>
+              {authMode === "register" && (
+                <p className="text-xs text-center text-(--theme-text-muted) leading-relaxed">
+                  Нажимая «Создать аккаунт и сохранить», вы принимаете{" "}
+                  <a
+                    href="/terms"
+                    target="_blank"
+                    className="text-(--theme-accent-primary) underline"
+                    rel="noreferrer"
+                  >
+                    условия использования
+                  </a>{" "}
+                  и{" "}
+                  <a
+                    href="/privacy"
+                    target="_blank"
+                    className="text-(--theme-accent-primary) underline"
+                    rel="noreferrer"
+                  >
+                    политику конфиденциальности
+                  </a>
+                </p>
+              )}
 
               <button
                 type="button"

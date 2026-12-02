@@ -147,6 +147,40 @@ export default function BookPage() {
   });
 
   const isWantToRead = Boolean(book && shelf[book.id] === "want_to_read");
+  const isRead = Boolean(book && shelf[book.id] === "read");
+
+  const handleMarkRead = () => {
+    const isAlreadyRead = shelf[book.id] === "read";
+    toggleStatus(String(book.id), "read", {
+      title: book.title,
+      author: book.author ?? undefined,
+      coverImageUrl: book.coverImageUrl || undefined,
+      genre: book.genre ?? undefined,
+      description: book.description ?? undefined,
+      slug: book.slug ?? undefined,
+    });
+    if (!isAlreadyRead) {
+      const toastId = sileo.action({
+        title: "Отмечено: «Прочитал»",
+        description: `«${book.title}» добавлена на полку.`,
+        duration: 8000,
+        button: {
+          title: "Открыть полку",
+          onClick: () => {
+            sileo.dismiss(toastId);
+            pushDataLayerEvent("open_shelf_from_toast");
+            navigate("/shelf");
+          },
+        },
+      });
+    } else {
+      sileo.success({
+        title: "Отметка снята",
+        description: `«${book.title}» убрана из прочитанного`,
+        duration: 3000,
+      });
+    }
+  };
 
   const handleWantToRead = () => {
     const isAlreadyWantToRead = shelf[book.id] === "want_to_read";
@@ -224,9 +258,11 @@ export default function BookPage() {
     breadcrumbs,
     genreHref,
     isWantToRead,
+    isRead,
     isAuthenticated: Boolean(user),
     onBack: () => (window.history.length > 1 ? navigate(-1) : navigate("/")),
     onWantToRead: handleWantToRead,
+    onMarkRead: handleMarkRead,
     onOpenTierListDropdown: handleOpenTierListDropdown,
     tierDropdownOpen,
     dropdownRef,

@@ -1,6 +1,6 @@
 import { ExportModal } from './ExportModal';
 import { lazy, Suspense } from 'react';
-import type { Book, TierListData } from '@/types';
+import type { Book, Tier, TierListData } from '@/types';
 import {
   DeleteTierModal,
   DeleteBookModal,
@@ -83,6 +83,12 @@ interface EditorModalsProps {
   tierListTheme?: string;
   /** Вместо тоста с переходом на /auth — открыть модалку регистрации на месте */
   onRequireAuth?: () => void;
+  /** Быстрый перенос книги в тир прямо из модалки просмотра */
+  tiers?: Tier[];
+  bookToViewTierId?: string | null;
+  onMoveBookToTier?: (bookId: string, destContainer: string) => void;
+  onEditBookFromView?: (book: Book) => void;
+  onDeleteBookFromView?: (bookId: string) => void;
 }
 
 export const EditorModals = ({
@@ -123,6 +129,11 @@ export const EditorModals = ({
   tierListTheme,
   onUploadBooks,
   onRequireAuth,
+  tiers,
+  bookToViewTierId,
+  onMoveBookToTier,
+  onEditBookFromView,
+  onDeleteBookFromView,
 }: EditorModalsProps) => {
   return (
     <>
@@ -175,6 +186,11 @@ export const EditorModals = ({
         book={bookToView}
         isReadOnly={isReadOnly}
         tierListId={tierListId}
+        tiers={tiers}
+        currentTierId={bookToViewTierId}
+        onMoveToTier={onMoveBookToTier}
+        onEdit={isReadOnly ? undefined : onEditBookFromView}
+        onDelete={isReadOnly ? undefined : onDeleteBookFromView}
       />
 
       <Suspense fallback={<BookSearchModalLoader />}>

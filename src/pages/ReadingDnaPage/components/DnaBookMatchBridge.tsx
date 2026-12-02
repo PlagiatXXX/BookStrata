@@ -1,7 +1,9 @@
+import { useContext } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Sparkles, BookOpen, ArrowRight } from "lucide-react";
+import { Sparkles, BookOpen, ArrowRight, Plus, Check } from "lucide-react";
 import { getMatchedBooks, matchedBooksKey } from "@/lib/matchApi";
+import { BookshelfContext } from "@/contexts/bookshelf.context";
 import { proxyImageUrl } from "@/utils/imageProxy";
 import type { DnaAxesData } from "@/lib/readingDnaApi";
 import type { DnaTheme } from "../ReadingDnaPage";
@@ -14,7 +16,7 @@ interface DnaBookMatchBridgeProps {
 }
 
 /**
- * Мост из Reading DNA в каталог книг (Book Match) и AI-библиотекаря (Букстраж).
+ * Мост из Reading DNA в каталог книг (Book Match), на Полку и в Букстража.
  * Запрашивает топ-3 книги из каталога с максимальным совпадением по 6 осям билета,
  * исключая уже указанные священные книги и книгу-криптонит.
  */
@@ -25,6 +27,7 @@ export function DnaBookMatchBridge({
   onOpenBukstrazh,
 }: DnaBookMatchBridgeProps) {
   const isDark = theme === "dark";
+  const bookshelf = useContext(BookshelfContext);
 
   const moodParams = {
     storyFocus: axes.storyFocus,
@@ -84,49 +87,97 @@ export function DnaBookMatchBridge({
         </div>
       ) : matchedBooks && matchedBooks.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {matchedBooks.map((book) => (
-            <Link
-              key={book.id}
-              to={`/books/${book.slug}`}
-              className={`group flex items-center gap-3 p-2.5 rounded-lg border transition-all hover:-translate-y-0.5 ${
-                isDark
-                  ? "bg-[#1e130c]/70 border-[rgba(201,163,91,0.22)] hover:border-[rgba(201,163,91,0.55)]"
-                  : "bg-[#fbf8f2] border-[rgba(59,110,168,0.22)] hover:border-[rgba(59,110,168,0.55)]"
-              }`}
-            >
-              <div className="w-12 h-18 shrink-0 rounded-md overflow-hidden bg-black/20 flex items-center justify-center">
-                {book.coverImageUrl ? (
-                  <img
-                    src={proxyImageUrl(book.coverImageUrl, 200)}
-                    alt={book.title}
-                    loading="lazy"
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <BookOpen size={18} className="opacity-40" />
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <span
-                  className={`inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 rounded mb-1 ${
-                    isDark
-                      ? "bg-amber-500/20 text-amber-300"
-                      : "bg-[#b3412f]/10 text-[#b3412f]"
-                  }`}
+          {matchedBooks.map((book) => {
+            const bookKey = String(book.id);
+            const shelfStatus =
+              bookshelf?.shelf[bookKey] ??
+              (book.slug ? bookshelf?.slugShelf[book.slug] : undefined) ??
+              null;
+            const isOnShelf = shelfStatus !== null;
+
+            return (
+              <div
+                key={book.id}
+                className={`flex flex-col justify-between gap-2.5 p-2.5 rounded-lg border transition-all ${
+                  isDark
+                    ? "bg-[#1e130c]/70 border-[rgba(201,163,91,0.22)] hover:border-[rgba(201,163,91,0.55)]"
+                    : "bg-[#fbf8f2] border-[rgba(59,110,168,0.22)] hover:border-[rgba(59,110,168,0.55)]"
+                }`}
+              >
+                <Link
+                  to={`/books/${book.slug}`}
+                  className="group flex items-center gap-3 min-w-0"
                 >
-                  {book.score}% совпадение
-                </span>
-                <div className="text-xs font-bold leading-snug line-clamp-2 group-hover:underline">
-                  {book.title}
-                </div>
-                {book.author && (
-                  <div className="text-[11px] opacity-65 truncate mt-0.5">
-                    {book.author}
+                  <div className="w-12 h-18 shrink-0 rounded-md overflow-hidden bg-black/20 flex items-center justify-center">
+                    {book.coverImageUrl ? (
+                      <img
+                        src={proxyImageUrl(book.coverImageUrl, 200)}
+                        alt={book.title}
+                        loading="lazy"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <BookOpen size={18} className="opacity-40" />
+                    )}
                   </div>
+                  <div className="min-w-0 flex-1">
+                    <span
+                      className={`inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 rounded mb-1 ${
+                        isDark
+                          ? "bg-amber-500/20 text-amber-300"
+                          : "bg-[#b3412f]/10 text-[#b3412f]"
+                      }`}
+                    >
+                      {book.score}% совпадение
+                    </span>
+                    <div className="text-xs font-bold leading-snug line-clamp-2 group-hover:underline">
+                      {book.title}
+                    </div>
+                    {book.author && (
+                      <div className="text-[11px] opacity-65 truncate mt-0.5">
+                        {book.author}
+                      </div>
+                    )}
+                  </div>
+                </Link>
+
+                {bookshelf && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      bookshelf.toggleStatus(bookKey, "want_to_read", {
+                        title: book.title,
+                        author: book.author ?? undefined,
+                        coverImageUrl: book.coverImageUrl ?? undefined,
+                        slug: book.slug,
+                      })
+                    }
+                    className={`w-full inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-semibold border transition-colors cursor-pointer ${
+                      isOnShelf
+                        ? isDark
+                          ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                          : "border-emerald-600/40 bg-emerald-500/10 text-emerald-800"
+                        : isDark
+                          ? "border-[rgba(201,163,91,0.3)] bg-black/25 text-[#efe3cc] hover:bg-[rgba(201,163,91,0.15)]"
+                          : "border-[rgba(59,110,168,0.28)] bg-white/80 text-[#2e2a24] hover:bg-[#3b6ea8]/10"
+                    }`}
+                  >
+                    {isOnShelf ? (
+                      <>
+                        <Check size={12} />
+                        <span>На полке</span>
+                      </>
+                    ) : (
+                      <>
+                        <Plus size={12} />
+                        <span>+ На полку</span>
+                      </>
+                    )}
+                  </button>
                 )}
               </div>
-            </Link>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <div className="flex items-center justify-between gap-3 text-xs opacity-75">
