@@ -13,6 +13,7 @@ import { useBookSearch } from "@/hooks/useBookSearch";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { RetryableImage } from "@/ui/RetryableImage";
 import { Spinner } from "@/components/Spinner";
+import { BookRequestForm } from "./BookRequestForm";
 import { apiTrackEvent } from "@/lib/analyticsApi";
 
 // Логгер для компонента поиска книг
@@ -275,6 +276,7 @@ export const BookSearchModal = ({
   const [viewBook, setViewBook] = useState<OpenLibraryBook | null>(null);
   const [isViewAdding, setIsViewAdding] = useState(false);
   const [isAddingBooks, setIsAddingBooks] = useState(false);
+  const [isRequestFormOpen, setIsRequestFormOpen] = useState(false);
 
   // LiveLib import state
   const [activeTab, setActiveTab] = useState<"search" | "livelib" | "upload">("search");
@@ -300,6 +302,7 @@ export const BookSearchModal = ({
     setIsAddingBooks(false);
     setIsViewAdding(false);
     setViewBook(null);
+    setIsRequestFormOpen(false);
     setActiveTab("search");
     setLiveLibUsername("");
     setLiveLibResults([]);
@@ -332,6 +335,7 @@ export const BookSearchModal = ({
     }
 
     dispatch({ type: "SET_SEARCHED" });
+    setIsRequestFormOpen(false);
     window.ym?.(109755750, 'reachGoal', YM_GOALS.BOOK_SEARCH)
     const resultsCount = await search(state.query);
     apiTrackEvent('book_search', { query: state.query, resultsCount });
@@ -858,6 +862,19 @@ export const BookSearchModal = ({
                           Проверьте правильность названия или попробуйте другой
                           запрос
                         </p>
+                        {isRequestFormOpen ? (
+                          <BookRequestForm
+                            onCancel={() => setIsRequestFormOpen(false)}
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setIsRequestFormOpen(true)}
+                            className="mt-4 cursor-pointer nb-heavy-border bg-(--theme-accent-primary) px-5 py-2 text-sm font-black text-(--theme-on-accent) transition-colors hover:bg-(--theme-accent-primary)/85 focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus:outline-none"
+                          >
+                            Предложить книгу
+                          </button>
+                        )}
                       </div>
                     )}
 
