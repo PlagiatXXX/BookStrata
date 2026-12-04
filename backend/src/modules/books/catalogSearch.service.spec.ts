@@ -60,6 +60,47 @@ describe("searchCatalogBooks", () => {
     expect(sqlCall.values).toContain("^д.*к");
   });
 
+  it("ищет по каждому слову запроса, а не по фразе целиком", async () => {
+    const { prisma } = await import("../../lib/prisma.js");
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([]);
+
+    const { searchCatalogBooks } = await import("./catalogSearch.service.js");
+    await searchCatalogBooks("Уоллес белая полоса");
+
+    const sqlCall = vi.mocked(prisma.$queryRaw).mock.calls[0][0];
+    expect(sqlCall.values).toContain("%уоллес%");
+    expect(sqlCall.values).toContain("%белая%");
+    expect(sqlCall.values).toContain("%полоса%");
+  });
+
+  it("не применяет regex-паттерн к длинным запросам", async () => {
+    const { prisma } = await import("../../lib/prisma.js");
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([]);
+
+    const { searchCatalogBooks } = await import("./catalogSearch.service.js");
+    await searchCatalogBooks("Уоллес белая полоса");
+
+    const sqlCall = vi.mocked(prisma.$queryRaw).mock.calls[0][0];
+    const hasSeqPattern = sqlCall.values.some(
+      (v: unknown) => typeof v === "string" && v.startsWith("^у.*о"),
+    );
+    expect(hasSeqPattern).toBe(false);
+  });
+
+  it("не применяет regex-паттерн к длинному однословному запросу", async () => {
+    const { prisma } = await import("../../lib/prisma.js");
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([]);
+
+    const { searchCatalogBooks } = await import("./catalogSearch.service.js");
+    await searchCatalogBooks("уоллес");
+
+    const sqlCall = vi.mocked(prisma.$queryRaw).mock.calls[0][0];
+    const hasSeqPattern = sqlCall.values.some(
+      (v: unknown) => typeof v === "string" && v.startsWith("^у.*о"),
+    );
+    expect(hasSeqPattern).toBe(false);
+  });
+
   it("ограничивает лимит максимальным значением 20", async () => {
     const { prisma } = await import("../../lib/prisma.js");
     vi.mocked(prisma.$queryRaw).mockResolvedValue([]);
@@ -90,5 +131,45 @@ describe("searchCatalogBooks", () => {
 
     expect(books[0]).toHaveProperty("coverImageUrl", "/cover.jpg");
     expect(books[0]).not.toHaveProperty("cover_image_url");
+  });
+});
+
+describe("tokenizeQuery", () => {
+  it("разбивает запрос на слова с нормализацией ё→е", async () => {
+    const { tokenizeQuery } = await import("./searchQuery.js");
+    expect(tokenizeQuery("Уоллес белая полоса")).toEqual([
+      "уоллес",
+      "белая",
+      "полоса",
+    ]);
+  });
+
+  it("удаляет стоп-слова", async () => {
+    const { tokenizeQuery } = await import("./searchQuery.js");
+    expect(tokenizeQuery("война и мир")).toEqual(["война", "мир"]);
+  });
+
+  it("убирает дубликаты и слишком короткие токены", async () => {
+    const { tokenizeQuery } = await import("./searchQuery.js");
+    expect(tokenizeQuery("Дюна дюна в я")).toEqual(["дюна"]);
+  });
+
+  it("возвращает пустой массив для строки из стоп-слов", async () => {
+    const { tokenizeQuery } = await import("./searchQuery.js");
+    expect(tokenizeQuery("и в на")).toEqual([]);
+  });
+});
+
+describe("buildExternalSearchQuery", () => {
+  it("отдаёт значимые слова через пробел", async () => {
+    const { buildExternalSearchQuery } = await import("./searchQuery.js");
+    expect(buildExternalSearchQuery("Уоллес белая полоса")).toBe(
+      "уоллес белая полоса",
+    );
+  });
+
+  it("возвращает исходный запрос, если значимых слов нет", async () => {
+    const { buildExternalSearchQuery } = await import("./searchQuery.js");
+    expect(buildExternalSearchQuery(" и в ")).toBe("и в");
   });
 });

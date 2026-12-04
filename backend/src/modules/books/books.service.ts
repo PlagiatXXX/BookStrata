@@ -1,6 +1,7 @@
 // backend/src/modules/books/books.service.ts
 import { createLogger } from "../../lib/logger.js";
 import { getFromCache, setToCache } from "../../lib/cache.js";
+import { buildExternalSearchQuery } from "./searchQuery.js";
 
 // Логгер для сервиса книг
 const logger = createLogger("Books", { color: "green" });
@@ -95,7 +96,10 @@ export async function searchBooks(
   if (GOOGLE_BOOKS_API_KEY) {
     try {
       const url = new URL(GOOGLE_BOOKS_API_URL);
-      url.searchParams.append("q", `intitle:${normalizedQuery}`);
+      // Без оператора intitle: — Google ищет по всем полям и сам токенизирует.
+      // Иначе «уоллес белая полоса» превращается в поиск точной фразы в названии
+      // и не находит книгу по фамилии автора.
+      url.searchParams.append("q", buildExternalSearchQuery(normalizedQuery));
       url.searchParams.append("key", GOOGLE_BOOKS_API_KEY);
       url.searchParams.append("maxResults", "20");
       url.searchParams.append("startIndex", startIndex.toString());

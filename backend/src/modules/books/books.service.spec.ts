@@ -321,9 +321,14 @@ describe("books.service", () => {
         expect.stringContaining("https://www.googleapis.com/books/v1/volumes"),
         expect.any(Object),
       );
-      // URL кодируется правильно: intitle:Harry Potter -> intitle%3AHarry+Potter
+      // Запрос уходит без оператора intitle: — иначе Google ищет только по названию
+      // и не находит книгу по фамилии автора.
       expect(mockFetch).toHaveBeenCalledWith(
-        expect.stringContaining("q=intitle%3AHarry"),
+        expect.stringContaining("q=harry+potter"),
+        expect.any(Object),
+      );
+      expect(mockFetch).not.toHaveBeenCalledWith(
+        expect.stringContaining("q=intitle"),
         expect.any(Object),
       );
       expect(mockFetch).toHaveBeenCalledWith(
@@ -332,6 +337,25 @@ describe("books.service", () => {
       );
       expect(mockFetch).toHaveBeenCalledWith(
         expect.stringContaining("maxResults=20"),
+        expect.any(Object),
+      );
+    });
+
+    it("ищет по автору и названию одной строкой без intitle", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        statusText: "OK",
+        json: async () => ({ items: [] }),
+      });
+
+      await booksService.searchBooks("Уоллес белая полоса");
+
+      const expectedQuery = new URLSearchParams({
+        q: "уоллес белая полоса",
+      }).toString();
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining(expectedQuery),
         expect.any(Object),
       );
     });

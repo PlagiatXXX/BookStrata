@@ -35,7 +35,7 @@ describe("books.service query normalization", () => {
     await booksService.searchBooks("  Harry Potter  ");
 
     expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining("q=intitle%3AHarry+Potter"),
+      expect.stringContaining("q=harry+potter"),
       expect.any(Object),
     );
   });
