@@ -229,6 +229,52 @@ describe("BookCharacters", () => {
     expect(screen.queryByRole("button", { name: /Показать всех героев/i })).not.toBeInTheDocument();
   });
 
+  it("делит многофразное описание: первая фраза — спичбабл, остаток — под спойлером", () => {
+    const characters: BookCharacterView[] = [
+      makeCharacter({
+        id: 1,
+        characterId: 501,
+        name: "Данте",
+        role: "protagonist",
+        summary:
+          "Заблудился в сумрачном лесу на середине жизненного пути. Дальше его ждёт спуск через девять кругов ада.",
+      }),
+    ];
+
+    const { container } = renderCharacters(characters);
+
+    const bubble = container.querySelector(".bp-speech-bubble");
+    expect(bubble).not.toBeNull();
+    expect(bubble).toHaveTextContent(
+      "Заблудился в сумрачном лесу на середине жизненного пути.",
+    );
+
+    const spoiler = screen.getByRole("button", { name: "Показать спойлер" });
+    expect(spoiler).toHaveTextContent(
+      "Дальше его ждёт спуск через девять кругов ада.",
+    );
+    expect(spoiler).not.toHaveTextContent("Заблудился");
+  });
+
+  it("короткое однофразное описание целиком уходит в спойлер без спичбабла", () => {
+    const characters: BookCharacterView[] = [
+      makeCharacter({
+        id: 1,
+        characterId: 502,
+        name: "Вергилий",
+        role: "supporting",
+        summary: "Римский поэт и проводник.",
+      }),
+    ];
+
+    const { container } = renderCharacters(characters);
+
+    expect(container.querySelector(".bp-speech-bubble")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Показать спойлер" }),
+    ).toHaveTextContent("Римский поэт и проводник.");
+  });
+
   it("автоматически сбрасывает data-highlighted через 2200ms и защищает seq при быстром повторном клике", () => {
     vi.useFakeTimers();
 

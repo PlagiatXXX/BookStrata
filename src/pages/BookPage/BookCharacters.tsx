@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { BookCharacterView, CharacterRole } from "@/lib/bookApi";
 import { rememberBookReturnScroll } from "@/utils/bookNavigation";
+import { CharacterSpoiler } from "./CharacterSpoiler";
 
 export interface BookCharactersProps {
   characters: BookCharacterView[];
@@ -54,6 +55,19 @@ function getInitials(name: string): string {
   if (words.length === 0) return "?";
   if (words.length === 1) return words[0].slice(0, 1).toUpperCase();
   return `${words[0][0]}${words[1][0]}`.toUpperCase();
+}
+
+/** Делит описание героя на короткую вводку (спичбабл) и детали под спойлер-шторкой. */
+function splitSummaryForSpoiler(summary: string): {
+  lead: string | null;
+  spoiler: string;
+} {
+  const trimmed = summary.trim();
+  const match = trimmed.match(/^(.+?[.!?…])\s+(.+)$/s);
+  if (match && match[1].length <= 150 && match[2].length >= 20) {
+    return { lead: match[1], spoiler: match[2] };
+  }
+  return { lead: null, spoiler: trimmed };
 }
 
 export function BookCharacters({ characters }: BookCharactersProps) {
@@ -178,6 +192,9 @@ export function BookCharacters({ characters }: BookCharactersProps) {
             const isHidden = !matchesRole || hiddenByCollapse;
             const isHighlighted = highlightTarget?.id === char.characterId;
             const visibleTraits = char.traits.slice(0, 4);
+            const summaryParts = char.summary
+              ? splitSummaryForSpoiler(char.summary)
+              : null;
 
             return (
               <article
@@ -188,68 +205,78 @@ export function BookCharacters({ characters }: BookCharactersProps) {
                 className={
                   isHidden
                     ? "hidden"
-                    : `min-w-0 flex flex-col justify-between gap-4 rounded-xl border p-5 bg-(--bp-surface-container-low) transition-all duration-300 ${
+                    : `min-w-0 flex flex-col justify-between overflow-hidden rounded-xl border bg-(--bp-surface-container-low) transition-all duration-300 ${
                         isHighlighted
                           ? "border-(--bp-primary) ring-2 ring-(--bp-primary)/40 shadow-[0_0_24px_rgba(255,183,135,0.2)]"
                           : "border-white/10 hover:border-(--bp-primary)/35"
                       }`
                 }
               >
-                <div className="min-w-0 space-y-3">
-                  {/* Шапка карточки: аватар-монограмма + имя/алиасы + роль */}
-                  <div className="flex items-start gap-3 min-w-0">
+                <div className="min-w-0">
+                  {/* Шапка карточки: градиент, монограмма, роль, имя/алиасы */}
+                  <div className="relative overflow-hidden border-b border-white/10 bg-linear-to-br from-(--bp-primary)/15 via-(--bp-surface-container-high) to-(--bp-tertiary)/10 px-4 pt-4 pb-5">
                     <div
                       aria-hidden="true"
-                      className={`w-11 h-11 rounded-full border shrink-0 flex items-center justify-center font-semibold text-sm tracking-wide ${roleMeta.avatarClass}`}
+                      className="pointer-events-none absolute -right-2 -bottom-4 select-none bp-display text-[64px] leading-none font-bold text-white/5"
                     >
                       {getInitials(char.name)}
                     </div>
 
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2 min-w-0">
-                        <h3 className="bp-display text-white text-base md:text-lg leading-snug not-italic wrap-break-word min-w-0">
-                          {char.name}
-                        </h3>
-                        <span
-                          className={`bp-label-caps bp-tag-caps px-2 py-0.5 rounded-full border shrink-0 ${roleMeta.badgeClass}`}
-                        >
-                          {roleMeta.label}
-                        </span>
-                      </div>
-
-                      {char.aliases.length > 0 && (
-                        <p className="mt-1 text-xs text-white/55 wrap-break-word">
-                          Также: {char.aliases.join(", ")}
-                        </p>
-                      )}
+                    <div className="relative z-10 mb-3 flex items-start justify-between gap-2">
+                      <span
+                        className={`bp-label-caps bp-tag-caps px-2 py-0.5 rounded-full border shrink-0 ${roleMeta.badgeClass}`}
+                      >
+                        {roleMeta.label}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg border bp-display text-xs font-semibold ${roleMeta.avatarClass}`}
+                      >
+                        {getInitials(char.name)}
+                      </span>
                     </div>
+
+                    <h3 className="relative z-10 bp-display text-lg md:text-xl text-white leading-snug wrap-break-word">
+                      {char.name}
+                    </h3>
+
+                    {char.aliases.length > 0 && (
+                      <p className="relative z-10 mt-1 text-xs text-white/55 wrap-break-word">
+                        Также: {char.aliases.join(", ")}
+                      </p>
+                    )}
                   </div>
 
-                  {/* Черты характера (до 4 тегов) */}
-                  {visibleTraits.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 min-w-0">
-                      {visibleTraits.map((trait, idx) => (
-                        <span
-                          key={`${trait}-${idx}`}
-                          className="bp-label-caps bp-tag-caps px-2 py-1 rounded bg-white/5 border border-white/10 text-white/75 wrap-break-word"
-                        >
-                          {trait}
-                        </span>
-                      ))}
-                    </div>
-                  )}
+                  {/* Тело карточки: спичбабл, черты, спойлер */}
+                  <div className="min-w-0 space-y-3.5 p-4">
+                    {summaryParts?.lead && (
+                      <div className="bp-speech-bubble">
+                        {summaryParts.lead}
+                      </div>
+                    )}
 
-                  {/* Описание персонажа */}
-                  {char.summary && (
-                    <p className="text-sm text-white/80 leading-relaxed wrap-break-word">
-                      {char.summary}
-                    </p>
-                  )}
+                    {visibleTraits.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 min-w-0">
+                        {visibleTraits.map((trait, idx) => (
+                          <span
+                            key={`${trait}-${idx}`}
+                            className="bp-label-caps bp-tag-caps px-2 py-1 rounded bg-white/5 border border-white/10 text-white/75 wrap-break-word"
+                          >
+                            {trait}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {summaryParts && (
+                      <CharacterSpoiler text={summaryParts.spoiler} />
+                    )}
+                  </div>
                 </div>
 
                 {/* Нижний блок: связи и другие книги */}
                 {(char.relations.length > 0 || char.otherBooks.length > 0) && (
-                  <div className="min-w-0 pt-3 border-t border-white/10 space-y-2.5">
+                  <div className="min-w-0 space-y-2.5 border-t border-white/10 px-4 pt-3 pb-4">
                     {char.relations.length > 0 && (
                       <div className="flex flex-wrap gap-1.5 min-w-0">
                         {char.relations.map((rel, relIdx) => (

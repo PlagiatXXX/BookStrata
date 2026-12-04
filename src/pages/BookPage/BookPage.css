@@ -103,6 +103,32 @@
   }
 }
 
+/* ── Реплика героя в карточке (структура комикс-карточки, стиль Nocturne) ── */
+.bp-speech-bubble {
+  position: relative;
+  margin-top: 6px;
+  background: var(--bp-surface-container-high);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--bp-on-surface);
+}
+
+.bp-speech-bubble::after {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 20px;
+  width: 10px;
+  height: 10px;
+  background: var(--bp-surface-container-high);
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  transform: rotate(45deg);
+}
+
 
 
 /* ── 3D Immersive Cover (reference/code.html) ── */
