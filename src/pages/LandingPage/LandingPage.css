@@ -537,7 +537,9 @@
 }
 
 .mini-tier-card__cover {
-  height: 120px;
+  /* Горизонталь под скриншоты тир-листов (было height: 120px). */
+  width: 100%;
+  aspect-ratio: 16/9;
   background-size: cover;
   background-position: center;
   position: relative;

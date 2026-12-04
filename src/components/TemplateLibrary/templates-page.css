@@ -314,24 +314,13 @@
 
 .tpl-card__image-wrap {
   width: 100%;
-  aspect-ratio: 4/5;
-  max-height: 360px;
+  /* Горизонтальный формат под скриншоты тир-листов: обложка
+     вписывается без сильной обрезки по бокам (было 4/5). */
+  aspect-ratio: 16/9;
   overflow: hidden;
   background: var(--tpl-surface);
   position: relative;
   border-radius: 0.5rem;
-}
-
-@media (min-width: 1536px) {
-  .tpl-card__image-wrap {
-    max-height: 420px;
-  }
-}
-
-@media (min-width: 1800px) {
-  .tpl-card__image-wrap {
-    max-height: 460px;
-  }
 }
 
 .tpl-card__image {

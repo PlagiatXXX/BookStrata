@@ -73,7 +73,8 @@
   position: relative;
   overflow: hidden;
   border-radius: 1rem;
-  aspect-ratio: 4/5;
+  /* Горизонталь под скриншоты тир-листов (было 4/5). */
+  aspect-ratio: 16/9;
   cursor: pointer;
   border: none;
   padding: 0;
