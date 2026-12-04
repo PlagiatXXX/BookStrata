@@ -77,14 +77,20 @@ function writeSurveyState(state: SurveyState): void {
 function canShowSurvey(now: number): boolean {
   const state = readSurveyState();
   if (state.answered) return false;
-  if (state.dismissedAt !== null && now - state.dismissedAt < DISMISS_INTERVAL_MS) {
+  if (
+    state.dismissedAt !== null &&
+    now - state.dismissedAt < DISMISS_INTERVAL_MS
+  ) {
     return false;
   }
   return true;
 }
 
 function createSurveyInstanceId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
     return crypto.randomUUID();
   }
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
@@ -186,7 +192,9 @@ export function BookIntentSurvey({
       }
 
       if (event.key !== "Tab") return;
-      const dialog = document.querySelector<HTMLElement>("[data-book-intent-dialog]");
+      const dialog = document.querySelector<HTMLElement>(
+        "[data-book-intent-dialog]",
+      );
       const focusable = dialog?.querySelectorAll<HTMLElement>(
         'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
       );
@@ -206,7 +214,10 @@ export function BookIntentSurvey({
     window.addEventListener("keydown", handleKeyDown);
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
-      if (previouslyFocused instanceof HTMLElement && previouslyFocused !== document.body) {
+      if (
+        previouslyFocused instanceof HTMLElement &&
+        previouslyFocused !== document.body
+      ) {
         previouslyFocused.focus();
       }
     };
@@ -251,10 +262,20 @@ export function BookIntentSurvey({
             aria-describedby="book-intent-description"
             data-book-intent-dialog
             tabIndex={-1}
-            initial={shouldReduceMotion ? false : { opacity: 0, y: -16, rotate: -0.5 }}
+            initial={
+              shouldReduceMotion ? false : { opacity: 0, y: -16, rotate: -0.5 }
+            }
             animate={{ opacity: 1, y: 0, rotate: 0 }}
-            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12, rotate: 0.35 }}
-            transition={shouldReduceMotion ? { duration: 0 } : { type: "spring", damping: 26, stiffness: 280 }}
+            exit={
+              shouldReduceMotion
+                ? { opacity: 0 }
+                : { opacity: 0, y: 12, rotate: 0.35 }
+            }
+            transition={
+              shouldReduceMotion
+                ? { duration: 0 }
+                : { type: "spring", damping: 26, stiffness: 280 }
+            }
             data-history-note
             className="relative z-10 max-h-[92dvh] w-full max-w-2xl overflow-y-auto border border-[#d6cdb9] bg-[#f5f0e5] text-[#192a32] shadow-[0_24px_80px_rgba(0,0,0,0.42)] rounded"
           >
@@ -285,10 +306,12 @@ export function BookIntentSurvey({
                     onClick={() => setSelectedIntent(null)}
                     className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-[#536b70] underline decoration-[#c97d60] underline-offset-4 hover:text-[#192a32] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#bf5537]"
                   >
-                    <ArrowLeft aria-hidden="true" size={14} />
-                    К вариантам
+                    <ArrowLeft aria-hidden="true" size={14} />К вариантам
                   </button>
-                  <h2 className="mb-3 max-w-136 text-[2rem] font-bold leading-tight text-[#192a32] sm:text-[2.35rem]" style={{ fontFamily: '"Caveat", "Segoe Script", cursive' }}>
+                  <h2
+                    className="mb-3 max-w-136 text-[2rem] font-bold leading-tight text-[#192a32] sm:text-[2.35rem]"
+                    style={{ fontFamily: '"Caveat", "Segoe Script", cursive' }}
+                  >
                     {selectedIntent === "buy"
                       ? "Купить? Не, не слышали..."
                       : selectedIntent === "opinions"
@@ -325,7 +348,17 @@ export function BookIntentSurvey({
                     className="mb-3 max-w-136 text-[2.25rem] font-bold leading-tight text-[#192a32] sm:text-[2.8rem]"
                     style={{ fontFamily: '"Caveat", "Segoe Script", cursive' }}
                   >
-                    Привет! <Highlighter action="underline" color="#c97d60" strokeWidth={2} iterations={3} padding={4} animationDuration={800}>Не будем гадать</Highlighter>{" "}
+                    Привет!{" "}
+                    <Highlighter
+                      action="underline"
+                      color="#c97d60"
+                      strokeWidth={2}
+                      iterations={3}
+                      padding={4}
+                      animationDuration={800}
+                    >
+                      Не будем гадать
+                    </Highlighter>{" "}
                     <svg
                       data-history-palm
                       aria-hidden="true"
@@ -336,11 +369,27 @@ export function BookIntentSurvey({
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     >
-                      <path d="M11.8 18.2V8.4c0-1.7 1.1-2.7 2.3-2.7 1.3.1 2 1.1 2 2.7v8.1" strokeWidth="1.7" />
-                      <path d="M16.1 15.7V6.9c0-1.6 1-2.5 2.2-2.5 1.3 0 2.1 1.1 2.1 2.6v9.2" strokeWidth="1.7" />
-                      <path d="M20.4 16.4V8.7c0-1.4.8-2.3 2-2.3 1.2.1 1.9 1 1.9 2.4v10.1" strokeWidth="1.7" />
-                      <path d="M24.3 19.1v-5.4c0-1.3.7-2.1 1.8-2.1 1.1.1 1.8.9 1.8 2.2v7.6c0 5.4-3.6 8.8-8.7 8.8-4.8 0-7.3-2.3-9.7-6.2l-2.2-3.6c-.7-1.2-.4-2.4.6-3 1-.5 2-.1 2.7.9l2.4 3.2" strokeWidth="1.7" />
-                      <path d="M11.9 21.6c2.1 1.1 4.3 1.8 6.8 1.7" strokeWidth="1.2" opacity="0.7" />
+                      <path
+                        d="M11.8 18.2V8.4c0-1.7 1.1-2.7 2.3-2.7 1.3.1 2 1.1 2 2.7v8.1"
+                        strokeWidth="1.7"
+                      />
+                      <path
+                        d="M16.1 15.7V6.9c0-1.6 1-2.5 2.2-2.5 1.3 0 2.1 1.1 2.1 2.6v9.2"
+                        strokeWidth="1.7"
+                      />
+                      <path
+                        d="M20.4 16.4V8.7c0-1.4.8-2.3 2-2.3 1.2.1 1.9 1 1.9 2.4v10.1"
+                        strokeWidth="1.7"
+                      />
+                      <path
+                        d="M24.3 19.1v-5.4c0-1.3.7-2.1 1.8-2.1 1.1.1 1.8.9 1.8 2.2v7.6c0 5.4-3.6 8.8-8.7 8.8-4.8 0-7.3-2.3-9.7-6.2l-2.2-3.6c-.7-1.2-.4-2.4.6-3 1-.5 2-.1 2.7.9l2.4 3.2"
+                        strokeWidth="1.7"
+                      />
+                      <path
+                        d="M11.9 21.6c2.1 1.1 4.3 1.8 6.8 1.7"
+                        strokeWidth="1.2"
+                        opacity="0.7"
+                      />
                     </svg>
                   </h2>
                   <div className="mb-4 h-1 w-28 -rotate-1 rounded-full bg-[#c97d60]/90" />
@@ -348,7 +397,29 @@ export function BookIntentSurvey({
                     id="book-intent-description"
                     className="mb-5 max-w-152 text-sm leading-6 text-[#3d5053] sm:text-[15px] sm:leading-7"
                   >
-                    Что вы хотели найти? Выберите один ответ и возможно сэкономите свое время — я честно подскажу, найдете ли вы здесь то, что вам нужно. Вам полезно получать релевантные ответы, а мне полезно дать вам <span data-history-oval><Highlighter action="circle" color="#c97d60" strokeWidth={2} iterations={3} padding={5} animationDuration={700} multiline={false}><span className="inline-block whitespace-nowrap">ЭТО</span></Highlighter></span>. С вашей помощью мы можем улучшить сервис. Не хочется отвечать? Проигнорируйте это, закройте на крестик и продолжайте. ps. А вообще мы тут книжные тир-листы составляем, пользуйтесь!
+                    Что вы хотели найти? Выберите один ответ и возможно
+                    сэкономите свое время — я честно подскажу, найдете ли вы
+                    здесь то, что вам нужно. Вам полезно получать релевантные
+                    ответы, а мне полезно дать вам{" "}
+                    <span data-history-oval>
+                      <Highlighter
+                        action="circle"
+                        color="#c97d60"
+                        strokeWidth={2}
+                        iterations={3}
+                        padding={5}
+                        animationDuration={700}
+                        multiline={false}
+                      >
+                        <span className="inline-block whitespace-nowrap">
+                          ЭТО
+                        </span>
+                      </Highlighter>
+                    </span>
+                    . С вашей помощью мы можем улучшить сервис. Не хочется
+                    отвечать? Проигнорируйте это, закройте на крестик и
+                    продолжайте. ps. А вообще мы тут книжные тир-листы
+                    составляем, пользуйтесь!
                   </p>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {INTENTS.map(({ id, label, Icon }) => (
@@ -377,8 +448,13 @@ export function BookIntentSurvey({
                       className="group flex min-h-11 items-center gap-3 border border-[#4f7f78]/60 bg-[#4f7f78]/10 px-3 py-2.5 text-left text-sm font-medium leading-5 text-[#365e59] transition-colors hover:border-[#2f6b64] hover:bg-[#4f7f78]/16 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4f7f78] active:translate-y-px"
                       aria-label="Пройти тест какой я читатель"
                     >
-                      <Icon name="dna" className="shrink-0 text-[20px] text-[#4f7f78]" />
-                      <span className="min-w-0 flex-1">Тест: какой я читатель</span>
+                      <Icon
+                        name="dna"
+                        className="shrink-0 text-[20px] text-[#4f7f78]"
+                      />
+                      <span className="min-w-0 flex-1">
+                        Тест: какой я читатель
+                      </span>
                       <ArrowRight
                         aria-hidden="true"
                         size={14}
@@ -387,7 +463,8 @@ export function BookIntentSurvey({
                     </a>
                   </div>
                   <p className="mt-4 border-t border-[#d6d3c7] pt-3 text-xs leading-5 text-[#6a7774]">
-                    Ответ необязателен. Используем его для общей статистики и улучшения сервиса.
+                    Ответ необязателен. Используем его для общей статистики и
+                    улучшения сервиса.
                   </p>
                 </>
               )}

@@ -31,16 +31,32 @@ describe("BookIntentSurvey", () => {
   it("показывает приветствие и все цели визита в доступном диалоге", async () => {
     renderSurvey();
 
-    expect(await screen.findByRole("dialog", { name: /привет! не будем гадать/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("dialog", { name: /привет! не будем гадать/i }),
+    ).toBeInTheDocument();
     expect(screen.getByText(/выберите один ответ/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /скачать книгу/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /читать онлайн/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /слушать аудиокнигу/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /найти, где купить/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /узнать о книге/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /почитать мнения/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /скачать книгу/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /читать онлайн/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /слушать аудиокнигу/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /найти, где купить/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /узнать о книге/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /почитать мнения/i }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /другое/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /пройти тест какой я читатель/i })).toHaveAttribute("href", "/reading-dna?tab=test");
+    expect(
+      screen.getByRole("link", { name: /пройти тест какой я читатель/i }),
+    ).toHaveAttribute("href", "/reading-dna?tab=test");
     expect(document.querySelector("[data-history-note]")).toBeInTheDocument();
     expect(document.querySelector("[data-history-smiley]")).toBeInTheDocument();
     expect(document.querySelector("[data-history-palm]")).toBeInTheDocument();
@@ -49,7 +65,10 @@ describe("BookIntentSurvey", () => {
     await waitFor(() => {
       expect(mockApiTrackEvent).toHaveBeenCalledWith(
         "intent_survey_shown",
-        expect.objectContaining({ sourceGroup: "search", surveyInstanceId: expect.any(String) }),
+        expect.objectContaining({
+          sourceGroup: "search",
+          surveyInstanceId: expect.any(String),
+        }),
         expect.any(String),
       );
     });
@@ -66,20 +85,30 @@ describe("BookIntentSurvey", () => {
       />,
     );
 
-    await user.click(await screen.findByRole("button", { name: /скачать книгу/i }));
+    await user.click(
+      await screen.findByRole("button", { name: /скачать книгу/i }),
+    );
 
-    expect(screen.getByText(/не хранит и не раздаёт файлы книг/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/не хранит и не раздаёт файлы книг/i),
+    ).toBeInTheDocument();
     expect(screen.getByText(/бесплатно/i)).toBeInTheDocument();
     expect(screen.getByText(/полностью бесплатно/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /к книге/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /создать свой тир-лист/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /к книге/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /создать свой тир-лист/i }),
+    ).toBeInTheDocument();
     expect(mockApiTrackEvent).toHaveBeenCalledWith(
       "intent_survey_answered",
       expect.objectContaining({ intent: "download", sourceGroup: "unknown" }),
       expect.any(String),
     );
 
-    await user.click(screen.getByRole("button", { name: /создать свой тир-лист/i }));
+    await user.click(
+      screen.getByRole("button", { name: /создать свой тир-лист/i }),
+    );
     expect(onCreateTierList).toHaveBeenCalledOnce();
 
     await user.click(screen.getByRole("button", { name: /к книге/i }));
@@ -92,20 +121,28 @@ describe("BookIntentSurvey", () => {
     const user = userEvent.setup();
     renderSurvey();
 
-    await user.click(await screen.findByRole("button", { name: /найти, где купить/i }));
+    await user.click(
+      await screen.findByRole("button", { name: /найти, где купить/i }),
+    );
 
-    expect(screen.getByRole("heading", { name: "Купить? Не, не слышали..." })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Купить? Не, не слышали..." }),
+    ).toBeInTheDocument();
   });
 
   it("после просмотра ответа можно вернуться к вариантам и выбрать другой", async () => {
     const user = userEvent.setup();
     renderSurvey();
 
-    await user.click(await screen.findByRole("button", { name: /скачать книгу/i }));
+    await user.click(
+      await screen.findByRole("button", { name: /скачать книгу/i }),
+    );
     await user.click(screen.getByRole("button", { name: /к вариантам/i }));
     await user.click(screen.getByRole("button", { name: /читать онлайн/i }));
 
-    expect(screen.getByText(/полного текста и онлайн-читалки у нас нет/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/полного текста и онлайн-читалки у нас нет/i),
+    ).toBeInTheDocument();
     expect(mockApiTrackEvent).toHaveBeenCalledWith(
       "intent_survey_answered",
       expect.objectContaining({ intent: "read_online" }),
@@ -117,23 +154,36 @@ describe("BookIntentSurvey", () => {
     const user = userEvent.setup();
     renderSurvey();
 
-    await user.click(await screen.findByRole("button", { name: /читать онлайн/i }));
+    await user.click(
+      await screen.findByRole("button", { name: /читать онлайн/i }),
+    );
 
-    expect(screen.getByText(/полного текста и онлайн-читалки у нас нет/i)).toBeInTheDocument();
-    expect(screen.getByText(/тир-листы без ограничения по количеству/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /создать свой тир-лист/i })).toBeInTheDocument();
+    expect(
+      screen.getByText(/полного текста и онлайн-читалки у нас нет/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/тир-листы без ограничения по количеству/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /создать свой тир-лист/i }),
+    ).toBeInTheDocument();
   });
 
   it("закрытие без ответа учитывает отказ и не показывает окно повторно 30 дней", async () => {
     const user = userEvent.setup();
     const firstRender = renderSurvey();
 
-    await user.click(await screen.findByRole("button", { name: "Закрыть опрос" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Закрыть опрос" }),
+    );
 
     await waitFor(() => {
       expect(mockApiTrackEvent).toHaveBeenCalledWith(
         "intent_survey_dismissed",
-        expect.objectContaining({ sourceGroup: "search", surveyInstanceId: expect.any(String) }),
+        expect.objectContaining({
+          sourceGroup: "search",
+          surveyInstanceId: expect.any(String),
+        }),
         expect.any(String),
       );
     });

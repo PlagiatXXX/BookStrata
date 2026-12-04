@@ -5,7 +5,12 @@ import { createAnalyticsService } from "./analytics.service.js";
 
 const trackItemProperties = {
   // Формат: строчные a-z/0-9 + . _ : - (события data-analytics динамические)
-  event: { type: "string", minLength: 1, maxLength: 64, pattern: "^[a-z0-9_.:-]+$" },
+  event: {
+    type: "string",
+    minLength: 1,
+    maxLength: 64,
+    pattern: "^[a-z0-9_.:-]+$",
+  },
   meta: { type: "object", maxProperties: 20, additionalProperties: true },
   url: { type: "string", maxLength: 512 },
   clientTs: { type: "number" },
@@ -40,18 +45,24 @@ function resolveFallbackUrl(referer: string | undefined): string | undefined {
   }
 }
 
-export const analyticsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
+export const analyticsRoutes: FastifyPluginAsync = async (
+  fastify: FastifyInstance,
+) => {
   const analytics = createAnalyticsService(fastify.prisma);
 
   // sendBeacon может присылать батч как text/plain
-  fastify.addContentTypeParser("text/plain", { parseAs: "string" }, (_req, body: string | Buffer, done) => {
-    try {
-      const str = typeof body === "string" ? body : body.toString();
-      done(null, str ? JSON.parse(str) : {});
-    } catch {
-      done(null, {});
-    }
-  });
+  fastify.addContentTypeParser(
+    "text/plain",
+    { parseAs: "string" },
+    (_req, body: string | Buffer, done) => {
+      try {
+        const str = typeof body === "string" ? body : body.toString();
+        done(null, str ? JSON.parse(str) : {});
+      } catch {
+        done(null, {});
+      }
+    },
+  );
 
   // POST /api/analytics/track — запись события (публичная ручка)
   fastify.post(
@@ -77,7 +88,8 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
       const body = request.body as TrackBodyItem;
       const ip = request.ip;
       const userAgent = request.headers["user-agent"];
-      const requestUrl = body.url || resolveFallbackUrl(request.headers.referer);
+      const requestUrl =
+        body.url || resolveFallbackUrl(request.headers.referer);
 
       analytics
         .trackEvent({
@@ -164,7 +176,9 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
   );
 };
 
-export const adminAnalyticsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
+export const adminAnalyticsRoutes: FastifyPluginAsync = async (
+  fastify: FastifyInstance,
+) => {
   const analytics = createAnalyticsService(fastify.prisma);
 
   // GET /api/admin/analytics/events — просмотр событий (только admin)
@@ -341,7 +355,10 @@ export const adminAnalyticsRoutes: FastifyPluginAsync = async (fastify: FastifyI
       };
       if (!userId && !anonymousId) {
         return reply.code(400).send({
-          error: { code: "validation_error", message: "Укажите userId или anonymousId" },
+          error: {
+            code: "validation_error",
+            message: "Укажите userId или anonymousId",
+          },
         });
       }
       const result = await analytics.getUserJourney({

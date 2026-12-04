@@ -93,7 +93,8 @@ describe("analyticsIdentity", () => {
       value: "https://www.google.com/search?q=dune",
     });
 
-    const { getSessionContext: getFreshSessionContext } = await import("./analyticsIdentity");
+    const { getSessionContext: getFreshSessionContext } =
+      await import("./analyticsIdentity");
     const first = getFreshSessionContext();
     expect(first.landingPath).toBe("/books/dune");
 

@@ -146,7 +146,11 @@ export interface TimeseriesResult {
 export interface InsightsResult {
   days: number;
   topPages: Array<{ url: string; views: number; uniqueVisitors: number }>;
-  topSearches: Array<{ query: string; count: number; avgResults: number | null }>;
+  topSearches: Array<{
+    query: string;
+    count: number;
+    avgResults: number | null;
+  }>;
   zeroResultSearches: Array<{ query: string; count: number }>;
   devices: Array<{ deviceType: string; count: number }>;
   browsers: Array<{ browser: string; count: number }>;
@@ -191,7 +195,14 @@ export interface UserJourneyResult {
 }
 
 export type IntentSurveySourceGroup = "search" | "unknown";
-export type IntentSurveyIntent = "download" | "read_online" | "listen" | "buy" | "information" | "opinions" | "other";
+export type IntentSurveyIntent =
+  | "download"
+  | "read_online"
+  | "listen"
+  | "buy"
+  | "information"
+  | "opinions"
+  | "other";
 
 export interface IntentSurveyReportQuery {
   days: number;

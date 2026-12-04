@@ -121,7 +121,11 @@ export interface TimeseriesResult {
 export interface InsightsResult {
   days: number;
   topPages: Array<{ url: string; views: number; uniqueVisitors: number }>;
-  topSearches: Array<{ query: string; count: number; avgResults: number | null }>;
+  topSearches: Array<{
+    query: string;
+    count: number;
+    avgResults: number | null;
+  }>;
   zeroResultSearches: Array<{ query: string; count: number }>;
   devices: Array<{ deviceType: string; count: number }>;
   browsers: Array<{ browser: string; count: number }>;
@@ -225,7 +229,10 @@ export function apiGetAnalytics({
   limit,
   cursor,
 }: AnalyticsQuery) {
-  const queryParams: Record<string, string | number | boolean | null | undefined> = {
+  const queryParams: Record<
+    string,
+    string | number | boolean | null | undefined
+  > = {
     ...(event && { event }),
     ...(excludeEvents && { excludeEvents }),
     ...(userId !== undefined && { userId }),
@@ -257,19 +264,34 @@ export function apiGetAnalyticsRetention() {
 }
 
 export function apiGetAnalyticsTimeseries(days: number = 30) {
-  return apiClient.get<TimeseriesResult>("/admin/analytics/timeseries", { days });
+  return apiClient.get<TimeseriesResult>("/admin/analytics/timeseries", {
+    days,
+  });
 }
 
 export function apiGetAnalyticsInsights(days: number = 30) {
   return apiClient.get<InsightsResult>("/admin/analytics/insights", { days });
 }
 
-export function apiGetUserJourney(params: { userId?: number; anonymousId?: string }) {
-  return apiClient.get<UserJourneyResult>("/admin/analytics/user-journey", params);
+export function apiGetUserJourney(params: {
+  userId?: number;
+  anonymousId?: string;
+}) {
+  return apiClient.get<UserJourneyResult>(
+    "/admin/analytics/user-journey",
+    params,
+  );
 }
 
 export type IntentSurveySourceGroup = "search" | "unknown";
-export type IntentSurveyIntent = "download" | "read_online" | "listen" | "buy" | "information" | "opinions" | "other";
+export type IntentSurveyIntent =
+  | "download"
+  | "read_online"
+  | "listen"
+  | "buy"
+  | "information"
+  | "opinions"
+  | "other";
 
 export interface IntentSurveyReport {
   days: number;
@@ -283,10 +305,17 @@ export interface IntentSurveyReport {
   uniqueBrowsersWithAnswer: number;
   answerRate: number | null;
   dismissRate: number | null;
-  intents: Array<{ intent: IntentSurveyIntent; count: number; share: number | null }>;
+  intents: Array<{
+    intent: IntentSurveyIntent;
+    count: number;
+    share: number | null;
+  }>;
 }
 
-export function apiGetIntentSurveyReport(days: number = 30, sourceGroup?: "search" | "unknown") {
+export function apiGetIntentSurveyReport(
+  days: number = 30,
+  sourceGroup?: "search" | "unknown",
+) {
   return apiClient.get<IntentSurveyReport>("/admin/analytics/intent-survey", {
     days,
     ...(sourceGroup ? { sourceGroup } : {}),
@@ -294,7 +323,9 @@ export function apiGetIntentSurveyReport(days: number = 30, sourceGroup?: "searc
 }
 
 export function apiGetAbBookTest(days: number = 30) {
-  return apiClient.get<AbBookTestResult>("/admin/analytics/ab-book-test", { days });
+  return apiClient.get<AbBookTestResult>("/admin/analytics/ab-book-test", {
+    days,
+  });
 }
 
 // ── Тихая батч-очередь отправки событий (не триггерит UI-ошибки apiClient) ──

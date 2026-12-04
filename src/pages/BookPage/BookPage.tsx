@@ -3,7 +3,12 @@
 // единая загрузка данных, SEO/JSON-LD, A/B-тест (Nocturne Editorial vs Pulp-Comic)
 // и симметричный замер активного времени пребывания (Active Dwell Time).
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Helmet } from "react-helmet-async";
 import { SEOHead } from "@/components/SEO/SEOHead";
@@ -56,7 +61,8 @@ export default function BookPage() {
       isAuthenticated: Boolean(user),
       isLoading: isAuthLoading,
       userAgent: typeof navigator === "undefined" ? "" : navigator.userAgent,
-      webdriver: typeof navigator !== "undefined" && Boolean(navigator.webdriver),
+      webdriver:
+        typeof navigator !== "undefined" && Boolean(navigator.webdriver),
     });
 
   useBookPageDwellTime({
@@ -120,8 +126,14 @@ export default function BookPage() {
     return <NotFoundPage />;
   }
 
-  const { book, series, tierLists, similarBooks, comments, characters = [] } =
-    data;
+  const {
+    book,
+    series,
+    tierLists,
+    similarBooks,
+    comments,
+    characters = [],
+  } = data;
 
   // Переход с тир-листа (?from=) — в крошках показываем «Тир-лист → Книга»
   const fromTierListId = searchParams.get("from");

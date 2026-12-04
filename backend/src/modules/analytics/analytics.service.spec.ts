@@ -7,7 +7,11 @@ vi.mock("../../config/env.js", () => ({
   },
 }));
 
-import { createAnalyticsService, getMoscowDayStart, parseMoscowDateBound } from "./analytics.service.js";
+import {
+  createAnalyticsService,
+  getMoscowDayStart,
+  parseMoscowDateBound,
+} from "./analytics.service.js";
 import type { PrismaClient } from "@prisma/client";
 
 describe("Analytics trackEvent: лимиты и защита от мусора", () => {
@@ -39,19 +43,28 @@ describe("Analytics trackEvent: лимиты и защита от мусора",
   });
 
   it("обрезает url до 512 символов", async () => {
-    await service.trackEvent({ event: "page_view", url: "h" + "x".repeat(1000) });
+    await service.trackEvent({
+      event: "page_view",
+      url: "h" + "x".repeat(1000),
+    });
     const saved = prismaMock.analyticsEvent.create.mock.calls[0][0].data;
     expect(saved.url.length).toBeLessThanOrEqual(512);
   });
 
   it("обрезает meta больше 2KB при сериализации", async () => {
-    await service.trackEvent({ event: "book_search", meta: { query: "y".repeat(5000) } });
+    await service.trackEvent({
+      event: "book_search",
+      meta: { query: "y".repeat(5000) },
+    });
     const saved = prismaMock.analyticsEvent.create.mock.calls[0][0].data;
     expect(JSON.stringify(saved.meta).length).toBeLessThanOrEqual(2048);
   });
 
   it("сохраняет клиентское время события в meta.clientTs", async () => {
-    await service.trackEvent({ event: "book_page_dwell", clientTs: 1764552000000 });
+    await service.trackEvent({
+      event: "book_page_dwell",
+      clientTs: 1764552000000,
+    });
     const saved = prismaMock.analyticsEvent.create.mock.calls[0][0].data;
     expect(saved.meta).toMatchObject({ clientTs: 1764552000000 });
   });
@@ -67,7 +80,10 @@ describe("Analytics trackEvent: лимиты и защита от мусора",
   });
 
   it("обрезает userAgent до 256 символов", async () => {
-    await service.trackEvent({ event: "page_view", userAgent: "UA/" + "u".repeat(1000) });
+    await service.trackEvent({
+      event: "page_view",
+      userAgent: "UA/" + "u".repeat(1000),
+    });
     const saved = prismaMock.analyticsEvent.create.mock.calls[0][0].data;
     expect(saved.userAgent.length).toBeLessThanOrEqual(256);
   });
@@ -115,7 +131,10 @@ describe("Analytics trackEvent: лимиты и защита от мусора",
   it("игнорирует meta с прототипными ключами (prototype pollution)", async () => {
     await service.trackEvent({
       event: "page_view",
-      meta: { __proto__: 1, constructor: 2 } as unknown as Record<string, unknown>,
+      meta: { __proto__: 1, constructor: 2 } as unknown as Record<
+        string,
+        unknown
+      >,
     });
     // Не упало и не записало прототипные ключи
     expect(prismaMock.analyticsEvent.create).toHaveBeenCalled();
@@ -141,14 +160,18 @@ describe("Analytics: cleanupOldEvents, Metrics, Funnel, Retention", () => {
         },
       },
     });
-    const cutoffArg = (prismaMock.analyticsEvent.deleteMany as any).mock.calls[0][0].where.createdAt.lt;
-    const diffDays = Math.round((Date.now() - cutoffArg.getTime()) / (1000 * 60 * 60 * 24));
+    const cutoffArg = (prismaMock.analyticsEvent.deleteMany as any).mock
+      .calls[0][0].where.createdAt.lt;
+    const diffDays = Math.round(
+      (Date.now() - cutoffArg.getTime()) / (1000 * 60 * 60 * 24),
+    );
     expect(diffDays).toBe(90);
   });
 
   it("getMetrics корректно считает DAU/MAU/Stickiness/Churn и дельты из SQL", async () => {
     const prismaMock = {
-      $queryRaw: vi.fn()
+      $queryRaw: vi
+        .fn()
         .mockResolvedValueOnce([
           {
             dau: 12n,
@@ -186,7 +209,8 @@ describe("Analytics: cleanupOldEvents, Metrics, Funnel, Retention", () => {
 
   it("getRetention возвращает null если когорты пусты и считает матрицу недель", async () => {
     const prismaMock = {
-      $queryRaw: vi.fn()
+      $queryRaw: vi
+        .fn()
         .mockResolvedValueOnce([
           {
             d1_eligible: 0n,
@@ -209,7 +233,8 @@ describe("Analytics: cleanupOldEvents, Metrics, Funnel, Retention", () => {
 
   it("getRetention считает проценты D1/D7/D30 и когорты", async () => {
     const prismaMock = {
-      $queryRaw: vi.fn()
+      $queryRaw: vi
+        .fn()
         .mockResolvedValueOnce([
           {
             d1_eligible: 20n,
@@ -237,15 +262,24 @@ describe("Analytics: cleanupOldEvents, Metrics, Funnel, Retention", () => {
     expect(retention.d1).toBe(25);
     expect(retention.d7).toBe(20);
     expect(retention.d30).toBeNull();
-    expect(retention.cohorts.d1).toEqual({ eligible: 20, retained: 5, rate: 25 });
+    expect(retention.cohorts.d1).toEqual({
+      eligible: 20,
+      retained: 5,
+      rate: 25,
+    });
     expect(retention.weeklyMatrix[0]!.cohortSize).toBe(10);
   });
 
   it("getFunnel возвращает последовательные activation и acquisition воронки", async () => {
     const prismaMock = {
-      $queryRaw: vi.fn()
-        .mockResolvedValueOnce([{ step1: 100n, step2: 60n, step3: 30n, step4: 15n }])
-        .mockResolvedValueOnce([{ step1: 500n, step2: 200n, step3: 80n, step4: 40n }]),
+      $queryRaw: vi
+        .fn()
+        .mockResolvedValueOnce([
+          { step1: 100n, step2: 60n, step3: 30n, step4: 15n },
+        ])
+        .mockResolvedValueOnce([
+          { step1: 500n, step2: 200n, step3: 80n, step4: 40n },
+        ]),
     };
     const service = createAnalyticsService(prismaMock as any);
     const funnel = await service.getFunnel(30);
@@ -292,13 +326,20 @@ describe("Analytics: cleanupOldEvents, Metrics, Funnel, Retention", () => {
 
   it("getInsights собирает страницы, пустые поиски, устройства и фичи", async () => {
     const prismaMock = {
-      $queryRaw: vi.fn()
-        .mockResolvedValueOnce([{ url: "/books/dune", views: 50n, unique_visitors: 30n }])
-        .mockResolvedValueOnce([{ query: "дюна", count: 12n, avg_results: 4.5 }])
+      $queryRaw: vi
+        .fn()
+        .mockResolvedValueOnce([
+          { url: "/books/dune", views: 50n, unique_visitors: 30n },
+        ])
+        .mockResolvedValueOnce([
+          { query: "дюна", count: 12n, avg_results: 4.5 },
+        ])
         .mockResolvedValueOnce([{ query: "редкая книга", count: 3n }])
         .mockResolvedValueOnce([{ device_type: "mobile", count: 25n }])
         .mockResolvedValueOnce([{ browser: "Chrome", count: 20n }])
-        .mockResolvedValueOnce([{ source: "telegram", visits: 15n, unique_visitors: 10n }])
+        .mockResolvedValueOnce([
+          { source: "telegram", visits: 15n, unique_visitors: 10n },
+        ])
         .mockResolvedValueOnce([
           {
             ai_librarian_messages: 7n,
@@ -316,8 +357,15 @@ describe("Analytics: cleanupOldEvents, Metrics, Funnel, Retention", () => {
     };
     const service = createAnalyticsService(prismaMock as any);
     const insights = await service.getInsights(30);
-    expect(insights.topPages[0]).toEqual({ url: "/books/dune", views: 50, uniqueVisitors: 30 });
-    expect(insights.zeroResultSearches[0]).toEqual({ query: "редкая книга", count: 3 });
+    expect(insights.topPages[0]).toEqual({
+      url: "/books/dune",
+      views: 50,
+      uniqueVisitors: 30,
+    });
+    expect(insights.zeroResultSearches[0]).toEqual({
+      query: "редкая книга",
+      count: 3,
+    });
     expect(insights.features.dnaSealed).toBe(5);
     expect(insights.features.exportsPng).toBe(4);
   });
@@ -338,7 +386,8 @@ describe("Analytics: cleanupOldEvents, Metrics, Funnel, Retention", () => {
         }),
       },
       analyticsEvent: {
-        findMany: vi.fn()
+        findMany: vi
+          .fn()
           .mockResolvedValueOnce([{ anonymousId: "anon-42" }])
           .mockResolvedValueOnce([
             {
@@ -387,18 +436,78 @@ describe("Analytics: отчёт опроса о цели визита", () => {
     const prismaMock = {
       analyticsEvent: {
         findMany: vi.fn().mockResolvedValue([
-          { event: "intent_survey_shown", meta: { surveyInstanceId: "shown-1", sourceGroup: "search", surveyVersion: 1 }, anonymousId: "anon-1", createdAt: new Date("2026-12-04T10:00:00Z") },
-          { event: "intent_survey_shown", meta: { surveyInstanceId: "shown-1", sourceGroup: "search", surveyVersion: 1 }, anonymousId: "anon-1", createdAt: new Date("2026-12-04T10:00:01Z") },
-          { event: "intent_survey_answered", meta: { surveyInstanceId: "shown-1", sourceGroup: "search", intent: "buy", surveyVersion: 1 }, anonymousId: "anon-1", createdAt: new Date("2026-12-04T10:00:02Z") },
-          { event: "intent_survey_shown", meta: { surveyInstanceId: "shown-2", sourceGroup: "unknown", surveyVersion: 1 }, anonymousId: null, createdAt: new Date("2026-12-04T10:01:00Z") },
-          { event: "intent_survey_dismissed", meta: { surveyInstanceId: "shown-2", sourceGroup: "unknown", surveyVersion: 1 }, anonymousId: null, createdAt: new Date("2026-12-04T10:01:02Z") },
-          { event: "intent_survey_shown", meta: { surveyInstanceId: "shown-3", sourceGroup: "search", surveyVersion: 1 }, anonymousId: "anon-3", createdAt: new Date("2026-12-04T10:02:00Z") },
+          {
+            event: "intent_survey_shown",
+            meta: {
+              surveyInstanceId: "shown-1",
+              sourceGroup: "search",
+              surveyVersion: 1,
+            },
+            anonymousId: "anon-1",
+            createdAt: new Date("2026-12-04T10:00:00Z"),
+          },
+          {
+            event: "intent_survey_shown",
+            meta: {
+              surveyInstanceId: "shown-1",
+              sourceGroup: "search",
+              surveyVersion: 1,
+            },
+            anonymousId: "anon-1",
+            createdAt: new Date("2026-12-04T10:00:01Z"),
+          },
+          {
+            event: "intent_survey_answered",
+            meta: {
+              surveyInstanceId: "shown-1",
+              sourceGroup: "search",
+              intent: "buy",
+              surveyVersion: 1,
+            },
+            anonymousId: "anon-1",
+            createdAt: new Date("2026-12-04T10:00:02Z"),
+          },
+          {
+            event: "intent_survey_shown",
+            meta: {
+              surveyInstanceId: "shown-2",
+              sourceGroup: "unknown",
+              surveyVersion: 1,
+            },
+            anonymousId: null,
+            createdAt: new Date("2026-12-04T10:01:00Z"),
+          },
+          {
+            event: "intent_survey_dismissed",
+            meta: {
+              surveyInstanceId: "shown-2",
+              sourceGroup: "unknown",
+              surveyVersion: 1,
+            },
+            anonymousId: null,
+            createdAt: new Date("2026-12-04T10:01:02Z"),
+          },
+          {
+            event: "intent_survey_shown",
+            meta: {
+              surveyInstanceId: "shown-3",
+              sourceGroup: "search",
+              surveyVersion: 1,
+            },
+            anonymousId: "anon-3",
+            createdAt: new Date("2026-12-04T10:02:00Z"),
+          },
         ]),
       },
     };
 
-    const service = createAnalyticsService(prismaMock as unknown as PrismaClient);
-    const result = await service.getIntentSurveyReport({ days: 30, sourceGroup: undefined });
+    const service = createAnalyticsService(
+      prismaMock as unknown as PrismaClient,
+    );
+    const result = await service.getIntentSurveyReport({
+      days: 30,
+      sourceGroup: undefined,
+    });
 
     expect(result.impressions).toBe(3);
     expect(result.respondents).toBe(1);
@@ -414,9 +523,14 @@ describe("Analytics: отчёт опроса о цели визита", () => {
     const prismaMock = {
       analyticsEvent: { findMany: vi.fn().mockResolvedValue([]) },
     };
-    const service = createAnalyticsService(prismaMock as unknown as PrismaClient);
+    const service = createAnalyticsService(
+      prismaMock as unknown as PrismaClient,
+    );
 
-    const result = await service.getIntentSurveyReport({ days: 7, sourceGroup: "search" });
+    const result = await service.getIntentSurveyReport({
+      days: 7,
+      sourceGroup: "search",
+    });
 
     expect(result.impressions).toBe(0);
     expect(result.answerRate).toBeNull();
@@ -428,14 +542,29 @@ describe("Analytics: отчёт опроса о цели визита", () => {
     const prismaMock = {
       analyticsEvent: {
         findMany: vi.fn().mockResolvedValue([
-          { event: "intent_survey_shown", meta: { surveyInstanceId: "", sourceGroup: "search" }, anonymousId: "anon", createdAt: new Date("2026-12-04T10:00:00Z") },
-          { event: "intent_survey_answered", meta: { sourceGroup: "search", intent: "information" }, anonymousId: "anon", createdAt: new Date("2026-12-04T10:00:01Z") },
+          {
+            event: "intent_survey_shown",
+            meta: { surveyInstanceId: "", sourceGroup: "search" },
+            anonymousId: "anon",
+            createdAt: new Date("2026-12-04T10:00:00Z"),
+          },
+          {
+            event: "intent_survey_answered",
+            meta: { sourceGroup: "search", intent: "information" },
+            anonymousId: "anon",
+            createdAt: new Date("2026-12-04T10:00:01Z"),
+          },
         ]),
       },
     };
-    const service = createAnalyticsService(prismaMock as unknown as PrismaClient);
+    const service = createAnalyticsService(
+      prismaMock as unknown as PrismaClient,
+    );
 
-    const result = await service.getIntentSurveyReport({ days: 30, sourceGroup: "search" });
+    const result = await service.getIntentSurveyReport({
+      days: 30,
+      sourceGroup: "search",
+    });
 
     expect(result.impressions).toBe(0);
     expect(result.respondents).toBe(0);
@@ -466,7 +595,9 @@ describe("Analytics: новые поля контекста, batch и фильт
     const prismaMock = {
       analyticsEvent: { create: vi.fn().mockResolvedValue({}) },
     };
-    const service = createAnalyticsService(prismaMock as unknown as PrismaClient);
+    const service = createAnalyticsService(
+      prismaMock as unknown as PrismaClient,
+    );
     await service.trackEvent({ event: "session_heartbeat", userId: 10 });
     expect(prismaMock.analyticsEvent.create).not.toHaveBeenCalled();
   });
@@ -475,7 +606,9 @@ describe("Analytics: новые поля контекста, batch и фильт
     const prismaMock = {
       analyticsEvent: { create: vi.fn().mockResolvedValue({}) },
     };
-    const service = createAnalyticsService(prismaMock as unknown as PrismaClient);
+    const service = createAnalyticsService(
+      prismaMock as unknown as PrismaClient,
+    );
     await service.trackEvent({
       event: "session_start",
       anonymousId: "anon-uuid",
@@ -507,21 +640,30 @@ describe("Analytics: новые поля контекста, batch и фильт
     const fkError = Object.assign(new Error("FK violation"), { code: "P2003" });
     const prismaMock = {
       analyticsEvent: {
-        create: vi.fn().mockRejectedValueOnce(fkError).mockResolvedValueOnce({}),
+        create: vi
+          .fn()
+          .mockRejectedValueOnce(fkError)
+          .mockResolvedValueOnce({}),
       },
     };
-    const service = createAnalyticsService(prismaMock as unknown as PrismaClient);
+    const service = createAnalyticsService(
+      prismaMock as unknown as PrismaClient,
+    );
     await service.trackEvent({ event: "page_view", userId: 99999 });
 
     expect(prismaMock.analyticsEvent.create).toHaveBeenCalledTimes(2);
-    expect(prismaMock.analyticsEvent.create.mock.calls[1]![0].data.userId).toBeNull();
+    expect(
+      prismaMock.analyticsEvent.create.mock.calls[1]![0].data.userId,
+    ).toBeNull();
   });
 
   it("trackBatch вставляет только валидные события пачкой через createMany", async () => {
     const prismaMock = {
       analyticsEvent: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
     };
-    const service = createAnalyticsService(prismaMock as unknown as PrismaClient);
+    const service = createAnalyticsService(
+      prismaMock as unknown as PrismaClient,
+    );
     await service.trackBatch([
       { event: "session_heartbeat" },
       { event: "page_view", url: "/books/dune" },
@@ -548,7 +690,9 @@ describe("Analytics: новые поля контекста, batch и фильт
         count: vi.fn().mockResolvedValue(0),
       },
     };
-    const service = createAnalyticsService(prismaMock as unknown as PrismaClient);
+    const service = createAnalyticsService(
+      prismaMock as unknown as PrismaClient,
+    );
     await service.getEvents({
       excludeEvents: ["page_view"],
       from: "2026-11-26",
@@ -566,5 +710,3 @@ describe("Analytics: новые поля контекста, batch и фильт
     );
   });
 });
-
-

@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import {
+  useQuery,
+  useQueryClient,
+  keepPreviousData,
+} from "@tanstack/react-query";
 import {
   ArrowLeft,
   BarChart3,
@@ -33,20 +37,35 @@ import {
 } from "@/lib/analyticsApi";
 import { apiGetOnlinePresence } from "@/lib/presenceApi";
 import { apiAdminGetOrCreateUserThread } from "@/lib/supportApi";
-import { formatEventLabel, getEventBadgeStyle, ALL_EVENT_OPTIONS } from "@/lib/analyticsEvents";
+import {
+  formatEventLabel,
+  getEventBadgeStyle,
+  ALL_EVENT_OPTIONS,
+} from "@/lib/analyticsEvents";
 import { sileo } from "sileo";
 import { TimeseriesChart } from "./components/TimeseriesChart";
 import { FunnelsAndRetentionTab } from "./components/FunnelsAndRetentionTab";
 import { InsightsTab } from "./components/InsightsTab";
 import { AbBookTestTab } from "./components/AbBookTestTab";
 import { UserJourneyDrawer } from "./components/UserJourneyDrawer";
-import { IntentSurveyTab, type IntentSurveySourceFilter } from "./components/IntentSurveyTab";
+import {
+  IntentSurveyTab,
+  type IntentSurveySourceFilter,
+} from "./components/IntentSurveyTab";
 
-type AnalyticsTab = "overview" | "ab-test" | "insights" | "funnels" | "intent-survey" | "events";
+type AnalyticsTab =
+  | "overview"
+  | "ab-test"
+  | "insights"
+  | "funnels"
+  | "intent-survey"
+  | "events";
 
 function getMoscowDateString(offsetDays = 0): string {
   const MSK_OFFSET_MS = 3 * 60 * 60 * 1000;
-  const nowMsk = new Date(Date.now() + MSK_OFFSET_MS - offsetDays * 24 * 60 * 60 * 1000);
+  const nowMsk = new Date(
+    Date.now() + MSK_OFFSET_MS - offsetDays * 24 * 60 * 60 * 1000,
+  );
   const y = nowMsk.getUTCFullYear();
   const m = String(nowMsk.getUTCMonth() + 1).padStart(2, "0");
   const d = String(nowMsk.getUTCDate()).padStart(2, "0");
@@ -55,12 +74,30 @@ function getMoscowDateString(offsetDays = 0): string {
 
 function DeviceIcon({ deviceType }: { deviceType?: string | null }) {
   if (deviceType === "mobile") {
-    return <Smartphone size={13} className="text-sky-400 shrink-0" aria-label="Мобильный" />;
+    return (
+      <Smartphone
+        size={13}
+        className="text-sky-400 shrink-0"
+        aria-label="Мобильный"
+      />
+    );
   }
   if (deviceType === "tablet") {
-    return <Tablet size={13} className="text-violet-400 shrink-0" aria-label="Планшет" />;
+    return (
+      <Tablet
+        size={13}
+        className="text-violet-400 shrink-0"
+        aria-label="Планшет"
+      />
+    );
   }
-  return <Monitor size={13} className="text-gray-400 shrink-0" aria-label="Десктоп" />;
+  return (
+    <Monitor
+      size={13}
+      className="text-gray-400 shrink-0"
+      aria-label="Десктоп"
+    />
+  );
 }
 
 function DeltaBadge({ pct, label }: { pct?: number | null; label: string }) {
@@ -69,22 +106,32 @@ function DeltaBadge({ pct, label }: { pct?: number | null; label: string }) {
   }
   const positive = pct >= 0;
   return (
-    <span className={`text-xs font-medium ${positive ? "text-emerald-400" : "text-red-400"}`}>
+    <span
+      className={`text-xs font-medium ${positive ? "text-emerald-400" : "text-red-400"}`}
+    >
       {positive ? "+" : ""}
       {pct}% {label}
     </span>
   );
 }
 
-function renderMetaSummary(event: string, meta?: Record<string, unknown> | null) {
+function renderMetaSummary(
+  event: string,
+  meta?: Record<string, unknown> | null,
+) {
   if (!meta || typeof meta !== "object") return null;
   if (event === "book_search" && typeof meta.query === "string" && meta.query) {
-    const count = typeof meta.resultsCount === "number" ? meta.resultsCount : null;
+    const count =
+      typeof meta.resultsCount === "number" ? meta.resultsCount : null;
     return (
       <span className="text-[11px] text-amber-400 font-mono inline-flex items-center gap-1.5">
         <span>«{meta.query}»</span>
         {count !== null && (
-          <span className={count === 0 ? "text-red-400 font-semibold" : "text-gray-400"}>
+          <span
+            className={
+              count === 0 ? "text-red-400 font-semibold" : "text-gray-400"
+            }
+          >
             ({count === 0 ? "0 найдено" : `${count} найд.`})
           </span>
         )}
@@ -95,26 +142,47 @@ function renderMetaSummary(event: string, meta?: Record<string, unknown> | null)
     const book = typeof meta.bookTitle === "string" ? meta.bookTitle : "";
     const tier = typeof meta.tierTitle === "string" ? meta.tierTitle : "";
     if (book || tier) {
-      return <span className="text-[11px] text-lime-400">{book} → «{tier}»</span>;
+      return (
+        <span className="text-[11px] text-lime-400">
+          {book} → «{tier}»
+        </span>
+      );
     }
   }
   if (event === "book_unranked" && typeof meta.bookTitle === "string") {
-    return <span className="text-[11px] text-yellow-400">{meta.bookTitle}</span>;
+    return (
+      <span className="text-[11px] text-yellow-400">{meta.bookTitle}</span>
+    );
   }
   if (event === "tier_rename" && typeof meta.tierTitle === "string") {
-    return <span className="text-[11px] text-violet-400">«{meta.tierTitle}»</span>;
+    return (
+      <span className="text-[11px] text-violet-400">«{meta.tierTitle}»</span>
+    );
   }
   if (event === "tier_create" && typeof meta.tierTitle === "string") {
-    return <span className="text-[11px] text-fuchsia-400">«{meta.tierTitle}»</span>;
+    return (
+      <span className="text-[11px] text-fuchsia-400">«{meta.tierTitle}»</span>
+    );
   }
   if (event === "tierlist_save") {
     const title = typeof meta.title === "string" ? meta.title : "";
-    const count = typeof meta.placementsCount === "number" ? ` (${meta.placementsCount} книг)` : "";
+    const count =
+      typeof meta.placementsCount === "number"
+        ? ` (${meta.placementsCount} книг)`
+        : "";
     if (title || count) {
-      return <span className="text-[11px] text-emerald-400">{title}{count}</span>;
+      return (
+        <span className="text-[11px] text-emerald-400">
+          {title}
+          {count}
+        </span>
+      );
     }
   }
-  if ((event === "tierlist_publish" || event === "tierlist_unpublish") && typeof meta.title === "string") {
+  if (
+    (event === "tierlist_publish" || event === "tierlist_unpublish") &&
+    typeof meta.title === "string"
+  ) {
     return <span className="text-[11px] text-teal-400">{meta.title}</span>;
   }
   if (event === "export_png" && typeof meta.mode === "string") {
@@ -125,21 +193,46 @@ function renderMetaSummary(event: string, meta?: Record<string, unknown> | null)
     );
   }
   if (event === "share_clicked" && typeof meta.method === "string") {
-    return <span className="text-[11px] text-indigo-300">метод: {meta.method}</span>;
+    return (
+      <span className="text-[11px] text-indigo-300">метод: {meta.method}</span>
+    );
   }
-  if ((event === "feedback.rating_selected" || event === "feedback.prompt_submitted") && typeof meta.rating === "number") {
-    return <span className="text-[11px] text-amber-300">оценка: {meta.rating}/5</span>;
+  if (
+    (event === "feedback.rating_selected" ||
+      event === "feedback.prompt_submitted") &&
+    typeof meta.rating === "number"
+  ) {
+    return (
+      <span className="text-[11px] text-amber-300">
+        оценка: {meta.rating}/5
+      </span>
+    );
   }
   if (event.startsWith("dna_") && typeof meta.archetype === "string") {
-    return <span className="text-[11px] text-fuchsia-300">{meta.archetype}</span>;
+    return (
+      <span className="text-[11px] text-fuchsia-300">{meta.archetype}</span>
+    );
   }
   if (event === "ab_book_exposure" && typeof meta.variant === "string") {
-    return <span className="text-[11px] text-fuchsia-300">вариант {meta.variant}</span>;
+    return (
+      <span className="text-[11px] text-fuchsia-300">
+        вариант {meta.variant}
+      </span>
+    );
   }
   if (event === "book_page_dwell" && typeof meta.variant === "string") {
-    const sec = typeof meta.activeSeconds === "number" ? `${meta.activeSeconds}с` : "";
-    const scroll = typeof meta.maxScrollPct === "number" ? `, скролл ${meta.maxScrollPct}%` : "";
-    return <span className="text-[11px] text-amber-300">вариант {meta.variant}: {sec}{scroll}</span>;
+    const sec =
+      typeof meta.activeSeconds === "number" ? `${meta.activeSeconds}с` : "";
+    const scroll =
+      typeof meta.maxScrollPct === "number"
+        ? `, скролл ${meta.maxScrollPct}%`
+        : "";
+    return (
+      <span className="text-[11px] text-amber-300">
+        вариант {meta.variant}: {sec}
+        {scroll}
+      </span>
+    );
   }
   return null;
 }
@@ -161,7 +254,8 @@ export default function AdminAnalyticsPage() {
 
   const [activeTab, setActiveTab] = useState<AnalyticsTab>("overview");
   const [intentSurveyDays, setIntentSurveyDays] = useState<number>(30);
-  const [intentSurveySource, setIntentSurveySource] = useState<IntentSurveySourceFilter>("all");
+  const [intentSurveySource, setIntentSurveySource] =
+    useState<IntentSurveySourceFilter>("all");
   const [periodDays, setPeriodDays] = useState<number>(30);
   const [hidePageViews, setHidePageViews] = useState(true);
   const [eventFilter, setEventFilter] = useState("");
@@ -170,7 +264,9 @@ export default function AdminAnalyticsPage() {
   const [dateTo, setDateTo] = useState("");
   const [currentCursor, setCurrentCursor] = useState<string | undefined>();
   const [prevCursors, setPrevCursors] = useState<Array<string | undefined>>([]);
-  const [openingChatUserId, setOpeningChatUserId] = useState<number | null>(null);
+  const [openingChatUserId, setOpeningChatUserId] = useState<number | null>(
+    null,
+  );
   const [journeyTarget, setJourneyTarget] = useState<{
     userId?: number;
     anonymousId?: string;
@@ -217,11 +313,16 @@ export default function AdminAnalyticsPage() {
   });
 
   const { data: intentSurvey, isLoading: intentSurveyLoading } = useQuery({
-    queryKey: ["admin-analytics-intent-survey", intentSurveyDays, intentSurveySource],
-    queryFn: () => apiGetIntentSurveyReport(
+    queryKey: [
+      "admin-analytics-intent-survey",
       intentSurveyDays,
-      intentSurveySource === "all" ? undefined : intentSurveySource,
-    ),
+      intentSurveySource,
+    ],
+    queryFn: () =>
+      apiGetIntentSurveyReport(
+        intentSurveyDays,
+        intentSurveySource === "all" ? undefined : intentSurveySource,
+      ),
     enabled: activeTab === "intent-survey",
     refetchOnWindowFocus: true,
     placeholderData: keepPreviousData,
@@ -250,7 +351,8 @@ export default function AdminAnalyticsPage() {
     refetchOnWindowFocus: true,
   });
 
-  const excludeEventsParam = hidePageViews && !eventFilter ? "page_view" : undefined;
+  const excludeEventsParam =
+    hidePageViews && !eventFilter ? "page_view" : undefined;
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: [
@@ -304,7 +406,9 @@ export default function AdminAnalyticsPage() {
     setPrevCursors([]);
   };
 
-  const applyDatePreset = (preset: "today" | "yesterday" | "7d" | "30d" | "all") => {
+  const applyDatePreset = (
+    preset: "today" | "yesterday" | "7d" | "30d" | "all",
+  ) => {
     setCurrentCursor(undefined);
     setPrevCursors([]);
     if (preset === "all") {
@@ -335,14 +439,30 @@ export default function AdminAnalyticsPage() {
 
   const handleRefreshAll = () => {
     void queryClient.invalidateQueries({ queryKey: ["admin-presence-online"] });
-    void queryClient.invalidateQueries({ queryKey: ["admin-analytics-summary"] });
-    void queryClient.invalidateQueries({ queryKey: ["admin-analytics-metrics"] });
-    void queryClient.invalidateQueries({ queryKey: ["admin-analytics-timeseries"] });
-    void queryClient.invalidateQueries({ queryKey: ["admin-analytics-insights"] });
-    void queryClient.invalidateQueries({ queryKey: ["admin-analytics-ab-book-test"] });
-    void queryClient.invalidateQueries({ queryKey: ["admin-analytics-funnel"] });
-    void queryClient.invalidateQueries({ queryKey: ["admin-analytics-retention"] });
-    void queryClient.invalidateQueries({ queryKey: ["admin-analytics-intent-survey"] });
+    void queryClient.invalidateQueries({
+      queryKey: ["admin-analytics-summary"],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["admin-analytics-metrics"],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["admin-analytics-timeseries"],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["admin-analytics-insights"],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["admin-analytics-ab-book-test"],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["admin-analytics-funnel"],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["admin-analytics-retention"],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["admin-analytics-intent-survey"],
+    });
     void queryClient.invalidateQueries({ queryKey: ["admin-analytics"] });
   };
 
@@ -352,14 +472,28 @@ export default function AdminAnalyticsPage() {
       const { threadId } = await apiAdminGetOrCreateUserThread(userId);
       navigate(`/admin/support?thread=${threadId}`);
     } catch {
-      sileo.error({ title: "Ошибка", description: "Не удалось открыть чат с пользователем" });
+      sileo.error({
+        title: "Ошибка",
+        description: "Не удалось открыть чат с пользователем",
+      });
     } finally {
       setOpeningChatUserId(null);
     }
   };
 
   const handleExportCsv = () => {
-    const header = ["ID", "Событие", "Пользователь", "Гость", "Устройство", "Браузер", "UTM", "URL", "Время", "Meta"];
+    const header = [
+      "ID",
+      "Событие",
+      "Пользователь",
+      "Гость",
+      "Устройство",
+      "Браузер",
+      "UTM",
+      "URL",
+      "Время",
+      "Meta",
+    ];
     const rows = events.map((ev) => [
       ev.id,
       formatEventLabel(ev.event),
@@ -372,8 +506,12 @@ export default function AdminAnalyticsPage() {
       ev.createdAt,
       ev.meta ? JSON.stringify(ev.meta) : "",
     ]);
-    const csv = [header, ...rows].map((row) => row.map(escapeCsvCell).join(",")).join("\n");
-    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const csv = [header, ...rows]
+      .map((row) => row.map(escapeCsvCell).join(","))
+      .join("\n");
+    const blob = new Blob(["\uFEFF" + csv], {
+      type: "text/csv;charset=utf-8;",
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -402,7 +540,10 @@ export default function AdminAnalyticsPage() {
               </div>
               <div>
                 <h1 className="text-2xl font-bold">Аналитика</h1>
-                <p className="text-sm text-gray-400">Живой онлайн, метрики роста, воронки, поиск и путь пользователя</p>
+                <p className="text-sm text-gray-400">
+                  Живой онлайн, метрики роста, воронки, поиск и путь
+                  пользователя
+                </p>
               </div>
             </div>
 
@@ -414,7 +555,9 @@ export default function AdminAnalyticsPage() {
                     type="button"
                     onClick={() => setPeriodDays(d)}
                     className={`rounded-md px-2.5 py-1.5 font-medium transition-colors cursor-pointer ${
-                      periodDays === d ? "bg-violet-500/25 text-violet-200" : "text-gray-400 hover:text-white"
+                      periodDays === d
+                        ? "bg-violet-500/25 text-violet-200"
+                        : "text-gray-400 hover:text-white"
                     }`}
                   >
                     {d}д
@@ -430,7 +573,10 @@ export default function AdminAnalyticsPage() {
                 onClick={handleRefreshAll}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-gray-700 bg-[#1a1a1a] px-3 py-2 text-xs font-medium text-gray-300 hover:text-white hover:border-gray-600 transition-colors cursor-pointer"
               >
-                <RefreshCw size={13} className={isFetching ? "animate-spin" : ""} />
+                <RefreshCw
+                  size={13}
+                  className={isFetching ? "animate-spin" : ""}
+                />
                 <span>Обновить</span>
               </button>
             </div>
@@ -480,38 +626,78 @@ export default function AdminAnalyticsPage() {
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-3 text-xs text-gray-400">
-                    <span>Авторизованных: <strong className="text-[#f6f1e8]">{onlineSnapshot.authCount}</strong></span>
-                    <span>Гостей: <strong className="text-[#f6f1e8]">{onlineSnapshot.guestCount}</strong></span>
-                    <span>Активны: <strong className="text-emerald-400">{onlineSnapshot.activeCount}</strong></span>
-                    <span>Отошли: <strong className="text-amber-400">{onlineSnapshot.idleCount}</strong></span>
+                    <span>
+                      Авторизованных:{" "}
+                      <strong className="text-[#f6f1e8]">
+                        {onlineSnapshot.authCount}
+                      </strong>
+                    </span>
+                    <span>
+                      Гостей:{" "}
+                      <strong className="text-[#f6f1e8]">
+                        {onlineSnapshot.guestCount}
+                      </strong>
+                    </span>
+                    <span>
+                      Активны:{" "}
+                      <strong className="text-emerald-400">
+                        {onlineSnapshot.activeCount}
+                      </strong>
+                    </span>
+                    <span>
+                      Отошли:{" "}
+                      <strong className="text-amber-400">
+                        {onlineSnapshot.idleCount}
+                      </strong>
+                    </span>
                   </div>
                 </div>
 
-                {onlineSnapshot.users.length === 0 && onlineSnapshot.guestsByPage.length === 0 ? (
-                  <p className="text-xs text-gray-500">В данный момент активных посетителей нет</p>
+                {onlineSnapshot.users.length === 0 &&
+                onlineSnapshot.guestsByPage.length === 0 ? (
+                  <p className="text-xs text-gray-500">
+                    В данный момент активных посетителей нет
+                  </p>
                 ) : (
                   <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                     <div className="lg:col-span-2 rounded-lg border border-gray-800 bg-[#111] p-3">
                       <p className="text-xs font-semibold text-gray-400 mb-2">
-                        Авторизованные пользователи ({onlineSnapshot.users.length})
+                        Авторизованные пользователи (
+                        {onlineSnapshot.users.length})
                       </p>
                       {onlineSnapshot.users.length === 0 ? (
-                        <p className="text-xs text-gray-600 py-2">Сейчас нет авторизованных пользователей в сети</p>
+                        <p className="text-xs text-gray-600 py-2">
+                          Сейчас нет авторизованных пользователей в сети
+                        </p>
                       ) : (
                         <div className="divide-y divide-gray-800/80 max-h-64 overflow-y-auto">
                           {onlineSnapshot.users.map((u) => (
-                            <div key={u.userId} className="flex items-center justify-between gap-3 py-2 text-xs">
+                            <div
+                              key={u.userId}
+                              className="flex items-center justify-between gap-3 py-2 text-xs"
+                            >
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <span
                                   className={`inline-block size-2 rounded-full shrink-0 ${
-                                    u.status === "active" ? "bg-emerald-400" : "bg-amber-400"
+                                    u.status === "active"
+                                      ? "bg-emerald-400"
+                                      : "bg-amber-400"
                                   }`}
-                                  title={u.status === "active" ? "Активен" : "Отошёл (>90с без действий)"}
+                                  title={
+                                    u.status === "active"
+                                      ? "Активен"
+                                      : "Отошёл (>90с без действий)"
+                                  }
                                 />
                                 <DeviceIcon deviceType={u.deviceType} />
                                 <button
                                   type="button"
-                                  onClick={() => setJourneyTarget({ userId: u.userId, label: u.username })}
+                                  onClick={() =>
+                                    setJourneyTarget({
+                                      userId: u.userId,
+                                      label: u.username,
+                                    })
+                                  }
                                   className="font-medium text-[#f6f1e8] hover:text-amber-400 truncate cursor-pointer text-left"
                                   title="Открыть таймлайн пользователя"
                                 >
@@ -524,10 +710,15 @@ export default function AdminAnalyticsPage() {
                                 )}
                               </div>
                               <div className="flex items-center gap-3 shrink-0">
-                                <span className="text-gray-400 truncate max-w-44" title={u.page}>
+                                <span
+                                  className="text-gray-400 truncate max-w-44"
+                                  title={u.page}
+                                >
                                   {u.page}
                                 </span>
-                                <span className="text-gray-500 tabular-nums">{u.sessionMinutes} мин</span>
+                                <span className="text-gray-500 tabular-nums">
+                                  {u.sessionMinutes} мин
+                                </span>
                                 <button
                                   type="button"
                                   onClick={() => handleOpenChat(u.userId)}
@@ -549,12 +740,20 @@ export default function AdminAnalyticsPage() {
                         Гости по страницам ({onlineSnapshot.guestCount})
                       </p>
                       {onlineSnapshot.guestsByPage.length === 0 ? (
-                        <p className="text-xs text-gray-600 py-2">Гостей сейчас нет</p>
+                        <p className="text-xs text-gray-600 py-2">
+                          Гостей сейчас нет
+                        </p>
                       ) : (
                         <div className="space-y-1.5 max-h-64 overflow-y-auto">
                           {onlineSnapshot.guestsByPage.map((g) => (
-                            <div key={g.page} className="flex items-center justify-between gap-2 text-xs">
-                              <span className="text-gray-300 truncate" title={g.page}>
+                            <div
+                              key={g.page}
+                              className="flex items-center justify-between gap-2 text-xs"
+                            >
+                              <span
+                                className="text-gray-300 truncate"
+                                title={g.page}
+                              >
                                 {g.page}
                               </span>
                               <span className="rounded bg-white/5 px-2 py-0.5 text-gray-300 font-medium tabular-nums shrink-0">
@@ -575,60 +774,91 @@ export default function AdminAnalyticsPage() {
               <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-xl border border-violet-500/30 bg-violet-500/10 p-4">
                   <div className="flex items-center justify-between mb-2">
-                    <p className="text-xs uppercase tracking-wider text-gray-400">DAU</p>
+                    <p className="text-xs uppercase tracking-wider text-gray-400">
+                      DAU
+                    </p>
                     <Users size={16} className="text-violet-400" />
                   </div>
-                  <p className="text-3xl font-bold text-violet-400">{metrics.dau}</p>
+                  <p className="text-3xl font-bold text-violet-400">
+                    {metrics.dau}
+                  </p>
                   <div className="mt-1 flex items-center justify-between">
-                    <DeltaBadge pct={metrics.deltas?.dauPctChange} label="ко вчера" />
-                    <span className="text-[11px] text-gray-500">вчера: {metrics.deltas?.dauYesterday ?? "—"}</span>
+                    <DeltaBadge
+                      pct={metrics.deltas?.dauPctChange}
+                      label="ко вчера"
+                    />
+                    <span className="text-[11px] text-gray-500">
+                      вчера: {metrics.deltas?.dauYesterday ?? "—"}
+                    </span>
                   </div>
                   <div className="mt-2 pt-2 border-t border-violet-500/20 flex items-center justify-between text-xs text-violet-300/80">
                     <span>Посетителей сегодня:</span>
-                    <span className="font-semibold">{metrics.uniqueVisitorsToday}</span>
+                    <span className="font-semibold">
+                      {metrics.uniqueVisitorsToday}
+                    </span>
                   </div>
                 </div>
 
                 <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
                   <div className="flex items-center justify-between mb-2">
-                    <p className="text-xs uppercase tracking-wider text-gray-400">MAU / WAU</p>
+                    <p className="text-xs uppercase tracking-wider text-gray-400">
+                      MAU / WAU
+                    </p>
                     <Activity size={16} className="text-emerald-400" />
                   </div>
                   <p className="text-3xl font-bold text-emerald-400">
                     {metrics.mau}
                     {metrics.wau !== undefined && (
-                      <span className="text-base font-medium text-emerald-300/70 ml-2">/ {metrics.wau}</span>
+                      <span className="text-base font-medium text-emerald-300/70 ml-2">
+                        / {metrics.wau}
+                      </span>
                     )}
                   </p>
-                  <p className="text-xs text-gray-500 mt-1">авторизованных за 30д / 7д</p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    авторизованных за 30д / 7д
+                  </p>
                   {metrics.deltas && (
                     <div className="mt-2 pt-2 border-t border-emerald-500/20 flex items-center justify-between text-xs text-emerald-300/80">
                       <span>Регистраций сегодня:</span>
-                      <span className="font-semibold">+{metrics.deltas.newUsersToday}</span>
+                      <span className="font-semibold">
+                        +{metrics.deltas.newUsersToday}
+                      </span>
                     </div>
                   )}
                 </div>
 
                 <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4">
                   <div className="flex items-center justify-between mb-2">
-                    <p className="text-xs uppercase tracking-wider text-gray-400">Stickiness</p>
+                    <p className="text-xs uppercase tracking-wider text-gray-400">
+                      Stickiness
+                    </p>
                     <Repeat size={16} className="text-amber-400" />
                   </div>
-                  <p className={`text-3xl font-bold ${rateColor(metrics.stickiness)}`}>
+                  <p
+                    className={`text-3xl font-bold ${rateColor(metrics.stickiness)}`}
+                  >
                     {metrics.stickiness}%
                   </p>
-                  <p className="text-xs text-gray-500 mt-1">DAU/MAU — «липкость» продукта</p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    DAU/MAU — «липкость» продукта
+                  </p>
                 </div>
 
                 <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4">
                   <div className="flex items-center justify-between mb-2">
-                    <p className="text-xs uppercase tracking-wider text-gray-400">Churn</p>
+                    <p className="text-xs uppercase tracking-wider text-gray-400">
+                      Churn
+                    </p>
                     <TrendingUp size={16} className="text-red-400" />
                   </div>
-                  <p className={`text-3xl font-bold ${rateColor(100 - metrics.churnRate)}`}>
+                  <p
+                    className={`text-3xl font-bold ${rateColor(100 - metrics.churnRate)}`}
+                  >
                     {metrics.churnRate}%
                   </p>
-                  <p className="text-xs text-gray-500 mt-1">отток за месяц ({metrics.churn} чел.)</p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    отток за месяц ({metrics.churn} чел.)
+                  </p>
                 </div>
               </div>
             )}
@@ -644,35 +874,49 @@ export default function AdminAnalyticsPage() {
             {summary && (
               <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-xl border border-violet-500/30 bg-violet-500/10 p-4">
-                  <p className="text-xs uppercase tracking-wider text-gray-400 mb-1">Сегодня</p>
-                  <p className="text-3xl font-bold text-violet-400">{summary.todayTotal}</p>
+                  <p className="text-xs uppercase tracking-wider text-gray-400 mb-1">
+                    Сегодня
+                  </p>
+                  <p className="text-3xl font-bold text-violet-400">
+                    {summary.todayTotal}
+                  </p>
                   <p className="text-xs text-gray-500 mt-1">событий</p>
                 </div>
                 <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
-                  <p className="text-xs uppercase tracking-wider text-gray-400 mb-1">За неделю</p>
-                  <p className="text-3xl font-bold text-emerald-400">{summary.weekTotal}</p>
+                  <p className="text-xs uppercase tracking-wider text-gray-400 mb-1">
+                    За неделю
+                  </p>
+                  <p className="text-3xl font-bold text-emerald-400">
+                    {summary.weekTotal}
+                  </p>
                   <p className="text-xs text-gray-500 mt-1">событий</p>
                 </div>
                 <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 col-span-1 sm:col-span-2">
-                  <p className="text-xs uppercase tracking-wider text-gray-400 mb-2">Топ событий сегодня</p>
+                  <p className="text-xs uppercase tracking-wider text-gray-400 mb-2">
+                    Топ событий сегодня
+                  </p>
                   <div className="flex flex-wrap gap-2">
-                    {summary.todayByEvent.slice(0, 6).map(({ event, count }) => (
-                      <button
-                        key={event}
-                        type="button"
-                        onClick={() => {
-                          setEventFilter(event);
-                          setCurrentCursor(undefined);
-                          setPrevCursors([]);
-                          setActiveTab("events");
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-gray-700 bg-[#1a1a1a] px-2.5 py-1 text-xs hover:border-violet-500/50 transition-colors cursor-pointer"
-                        title="Открыть эти события в ленте"
-                      >
-                        <span className="font-medium text-[#f6f1e8]">{formatEventLabel(event)}</span>
-                        <span className="text-gray-400">{count}</span>
-                      </button>
-                    ))}
+                    {summary.todayByEvent
+                      .slice(0, 6)
+                      .map(({ event, count }) => (
+                        <button
+                          key={event}
+                          type="button"
+                          onClick={() => {
+                            setEventFilter(event);
+                            setCurrentCursor(undefined);
+                            setPrevCursors([]);
+                            setActiveTab("events");
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-gray-700 bg-[#1a1a1a] px-2.5 py-1 text-xs hover:border-violet-500/50 transition-colors cursor-pointer"
+                          title="Открыть эти события в ленте"
+                        >
+                          <span className="font-medium text-[#f6f1e8]">
+                            {formatEventLabel(event)}
+                          </span>
+                          <span className="text-gray-400">{count}</span>
+                        </button>
+                      ))}
                     {summary.todayByEvent.length === 0 && (
                       <span className="text-xs text-gray-500">Нет событий</span>
                     )}
@@ -712,7 +956,9 @@ export default function AdminAnalyticsPage() {
         {activeTab === "events" && (
           <div className="mb-6">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-gray-400">Лог событий</h2>
+              <h2 className="text-sm font-bold uppercase tracking-wider text-gray-400">
+                Лог событий
+              </h2>
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
@@ -844,16 +1090,29 @@ export default function AdminAnalyticsPage() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-gray-800 bg-[#1a1a1a]">
-                        <th className="px-4 py-3 text-left font-medium text-gray-400">Событие</th>
-                        <th className="px-4 py-3 text-left font-medium text-gray-400">Пользователь</th>
-                        <th className="px-4 py-3 text-left font-medium text-gray-400">Контекст</th>
-                        <th className="px-4 py-3 text-left font-medium text-gray-400">URL</th>
-                        <th className="px-4 py-3 text-left font-medium text-gray-400">Время</th>
+                        <th className="px-4 py-3 text-left font-medium text-gray-400">
+                          Событие
+                        </th>
+                        <th className="px-4 py-3 text-left font-medium text-gray-400">
+                          Пользователь
+                        </th>
+                        <th className="px-4 py-3 text-left font-medium text-gray-400">
+                          Контекст
+                        </th>
+                        <th className="px-4 py-3 text-left font-medium text-gray-400">
+                          URL
+                        </th>
+                        <th className="px-4 py-3 text-left font-medium text-gray-400">
+                          Время
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-800">
                       {events.map((event: AnalyticsEvent) => (
-                        <tr key={event.id} className="hover:bg-white/5 transition-colors">
+                        <tr
+                          key={event.id}
+                          className="hover:bg-white/5 transition-colors"
+                        >
                           <td className="px-4 py-3">
                             <div className="flex flex-col gap-1 items-start">
                               <span
@@ -878,7 +1137,10 @@ export default function AdminAnalyticsPage() {
                                 className="inline-flex items-center gap-1.5 font-medium hover:text-amber-400 transition-colors cursor-pointer"
                                 title="Открыть путь пользователя"
                               >
-                                <UserCheck size={13} className="text-emerald-400 shrink-0" />
+                                <UserCheck
+                                  size={13}
+                                  className="text-emerald-400 shrink-0"
+                                />
                                 <span>{event.username}</span>
                               </button>
                             ) : event.anonymousId ? (
@@ -909,8 +1171,12 @@ export default function AdminAnalyticsPage() {
                               )}
                             </div>
                           </td>
-                          <td className="px-4 py-3 text-gray-400 max-w-60 truncate" title={event.url || undefined}>
-                            {event.url && event.url !== "/api/analytics/track" ? (
+                          <td
+                            className="px-4 py-3 text-gray-400 max-w-60 truncate"
+                            title={event.url || undefined}
+                          >
+                            {event.url &&
+                            event.url !== "/api/analytics/track" ? (
                               event.url.startsWith("/") ? (
                                 <a
                                   href={event.url}

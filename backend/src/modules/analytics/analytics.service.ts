@@ -52,7 +52,10 @@ async function getExcludedUserIds(prisma: PrismaClient): Promise<Set<number>> {
   }
   if (EXCLUDED_USERNAMES.length === 0) {
     const empty = new Set<number>();
-    excludedUserIdsCache = { ids: empty, expiresAt: now + EXCLUDED_CACHE_TTL_MS };
+    excludedUserIdsCache = {
+      ids: empty,
+      expiresAt: now + EXCLUDED_CACHE_TTL_MS,
+    };
     return empty;
   }
   const users = await prisma.user.findMany({
@@ -88,9 +91,13 @@ export function getMoscowDayStart(date: Date = new Date()): Date {
   return new Date(mskMidnightUtc - MSK_OFFSET_MS);
 }
 
-export function parseMoscowDateBound(value: string, bound: "start" | "end"): Date | null {
+export function parseMoscowDateBound(
+  value: string,
+  bound: "start" | "end",
+): Date | null {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const suffix = bound === "start" ? "T00:00:00.000+03:00" : "T23:59:59.999+03:00";
+    const suffix =
+      bound === "start" ? "T00:00:00.000+03:00" : "T23:59:59.999+03:00";
     const parsed = new Date(`${value}${suffix}`);
     return Number.isNaN(parsed.getTime()) ? null : parsed;
   }
@@ -103,11 +110,14 @@ function truncate(val: string | null | undefined, max: number): string | null {
   return val.length > max ? val.slice(0, max) : val;
 }
 
-function sanitizeMeta(meta: Record<string, unknown> | undefined): Record<string, unknown> {
+function sanitizeMeta(
+  meta: Record<string, unknown> | undefined,
+): Record<string, unknown> {
   if (!meta || typeof meta !== "object") return {};
   const safe: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(meta)) {
-    if (key === "__proto__" || key === "constructor" || key === "prototype") continue;
+    if (key === "__proto__" || key === "constructor" || key === "prototype")
+      continue;
     safe[key] = value;
   }
   let serialized = JSON.stringify(safe);
@@ -227,7 +237,9 @@ export function createAnalyticsService(prisma: PrismaClient) {
         await prisma.analyticsEvent.create({ data });
       } catch (err) {
         if (data.userId && isForeignKeyError(err)) {
-          await prisma.analyticsEvent.create({ data: { ...data, userId: null } });
+          await prisma.analyticsEvent.create({
+            data: { ...data, userId: null },
+          });
           return;
         }
         throw err;
@@ -262,7 +274,9 @@ export function createAnalyticsService(prisma: PrismaClient) {
         }
       }
 
-      await Promise.all(rows.map((data) => prisma.analyticsEvent.create({ data })));
+      await Promise.all(
+        rows.map((data) => prisma.analyticsEvent.create({ data })),
+      );
     } catch (err) {
       console.error("[Analytics] Failed to track batch:", err);
     }
@@ -285,7 +299,9 @@ export function createAnalyticsService(prisma: PrismaClient) {
     if (query.search) {
       AND.push({
         OR: [
-          { user: { username: { contains: query.search, mode: "insensitive" } } },
+          {
+            user: { username: { contains: query.search, mode: "insensitive" } },
+          },
           { event: { contains: query.search, mode: "insensitive" } },
           { url: { contains: query.search, mode: "insensitive" } },
         ],
@@ -311,19 +327,24 @@ export function createAnalyticsService(prisma: PrismaClient) {
     }
 
     const take = Math.min(query.limit, 200);
-    const validCursor = query.cursor && /^\d+$/.test(query.cursor) ? query.cursor : undefined;
+    const validCursor =
+      query.cursor && /^\d+$/.test(query.cursor) ? query.cursor : undefined;
 
     const [events, total] = await Promise.all([
       prisma.analyticsEvent.findMany({
         where: where as Prisma.AnalyticsEventWhereInput,
         orderBy: { id: "desc" },
         take: take + 1,
-        ...(validCursor ? { cursor: { id: BigInt(validCursor) }, skip: 1 } : {}),
+        ...(validCursor
+          ? { cursor: { id: BigInt(validCursor) }, skip: 1 }
+          : {}),
         include: {
           user: { select: { username: true } },
         },
       }),
-      prisma.analyticsEvent.count({ where: where as Prisma.AnalyticsEventWhereInput }),
+      prisma.analyticsEvent.count({
+        where: where as Prisma.AnalyticsEventWhereInput,
+      }),
     ]);
 
     const hasMore = events.length > take;
@@ -331,7 +352,10 @@ export function createAnalyticsService(prisma: PrismaClient) {
 
     return {
       events: rows.map(mapEventRow),
-      nextCursor: hasMore && rows.length > 0 ? rows[rows.length - 1]!.id.toString() : null,
+      nextCursor:
+        hasMore && rows.length > 0
+          ? rows[rows.length - 1]!.id.toString()
+          : null,
       total,
     };
   };
@@ -348,22 +372,27 @@ export function createAnalyticsService(prisma: PrismaClient) {
         .map((r) => ({ event: r.event, count: r._count.event }))
         .sort((a, b) => b.count - a.count);
 
-    const [todayTotal, todayByEvent, weekTotal, weekByEvent] = await Promise.all([
-      prisma.analyticsEvent.count({ where: { createdAt: { gte: todayStart }, ...excludedUserFilter } }),
-      prisma.analyticsEvent.groupBy({
-        by: ["event"],
-        where: { createdAt: { gte: todayStart }, ...excludedUserFilter },
-        _count: { event: true },
-        orderBy: { _count: { event: "desc" } },
-      }),
-      prisma.analyticsEvent.count({ where: { createdAt: { gte: weekStart }, ...excludedUserFilter } }),
-      prisma.analyticsEvent.groupBy({
-        by: ["event"],
-        where: { createdAt: { gte: weekStart }, ...excludedUserFilter },
-        _count: { event: true },
-        orderBy: { _count: { event: "desc" } },
-      }),
-    ]);
+    const [todayTotal, todayByEvent, weekTotal, weekByEvent] =
+      await Promise.all([
+        prisma.analyticsEvent.count({
+          where: { createdAt: { gte: todayStart }, ...excludedUserFilter },
+        }),
+        prisma.analyticsEvent.groupBy({
+          by: ["event"],
+          where: { createdAt: { gte: todayStart }, ...excludedUserFilter },
+          _count: { event: true },
+          orderBy: { _count: { event: "desc" } },
+        }),
+        prisma.analyticsEvent.count({
+          where: { createdAt: { gte: weekStart }, ...excludedUserFilter },
+        }),
+        prisma.analyticsEvent.groupBy({
+          by: ["event"],
+          where: { createdAt: { gte: weekStart }, ...excludedUserFilter },
+          _count: { event: true },
+          orderBy: { _count: { event: "desc" } },
+        }),
+      ]);
 
     return {
       todayTotal,
@@ -393,7 +422,9 @@ export function createAnalyticsService(prisma: PrismaClient) {
         where: { createdAt: { lt: cutoff } },
       });
       if (result.count > 0) {
-        console.log(`[Analytics] Cleaned up ${result.count} events older than ${daysToKeep} days`);
+        console.log(
+          `[Analytics] Cleaned up ${result.count} events older than ${daysToKeep} days`,
+        );
       }
       return result.count;
     } catch (err) {
@@ -417,7 +448,9 @@ export function createAnalyticsService(prisma: PrismaClient) {
     return queryRetention(prisma, excludedIds);
   };
 
-  const getTimeseries = async (days: number = 30): Promise<TimeseriesResult> => {
+  const getTimeseries = async (
+    days: number = 30,
+  ): Promise<TimeseriesResult> => {
     const excludedIds = [...(await getExcludedUserIds(prisma))];
     const points = await queryTimeseries(prisma, excludedIds, days);
     return { days, points };
@@ -519,10 +552,7 @@ export function createAnalyticsService(prisma: PrismaClient) {
           ],
           AND: [
             {
-              OR: [
-                { referrer: { not: null } },
-                { utmSource: { not: null } },
-              ],
+              OR: [{ referrer: { not: null } }, { utmSource: { not: null } }],
             },
           ],
         },
@@ -539,7 +569,9 @@ export function createAnalyticsService(prisma: PrismaClient) {
     const deviceSet = new Set<string>();
     for (const e of events) {
       if (e.deviceType) {
-        deviceSet.add(e.browser ? `${e.deviceType} (${e.browser})` : e.deviceType);
+        deviceSet.add(
+          e.browser ? `${e.deviceType} (${e.browser})` : e.deviceType,
+        );
       }
     }
 
@@ -583,32 +615,41 @@ export function createAnalyticsService(prisma: PrismaClient) {
       },
     });
 
-    const impressions = new Map<string, {
-      sourceGroup: "search" | "unknown" | null;
-      anonymousId: string | null;
-      outcome: "answered" | "dismissed" | null;
-      intent: IntentSurveyIntent | null;
-    }>();
+    const impressions = new Map<
+      string,
+      {
+        sourceGroup: "search" | "unknown" | null;
+        anonymousId: string | null;
+        outcome: "answered" | "dismissed" | null;
+        intent: IntentSurveyIntent | null;
+      }
+    >();
 
     for (const row of rows) {
-      const meta = row.meta && typeof row.meta === "object"
-        ? row.meta as Record<string, unknown>
-        : {};
-      const instanceId = typeof meta.surveyInstanceId === "string"
-        ? meta.surveyInstanceId.trim()
-        : "";
+      const meta =
+        row.meta && typeof row.meta === "object"
+          ? (row.meta as Record<string, unknown>)
+          : {};
+      const instanceId =
+        typeof meta.surveyInstanceId === "string"
+          ? meta.surveyInstanceId.trim()
+          : "";
       if (!instanceId || instanceId.length > 128) continue;
 
       if (row.event === "intent_survey_shown") {
-        const sourceGroup = meta.sourceGroup === "search" || meta.sourceGroup === "unknown"
-          ? meta.sourceGroup
-          : null;
+        const sourceGroup =
+          meta.sourceGroup === "search" || meta.sourceGroup === "unknown"
+            ? meta.sourceGroup
+            : null;
         if (params.sourceGroup && sourceGroup !== params.sourceGroup) continue;
         const existing = impressions.get(instanceId);
         if (!existing) {
           impressions.set(instanceId, {
             sourceGroup,
-            anonymousId: typeof row.anonymousId === "string" && row.anonymousId ? row.anonymousId : null,
+            anonymousId:
+              typeof row.anonymousId === "string" && row.anonymousId
+                ? row.anonymousId
+                : null,
             outcome: null,
             intent: null,
           });
@@ -617,45 +658,73 @@ export function createAnalyticsService(prisma: PrismaClient) {
     }
 
     for (const row of rows) {
-      const meta = row.meta && typeof row.meta === "object"
-        ? row.meta as Record<string, unknown>
-        : {};
-      const instanceId = typeof meta.surveyInstanceId === "string"
-        ? meta.surveyInstanceId.trim()
-        : "";
+      const meta =
+        row.meta && typeof row.meta === "object"
+          ? (row.meta as Record<string, unknown>)
+          : {};
+      const instanceId =
+        typeof meta.surveyInstanceId === "string"
+          ? meta.surveyInstanceId.trim()
+          : "";
       const impression = impressions.get(instanceId);
       if (!impression) continue;
 
       if (row.event === "intent_survey_answered") {
-        const intent = typeof meta.intent === "string"
-          ? meta.intent as IntentSurveyIntent
-          : null;
-        if (intent && ["download", "read_online", "listen", "buy", "information", "opinions", "other"].includes(intent)) {
+        const intent =
+          typeof meta.intent === "string"
+            ? (meta.intent as IntentSurveyIntent)
+            : null;
+        if (
+          intent &&
+          [
+            "download",
+            "read_online",
+            "listen",
+            "buy",
+            "information",
+            "opinions",
+            "other",
+          ].includes(intent)
+        ) {
           impression.outcome = "answered";
           impression.intent = intent;
-          if (!impression.anonymousId && typeof row.anonymousId === "string" && row.anonymousId) {
+          if (
+            !impression.anonymousId &&
+            typeof row.anonymousId === "string" &&
+            row.anonymousId
+          ) {
             impression.anonymousId = row.anonymousId;
           }
         }
-      } else if (row.event === "intent_survey_dismissed" && impression.outcome !== "answered") {
+      } else if (
+        row.event === "intent_survey_dismissed" &&
+        impression.outcome !== "answered"
+      ) {
         impression.outcome = "dismissed";
       }
     }
 
     const impressionCount = impressions.size;
-    const answered = [...impressions.values()].filter((item) => item.outcome === "answered");
-    const dismissed = [...impressions.values()].filter((item) => item.outcome === "dismissed");
+    const answered = [...impressions.values()].filter(
+      (item) => item.outcome === "answered",
+    );
+    const dismissed = [...impressions.values()].filter(
+      (item) => item.outcome === "dismissed",
+    );
     const intentCounts = new Map<IntentSurveyIntent, number>();
     for (const item of answered) {
-      if (item.intent) intentCounts.set(item.intent, (intentCounts.get(item.intent) ?? 0) + 1);
+      if (item.intent)
+        intentCounts.set(item.intent, (intentCounts.get(item.intent) ?? 0) + 1);
     }
 
     const respondentCount = answered.length;
-    const intents = [...intentCounts.entries()].map(([intent, count]) => ({
-      intent,
-      count,
-      share: respondentCount > 0 ? count / respondentCount : null,
-    })).sort((a, b) => b.count - a.count);
+    const intents = [...intentCounts.entries()]
+      .map(([intent, count]) => ({
+        intent,
+        count,
+        share: respondentCount > 0 ? count / respondentCount : null,
+      }))
+      .sort((a, b) => b.count - a.count);
 
     return {
       days,
@@ -664,15 +733,22 @@ export function createAnalyticsService(prisma: PrismaClient) {
       respondents: respondentCount,
       answeredImpressions: answered.length,
       dismissedImpressions: dismissed.length,
-      incompleteImpressions: impressionCount - answered.length - dismissed.length,
+      incompleteImpressions:
+        impressionCount - answered.length - dismissed.length,
       uniqueBrowsersWithShown: new Set(
-        [...impressions.values()].map((item) => item.anonymousId).filter((value): value is string => Boolean(value)),
+        [...impressions.values()]
+          .map((item) => item.anonymousId)
+          .filter((value): value is string => Boolean(value)),
       ).size,
       uniqueBrowsersWithAnswer: new Set(
-        answered.map((item) => item.anonymousId).filter((value): value is string => Boolean(value)),
+        answered
+          .map((item) => item.anonymousId)
+          .filter((value): value is string => Boolean(value)),
       ).size,
-      answerRate: impressionCount > 0 ? answered.length / impressionCount : null,
-      dismissRate: impressionCount > 0 ? dismissed.length / impressionCount : null,
+      answerRate:
+        impressionCount > 0 ? answered.length / impressionCount : null,
+      dismissRate:
+        impressionCount > 0 ? dismissed.length / impressionCount : null,
       intents,
     };
   };

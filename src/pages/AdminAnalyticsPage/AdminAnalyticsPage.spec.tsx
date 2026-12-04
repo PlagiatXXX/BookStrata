@@ -222,7 +222,13 @@ describe("AdminAnalyticsPage", () => {
         d7: { eligible: 10, retained: 1, rate: 10 },
         d30: { eligible: 0, retained: 0, rate: null },
       },
-      weeklyMatrix: [{ weekStart: "2026-11-23", cohortSize: 10, retentionByWeek: [100, 30, null, null, null] }],
+      weeklyMatrix: [
+        {
+          weekStart: "2026-11-23",
+          cohortSize: 10,
+          retentionByWeek: [100, 30, null, null, null],
+        },
+      ],
     });
     vi.mocked(apiGetAnalytics).mockResolvedValue({
       events: [
@@ -265,7 +271,12 @@ describe("AdminAnalyticsPage", () => {
         likesGivenCount: 5,
       },
       anonymousId: "anon-anna",
-      firstSource: { referrer: null, utmSource: "telegram", utmMedium: null, utmCampaign: null },
+      firstSource: {
+        referrer: null,
+        utmSource: "telegram",
+        utmMedium: null,
+        utmCampaign: null,
+      },
       devices: ["desktop (Chrome)"],
       events: [],
     });
@@ -294,23 +305,35 @@ describe("AdminAnalyticsPage", () => {
   it("переключает табы Контент/Поиск и Воронки/Когорты без перезагрузки страницы", async () => {
     renderPage();
 
-    await userEvent.click(screen.getByRole("button", { name: "Контент, Поиск и Трафик" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Контент, Поиск и Трафик" }),
+    );
     await waitFor(() => {
-      expect(screen.getByText("Пустые поиски (ничего не найдено)")).toBeInTheDocument();
+      expect(
+        screen.getByText("Пустые поиски (ничего не найдено)"),
+      ).toBeInTheDocument();
       expect(screen.getByText("«неизвестная книга»")).toBeInTheDocument();
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "Воронки и Когорты" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Воронки и Когорты" }),
+    );
     await waitFor(() => {
-      expect(screen.getByText("Воронка гостя (Acquisition)")).toBeInTheDocument();
-      expect(screen.getByText("Недельная когортная матрица")).toBeInTheDocument();
+      expect(
+        screen.getByText("Воронка гостя (Acquisition)"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("Недельная когортная матрица"),
+      ).toBeInTheDocument();
     });
   });
 
   it("по умолчанию скрывает page_view и отображает контекст (0 найдено, telegram, гость)", async () => {
     renderPage();
 
-    await userEvent.click(screen.getByRole("button", { name: "Лента событий" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Лента событий" }),
+    );
 
     await waitFor(() => {
       expect(apiGetAnalytics).toHaveBeenCalledWith(
@@ -322,7 +345,9 @@ describe("AdminAnalyticsPage", () => {
     expect(screen.getByText("telegram")).toBeInTheDocument();
     expect(screen.getByText("гость #anon-a")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: /Скрывать page_view/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Скрывать page_view/i }),
+    );
     await waitFor(() => {
       expect(apiGetAnalytics).toHaveBeenLastCalledWith(
         expect.objectContaining({ excludeEvents: undefined }),

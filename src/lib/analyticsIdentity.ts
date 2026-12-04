@@ -29,7 +29,10 @@ export interface SessionContext {
 }
 
 function generateId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
     return crypto.randomUUID();
   }
   return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
@@ -55,13 +58,17 @@ export function getAnonymousId(): string {
   }
 }
 
-function readReferrerContext(): { referrer: string | null; internalNavigation: boolean } {
+function readReferrerContext(): {
+  referrer: string | null;
+  internalNavigation: boolean;
+} {
   if (typeof document === "undefined" || !document.referrer) {
     return { referrer: null, internalNavigation: false };
   }
   try {
     const refUrl = new URL(document.referrer);
-    const currentHost = typeof window !== "undefined" ? window.location.hostname : "";
+    const currentHost =
+      typeof window !== "undefined" ? window.location.hostname : "";
     if (currentHost && refUrl.hostname === currentHost) {
       return { referrer: null, internalNavigation: true };
     }

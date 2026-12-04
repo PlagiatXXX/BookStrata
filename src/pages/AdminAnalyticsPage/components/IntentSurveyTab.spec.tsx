@@ -37,8 +37,14 @@ describe("IntentSurveyTab", () => {
     await user.click(screen.getByRole("button", { name: "7 дней" }));
     await user.click(screen.getByRole("button", { name: "Поиск" }));
 
-    expect(onFiltersChange).toHaveBeenCalledWith({ days: 7, sourceGroup: "all" });
-    expect(onFiltersChange).toHaveBeenCalledWith({ days: 30, sourceGroup: "search" });
+    expect(onFiltersChange).toHaveBeenCalledWith({
+      days: 7,
+      sourceGroup: "all",
+    });
+    expect(onFiltersChange).toHaveBeenCalledWith({
+      days: 30,
+      sourceGroup: "search",
+    });
   });
 
   it("рисует горизонтальные бары целей с абсолютным числом и долей", () => {
