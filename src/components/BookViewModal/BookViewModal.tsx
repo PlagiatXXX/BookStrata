@@ -329,7 +329,7 @@ export const BookViewModal: React.FC<BookViewModalProps> = ({
                             style={{ backgroundColor: tier.color }}
                             aria-hidden="true"
                           />
-                          <span className="min-w-0 break-words">{tier.title}</span>
+                          <span className="min-w-0 wrap-break-word">{tier.title}</span>
                           {isCurrent && (
                             <Check
                               size={12}
