@@ -119,6 +119,47 @@ describe("Feedback Routes", () => {
       expect(res.statusCode).toBe(400)
     })
 
+    it("должен создать заявку на книгу (type=book)", async () => {
+      const { prisma } = await import("../../lib/prisma.js")
+      vi.mocked(prisma.feedback.create).mockResolvedValue({
+        id: 10,
+        userId: null,
+        type: "book",
+        message: "Название: Белая полоса\nАвтор: Дэвид Фостер Уоллес",
+      } as any)
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/feedback",
+        payload: {
+          type: "book",
+          message: "Название: Белая полоса\nАвтор: Дэвид Фостер Уоллес",
+          pageUrl: "/tier-lists/new",
+        },
+      })
+
+      expect(res.statusCode).toBe(201)
+      expect(prisma.feedback.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            type: "book",
+            message: "Название: Белая полоса\nАвтор: Дэвид Фостер Уоллес",
+            pageUrl: "/tier-lists/new",
+          }),
+        })
+      )
+    })
+
+    it("не создаёт заявку на книгу без описания", async () => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/feedback",
+        payload: { type: "book" },
+      })
+
+      expect(res.statusCode).toBe(400)
+    })
+
     it("должен создать отзыв типа survey с оценкой и обновить статус показа у пользователя", async () => {
       const { prisma } = await import("../../lib/prisma.js")
       const { sendTelegramFeedbackNotification } = await import("../../lib/telegramNotifier.js")

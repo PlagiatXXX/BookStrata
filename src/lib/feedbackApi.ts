@@ -1,7 +1,7 @@
 import { apiClient } from "./api-client";
 
 export interface FeedbackInput {
-  type: "bug" | "feature" | "other" | "survey";
+  type: "bug" | "feature" | "other" | "survey" | "book";
   message?: string;
   rating?: number;
   pageUrl?: string;

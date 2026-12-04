@@ -11,7 +11,7 @@ import {
 } from "./feedback.service.js";
 import { sendTelegramFeedbackNotification } from "../../lib/telegramNotifier.js";
 
-const FEEDBACK_TYPES = ["bug", "feature", "other", "survey"] as const;
+const FEEDBACK_TYPES = ["bug", "feature", "other", "survey", "book"] as const;
 const FEEDBACK_STATUSES = [
   "pending",
   "in_progress",

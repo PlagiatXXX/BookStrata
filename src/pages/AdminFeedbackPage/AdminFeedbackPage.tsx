@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Bug,
   MessageCircle,
+  BookOpen,
   Trash2,
   CheckCircle,
   Clock,
@@ -35,6 +36,7 @@ const TYPE_CONFIG: Record<
   bug: { label: "Баг", icon: Bug, color: "text-red-400" },
   feature: { label: "Предложение", icon: MessageCircle, color: "text-violet-400" },
   other: { label: "Другое", icon: MessageCircle, color: "text-gray-400" },
+  book: { label: "Заявка на книгу", icon: BookOpen, color: "text-cyan-400" },
 };
 
 const REWARD_OPTIONS = [

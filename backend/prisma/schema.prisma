@@ -679,7 +679,7 @@ model ContentFlag {
 model Feedback {
   id        Int      @id @default(autoincrement())
   userId    Int?     @map("user_id")
-  type      String   @default("other") // "bug" | "feature" | "other"
+  type      String   @default("other") // "bug" | "feature" | "other" | "survey" | "book"
   status    String   @default("pending") // "pending" | "in_progress" | "done" | "irrelevant"
   message   String
   pageUrl   String?  @map("page_url")
