@@ -39,6 +39,7 @@ const mockAnalyticsService = {
   getTimeseries: vi.fn().mockResolvedValue({ days: 30, points: [] }),
   getInsights: vi.fn().mockResolvedValue({ days: 30, topPages: [] }),
   getUserJourney: vi.fn().mockResolvedValue({ user: null, events: [] }),
+  getIntentSurveyReport: vi.fn().mockResolvedValue({ impressions: 0, intents: [] }),
 }
 
 vi.mock("./analytics.service.js", () => ({
@@ -256,6 +257,36 @@ describe("Analytics Routes", () => {
 
       expect(response.statusCode).toBe(200)
       expect(mockAnalyticsService.getRetention).toHaveBeenCalled()
+    })
+
+    it("GET /api/admin/analytics/intent-survey доступен админу и принимает фильтры", async () => {
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/admin/analytics/intent-survey?days=30&sourceGroup=search",
+        headers: { authorization: "Bearer admin-token" },
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(mockAnalyticsService.getIntentSurveyReport).toHaveBeenCalledWith({
+        days: 30,
+        sourceGroup: "search",
+      })
+    })
+
+    it("GET /api/admin/analytics/intent-survey отклоняет невалидные фильтры и роль", async () => {
+      const badRes = await app.inject({
+        method: "GET",
+        url: "/api/admin/analytics/intent-survey?days=366&sourceGroup=telegram",
+        headers: { authorization: "Bearer admin-token" },
+      })
+      expect(badRes.statusCode).toBe(400)
+
+      const forbiddenRes = await app.inject({
+        method: "GET",
+        url: "/api/admin/analytics/intent-survey",
+        headers: { authorization: "Bearer user-token" },
+      })
+      expect(forbiddenRes.statusCode).toBe(403)
     })
 
     it("POST /api/analytics/batch принимает пачку событий и возвращает 202", async () => {

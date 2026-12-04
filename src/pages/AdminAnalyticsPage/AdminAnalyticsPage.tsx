@@ -28,6 +28,7 @@ import {
   apiGetAnalyticsTimeseries,
   apiGetAnalyticsInsights,
   apiGetAbBookTest,
+  apiGetIntentSurveyReport,
   type AnalyticsEvent,
 } from "@/lib/analyticsApi";
 import { apiGetOnlinePresence } from "@/lib/presenceApi";
@@ -39,8 +40,9 @@ import { FunnelsAndRetentionTab } from "./components/FunnelsAndRetentionTab";
 import { InsightsTab } from "./components/InsightsTab";
 import { AbBookTestTab } from "./components/AbBookTestTab";
 import { UserJourneyDrawer } from "./components/UserJourneyDrawer";
+import { IntentSurveyTab, type IntentSurveySourceFilter } from "./components/IntentSurveyTab";
 
-type AnalyticsTab = "overview" | "ab-test" | "insights" | "funnels" | "events";
+type AnalyticsTab = "overview" | "ab-test" | "insights" | "funnels" | "intent-survey" | "events";
 
 function getMoscowDateString(offsetDays = 0): string {
   const MSK_OFFSET_MS = 3 * 60 * 60 * 1000;
@@ -158,6 +160,8 @@ export default function AdminAnalyticsPage() {
   const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = useState<AnalyticsTab>("overview");
+  const [intentSurveyDays, setIntentSurveyDays] = useState<number>(30);
+  const [intentSurveySource, setIntentSurveySource] = useState<IntentSurveySourceFilter>("all");
   const [periodDays, setPeriodDays] = useState<number>(30);
   const [hidePageViews, setHidePageViews] = useState(true);
   const [eventFilter, setEventFilter] = useState("");
@@ -208,6 +212,17 @@ export default function AdminAnalyticsPage() {
     queryKey: ["admin-analytics-insights", periodDays],
     queryFn: () => apiGetAnalyticsInsights(periodDays),
     enabled: activeTab === "insights",
+    refetchOnWindowFocus: true,
+    placeholderData: keepPreviousData,
+  });
+
+  const { data: intentSurvey, isLoading: intentSurveyLoading } = useQuery({
+    queryKey: ["admin-analytics-intent-survey", intentSurveyDays, intentSurveySource],
+    queryFn: () => apiGetIntentSurveyReport(
+      intentSurveyDays,
+      intentSurveySource === "all" ? undefined : intentSurveySource,
+    ),
+    enabled: activeTab === "intent-survey",
     refetchOnWindowFocus: true,
     placeholderData: keepPreviousData,
   });
@@ -327,6 +342,7 @@ export default function AdminAnalyticsPage() {
     void queryClient.invalidateQueries({ queryKey: ["admin-analytics-ab-book-test"] });
     void queryClient.invalidateQueries({ queryKey: ["admin-analytics-funnel"] });
     void queryClient.invalidateQueries({ queryKey: ["admin-analytics-retention"] });
+    void queryClient.invalidateQueries({ queryKey: ["admin-analytics-intent-survey"] });
     void queryClient.invalidateQueries({ queryKey: ["admin-analytics"] });
   };
 
@@ -427,6 +443,7 @@ export default function AdminAnalyticsPage() {
             [
               { id: "overview", label: "Обзор и Live" },
               { id: "ab-test", label: "A/B тест книги" },
+              { id: "intent-survey", label: "Опрос о цели" },
               { id: "insights", label: "Контент, Поиск и Трафик" },
               { id: "funnels", label: "Воронки и Когорты" },
               { id: "events", label: "Лента событий" },
@@ -664,6 +681,19 @@ export default function AdminAnalyticsPage() {
               </div>
             )}
           </>
+        )}
+
+        {activeTab === "intent-survey" && (
+          <IntentSurveyTab
+            data={intentSurvey}
+            isLoading={intentSurveyLoading}
+            days={intentSurveyDays}
+            sourceGroup={intentSurveySource}
+            onFiltersChange={({ days, sourceGroup }) => {
+              setIntentSurveyDays(days);
+              setIntentSurveySource(sourceGroup);
+            }}
+          />
         )}
 
         {activeTab === "ab-test" && (

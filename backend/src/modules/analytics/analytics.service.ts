@@ -10,6 +10,9 @@ import type {
   EventCount,
   FunnelResult,
   InsightsResult,
+  IntentSurveyIntent,
+  IntentSurveyReport,
+  IntentSurveyReportQuery,
   MetricsResult,
   RetentionResult,
   TimeseriesResult,
@@ -556,6 +559,124 @@ export function createAnalyticsService(prisma: PrismaClient) {
     };
   };
 
+  const getIntentSurveyReport = async (
+    params: IntentSurveyReportQuery,
+  ): Promise<IntentSurveyReport> => {
+    const days = Math.min(365, Math.max(1, Number(params.days) || 30));
+    const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const allowedEvents = [
+      "intent_survey_shown",
+      "intent_survey_answered",
+      "intent_survey_dismissed",
+    ];
+
+    const rows = await prisma.analyticsEvent.findMany({
+      where: {
+        createdAt: { gte: cutoff },
+        event: { in: allowedEvents },
+        ...(excludedUserFilter ?? {}),
+      },
+      select: {
+        event: true,
+        meta: true,
+        anonymousId: true,
+      },
+    });
+
+    const impressions = new Map<string, {
+      sourceGroup: "search" | "unknown" | null;
+      anonymousId: string | null;
+      outcome: "answered" | "dismissed" | null;
+      intent: IntentSurveyIntent | null;
+    }>();
+
+    for (const row of rows) {
+      const meta = row.meta && typeof row.meta === "object"
+        ? row.meta as Record<string, unknown>
+        : {};
+      const instanceId = typeof meta.surveyInstanceId === "string"
+        ? meta.surveyInstanceId.trim()
+        : "";
+      if (!instanceId || instanceId.length > 128) continue;
+
+      if (row.event === "intent_survey_shown") {
+        const sourceGroup = meta.sourceGroup === "search" || meta.sourceGroup === "unknown"
+          ? meta.sourceGroup
+          : null;
+        if (params.sourceGroup && sourceGroup !== params.sourceGroup) continue;
+        const existing = impressions.get(instanceId);
+        if (!existing) {
+          impressions.set(instanceId, {
+            sourceGroup,
+            anonymousId: typeof row.anonymousId === "string" && row.anonymousId ? row.anonymousId : null,
+            outcome: null,
+            intent: null,
+          });
+        }
+      }
+    }
+
+    for (const row of rows) {
+      const meta = row.meta && typeof row.meta === "object"
+        ? row.meta as Record<string, unknown>
+        : {};
+      const instanceId = typeof meta.surveyInstanceId === "string"
+        ? meta.surveyInstanceId.trim()
+        : "";
+      const impression = impressions.get(instanceId);
+      if (!impression) continue;
+
+      if (row.event === "intent_survey_answered") {
+        const intent = typeof meta.intent === "string"
+          ? meta.intent as IntentSurveyIntent
+          : null;
+        if (intent && ["download", "read_online", "listen", "buy", "information", "opinions", "other"].includes(intent)) {
+          impression.outcome = "answered";
+          impression.intent = intent;
+          if (!impression.anonymousId && typeof row.anonymousId === "string" && row.anonymousId) {
+            impression.anonymousId = row.anonymousId;
+          }
+        }
+      } else if (row.event === "intent_survey_dismissed" && impression.outcome !== "answered") {
+        impression.outcome = "dismissed";
+      }
+    }
+
+    const impressionCount = impressions.size;
+    const answered = [...impressions.values()].filter((item) => item.outcome === "answered");
+    const dismissed = [...impressions.values()].filter((item) => item.outcome === "dismissed");
+    const intentCounts = new Map<IntentSurveyIntent, number>();
+    for (const item of answered) {
+      if (item.intent) intentCounts.set(item.intent, (intentCounts.get(item.intent) ?? 0) + 1);
+    }
+
+    const respondentCount = answered.length;
+    const intents = [...intentCounts.entries()].map(([intent, count]) => ({
+      intent,
+      count,
+      share: respondentCount > 0 ? count / respondentCount : null,
+    })).sort((a, b) => b.count - a.count);
+
+    return {
+      days,
+      sourceGroup: params.sourceGroup ?? null,
+      impressions: impressionCount,
+      respondents: respondentCount,
+      answeredImpressions: answered.length,
+      dismissedImpressions: dismissed.length,
+      incompleteImpressions: impressionCount - answered.length - dismissed.length,
+      uniqueBrowsersWithShown: new Set(
+        [...impressions.values()].map((item) => item.anonymousId).filter((value): value is string => Boolean(value)),
+      ).size,
+      uniqueBrowsersWithAnswer: new Set(
+        answered.map((item) => item.anonymousId).filter((value): value is string => Boolean(value)),
+      ).size,
+      answerRate: impressionCount > 0 ? answered.length / impressionCount : null,
+      dismissRate: impressionCount > 0 ? dismissed.length / impressionCount : null,
+      intents,
+    };
+  };
+
   const getAbBookTest = async (
     days: number = 30,
     experiment: string = "book_page_comic_v1",
@@ -577,6 +698,7 @@ export function createAnalyticsService(prisma: PrismaClient) {
     getTimeseries,
     getInsights,
     getUserJourney,
+    getIntentSurveyReport,
     getAbBookTest,
   };
 }

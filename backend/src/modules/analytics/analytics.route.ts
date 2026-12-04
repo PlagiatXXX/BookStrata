@@ -352,6 +352,34 @@ export const adminAnalyticsRoutes: FastifyPluginAsync = async (fastify: FastifyI
     },
   );
 
+  // GET /api/admin/analytics/intent-survey — сводка опроса о цели визита
+  fastify.get(
+    "/intent-survey",
+    {
+      preHandler: [authMiddleware, requireRole("admin")],
+      schema: {
+        querystring: {
+          type: "object",
+          properties: {
+            days: { type: "number", minimum: 1, maximum: 365, default: 30 },
+            sourceGroup: { type: "string", enum: ["search", "unknown"] },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { days, sourceGroup } = request.query as {
+        days?: number;
+        sourceGroup?: "search" | "unknown";
+      };
+      const result = await analytics.getIntentSurveyReport({
+        days: days ? Number(days) : 30,
+        sourceGroup,
+      });
+      return reply.code(200).send({ data: result });
+    },
+  );
+
   // GET /api/admin/analytics/ab-book-test — сводка A/B-теста страницы книги
   fastify.get(
     "/ab-book-test",

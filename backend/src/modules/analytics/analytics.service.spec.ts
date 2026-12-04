@@ -382,6 +382,66 @@ describe("Analytics: cleanupOldEvents, Metrics, Funnel, Retention", () => {
   });
 });
 
+describe("Analytics: отчёт опроса о цели визита", () => {
+  it("сводит повторы событий по surveyInstanceId и разделяет ответы и закрытия", async () => {
+    const prismaMock = {
+      analyticsEvent: {
+        findMany: vi.fn().mockResolvedValue([
+          { event: "intent_survey_shown", meta: { surveyInstanceId: "shown-1", sourceGroup: "search", surveyVersion: 1 }, anonymousId: "anon-1", createdAt: new Date("2026-12-04T10:00:00Z") },
+          { event: "intent_survey_shown", meta: { surveyInstanceId: "shown-1", sourceGroup: "search", surveyVersion: 1 }, anonymousId: "anon-1", createdAt: new Date("2026-12-04T10:00:01Z") },
+          { event: "intent_survey_answered", meta: { surveyInstanceId: "shown-1", sourceGroup: "search", intent: "buy", surveyVersion: 1 }, anonymousId: "anon-1", createdAt: new Date("2026-12-04T10:00:02Z") },
+          { event: "intent_survey_shown", meta: { surveyInstanceId: "shown-2", sourceGroup: "unknown", surveyVersion: 1 }, anonymousId: null, createdAt: new Date("2026-12-04T10:01:00Z") },
+          { event: "intent_survey_dismissed", meta: { surveyInstanceId: "shown-2", sourceGroup: "unknown", surveyVersion: 1 }, anonymousId: null, createdAt: new Date("2026-12-04T10:01:02Z") },
+          { event: "intent_survey_shown", meta: { surveyInstanceId: "shown-3", sourceGroup: "search", surveyVersion: 1 }, anonymousId: "anon-3", createdAt: new Date("2026-12-04T10:02:00Z") },
+        ]),
+      },
+    };
+
+    const service = createAnalyticsService(prismaMock as unknown as PrismaClient);
+    const result = await service.getIntentSurveyReport({ days: 30, sourceGroup: undefined });
+
+    expect(result.impressions).toBe(3);
+    expect(result.respondents).toBe(1);
+    expect(result.answeredImpressions).toBe(1);
+    expect(result.dismissedImpressions).toBe(1);
+    expect(result.incompleteImpressions).toBe(1);
+    expect(result.uniqueBrowsersWithShown).toBe(2);
+    expect(result.uniqueBrowsersWithAnswer).toBe(1);
+    expect(result.intents).toEqual([{ intent: "buy", count: 1, share: 1 }]);
+  });
+
+  it("возвращает нулевой безопасный отчёт при пустой выборке", async () => {
+    const prismaMock = {
+      analyticsEvent: { findMany: vi.fn().mockResolvedValue([]) },
+    };
+    const service = createAnalyticsService(prismaMock as unknown as PrismaClient);
+
+    const result = await service.getIntentSurveyReport({ days: 7, sourceGroup: "search" });
+
+    expect(result.impressions).toBe(0);
+    expect(result.answerRate).toBeNull();
+    expect(result.dismissRate).toBeNull();
+    expect(result.intents).toEqual([]);
+  });
+
+  it("фильтрует источник и пропускает события с некорректным surveyInstanceId", async () => {
+    const prismaMock = {
+      analyticsEvent: {
+        findMany: vi.fn().mockResolvedValue([
+          { event: "intent_survey_shown", meta: { surveyInstanceId: "", sourceGroup: "search" }, anonymousId: "anon", createdAt: new Date("2026-12-04T10:00:00Z") },
+          { event: "intent_survey_answered", meta: { sourceGroup: "search", intent: "information" }, anonymousId: "anon", createdAt: new Date("2026-12-04T10:00:01Z") },
+        ]),
+      },
+    };
+    const service = createAnalyticsService(prismaMock as unknown as PrismaClient);
+
+    const result = await service.getIntentSurveyReport({ days: 30, sourceGroup: "search" });
+
+    expect(result.impressions).toBe(0);
+    expect(result.respondents).toBe(0);
+  });
+});
+
 describe("Analytics: getMoscowDayStart", () => {
   it("возвращает полночь по Москве (UTC+3) независимо от локальной зоны", () => {
     // 00:30 МСК 9 ноября = 21:30 UTC 8 ноября

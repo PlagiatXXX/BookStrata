@@ -4,9 +4,11 @@ const SESSION_IDLE_MS = 30 * 60 * 1000;
 
 let fallbackAnonId: string | null = null;
 let fallbackSession: StoredSession | null = null;
+let documentEntryPath: string | null = null;
 
 interface StoredSession {
   sessionId: string;
+  internalNavigation?: boolean;
   lastSeenAt: number;
   referrer: string | null;
   utmSource: string | null;
@@ -17,11 +19,13 @@ interface StoredSession {
 export interface SessionContext {
   anonymousId: string;
   sessionId: string;
+  landingPath: string;
   isNewSession: boolean;
   referrer: string | null;
   utmSource: string | null;
   utmMedium: string | null;
   utmCampaign: string | null;
+  internalNavigation: boolean;
 }
 
 function generateId(): string {
@@ -29,6 +33,13 @@ function generateId(): string {
     return crypto.randomUUID();
   }
   return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+}
+
+function getDocumentEntryPath(): string {
+  if (documentEntryPath !== null) return documentEntryPath;
+  documentEntryPath =
+    typeof window !== "undefined" ? window.location.pathname || "/" : "/";
+  return documentEntryPath;
 }
 
 export function getAnonymousId(): string {
@@ -44,17 +55,22 @@ export function getAnonymousId(): string {
   }
 }
 
-function readExternalReferrer(): string | null {
-  if (typeof document === "undefined" || !document.referrer) return null;
+function readReferrerContext(): { referrer: string | null; internalNavigation: boolean } {
+  if (typeof document === "undefined" || !document.referrer) {
+    return { referrer: null, internalNavigation: false };
+  }
   try {
     const refUrl = new URL(document.referrer);
     const currentHost = typeof window !== "undefined" ? window.location.hostname : "";
     if (currentHost && refUrl.hostname === currentHost) {
-      return null;
+      return { referrer: null, internalNavigation: true };
     }
-    return document.referrer.slice(0, 512);
+    return {
+      referrer: document.referrer.slice(0, 512),
+      internalNavigation: false,
+    };
   } catch {
-    return null;
+    return { referrer: null, internalNavigation: false };
   }
 }
 
@@ -111,19 +127,23 @@ export function getSessionContext(): SessionContext {
     return {
       anonymousId,
       sessionId: updated.sessionId,
+      landingPath: getDocumentEntryPath(),
       isNewSession: false,
       referrer: updated.referrer,
       utmSource: updated.utmSource,
       utmMedium: updated.utmMedium,
       utmCampaign: updated.utmCampaign,
+      internalNavigation: updated.internalNavigation === true,
     };
   }
 
   const utm = readUtmParams();
+  const referrerContext = readReferrerContext();
   const created: StoredSession = {
     sessionId: generateId(),
     lastSeenAt: now,
-    referrer: readExternalReferrer(),
+    referrer: referrerContext.referrer,
+    internalNavigation: referrerContext.internalNavigation,
     utmSource: utm.utmSource,
     utmMedium: utm.utmMedium,
     utmCampaign: utm.utmCampaign,
@@ -133,10 +153,12 @@ export function getSessionContext(): SessionContext {
   return {
     anonymousId,
     sessionId: created.sessionId,
+    landingPath: getDocumentEntryPath(),
     isNewSession: true,
     referrer: created.referrer,
     utmSource: created.utmSource,
     utmMedium: created.utmMedium,
     utmCampaign: created.utmCampaign,
+    internalNavigation: created.internalNavigation === true,
   };
 }

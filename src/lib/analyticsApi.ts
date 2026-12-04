@@ -268,6 +268,31 @@ export function apiGetUserJourney(params: { userId?: number; anonymousId?: strin
   return apiClient.get<UserJourneyResult>("/admin/analytics/user-journey", params);
 }
 
+export type IntentSurveySourceGroup = "search" | "unknown";
+export type IntentSurveyIntent = "download" | "read_online" | "listen" | "buy" | "information" | "opinions" | "other";
+
+export interface IntentSurveyReport {
+  days: number;
+  sourceGroup: IntentSurveySourceGroup | null;
+  impressions: number;
+  respondents: number;
+  answeredImpressions: number;
+  dismissedImpressions: number;
+  incompleteImpressions: number;
+  uniqueBrowsersWithShown: number;
+  uniqueBrowsersWithAnswer: number;
+  answerRate: number | null;
+  dismissRate: number | null;
+  intents: Array<{ intent: IntentSurveyIntent; count: number; share: number | null }>;
+}
+
+export function apiGetIntentSurveyReport(days: number = 30, sourceGroup?: "search" | "unknown") {
+  return apiClient.get<IntentSurveyReport>("/admin/analytics/intent-survey", {
+    days,
+    ...(sourceGroup ? { sourceGroup } : {}),
+  });
+}
+
 export function apiGetAbBookTest(days: number = 30) {
   return apiClient.get<AbBookTestResult>("/admin/analytics/ab-book-test", { days });
 }

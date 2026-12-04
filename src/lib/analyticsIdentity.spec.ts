@@ -75,5 +75,40 @@ describe("analyticsIdentity", () => {
 
     const ctx = getSessionContext();
     expect(ctx.referrer).toBeNull();
+    expect(ctx.internalNavigation).toBe(true);
+  });
+
+  it("сохраняет путь полной загрузки при SPA-переходе и обновлении аналитической сессии", async () => {
+    vi.resetModules();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: {
+        hostname: "bookstrata.ru",
+        pathname: "/books/dune",
+        search: "",
+      },
+    });
+    Object.defineProperty(document, "referrer", {
+      configurable: true,
+      value: "https://www.google.com/search?q=dune",
+    });
+
+    const { getSessionContext: getFreshSessionContext } = await import("./analyticsIdentity");
+    const first = getFreshSessionContext();
+    expect(first.landingPath).toBe("/books/dune");
+
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: {
+        hostname: "bookstrata.ru",
+        pathname: "/books/other-book",
+        search: "",
+      },
+    });
+    vi.advanceTimersByTime(31 * 60 * 1000);
+
+    const renewed = getFreshSessionContext();
+    expect(renewed.isNewSession).toBe(true);
+    expect(renewed.landingPath).toBe("/books/dune");
   });
 });

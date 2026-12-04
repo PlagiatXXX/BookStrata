@@ -23,6 +23,7 @@ vi.mock("@/lib/analyticsApi", () => ({
   apiGetAnalyticsTimeseries: vi.fn(),
   apiGetAnalyticsInsights: vi.fn(),
   apiGetAbBookTest: vi.fn(),
+  apiGetIntentSurveyReport: vi.fn(),
   apiGetUserJourney: vi.fn(),
 }));
 

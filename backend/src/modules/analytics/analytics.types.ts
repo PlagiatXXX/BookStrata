@@ -190,6 +190,35 @@ export interface UserJourneyResult {
   events: AnalyticsEventRow[];
 }
 
+export type IntentSurveySourceGroup = "search" | "unknown";
+export type IntentSurveyIntent = "download" | "read_online" | "listen" | "buy" | "information" | "opinions" | "other";
+
+export interface IntentSurveyReportQuery {
+  days: number;
+  sourceGroup?: IntentSurveySourceGroup;
+}
+
+export interface IntentSurveyIntentCount {
+  intent: IntentSurveyIntent;
+  count: number;
+  share: number | null;
+}
+
+export interface IntentSurveyReport {
+  days: number;
+  sourceGroup: IntentSurveySourceGroup | null;
+  impressions: number;
+  respondents: number;
+  answeredImpressions: number;
+  dismissedImpressions: number;
+  incompleteImpressions: number;
+  uniqueBrowsersWithShown: number;
+  uniqueBrowsersWithAnswer: number;
+  answerRate: number | null;
+  dismissRate: number | null;
+  intents: IntentSurveyIntentCount[];
+}
+
 export interface AbBookTestVariantStats {
   exposures: number;
   uniqueVisitors: number;
