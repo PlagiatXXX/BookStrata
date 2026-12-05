@@ -23,6 +23,21 @@ describe("BlogArticlePage — обработка 404", () => {
     vi.clearAllMocks();
   });
 
+  it("отображает статью и переходы к другим материалам", async () => {
+    renderPage("why-not-goodreads");
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Почему мы не стали копировать Goodreads",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Goodreads — крупнейший книжный каталог/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Как мы сделали SSR для React SPA без Next.js/ }),
+    ).toHaveAttribute("href", "/blog/ssr-without-nextjs");
+  });
+
   it("несуществующий slug статьи → рендерит NotFoundPage (вместо Soft-404)", async () => {
     renderPage("non-existent-article");
 

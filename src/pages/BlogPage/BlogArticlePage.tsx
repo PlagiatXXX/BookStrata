@@ -1,5 +1,5 @@
-import { useParams, Link, useNavigate } from "react-router-dom"
-import { Calendar, Clock, ArrowLeft } from "lucide-react"
+import { Link, useNavigate, useParams } from "react-router-dom"
+import { ArrowLeft, ArrowRight, Calendar, Clock } from "lucide-react"
 import { SEOHead } from "@/components/SEO/SEOHead"
 import { Footer } from "@/ui/Footer"
 import { Logo } from "@/ui/Logo"
@@ -7,24 +7,30 @@ import { articlesMeta } from "@/content/articles"
 import { mdToHtml } from "@/utils/mdToHtml"
 import { normalizeArticleHtml } from "./normalizeArticleHtml"
 import NotFoundPage from "@/pages/NotFoundPage/NotFoundPage"
+import "./BlogPage.css"
 
-// Импортируем все md-файлы как сырой текст
 const rawModules = import.meta.glob<string>(
   "@/content/articles/*.md",
   { query: "?raw", import: "default", eager: true },
 )
 
-/** Из пути вида @/content/articles/why-not-goodreads.md → why-not-goodreads */
 function pathToSlug(path: string): string {
   return path.replace(/^.*\//, "").replace(/\.md$/, "")
+}
+
+function formatArticleDate(date: string): string {
+  const [year, month, day] = date.split("-").map(Number)
+  return new Date(year, month - 1, day).toLocaleDateString("ru-RU", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  })
 }
 
 export default function BlogArticlePage() {
   const navigate = useNavigate()
   const { slug } = useParams<{ slug: string }>()
-  const meta = articlesMeta.find((a) => a.slug === slug)
-
-  // Ищем сырой контент по slug
+  const meta = articlesMeta.find((article) => article.slug === slug)
   const entry = Object.entries(rawModules).find(
     ([path]) => pathToSlug(path) === slug,
   )
@@ -35,8 +41,13 @@ export default function BlogArticlePage() {
     return <NotFoundPage />
   }
 
+  const relatedArticles = articlesMeta
+    .filter((article) => article.slug !== meta.slug)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 3)
+
   return (
-    <div className="min-h-screen bg-[#0b1620] text-[#e2e8f0]">
+    <div className="blog-page blog-article-page">
       <SEOHead
         title={meta.title}
         description={meta.description}
@@ -51,152 +62,73 @@ export default function BlogArticlePage() {
         ]}
       />
 
-      {/* Nav */}
-      <nav className="border-b border-white/5 bg-[#0b1620]/80 backdrop-blur-sm sticky top-0 z-50">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
+      <nav className="blog-nav" aria-label="Навигация блога">
+        <div className="blog-shell blog-nav__inner">
           <Logo onClick={() => navigate("/")} />
-          <Link
-            to="/blog"
-            className="flex items-center gap-1 text-sm text-[#94a3b8] transition-colors hover:text-[#06bcf9]"
-          >
-            <ArrowLeft size={14} /> Все статьи
+          <Link className="blog-nav__back" to="/blog">
+            <ArrowLeft size={15} aria-hidden="true" />
+            Все статьи
           </Link>
         </div>
       </nav>
 
-      {/* Article */}
-      <article className="mx-auto max-w-3xl px-6 py-16">
-        <header className="mb-10">
-          <h1 className="mb-4 font-display text-3xl font-extrabold tracking-tight text-[#f3efe6] md:text-4xl">
-            {meta.title}
-          </h1>
-          <div className="flex items-center gap-4 text-sm text-[#64748b]">
-            <span className="flex items-center gap-1">
-              <Calendar size={14} />
-              {meta.date}
+      <main className="blog-shell blog-article">
+        <header className="blog-article__header">
+          <Link className="blog-article__breadcrumb" to="/blog">
+            <ArrowLeft size={14} aria-hidden="true" />
+            Блог BookStrata
+          </Link>
+          <h1>{meta.title}</h1>
+          <p className="blog-article__lede">{meta.description}</p>
+          <div className="blog-meta">
+            <span>
+              <Calendar size={14} aria-hidden="true" />
+              {formatArticleDate(meta.date)}
             </span>
-            <span className="flex items-center gap-1">
-              <Clock size={14} />
+            <span>
+              <Clock size={14} aria-hidden="true" />
               {meta.readingTime}
             </span>
           </div>
+          {meta.image && (
+            <figure className="blog-article__cover">
+              <img src={meta.image} alt={`Иллюстрация к статье «${meta.title}»`} />
+            </figure>
+          )}
         </header>
 
-        <div
-          className="prose-custom max-w-none"
+        <article
+          className="blog-prose"
           dangerouslySetInnerHTML={{ __html: normalizeArticleHtml(html) }}
         />
-      </article>
 
-      {/* Footer with back link */}
-      <div className="mx-auto max-w-3xl px-6 pb-16">
-        <Link
-          to="/blog"
-          className="inline-flex items-center gap-2 text-sm font-medium text-[#06bcf9] transition-colors hover:text-[#38bdf8]"
-        >
-          <ArrowLeft size={14} /> Все статьи
-        </Link>
-      </div>
+        <section className="blog-related" aria-labelledby="blog-related-title">
+          <div className="blog-section__heading">
+            <div>
+              <p className="blog-kicker">Продолжить чтение</p>
+              <h2 id="blog-related-title">Ещё из блога</h2>
+            </div>
+            <Link className="blog-text-link" to="/blog">
+              Все статьи <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="blog-related__list">
+            {relatedArticles.map((article) => (
+              <Link
+                key={article.slug}
+                className="blog-related__link"
+                to={`/blog/${article.slug}`}
+              >
+                <span>{article.title}</span>
+                <span className="blog-related__meta">{article.readingTime}</span>
+                <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      </main>
 
       <Footer variant="landing" />
-
-      <style>{`
-        .prose-custom h2 {
-          font-size: 1.5rem;
-          font-weight: 700;
-          margin-top: 2.5rem;
-          margin-bottom: 0.75rem;
-          color: #f3efe6;
-          letter-spacing: -0.02em;
-        }
-        .prose-custom h3 {
-          font-size: 1.25rem;
-          font-weight: 600;
-          margin-top: 2rem;
-          margin-bottom: 0.5rem;
-          color: #f3efe6;
-        }
-        .prose-custom p {
-          margin-bottom: 1.25rem;
-          line-height: 1.75;
-          color: #cbd5e1;
-        }
-        .prose-custom strong {
-          color: #f3efe6;
-          font-weight: 600;
-        }
-        .prose-custom em {
-          color: #e2e8f0;
-        }
-        .prose-custom code {
-          background: rgba(6, 188, 249, 0.1);
-          border: 1px solid rgba(6, 188, 249, 0.2);
-          border-radius: 4px;
-          padding: 0.125rem 0.375rem;
-          font-size: 0.875em;
-          color: #06bcf9;
-        }
-        .prose-custom pre {
-          background: rgba(15, 30, 50, 0.8);
-          border: 1px solid rgba(255, 255, 255, 0.06);
-          border-radius: 12px;
-          padding: 1.25rem;
-          overflow-x: auto;
-          margin-bottom: 1.5rem;
-        }
-        .prose-custom pre code {
-          background: none;
-          border: none;
-          padding: 0;
-          color: #e2e8f0;
-          font-size: 0.8125rem;
-          line-height: 1.6;
-        }
-        .prose-custom ul {
-          margin-bottom: 1.25rem;
-          padding-left: 1.25rem;
-          list-style: disc;
-        }
-        .prose-custom li {
-          margin-bottom: 0.375rem;
-          color: #cbd5e1;
-          line-height: 1.65;
-        }
-        .prose-custom a {
-          color: #06bcf9;
-          text-decoration: underline;
-          text-underline-offset: 2px;
-          transition: color 0.2s;
-        }
-        .prose-custom a:hover {
-          color: #38bdf8;
-        }
-        .prose-custom blockquote {
-          border-left: 3px solid #06bcf9;
-          padding-left: 1rem;
-          margin-bottom: 1.25rem;
-          color: #94a3b8;
-          font-style: italic;
-        }
-        .prose-custom figure {
-          margin: 2rem 0;
-        }
-        .prose-custom figure img {
-          width: 100%;
-          height: auto;
-          border-radius: 12px;
-          border: 1px solid rgba(255, 255, 255, 0.1);
-          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-          display: block;
-        }
-        .prose-custom figcaption {
-          text-align: center;
-          font-size: 0.8125rem;
-          color: #94a3b8;
-          margin-top: 0.625rem;
-          font-style: italic;
-        }
-      `}</style>
     </div>
   )
 }
