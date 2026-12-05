@@ -1,245 +1,251 @@
-# BookStrata — Инструкции для AI Агентов
+# BookStrata — Инструкции для AI-агентов
+
+> **Источник истины — `AGENTS.md` в корне репозитория.** Здесь — расширенный контекст по архитектуре и паттернам. Если файлы расходятся, прав `AGENTS.md`.
 
 ## 🎯 Обзор проекта
 
-**BookStrata** — полнофункциональное full-stack веб-приложение (React 19 + Fastify 5.7) для создания и управления интерактивными рейтингами книг (tier lists). Система поддерживает drag-and-drop редактирование, шаблоны, сообщество, лайки и AI-генерацию аватаров.
+**BookStrata** — full-stack веб-приложение (React 19 + Fastify 5.7 + PostgreSQL) для создания и управления книжными рейтингами (tier lists). Поддерживает drag-and-drop редактор, шаблоны, сообщество, лайки, AI-рекомендации и AI-генерацию аватаров.
+
+- **Frontend:** React 19, TypeScript 5.9, Vite 7, TailwindCSS 4, TanStack Query 5, React Router 7, dnd-kit, Motion (`motion`), TipTap, react-compiler
+- **Backend:** Fastify 5.7, **Prisma 4.16.2 (запинен, не обновлять без нужды)**, PostgreSQL, Redis, Zod 4, JWT, Sharp, S3
+- **Тесты:** Vitest 4 (unit), Playwright (e2e), Supertest (только интеграционные тесты бэкенда)
 
 ---
 
-## 🏗️ Архитектура: Основные слои и разделение ответственности
+## 🏗️ Архитектура
 
-### Frontend (`src/`) — React 19 + TypeScript 5.9
-- **Vite** с HMR, **TailwindCSS 4**, **TanStack Query 5** для кэширования
-- **Vite proxy** на `/api` → `http://localhost:8080` (backend)
-- **Компоненты**: Атомарные UI компоненты в `src/ui`, бизнес-логика в отдельных компонентах
-- **Состояние**: Redux-like reducer в `useTierList` хуке + React Context для Auth
-- **API клиенты**: Модульные (`tierListApi.ts`, `authApi.ts`, `userApi.ts`, и т.д.) в `src/lib`
+### Frontend (`src/`)
+- **Vite** с HMR, **TailwindCSS 4** (тема в `@theme` внутри `globals.css`; `tailwind.config.ts` оставлен для IDE-плагинов), **TanStack Query 5** для серверных данных
+- **Vite proxy**: `/api` → `http://localhost:8080` (backend)
+- **UI-примитивы**: `src/ui/`; бизнес-компоненты — `src/components/` и `src/pages/`
+- **Состояние редактора тир-листа**: `useReducer` в `src/hooks/useTierList.ts` (32 типа действий) + `useTierEditorSave` для сохранения
+- **Auth**: React Context (`src/contexts/AuthContext.tsx`)
+- **API-клиенты**: модульные (`src/lib/*Api.ts`), базовый HTTP — `src/lib/api-client.ts`
 
-### Backend (`backend/src/`) — Fastify 5.7 + TypeScript
-- **Модульная архитектура**: `/modules/{feature}/*.{route,service,schema}.ts`
-- **Service Pattern**: Вся бизнес-логика в `.service.ts` классах, контроллеры в `.route.ts` тонкие
-- **Prisma ORM** для типобезопасной работы с PostgreSQL
-- **Zod** для валидации схем на уровне API
-- **Plugins**: Auth (`plugins/auth.ts`), Logger, RequestContext, ErrorNotifier (Telegram)
+### Backend (`backend/src/`)
+- **Модульная архитектура**: `modules/{feature}/*.{route,service,schema}.ts`
+- **Routes** — тонкие контроллеры: валидация входа, вызов сервиса, JSON-ответ
+- **Services** — бизнес-логика и Prisma-запросы
+- **Schemas** — Zod-схемы для runtime-валидации
+- **Plugins**: `plugins/auth.ts`, `plugins/requestContext.ts`, `plugins/logFromFrontend.ts`
+- **Ошибки**: `lib/errorNotifier.ts` + `lib/telegramNotifier.ts`
 
 ### Общие типы (`shared/types.ts`)
-Хранят типы, используемые и фронтенд, и бэкенд, чтобы гарантировать консистентность.
+Типы, используемые и фронтендом, и бэкендом.
 
 ---
 
-## 📋 Критические рабочие процессы и команды
+## 📋 Команды
 
 ### Запуск разработки
 ```bash
-# Терминал 1 (Frontend на :5173)
+# Терминал 1 — frontend :5173
 npm install
 npm run dev
 
-# Терминал 2 (Backend на :8080)
+# Терминал 2 — backend :8080
 cd backend
 npm install
 npm run dev
 ```
 
-### Инициализация БД
+### БД
 ```bash
 cd backend
-npx prisma migrate dev        # Создаёт миграцию и применяет её
-npx prisma db seed           # Заполняет тестовыми данными (seed.ts)
+npm run migrate              # prisma migrate dev
+npm run seed                 # prisma db seed
+npm run prisma:migrate:deploy  # для прода
 ```
 
-### Тестирование
+### Тесты и проверки
 ```bash
-npm run test                  # Запуск тестов (Vitest)
-npm run test:ui              # Интерактивный UI
-npm run test:coverage        # Coverage отчёт
-cd backend && npm run test   # Backend тесты
+npm run test                 # frontend Vitest (happy-dom)
+npm run test:ui              # интерактивный UI
+npm run test:coverage        # coverage
+cd backend && npm run test   # backend unit (node, без integration)
+cd backend && npm run test:integration  # требует реальную БД
+npm run test:e2e             # Playwright (нужны оба сервера)
+npm run lint && npm run test && npm run build  # полная локальная проверка
 ```
 
 ### Сборка
 ```bash
-npm run build                 # Frontend: tsc + vite build
-cd backend && npm run build   # Backend: prisma generate + tsc
+npm run build                # frontend: tsc -b + vite build
+npm run build:prod           # сборка + prerender
+cd backend && npm run build  # prisma generate + tsc
 ```
 
 ---
 
 ## 🔑 Ключевые узлы и паттерны
 
-### 1. Управление состоянием Tier List (`src/hooks/useTierList.ts`)
-- **Redux-like редьюсер** с ~15 типами действий для манипуляции структурой данных
-- **Оптимистичные обновления** для instant UI feedback при перемещении книг
-- **Debounce** для автосохранения (~2 сек задержки перед отправкой на сервер)
+### 1. Редактор тир-листа (`src/hooks/useTierList.ts`)
+- **Reducer** с 32 типами действий для структуры `TierListData`
 - **Ключевые действия**:
-  - `REORDER_ITEMS` — перемещение книг между тирами (drag-and-drop)
-  - `ADD_ROW` / `REMOVE_ROW` — управление тирами
+  - `REORDER_ITEMS` / `REORDER_TIERS` — drag-and-drop
+  - `ADD_ROW` / `REMOVE_ROW` / `CLEAR_ROWS` — управление тирами
+  - `ADD_BOOKS` / `DELETE_BOOK` / `RESTORE_BOOK` — книги
   - `REPLACE_BOOK_IDS` / `REPLACE_TIER_IDS` — маппинг временных ID на реальные после сохранения
+- **Сохранение — ручное**, не автосохранение: `src/pages/TierListEditorPage/hooks/useTierEditorSave.ts` (`handleSave`, Ctrl/Cmd+S). Diff считается в `src/utils/saveDiff.ts`, отправляется через `saveTierListAtomic`.
 
-### 2. Аутентификация и управление сессией (`src/contexts/AuthContext.tsx`)
-- **JWT токены**: Сохраняются в `localStorage`, отправляются в заголовке `Authorization: Bearer <token>`
-- **Auto-refresh**: При получении 401 `authApi.handleResponse()` автоматически обновляет токен
-- **Ленивая загрузка пользователя**: `fetchUser()` вызывается один раз при загрузке приложения
-- **Role-based access**: Поле `role` в `User` для контроля доступа (`AdminGuard`, `ProtectedRoute`)
+### 2. Аутентификация (`src/contexts/AuthContext.tsx`, `src/lib/authApi.ts`)
+- **Access-токен хранится in-memory** (НЕ в localStorage — защита от XSS-кражи)
+- **Refresh-токен — HttpOnly cookie**, отправляется автоматически; при 401 `api-client` делает refresh и повторяет запрос
+- В localStorage лежит только флаг `bookstrata_session_active` — чтобы не дёргать `/auth/refresh` у новых посетителей
+- **Role-based access**: поле `role` в `User` (`AdminGuard`, `ProtectedRoute`)
 
-### 3. API клиенты в `src/lib/`
-- **Модульный паттерн**: Каждый домен имеет свой клиент (`tierListApi.ts`, `authApi.ts`, `avatarApi.ts`)
-- **Базовый URL**: `API_BASE_URL` из `config.ts` → `${VITE_API_URL}/api`
-- **Общий `apiClient`**: Инкапсулирует логику retry и auth в `api-client.ts`
-- **Типизация**: Типы в `src/types/api.ts` описывают все REST responses
+### 3. API-клиенты (`src/lib/`)
+- **Модульный паттерн**: свой клиент на домен (`tierListApi.ts`, `authApi.ts`, `avatarApi.ts`, …)
+- **Базовый URL**: `API_BASE_URL` из `src/lib/config.ts` → `${VITE_API_URL}/api`
+- **HTTP**: `api-client.ts` — fetch, retry, refresh при 401, парсинг ошибок
+- **Типы**: `src/types/*` (`api.ts`, `auth.ts`, `index.ts`, …)
+- **Правило**: `apiClient` не вызывается напрямую из компонентов — только через `*Api.ts` + TanStack Query
 
 ### 4. Модульная архитектура Backend
 ```
 backend/src/modules/
 ├── auth/
 │   ├── auth.route.ts      # POST /api/auth/register, /login, /logout
-│   ├── auth.service.ts    # Бизнес-логика (JWT, bcrypt)
-│   └── auth.schema.ts     # Zod схемы валидации
+│   ├── auth.service.ts    # JWT, bcrypt
+│   └── auth.schema.ts     # Zod-схемы
 ├── tier-lists/
-│   ├── tierList.route.ts  # GET/POST/PUT /api/tier-lists
+│   ├── tierList.route.ts
 │   ├── tierList.service.ts
 │   └── tierList.schema.ts
-└── [other-modules...]
+└── ...
 ```
-- **Services** инкапсулируют Prisma запросы и бизнес-логику
-- **Routes** валидируют input, вызывают сервис, возвращают JSON
-- **Schemas** определены в Zod для runtime типобезопасности
+Новый модуль: создать папку, экспортировать `featureRoutes` из `*.route.ts`, зарегистрировать в `backend/src/server.ts`.
 
-### 5. Базовая модель данных (Prisma)
-```prisma
+### 5. Модель данных (Prisma)
+```
 User → TierList → Tier → BookPlacement ← Book
 ```
-- **BookPlacement** — связующая таблица (tierListId, bookId, tierId, rank)
-- **Каскадное удаление**: При удалении TierList все Tiers и BookPlacements удаляются
-- **Индексы**: На (tierListId, rank) для быстрого упорядочивания
+- **BookPlacement** — связующая таблица: PK `@@id([tierListId, bookId])`, индексы `@@index([tierId, rank])` и `@@index([bookId])`
+- **Tier**: `@@index([tierListId, rank])`
+- **Каскады**: удаление `TierList` удаляет `Tier` и `BookPlacement` (`onDelete: Cascade`); удаление `Tier` обнуляет `BookPlacement.tierId` (`SetNull`)
+- Перед удалением проверяйте `userId` владельца
 
 ---
 
 ## ⚠️ Критические подводные камни
 
 ### 1. Синхронизация Drag-and-Drop
-**Проблема**: Быстрые движения мышью могут десинхронизировать фронтенд-состояние с сервером.
-**Решение**: 
-- Используйте `useAutoSaveOptimized` с debounce (~2 сек)
-- Не отправляйте каждый `onDragEnd` — группируйте изменения
-- При конфликте сервер побеждает (полная перезагрузка данных)
+- Не отправляйте запрос на каждый `onDragEnd` — состояние живёт в reducer, сохранение идёт через `useTierEditorSave`
+- Diff считается по стабильному снапшоту (`utils/stableStringify`), поэтому новые поля автоматически попадают в сравнение
+- При конфликте сервер побеждает (перезагрузка данных)
 
-### 2. Google Books API квоты
-**Проблема**: Бесплатный уровень имеет лимит ~1000 запросов/день.
-**Решение**: 
-- Проксируйте запросы через бэкенд (не прямо из браузера)
-- Кэшируйте результаты в Prisma (модель `Book`)
-- Реализуйте rate-limiting на endpoint `POST /api/books/search`
+### 2. Google Books API
+- Бесплатный лимит ~1000 запросов/день
+- Запросы только через бэкенд (не из браузера), с кэшированием и rate-limiting
+- Внешний поиск идёт по всем полям без `intitle:` — иначе запрос вида «уоллес белая полоса» не находит книгу по автору
 
-### 3. Временные ID при создании (Frontend → Backend)
-**Проблема**: При быстром добавлении нескольких книг frontend использует UUID, backend возвращает integer.
-**Решение**: 
-- `useTierList` хук хранит временные ID в состоянии
-- При получении ответа вызывается `REPLACE_BOOK_IDS` для маппинга `tempId → realId`
-- Не используйте временные ID для последующих запросов
+### 3. Временные ID (Frontend → Backend)
+- При добавлении книг фронт использует временные UUID, бэк возвращает integer
+- После ответа — `REPLACE_BOOK_IDS` / `REPLACE_TIER_IDS`
+- Не используйте временные ID в последующих запросах
 
-### 4. Cascade Delete в Prisma
-**Помните**: `onDelete: Cascade` означает, что удаление TierList удалит все Tiers и BookPlacements.
-Сначала проверяйте разрешение `userId` перед удалением.
+### 4. Cascade Delete
+- `onDelete: Cascade` удаляет связанные `Tier` и `BookPlacement`
+- Всегда проверяйте владельца перед удалением
 
-### 5. JWT Secret на Frontend
-**⚠️ SECURITY**: `VITE_API_URL` встраивается в клиентский бандл (виден в DevTools).
-**Это ОК для URL**, но НИКОГДА не встраивайте секретные ключи.
-**Защита**: CORS, rate-limiting на сервере, HTTPS в продакшене.
+### 5. Секреты на Frontend
+- `VITE_*` встраиваются в бандл и видны в DevTools — это ок для URL, но НИКОГДА для ключей
+- Секреты — только в backend `.env`; защита: CORS, rate-limit, HTTPS
 
 ---
 
-## 🧪 Тестирование и Валидация
+## 🧪 Тестирование
 
-### Frontend тесты (`src/**/*.test.ts`)
-- **Vitest** + **React Testing Library**
-- Примеры: `useTierList.test.ts` (тестирует редьюсер), компоненты
-- Запуск: `npm run test` (watch mode), `npm run test:coverage`
+### Frontend
+- **Vitest** + **React Testing Library**, окружение happy-dom
+- Include: `src/**/*.{test,spec}.{ts,tsx}` и `scripts/**/*.test.mjs`
+- Примеры: `src/hooks/useTierList.test.ts`, `*.spec.tsx` рядом с компонентами
 
-### Backend тесты (`backend/src/**/*.test.ts`)
-- **Supertest** для HTTP тестирования
-- Примеры: валидация Zod схем, сервис логика
-- Запуск: `cd backend && npm run test`
+### Backend
+- **Vitest** (node) для unit; `src/tests/integration/**/*.integration.spec.ts` — отдельный конфиг и **реальная БД**
+- **Supertest** используется только в интеграционных тестах
+- Запуск unit: `cd backend && npm run test`; integration — `npm run test:integration`
 
 ### Валидация API
-- **Zod schemas** в `*.schema.ts` файлах определяют входящие данные
-- **FastAPI автоматически** отвергает invalid requests (400 Bad Request)
-- **Всегда валидируйте на бэкенде**, даже если фронтенд уже проверил
+- **Zod-схемы** в `*.schema.ts` определяют входящие данные
+- **Fastify** автоматически возвращает 400 на невалидный запрос
+- Всегда валидируйте на бэкенде, даже если фронтенд уже проверил
 
 ---
 
 ## 📊 Логирование
 
-### Frontend логгер (`src/lib/logger.ts`)
+### Frontend (`src/lib/logger.ts`)
 ```typescript
 const logger = createLogger("ModuleName", { color: "cyan" });
 logger.info("Message", { data: "context" });
 logger.error("Error", { error: err.message });
 ```
-- **Цвета**: cyan, blue, magenta, purple и т.д. для консоли
-- **В продакшене**: может отправлять логи на сервер (`sendToServer: true`)
+- Цвета для консоли; опциональная отправка на сервер (`sendToServer`)
 
-### Backend логгер (Fastify + Pino)
+### Backend (Fastify + Pino)
 ```typescript
 fastify.log.info({ msg: "Message", data: "context" });
 ```
-- **Структурированное логирование** (JSON в продакшене)
-- **Telegram notifications** для критических ошибок через `errorNotifier.ts`
+- Структурированный JSON в проде
+- Критические ошибки — через `errorNotifier` / Telegram
 
 ---
 
-## 🚀 Типичные разработки
+## 🚀 Типичные задачи
 
-### Добавление нового модуля API (Backend)
-1. Создайте папку `backend/src/modules/feature/`
-2. Создайте `feature.route.ts`, `feature.service.ts`, `feature.schema.ts`
-3. Экспортируйте `featureRoutes` из route.ts
-4. Зарегистрируйте в `backend/src/server.ts`: `await fastify.register(featureRoutes)`
-5. Добавьте Prisma модель в `schema.prisma` и запустите миграцию
+### Новый модуль API (backend)
+1. Создать `backend/src/modules/feature/`
+2. Добавить `feature.route.ts`, `feature.service.ts`, `feature.schema.ts`
+3. Экспортировать `featureRoutes`
+4. Зарегистрировать в `backend/src/server.ts`
+5. Добавить Prisma-модель и миграцию
 
-### Добавление нового API клиента (Frontend)
-1. Создайте `src/lib/featureApi.ts` с типами и функциями
-2. Используйте `apiClient.get/post/put/delete` для запросов
-3. Типы из `src/types/api.ts` (или создайте `src/types/feature.ts`)
-4. Используйте в компонентах: `import { apiFunction } from '@/lib/featureApi'`
+### Новый API-клиент (frontend)
+1. Создать `src/lib/featureApi.ts` с типами и функциями
+2. Использовать `apiClient.get/post/put/delete`
+3. Типы — в `src/types/`
+4. Вызывать из компонента только через TanStack Query-хук
 
-### Добавление компонента UI
-1. Создайте папку в `src/components/ComponentName/`
-2. `index.tsx` — экспорт компонента
-3. `ComponentName.tsx` — основной файл
-4. `ComponentName.test.tsx` — тесты (если важно)
-5. Стили: используйте TailwindCSS или CSS modules для специфичных стилей
+### Новый UI-компонент
+1. Папка `src/components/ComponentName/` (или одиночный файл, если компонент маленький)
+2. `index.ts` — реэкспорт; `ComponentName.tsx` — реализация
+3. `ComponentName.spec.tsx` — тесты
+4. Стили — Tailwind + обычный CSS (CSS modules не используются)
 
-### Обновление Prisma Schema
-1. Отредактируйте `backend/prisma/schema.prisma`
-2. Запустите `cd backend && npx prisma migrate dev --name descriptive_name`
-3. Проверьте сгенерированный файл в `backend/prisma/migrations/`
-4. Типы Prisma Client автоматически обновляются
+### Изменение Prisma-схемы
+1. Отредактировать `backend/prisma/schema.prisma`
+2. `cd backend && npx prisma migrate dev --name descriptive_name`
+3. Проверить миграцию в `backend/prisma/migrations/`
+4. Prisma Client обновится автоматически
 
 ---
 
-## 📚 Ключевые файлы для справки
+## 📚 Ключевые файлы
 
 | Файл | Назначение |
 |------|-----------|
-| `src/hooks/useTierList.ts` | Redux-like state management для tier list редактора |
-| `src/contexts/AuthContext.tsx` | JWT auth + user session management |
-| `src/lib/api-client.ts` | Базовый HTTP клиент с retry логикой |
-| `backend/src/server.ts` | Fastify инициализация, регистрация плагинов/маршрутов |
-| `backend/prisma/schema.prisma` | Database schema с индексами и связями |
-| `tailwind.config.ts` | Кастомные цвета (primary, accent-blue, и т.д.) |
-| `vite.config.ts` | Vite конфигурация с `/api` прокси |
-| `.env.example` / `backend/.env.example` | Переменные окружения (скопируйте в .env) |
+| `src/hooks/useTierList.ts` | Reducer состояния редактора тир-листа |
+| `src/pages/TierListEditorPage/hooks/useTierEditorSave.ts` | Сохранение тир-листа (diff + atomic save) |
+| `src/contexts/AuthContext.tsx` | Auth-сессия и пользователь |
+| `src/lib/api-client.ts` | HTTP-клиент: retry, refresh, ошибки |
+| `src/lib/config.ts` | `API_BASE_URL` |
+| `backend/src/server.ts` | Инициализация Fastify, плагины и роуты |
+| `backend/prisma/schema.prisma` | Схема БД |
+| `tailwind.config.ts` | Оставлен для IDE; тема — в `globals.css` (`@theme`) |
+| `vite.config.ts` | Vite + proxy `/api` → :8080 |
+| `.env.example` / `backend/.env.example` | Переменные окружения |
 
 ---
 
-## 🎨 Соглашения проекта
+## 🎨 Соглашения
 
-- **Типизация**: Strict mode, полная типизация бизнес-логики (без `any` где возможно)
-- **Компоненты**: Разделение на "presentational" (UI) и "container" (state-aware)
-- **Файлы**: Kebab-case для файлов, CamelCase для экспортов
-- **Импорты**: Используйте путь `@/` alias вместо относительных путей
-- **Логи**: Создавайте логгер один раз в модуле, передавайте контекст в каждый вызов
-- **Git**: Commitizen для сообщений (optional), feature branches `feature/description`
+- **Типизация**: strict mode, без `any` где возможно
+- **Компоненты**: разделение на presentational (UI) и container (state-aware)
+- **Файлы**: компоненты — `PascalCase.tsx`, хуки/модули/утилиты — `camelCase.ts`; страницы — папка `PageName/` с `index.ts` или одиночный `PageName.tsx`
+- **Импорты**: alias `@/` = `src/`
+- **Логи**: логгер создаётся один раз на модуль
+- **Git**: Conventional Commits, типы `feat fix chore docs refactor test style perf`, скоупы `ui api shared deps config ci`; атомарные коммиты, ветки от `main`, без `--force` и `rebase` опубликованных веток
 
 ---
 
@@ -247,25 +253,27 @@ fastify.log.info({ msg: "Message", data: "context" });
 
 | Проблема | Решение |
 |----------|---------|
-| Vite не находит `/api` | Проверьте `vite.config.ts` proxy: `target: "http://localhost:8080"` |
-| 401 Unauthorized | Проверьте JWT токен в localStorage, может быть истёк |
-| CORS ошибка | Проверьте `CLIENT_URL` в `.env` backend, включите origin в `@fastify/cors` |
-| Prisma: "UNIQUE constraint failed" | Добавьте `@unique` index в schema.prisma, запустите миграцию |
-| Книги не сохраняются | Проверьте `useAutoSaveOptimized` debounce, откройте сетевые запросы в DevTools |
-| Компонент перерисовывается много раз | Добавьте `useMemo` / `useCallback`, используйте `React.memo` для дорогих компонентов |
+| Vite не находит `/api` | Проверить proxy в `vite.config.ts`: `target: "http://localhost:8080"` |
+| 401 Unauthorized | Access-токен in-memory; проверить refresh-cookie и `/auth/refresh` |
+| CORS-ошибка | Проверить `CLIENT_URL` в `backend/.env` и `@fastify/cors` |
+| Prisma: "UNIQUE constraint failed" | Добавить `@unique`, создать миграцию |
+| Книги не сохраняются | Проверить `useTierEditorSave` и diff (`saveDiff.ts`), сетевые запросы |
+| Лишние перерисовки | Не добавлять ручные `useMemo`/`useCallback` без нужды — react-compiler включён |
 
 ---
 
-## 📞 Ссылки и документация
+## 📞 Документация
 
 - **Архитектура**: `docs/ARCHITECTURE.md`
-- **API Reference**: `backend/SWAGGER_DOCS.md` (доступна на `/docs` при запуске)
-- **Logger Docs**: `docs/LOGGER.md`
+- **API Reference**: `docs/API_REFERENCE.md`, `backend/SWAGGER_DOCS.md`
+- **Backend / Frontend**: `docs/BACKEND.md`, `docs/FRONTEND.md`
+- **Безопасность**: `docs/SECURITY_GUIDE.md`
+- **Логгер**: `docs/LOGGER.md`
 - **File Manifest**: `docs/FILE_MANIFEST.md`
-- **Business Plan**: `TierMaker-Pro-Business-Plan.txt`
-- **Telegram Bot Setup**: `backend/TELEGRAM_SETUP.md`
+- **E2E**: `e2e/README.md`
+- **Общий README**: `README.md`
 
 ---
 
-**Последнее обновление**: 28 апреля 2026
-**Версия**: BookStrata v0.0.0
+**Последнее обновление**: 4 декабря 2026
+**Версия**: BookStrata 1.0.0
