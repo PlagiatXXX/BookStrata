@@ -1,0 +1,218 @@
+/* eslint-disable react-refresh/only-export-components -- провайдер и хук оркестратора живут вместе */
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import type { ReactNode } from "react";
+import { apiTrackEvent } from "@/lib/analyticsApi";
+import { pickNextPrompt } from "./policy";
+import { PROMPT_DEFINITIONS } from "./registry";
+import {
+  readPromptState,
+  writePromptState,
+  writeSessionPromptState,
+} from "./storage";
+import { usePromptContext } from "./usePromptContext";
+import type { PromptId } from "./types";
+
+interface ActivePrompt {
+  id: PromptId;
+  instanceId: string;
+}
+
+interface PromptOrchestratorValue {
+  activePrompt: ActivePrompt | null;
+  dismissActive: () => void;
+  answerActive: (
+    payload?: unknown,
+    options?: { keepOpen?: boolean },
+  ) => void;
+  openNow: (id: PromptId) => void;
+}
+
+const PromptOrchestratorContext =
+  createContext<PromptOrchestratorValue | null>(null);
+
+export function usePromptOrchestrator(): PromptOrchestratorValue {
+  const value = useContext(PromptOrchestratorContext);
+  if (!value) {
+    throw new Error(
+      "usePromptOrchestrator must be used within PromptProvider",
+    );
+  }
+  return value;
+}
+
+function createInstanceId(): string {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function findDefinition(id: PromptId) {
+  return PROMPT_DEFINITIONS.find((def) => def.id === id) ?? null;
+}
+
+function baseMeta(
+  def: NonNullable<ReturnType<typeof findDefinition>>,
+  context: ReturnType<typeof usePromptContext>,
+) {
+  return {
+    promptId: def.id,
+    surface: def.variant,
+    ...(def.analytics.meta?.(context) ?? {}),
+  };
+}
+
+export function PromptProvider({ children }: { children: ReactNode }) {
+  const context = usePromptContext();
+  const [activePrompt, setActivePrompt] = useState<ActivePrompt | null>(null);
+  const answeredThisSessionRef = useRef(false);
+  const activePathRef = useRef(context.pathname);
+
+  function closeActive() {
+    answeredThisSessionRef.current = false;
+    setActivePrompt(null);
+  }
+
+  useEffect(() => {
+    if (activePathRef.current === context.pathname) return;
+    activePathRef.current = context.pathname;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- промпт закрывается при смене маршрута
+    if (activePrompt) closeActive();
+  }, [activePrompt, context.pathname]);
+
+  useEffect(() => {
+    if (activePrompt) return;
+    const def = pickNextPrompt(
+      PROMPT_DEFINITIONS,
+      readPromptState(),
+      context,
+    );
+    if (!def) return;
+
+    const now = Date.now();
+    const state = readPromptState();
+    const instanceId = createInstanceId();
+
+    writePromptState({
+      ...state,
+      lastAnyPromptAt: now,
+      prompts: {
+        ...state.prompts,
+        [def.id]: { ...state.prompts[def.id], lastShownAt: now },
+      },
+    });
+    writeSessionPromptState({ shownAt: now, promptId: def.id });
+    answeredThisSessionRef.current = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- оркестратор открывает промпт по триггеру контекста
+    setActivePrompt({ id: def.id, instanceId });
+
+    void apiTrackEvent(def.analytics.shown, {
+      ...baseMeta(def, context),
+      ...(def.id === "intent_survey" ? { surveyInstanceId: instanceId } : {}),
+    });
+  }, [activePrompt, context]);
+
+  function dismissActive() {
+    if (!activePrompt) return;
+    const def = findDefinition(activePrompt.id);
+    if (!def) {
+      closeActive();
+      return;
+    }
+
+    if (!answeredThisSessionRef.current) {
+      const now = Date.now();
+      const state = readPromptState();
+      writePromptState({
+        ...state,
+        prompts: {
+          ...state.prompts,
+          [def.id]: { ...state.prompts[def.id], dismissedAt: now },
+        },
+      });
+      void apiTrackEvent(def.analytics.dismissed, {
+        ...baseMeta(def, context),
+        ...(def.id === "intent_survey"
+          ? { surveyInstanceId: activePrompt.instanceId }
+          : {}),
+      });
+      def.onDismiss?.(context);
+    }
+    closeActive();
+  }
+
+  function answerActive(
+    payload?: unknown,
+    options?: { keepOpen?: boolean },
+  ) {
+    if (!activePrompt) return;
+    const def = findDefinition(activePrompt.id);
+    if (!def) {
+      closeActive();
+      return;
+    }
+
+    const now = Date.now();
+    const state = readPromptState();
+    writePromptState({
+      ...state,
+      prompts: {
+        ...state.prompts,
+        [def.id]: { ...state.prompts[def.id], answeredAt: now },
+      },
+    });
+    answeredThisSessionRef.current = true;
+    void apiTrackEvent(def.analytics.answered, {
+      ...baseMeta(def, context),
+      ...(payload && typeof payload === "object"
+        ? (payload as Record<string, unknown>)
+        : {}),
+      ...(def.id === "intent_survey"
+        ? { surveyInstanceId: activePrompt.instanceId }
+        : {}),
+    });
+    def.onAnswer?.(context, payload);
+    if (options?.keepOpen === false) closeActive();
+  }
+
+  function openNow(id: PromptId) {
+    if (activePrompt) return;
+    const def = findDefinition(id);
+    if (!def) return;
+
+    const now = Date.now();
+    const state = readPromptState();
+    const instanceId = createInstanceId();
+
+    writePromptState({
+      ...state,
+      lastAnyPromptAt: now,
+      prompts: {
+        ...state.prompts,
+        [id]: { ...state.prompts[id], lastShownAt: now },
+      },
+    });
+    writeSessionPromptState({ shownAt: now, promptId: id });
+    answeredThisSessionRef.current = false;
+    setActivePrompt({ id, instanceId });
+
+    void apiTrackEvent(def.analytics.shown, baseMeta(def, context));
+  }
+
+  return (
+    <PromptOrchestratorContext.Provider
+      value={{ activePrompt, dismissActive, answerActive, openNow }}
+    >
+      {children}
+    </PromptOrchestratorContext.Provider>
+  );
+}
