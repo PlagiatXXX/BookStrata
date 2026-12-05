@@ -718,6 +718,16 @@ export function createAnalyticsService(prisma: PrismaClient) {
     }
 
     const respondentCount = answered.length;
+    const uniqueBrowsersWithShown = new Set(
+      [...impressions.values()]
+        .map((item) => item.anonymousId)
+        .filter((value): value is string => Boolean(value)),
+    ).size;
+    const uniqueBrowsersWithAnswer = new Set(
+      answered
+        .map((item) => item.anonymousId)
+        .filter((value): value is string => Boolean(value)),
+    ).size;
     const intents = [...intentCounts.entries()]
       .map(([intent, count]) => ({
         intent,
@@ -735,18 +745,12 @@ export function createAnalyticsService(prisma: PrismaClient) {
       dismissedImpressions: dismissed.length,
       incompleteImpressions:
         impressionCount - answered.length - dismissed.length,
-      uniqueBrowsersWithShown: new Set(
-        [...impressions.values()]
-          .map((item) => item.anonymousId)
-          .filter((value): value is string => Boolean(value)),
-      ).size,
-      uniqueBrowsersWithAnswer: new Set(
-        answered
-          .map((item) => item.anonymousId)
-          .filter((value): value is string => Boolean(value)),
-      ).size,
+      uniqueBrowsersWithShown,
+      uniqueBrowsersWithAnswer,
       answerRate:
-        impressionCount > 0 ? answered.length / impressionCount : null,
+        uniqueBrowsersWithShown > 0
+          ? uniqueBrowsersWithAnswer / uniqueBrowsersWithShown
+          : null,
       dismissRate:
         impressionCount > 0 ? dismissed.length / impressionCount : null,
       intents,

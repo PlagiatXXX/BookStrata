@@ -57,7 +57,9 @@ describe("IntentSurveyTab", () => {
           answeredImpressions: 2,
           dismissedImpressions: 3,
           incompleteImpressions: 5,
-          answerRate: 0.2,
+          uniqueBrowsersWithShown: 4,
+          uniqueBrowsersWithAnswer: 2,
+          answerRate: 0.5,
           dismissRate: 0.3,
           intents: [{ intent: "buy", count: 1, share: 0.5 }],
         }}
@@ -70,5 +72,8 @@ describe("IntentSurveyTab", () => {
 
     expect(screen.getByText("Найти, где купить")).toBeInTheDocument();
     expect(screen.getByText("1 · 50%")).toBeInTheDocument();
+    expect(screen.getByText("Уникальные браузеры с показом")).toBeInTheDocument();
+    expect(screen.getByText("Уникальные браузеры с ответом")).toBeInTheDocument();
+    expect(screen.getByText("50%")).toBeInTheDocument();
   });
 });

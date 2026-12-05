@@ -3,12 +3,7 @@
 // единая загрузка данных, SEO/JSON-LD, A/B-тест (Nocturne Editorial vs Pulp-Comic)
 // и симметричный замер активного времени пребывания (Active Dwell Time).
 import { useEffect, useRef, useState } from "react";
-import {
-  useLocation,
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Helmet } from "react-helmet-async";
 import { SEOHead } from "@/components/SEO/SEOHead";
@@ -16,15 +11,11 @@ import { Spinner } from "@/components/Spinner";
 import NotFoundPage from "@/pages/NotFoundPage/NotFoundPage";
 import { sileo } from "sileo";
 import { useAuth } from "@/hooks/useAuthContext";
-import { BookIntentSurvey } from "@/components/BookIntentSurvey/BookIntentSurvey";
+import { IntentSurveyCard } from "@/components/BookIntentSurvey/IntentSurveyCard";
+import { PromptInlineSlot } from "@/prompts/PromptInlineSlot";
 import { useAddBookToTierList, useBook, useMyTierLists } from "@/hooks/useBook";
 import { useBookshelf } from "@/hooks/useBookshelf";
 import { createTierList } from "@/lib/tierListApi";
-import { getSessionContext } from "@/lib/analyticsIdentity";
-import {
-  classifyIntentSurveySource,
-  isIntentSurveyEligible,
-} from "@/lib/bookIntentSurvey";
 import { pushDataLayerEvent } from "@/lib/gtm";
 import { GENRE_CATEGORIES, parseBookGenre } from "@/data/genre-taxonomy";
 import { buildBookJsonLd, buildDescriptionSnippet } from "./seo";
@@ -38,32 +29,14 @@ const SITE_URL = import.meta.env.VITE_SITE_URL || "https://bookstrata.ru";
 
 export default function BookPage() {
   const { slug } = useParams<{ slug: string }>();
-  const { pathname } = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user, isLoading: isAuthLoading } = useAuth();
-  const [surveySession] = useState(getSessionContext);
+  const { user } = useAuth();
   const { data, isLoading, isError, refetch } = useBook(slug);
   const addToTierList = useAddBookToTierList(slug);
   const { shelf, toggleStatus } = useBookshelf();
 
   const { variant, isOverride } = useBookPageVariant();
-  const surveySource = surveySession.internalNavigation
-    ? "excluded"
-    : classifyIntentSurveySource(surveySession.referrer);
-  const canShowIntentSurvey =
-    typeof window !== "undefined" &&
-    !window.__PRERENDER__ &&
-    isIntentSurveyEligible({
-      pathname,
-      landingPath: surveySession.landingPath,
-      sourceGroup: surveySource,
-      isAuthenticated: Boolean(user),
-      isLoading: isAuthLoading,
-      userAgent: typeof navigator === "undefined" ? "" : navigator.userAgent,
-      webdriver:
-        typeof navigator !== "undefined" && Boolean(navigator.webdriver),
-    });
 
   useBookPageDwellTime({
     slug: data?.book.slug || slug,
@@ -351,13 +324,12 @@ export default function BookPage() {
         <script type="application/ld+json">{JSON.stringify(bookJsonLd)}</script>
       </Helmet>
 
-      {canShowIntentSurvey && surveySource !== "excluded" && (
-        <BookIntentSurvey
+      <PromptInlineSlot id="intent_survey">
+        <IntentSurveyCard
           bookTitle={book.title}
-          sourceGroup={surveySource}
           onCreateTierList={handleOpenTierListDropdown}
         />
-      )}
+      </PromptInlineSlot>
 
       {variant === "B" ? (
         <BookPageComic {...viewProps} />

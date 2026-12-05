@@ -1,8 +1,10 @@
 /* eslint-disable react-refresh/only-export-components -- провайдер и хук оркестратора живут вместе */
 import {
+  useCallback,
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -76,18 +78,23 @@ export function PromptProvider({ children }: { children: ReactNode }) {
   const [activePrompt, setActivePrompt] = useState<ActivePrompt | null>(null);
   const answeredThisSessionRef = useRef(false);
   const activePathRef = useRef(context.pathname);
+  const contextRef = useRef(context);
 
-  function closeActive() {
+  useEffect(() => {
+    contextRef.current = context;
+  }, [context]);
+
+  const closeActive = useCallback(() => {
     answeredThisSessionRef.current = false;
     setActivePrompt(null);
-  }
+  }, []);
 
   useEffect(() => {
     if (activePathRef.current === context.pathname) return;
     activePathRef.current = context.pathname;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- промпт закрывается при смене маршрута
     if (activePrompt) closeActive();
-  }, [activePrompt, context.pathname]);
+  }, [activePrompt, closeActive, context.pathname]);
 
   useEffect(() => {
     if (activePrompt) return;
@@ -121,7 +128,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     });
   }, [activePrompt, context]);
 
-  function dismissActive() {
+  const dismissActive = useCallback(() => {
     if (!activePrompt) return;
     const def = findDefinition(activePrompt.id);
     if (!def) {
@@ -132,6 +139,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     if (!answeredThisSessionRef.current) {
       const now = Date.now();
       const state = readPromptState();
+      const currentContext = contextRef.current;
       writePromptState({
         ...state,
         prompts: {
@@ -140,20 +148,20 @@ export function PromptProvider({ children }: { children: ReactNode }) {
         },
       });
       void apiTrackEvent(def.analytics.dismissed, {
-        ...baseMeta(def, context),
+        ...baseMeta(def, currentContext),
         ...(def.id === "intent_survey"
           ? { surveyInstanceId: activePrompt.instanceId }
           : {}),
       });
-      def.onDismiss?.(context);
+      def.onDismiss?.(currentContext);
     }
     closeActive();
-  }
+  }, [activePrompt, closeActive]);
 
-  function answerActive(
+  const answerActive = useCallback((
     payload?: unknown,
     options?: { keepOpen?: boolean },
-  ) {
+  ) => {
     if (!activePrompt) return;
     const def = findDefinition(activePrompt.id);
     if (!def) {
@@ -163,6 +171,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
 
     const now = Date.now();
     const state = readPromptState();
+    const currentContext = contextRef.current;
     writePromptState({
       ...state,
       prompts: {
@@ -172,7 +181,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     });
     answeredThisSessionRef.current = true;
     void apiTrackEvent(def.analytics.answered, {
-      ...baseMeta(def, context),
+      ...baseMeta(def, currentContext),
       ...(payload && typeof payload === "object"
         ? (payload as Record<string, unknown>)
         : {}),
@@ -180,17 +189,18 @@ export function PromptProvider({ children }: { children: ReactNode }) {
         ? { surveyInstanceId: activePrompt.instanceId }
         : {}),
     });
-    def.onAnswer?.(context, payload);
+    def.onAnswer?.(currentContext, payload);
     if (options?.keepOpen === false) closeActive();
-  }
+  }, [activePrompt, closeActive]);
 
-  function openNow(id: PromptId) {
+  const openNow = useCallback((id: PromptId) => {
     if (activePrompt) return;
     const def = findDefinition(id);
     if (!def) return;
 
     const now = Date.now();
     const state = readPromptState();
+    const currentContext = contextRef.current;
     const instanceId = createInstanceId();
 
     writePromptState({
@@ -205,12 +215,17 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     answeredThisSessionRef.current = false;
     setActivePrompt({ id, instanceId });
 
-    void apiTrackEvent(def.analytics.shown, baseMeta(def, context));
-  }
+    void apiTrackEvent(def.analytics.shown, baseMeta(def, currentContext));
+  }, [activePrompt]);
+
+  const value = useMemo(
+    () => ({ activePrompt, dismissActive, answerActive, openNow }),
+    [activePrompt, dismissActive, answerActive, openNow],
+  );
 
   return (
     <PromptOrchestratorContext.Provider
-      value={{ activePrompt, dismissActive, answerActive, openNow }}
+      value={value}
     >
       {children}
     </PromptOrchestratorContext.Provider>

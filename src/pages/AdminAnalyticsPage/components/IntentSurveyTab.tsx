@@ -71,7 +71,6 @@ export function IntentSurveyTab({
     dismissRate: null,
     intents: [],
   };
-
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -114,13 +113,14 @@ export function IntentSurveyTab({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         {[
           ["Показы", report.impressions],
-          ["Ответившие", report.respondents],
+          ["Уникальные браузеры с показом", report.uniqueBrowsersWithShown],
+          ["Уникальные браузеры с ответом", report.uniqueBrowsersWithAnswer],
           ["Закрыли", report.dismissedImpressions],
           ["Не завершили", report.incompleteImpressions],
-          ["Доля ответов", formatRate(report.answerRate)],
+          ["Доля ответов по браузерам", formatRate(report.answerRate)],
         ].map(([label, value]) => (
           <div
             key={String(label)}

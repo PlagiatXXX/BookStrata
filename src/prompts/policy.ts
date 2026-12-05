@@ -28,11 +28,17 @@ export function canShowPrompt(
   if (ctx.isPrerender || ctx.isBot || ctx.webdriver) return false;
   if (ctx.isAuthLoading || !ctx.isTabVisible) return false;
   if (!matchesRoute(def, ctx.pathname)) return false;
+  if (def.id === "site_feedback" && ctx.isInputFocused) return false;
   if (def.audience === "guest" && ctx.isAuthenticated) return false;
   if (def.sourceGroups && !def.sourceGroups.includes(ctx.sourceGroup)) {
     return false;
   }
-  if (def.firstLandingOnly && ctx.internalNavigation) return false;
+  if (
+    def.firstLandingOnly &&
+    (ctx.internalNavigation || ctx.pathname !== ctx.landingPath)
+  ) {
+    return false;
+  }
 
   const record = state.prompts[def.id];
   if (

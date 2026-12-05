@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   classifyIntentSurveySource,
-  isIntentSurveyEligible,
   isKnownBotUserAgent,
 } from "./bookIntentSurvey";
 
@@ -45,41 +44,4 @@ describe("bookIntentSurvey", () => {
     });
   });
 
-  describe("isIntentSurveyEligible", () => {
-    const validInput = {
-      pathname: "/books/dune",
-      landingPath: "/books/dune",
-      sourceGroup: "search" as const,
-      isAuthenticated: false,
-      isLoading: false,
-      userAgent: "Mozilla/5.0 Chrome/130.0.0.0 Safari/537.36",
-      webdriver: false,
-    };
-
-    it("allows an anonymous human arriving directly on a book page from search", () => {
-      expect(isIntentSurveyEligible(validInput)).toBe(true);
-    });
-
-    it.each([
-      ["an SPA navigation to another book", { pathname: "/books/other-book" }],
-      [
-        "an author page",
-        { pathname: "/authors/author", landingPath: "/authors/author" },
-      ],
-      [
-        "a series page",
-        { pathname: "/series/series", landingPath: "/series/series" },
-      ],
-      ["an unauthenticated loading state", { isLoading: true }],
-      ["an authenticated user", { isAuthenticated: true }],
-      ["an unknown crawler", { userAgent: "Googlebot/2.1" }],
-      ["an automated browser", { webdriver: true }],
-      ["a non-search external referrer", { sourceGroup: "excluded" as const }],
-      ["a non-book route", { pathname: "/books" }],
-    ])("rejects %s", (_description, override) => {
-      expect(isIntentSurveyEligible({ ...validInput, ...override })).toBe(
-        false,
-      );
-    });
-  });
 });

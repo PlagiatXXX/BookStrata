@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HelmetProvider } from "react-helmet-async";
 import { MemoryRouter, useParams } from "react-router-dom";
+import { PromptProvider } from "@/prompts/PromptProvider";
 import BookPage from "./BookPage";
 import { buildBookJsonLd, buildDescriptionSnippet } from "./seo";
 import type { BookComment, BookPageData } from "@/lib/bookApi";
@@ -125,7 +126,9 @@ function renderPage(initialEntries: string[] = ["/books/velikij-getssbi"]) {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={initialEntries}>
         <HelmetProvider>
-          <BookPage />
+          <PromptProvider>
+            <BookPage />
+          </PromptProvider>
         </HelmetProvider>
       </MemoryRouter>
     </QueryClientProvider>,

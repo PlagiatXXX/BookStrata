@@ -1,15 +1,5 @@
 export type IntentSurveySourceGroup = "search" | "unknown" | "excluded";
 
-export interface IntentSurveyEligibilityInput {
-  pathname: string;
-  landingPath: string;
-  sourceGroup: IntentSurveySourceGroup;
-  isAuthenticated: boolean;
-  isLoading: boolean;
-  userAgent: string;
-  webdriver: boolean;
-}
-
 const SEARCH_ENGINE_HOSTS = [
   "google.com",
   "google.ru",
@@ -68,20 +58,4 @@ export function classifyIntentSurveySource(
 
 export function isKnownBotUserAgent(userAgent: string): boolean {
   return BOT_USER_AGENT_PATTERN.test(userAgent);
-}
-
-export function isIntentSurveyEligible(
-  input: IntentSurveyEligibilityInput,
-): boolean {
-  const isBookPage = /^\/books\/[^/]+\/?$/.test(input.pathname);
-
-  return (
-    isBookPage &&
-    input.pathname === input.landingPath &&
-    (input.sourceGroup === "search" || input.sourceGroup === "unknown") &&
-    !input.isAuthenticated &&
-    !input.isLoading &&
-    !input.webdriver &&
-    !isKnownBotUserAgent(input.userAgent)
-  );
 }

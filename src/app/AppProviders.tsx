@@ -4,6 +4,7 @@ import { AiLibrarianProvider } from "@/contexts/AiLibrarianContext";
 import { AnalyticsProvider } from "@/contexts/AnalyticsContext";
 import { AmbientProvider } from "@/contexts/ambient/AmbientContext";
 import { BookshelfProvider } from "@/contexts/BookshelfContext";
+import { PromptProvider } from "@/prompts/PromptProvider";
 import type { ReactNode } from "react";
 
 interface AppProvidersProps {
@@ -17,7 +18,9 @@ export function AppProviders({ children }: AppProvidersProps) {
         <BookshelfProvider>
           <AiLibrarianProvider>
             <AnalyticsProvider>
-              <AmbientProvider>{children}</AmbientProvider>
+              <PromptProvider>
+                <AmbientProvider>{children}</AmbientProvider>
+              </PromptProvider>
             </AnalyticsProvider>
           </AiLibrarianProvider>
         </BookshelfProvider>

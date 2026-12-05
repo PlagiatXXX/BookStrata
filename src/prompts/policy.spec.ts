@@ -28,6 +28,7 @@ function makeContext(overrides: Partial<PromptContext> = {}): PromptContext {
   return {
     now: NOW,
     pathname: "/books/dune",
+    landingPath: "/books/dune",
     sourceGroup: "search",
     internalNavigation: false,
     isAuthenticated: false,
@@ -45,6 +46,7 @@ function makeContext(overrides: Partial<PromptContext> = {}): PromptContext {
     feedbackDismissedAtServer: null,
     userAgent: "Mozilla/5.0 Chrome/130.0.0.0",
     webdriver: false,
+    isInputFocused: false,
     ...overrides,
   };
 }
@@ -121,6 +123,23 @@ describe("canShowPrompt", () => {
         makeDef({ firstLandingOnly: true }),
         makeState(),
         makeContext({ internalNavigation: true }),
+      ),
+    ).toBe(false);
+    expect(
+      canShowPrompt(
+        makeDef({ firstLandingOnly: true }),
+        makeState(),
+        makeContext({ landingPath: "/" }),
+      ),
+    ).toBe(false);
+  });
+
+  it("does not interrupt a user typing when showing site feedback", () => {
+    expect(
+      canShowPrompt(
+        makeDef({ id: "site_feedback" }),
+        makeState(),
+        makeContext({ isInputFocused: true }),
       ),
     ).toBe(false);
   });

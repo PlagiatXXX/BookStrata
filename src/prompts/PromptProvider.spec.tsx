@@ -10,6 +10,7 @@ import {
 vi.mock("@/lib/analyticsApi", () => ({ apiTrackEvent: vi.fn() }));
 vi.mock("@/lib/analyticsIdentity", () => ({
   getSessionContext: () => ({
+    landingPath: "/books/dune",
     referrer: "https://www.google.com/search?q=dune",
     internalNavigation: false,
   }),

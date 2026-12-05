@@ -66,6 +66,7 @@ export function usePromptContext(): PromptContext {
   return {
     now,
     pathname,
+    landingPath: sessionContext.landingPath,
     sourceGroup,
     internalNavigation: sessionContext.internalNavigation,
     isAuthenticated: Boolean(user),
@@ -97,5 +98,10 @@ export function usePromptContext(): PromptContext {
     userAgent,
     webdriver:
       typeof navigator !== "undefined" && Boolean(navigator.webdriver),
+    isInputFocused:
+      typeof document !== "undefined" &&
+      ["INPUT", "TEXTAREA"].includes(
+        document.activeElement?.tagName ?? "",
+      ),
   };
 }

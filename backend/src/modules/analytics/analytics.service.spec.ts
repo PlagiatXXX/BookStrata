@@ -516,6 +516,7 @@ describe("Analytics: отчёт опроса о цели визита", () => {
     expect(result.incompleteImpressions).toBe(1);
     expect(result.uniqueBrowsersWithShown).toBe(2);
     expect(result.uniqueBrowsersWithAnswer).toBe(1);
+    expect(result.answerRate).toBe(0.5);
     expect(result.intents).toEqual([{ intent: "buy", count: 1, share: 1 }]);
   });
 

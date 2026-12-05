@@ -22,6 +22,7 @@ export interface SessionPromptState {
 export interface PromptContext {
   now: number;
   pathname: string;
+  landingPath: string;
   sourceGroup: PromptSourceGroup;
   internalNavigation: boolean;
   isAuthenticated: boolean;
@@ -39,6 +40,7 @@ export interface PromptContext {
   feedbackDismissedAtServer: number | null;
   userAgent: string;
   webdriver: boolean;
+  isInputFocused: boolean;
 }
 
 export interface PromptAnalyticsConfig {
