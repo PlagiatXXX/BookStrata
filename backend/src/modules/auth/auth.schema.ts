@@ -51,12 +51,14 @@ export const registerBodySchema = z.object({
   captchaToken: z
     .string()
     .optional(),
+  anonymousId: z.string().max(128).optional(),
 });
 
 export const loginBodySchema = z.object({
   // username или email — при вводе с @ срабатывает фоллбэк на поиск по email
   username: z.string().trim().min(1).max(255),
   password: z.string().min(1).max(100),
+  anonymousId: z.string().max(128).optional(),
 });
 
 const validateBodySchema = z.object({

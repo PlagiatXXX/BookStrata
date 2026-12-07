@@ -52,6 +52,14 @@ vi.mock("../../lib/oauth.js", () => ({
   getGoogleAuthUrl: vi.fn(),
 }));
 
+vi.mock("../../lib/event-emitter.js", () => ({
+  eventBus: {
+    emit: vi.fn().mockResolvedValue(undefined),
+    on: vi.fn(),
+    off: vi.fn(),
+  },
+}));
+
 import * as authService from "./auth.service.js";
 import { sendResetPasswordEmail } from "./auth.mail.js";
 import { prisma } from "../../lib/prisma.js";
@@ -59,10 +67,14 @@ import { RolesService } from "../roles/roles.service.js";
 import { isDisposableEmail } from "../../lib/disposable-email.js";
 // import { verifySmartCaptchaToken } from "../../lib/smartcaptcha.js"; // captcha — закомментировано
 import { getVkToken, getGoogleToken, parseOAuthUserData } from "../../lib/oauth.js";
+import { eventBus } from "../../lib/event-emitter.js";
 
 describe("Auth Service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    (eventBus.emit as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
+      undefined,
+    );
   });
 
   afterEach(() => {
@@ -197,6 +209,21 @@ describe("Auth Service", () => {
       expect(result.refreshToken).toBeDefined();
     });
 
+    it("эмитит user:registered с anonymousId гостя для связки в аналитике", async () => {
+      (prisma.user.findFirst as any).mockResolvedValue(null);
+      (prisma.user.create as any).mockResolvedValue(mockCreatedUser);
+
+      await authService.register({
+        ...mockRegisterPayload,
+        anonymousId: "anon-guest-1",
+      });
+
+      expect(eventBus.emit).toHaveBeenCalledWith("user:registered", {
+        userId: 1,
+        anonymousId: "anon-guest-1",
+      });
+    });
+
     it("должен бросить ошибку если не приняты условия", async () => {
       await expect(
         authService.register({ ...mockRegisterPayload, acceptedTerms: false }),
@@ -294,6 +321,20 @@ describe("Auth Service", () => {
       });
       expect(result.accessToken).toBeDefined();
       expect(result.refreshToken).toBeDefined();
+    });
+
+    it("эмитит user:login с anonymousId гостя для связки в аналитике", async () => {
+      (prisma.user.findFirst as any).mockResolvedValue(mockUser);
+
+      await authService.login({
+        ...mockLoginPayload,
+        anonymousId: "anon-guest-2",
+      });
+
+      expect(eventBus.emit).toHaveBeenCalledWith("user:login", {
+        userId: 1,
+        anonymousId: "anon-guest-2",
+      });
     });
 
     it("должен войти пользователя независимо от регистра username", async () => {

@@ -20,11 +20,13 @@ export interface RegisterPayload {
   password: string;
   acceptedTerms: boolean;
   captchaToken?: string;
+  anonymousId?: string;
 }
 
 export interface LoginPayload {
   username: string;
   password: string;
+  anonymousId?: string;
 }
 
 export async function register(payload: RegisterPayload): Promise<AuthToken> {
@@ -97,7 +99,7 @@ export async function register(payload: RegisterPayload): Promise<AuthToken> {
 
   logger.info("Пользователь зарегистрирован", { userId: user.id, email: user.email });
 
-  eventBus.emit("user:registered", { userId: user.id }).catch((err) => {
+  eventBus.emit("user:registered", { userId: user.id, anonymousId: payload.anonymousId }).catch((err) => {
     logger.error("Ошибка при эмите события регистрации", { error: err });
   });
 
@@ -168,7 +170,7 @@ export async function login(payload: LoginPayload): Promise<AuthToken> {
     throw new AuthenticationError(`Ваш аккаунт заблокирован до ${until}${user.suspensionReason ? `. Причина: ${user.suspensionReason}` : ""}`);
   }
 
-  eventBus.emit("user:login", { userId: user.id }).catch((err) => {
+  eventBus.emit("user:login", { userId: user.id, anonymousId: payload.anonymousId }).catch((err) => {
     logger.error("Ошибка при эмите события логина", { error: err });
   });
 

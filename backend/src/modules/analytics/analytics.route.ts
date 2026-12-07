@@ -271,6 +271,14 @@ export const adminAnalyticsRoutes: FastifyPluginAsync = async (
     "/funnel",
     {
       preHandler: [authMiddleware, requireRole("admin")],
+      schema: {
+        querystring: {
+          type: "object",
+          properties: {
+            days: { type: "number", minimum: 1, maximum: 365, default: 30 },
+          },
+        },
+      },
     },
     async (request, reply) => {
       const { days } = request.query as { days?: string };
@@ -421,6 +429,27 @@ export const adminAnalyticsRoutes: FastifyPluginAsync = async (
         days ? Number(days) : 30,
         experiment || "book_page_comic_v1",
       );
+      return reply.code(200).send({ data: result });
+    },
+  );
+
+  // GET /api/admin/analytics/web-vitals — Core Web Vitals (p75, устройства, худшие страницы)
+  fastify.get(
+    "/web-vitals",
+    {
+      preHandler: [authMiddleware, requireRole("admin")],
+      schema: {
+        querystring: {
+          type: "object",
+          properties: {
+            days: { type: "number", minimum: 1, maximum: 365, default: 30 },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { days } = request.query as { days?: number };
+      const result = await analytics.getWebVitals(days ? Number(days) : 30);
       return reply.code(200).send({ data: result });
     },
   );

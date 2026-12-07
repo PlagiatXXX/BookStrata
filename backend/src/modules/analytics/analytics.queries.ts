@@ -7,10 +7,16 @@ import type {
   FunnelResult,
   FunnelStage,
   InsightsResult,
+  IntentSurveyIntent,
+  IntentSurveySourceGroup,
   MetricsResult,
   RetentionResult,
   TimeseriesPoint,
   WeeklyCohortRow,
+  WebVitalsDeviceRow,
+  WebVitalsMetricRow,
+  WebVitalsPageRow,
+  WebVitalsResult,
 } from "./analytics.types.js";
 
 function excludedEventsFilterSql(excludedIds: number[], alias = "ae"): Prisma.Sql {
@@ -77,33 +83,33 @@ export async function queryMetrics(
       user_windows AS (
         SELECT
           ae."userId",
-          BOOL_OR((ae."created_at" AT TIME ZONE 'Europe/Moscow')::date = b.today_msk) AS active_today,
-          BOOL_OR((ae."created_at" AT TIME ZONE 'Europe/Moscow')::date = b.today_msk - 1) AS active_yesterday,
-          BOOL_OR((ae."created_at" AT TIME ZONE 'Europe/Moscow')::date >= b.today_msk - 6) AS active_7d,
-          BOOL_OR((ae."created_at" AT TIME ZONE 'Europe/Moscow')::date >= b.today_msk - 29) AS active_30d,
+          BOOL_OR((ae."created_at" + INTERVAL '3 hours')::date = b.today_msk) AS active_today,
+          BOOL_OR((ae."created_at" + INTERVAL '3 hours')::date = b.today_msk - 1) AS active_yesterday,
+          BOOL_OR((ae."created_at" + INTERVAL '3 hours')::date >= b.today_msk - 6) AS active_7d,
+          BOOL_OR((ae."created_at" + INTERVAL '3 hours')::date >= b.today_msk - 29) AS active_30d,
           BOOL_OR(
-            (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date >= b.today_msk - 59
-            AND (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date < b.today_msk - 29
+            (ae."created_at" + INTERVAL '3 hours')::date >= b.today_msk - 59
+            AND (ae."created_at" + INTERVAL '3 hours')::date < b.today_msk - 29
           ) AS active_prev_30d
         FROM "analytics_events" ae
         CROSS JOIN msk_bounds b
         WHERE ae."userId" IS NOT NULL
-          AND (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date >= b.today_msk - 59
+          AND ae."created_at" >= ((b.today_msk - 59)::timestamp - INTERVAL '3 hours')
           ${evFilter}
         GROUP BY ae."userId"
       ),
       visitors AS (
         SELECT
           COUNT(DISTINCT COALESCE(ae."anonymous_id", ae."ip")) FILTER (
-            WHERE (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date = b.today_msk
+            WHERE (ae."created_at" + INTERVAL '3 hours')::date = b.today_msk
           ) AS visitors_today,
           COUNT(DISTINCT COALESCE(ae."anonymous_id", ae."ip")) FILTER (
-            WHERE (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date = b.today_msk - 1
+            WHERE (ae."created_at" + INTERVAL '3 hours')::date = b.today_msk - 1
           ) AS visitors_yesterday
         FROM "analytics_events" ae
         CROSS JOIN msk_bounds b
         WHERE COALESCE(ae."anonymous_id", ae."ip") IS NOT NULL
-          AND (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date >= b.today_msk - 1
+          AND ae."created_at" >= ((b.today_msk - 1)::timestamp - INTERVAL '3 hours')
           ${evFilter}
       )
       SELECT
@@ -121,11 +127,11 @@ export async function queryMetrics(
         SELECT (NOW() AT TIME ZONE 'Europe/Moscow')::date AS today_msk
       )
       SELECT
-        COUNT(*) FILTER (WHERE (u."created_at" AT TIME ZONE 'Europe/Moscow')::date = b.today_msk) AS new_today,
-        COUNT(*) FILTER (WHERE (u."created_at" AT TIME ZONE 'Europe/Moscow')::date = b.today_msk - 1) AS new_yesterday
+        COUNT(*) FILTER (WHERE (u."created_at" + INTERVAL '3 hours')::date = b.today_msk) AS new_today,
+        COUNT(*) FILTER (WHERE (u."created_at" + INTERVAL '3 hours')::date = b.today_msk - 1) AS new_yesterday
       FROM "User" u
       CROSS JOIN msk_bounds b
-      WHERE (u."created_at" AT TIME ZONE 'Europe/Moscow')::date >= b.today_msk - 1
+      WHERE (u."created_at" + INTERVAL '3 hours')::date >= b.today_msk - 1
         ${uFilter}
     `,
   ]);
@@ -314,20 +320,20 @@ export async function queryRetention(
       regs AS (
         SELECT
           u."id",
-          (u."created_at" AT TIME ZONE 'Europe/Moscow')::date AS reg_date
+          (u."created_at" + INTERVAL '3 hours')::date AS reg_date
         FROM "User" u
         CROSS JOIN msk
-        WHERE (u."created_at" AT TIME ZONE 'Europe/Moscow')::date >= msk.today_msk - 60
+        WHERE u."created_at" >= ((msk.today_msk - 60)::timestamp - INTERVAL '3 hours')
           ${uFilter}
       ),
       active_days AS (
         SELECT DISTINCT
           ae."userId",
-          (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date AS act_date
+          (ae."created_at" + INTERVAL '3 hours')::date AS act_date
         FROM "analytics_events" ae
         CROSS JOIN msk
         WHERE ae."userId" IS NOT NULL
-          AND (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date >= msk.today_msk - 60
+          AND ae."created_at" >= ((msk.today_msk - 60)::timestamp - INTERVAL '3 hours')
       ),
       flags AS (
         SELECT
@@ -365,20 +371,20 @@ export async function queryRetention(
       regs AS (
         SELECT
           u."id",
-          DATE_TRUNC('week', (u."created_at" AT TIME ZONE 'Europe/Moscow'))::date AS reg_week
+          DATE_TRUNC('week', (u."created_at" + INTERVAL '3 hours'))::date AS reg_week
         FROM "User" u
         CROSS JOIN msk
-        WHERE DATE_TRUNC('week', (u."created_at" AT TIME ZONE 'Europe/Moscow'))::date >= msk.current_week - (5 * INTERVAL '1 week')
+        WHERE u."created_at" >= ((msk.current_week - (5 * INTERVAL '1 week')) - INTERVAL '3 hours')
           ${uFilter}
       ),
       active_weeks AS (
         SELECT DISTINCT
           ae."userId",
-          DATE_TRUNC('week', (ae."created_at" AT TIME ZONE 'Europe/Moscow'))::date AS act_week
+          DATE_TRUNC('week', (ae."created_at" + INTERVAL '3 hours'))::date AS act_week
         FROM "analytics_events" ae
         CROSS JOIN msk
         WHERE ae."userId" IS NOT NULL
-          AND DATE_TRUNC('week', (ae."created_at" AT TIME ZONE 'Europe/Moscow'))::date >= msk.current_week - (5 * INTERVAL '1 week')
+          AND ae."created_at" >= ((msk.current_week - (5 * INTERVAL '1 week')) - INTERVAL '3 hours')
       )
       SELECT
         r.reg_week AS week_start,
@@ -477,35 +483,35 @@ export async function queryTimeseries(
     ),
     ev_daily AS (
       SELECT
-        (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date AS day,
+        (ae."created_at" + INTERVAL '3 hours')::date AS day,
         COUNT(DISTINCT COALESCE(ae."anonymous_id", ae."ip")) FILTER (WHERE COALESCE(ae."anonymous_id", ae."ip") IS NOT NULL) AS visitors,
         COUNT(DISTINCT ae."userId") FILTER (WHERE ae."userId" IS NOT NULL) AS dau,
         COUNT(*) FILTER (WHERE ae."event" = 'book_search') AS searches,
         COUNT(*) FILTER (WHERE ae."event" IN ('ai_librarian_message', 'ai_librarian_suggestion', 'ai_avatar')) AS ai_requests
       FROM "analytics_events" ae
       CROSS JOIN msk
-      WHERE (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date >= msk.today_msk - ${lookbackDays}::int
+      WHERE ae."created_at" >= ((msk.today_msk - ${lookbackDays}::int)::timestamp - INTERVAL '3 hours')
         ${evFilter}
       GROUP BY 1
     ),
     reg_daily AS (
       SELECT
-        (u."created_at" AT TIME ZONE 'Europe/Moscow')::date AS day,
+        (u."created_at" + INTERVAL '3 hours')::date AS day,
         COUNT(*) AS registrations
       FROM "User" u
       CROSS JOIN msk
-      WHERE (u."created_at" AT TIME ZONE 'Europe/Moscow')::date >= msk.today_msk - ${lookbackDays}::int
+      WHERE u."created_at" >= ((msk.today_msk - ${lookbackDays}::int)::timestamp - INTERVAL '3 hours')
         ${uFilter}
       GROUP BY 1
     ),
     tl_daily AS (
       SELECT
-        (tl."created_at" AT TIME ZONE 'Europe/Moscow')::date AS day,
+        (tl."created_at" + INTERVAL '3 hours')::date AS day,
         COUNT(*) AS tierlists
       FROM "tier_lists" tl
       CROSS JOIN msk
       WHERE tl."is_template" = false
-        AND (tl."created_at" AT TIME ZONE 'Europe/Moscow')::date >= msk.today_msk - ${lookbackDays}::int
+        AND tl."created_at" >= ((msk.today_msk - ${lookbackDays}::int)::timestamp - INTERVAL '3 hours')
         ${tlFilter}
       GROUP BY 1
     ),
@@ -524,12 +530,14 @@ export async function queryTimeseries(
     )
     SELECT
       d.day,
-      GREATEST(COALESCE(ev.visitors, 0), COALESCE(ro.visitors, 0)) AS visitors,
-      GREATEST(COALESCE(ev.dau, 0), COALESCE(ro.dau, 0)) AS dau,
+      -- Сырые события авторитетны, пока они есть; роллап подставляет
+      -- значения только для дней, уже удалённых из analytics_events.
+      COALESCE(ev.visitors, ro.visitors, 0) AS visitors,
+      COALESCE(ev.dau, ro.dau, 0) AS dau,
       COALESCE(reg.registrations, 0) AS registrations,
       COALESCE(tl.tierlists, 0) AS tierlists,
-      GREATEST(COALESCE(ev.searches, 0), COALESCE(ro.searches, 0)) AS searches,
-      GREATEST(COALESCE(ev.ai_requests, 0), COALESCE(ro.ai_requests, 0)) AS ai_requests
+      COALESCE(ev.searches, ro.searches, 0) AS searches,
+      COALESCE(ev.ai_requests, ro.ai_requests, 0) AS ai_requests
     FROM days d
     LEFT JOIN ev_daily ev ON ev.day = d.day
     LEFT JOIN reg_daily reg ON reg.day = d.day
@@ -617,7 +625,7 @@ export async function queryInsights(
     prisma.$queryRaw<Array<{ device_type: string; count: bigint }>>`
       SELECT
         COALESCE(ae."device_type", 'desktop') AS device_type,
-        COUNT(DISTINCT COALESCE(ae."session_id", ae."anonymous_id", ae."ip", ae."id"::text)) AS count
+        COUNT(DISTINCT COALESCE(ae."anonymous_id", ae."ip")) AS count
       FROM "analytics_events" ae
       WHERE ae."created_at" >= NOW() - (${safeDays} * INTERVAL '1 day')
         ${evFilter}
@@ -627,7 +635,7 @@ export async function queryInsights(
     prisma.$queryRaw<Array<{ browser: string; count: bigint }>>`
       SELECT
         COALESCE(ae."browser", 'Неизвестно') AS browser,
-        COUNT(DISTINCT COALESCE(ae."session_id", ae."anonymous_id", ae."ip", ae."id"::text)) AS count
+        COUNT(DISTINCT COALESCE(ae."anonymous_id", ae."ip")) AS count
       FROM "analytics_events" ae
       WHERE ae."created_at" >= NOW() - (${safeDays} * INTERVAL '1 day')
         ${evFilter}
@@ -736,21 +744,25 @@ export async function queryInsights(
 export async function rollupDailyStatsSql(
   prisma: PrismaClient,
   excludedIds: number[],
-  daysBack: number = 2,
+  fromDay: string,
+  beforeDay: string,
 ): Promise<void> {
   const evFilter = excludedEventsFilterSql(excludedIds, "ae");
+  // Полуинтервал [fromDay, beforeDay) в календарных днях МСК: сворачиваем только
+  // целые дни, которые ещё есть в таблице, чтобы ON CONFLICT не перезаписал
+  // агрегат частичного/уже удалённого дня нулями.
 
   await prisma.$executeRaw`
     INSERT INTO "analytics_daily_stats" ("date", "metric_key", "dimension", "count", "unique_count")
     SELECT
-      (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date AS date,
+      (ae."created_at" + INTERVAL '3 hours')::date AS date,
       'visitors' AS metric_key,
       '' AS dimension,
       COUNT(*) AS count,
       COUNT(DISTINCT COALESCE(ae."anonymous_id", ae."ip")) AS unique_count
     FROM "analytics_events" ae
-    WHERE (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date >= ((NOW() AT TIME ZONE 'Europe/Moscow')::date - ${daysBack}::int)
-      AND (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date < (NOW() AT TIME ZONE 'Europe/Moscow')::date
+    WHERE ae."created_at" >= (${fromDay}::date::timestamp - INTERVAL '3 hours')
+      AND ae."created_at" < (${beforeDay}::date::timestamp - INTERVAL '3 hours')
       AND COALESCE(ae."anonymous_id", ae."ip") IS NOT NULL
       ${evFilter}
     GROUP BY 1
@@ -761,14 +773,14 @@ export async function rollupDailyStatsSql(
   await prisma.$executeRaw`
     INSERT INTO "analytics_daily_stats" ("date", "metric_key", "dimension", "count", "unique_count")
     SELECT
-      (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date AS date,
+      (ae."created_at" + INTERVAL '3 hours')::date AS date,
       'dau' AS metric_key,
       '' AS dimension,
       COUNT(*) AS count,
       COUNT(DISTINCT ae."userId") AS unique_count
     FROM "analytics_events" ae
-    WHERE (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date >= ((NOW() AT TIME ZONE 'Europe/Moscow')::date - ${daysBack}::int)
-      AND (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date < (NOW() AT TIME ZONE 'Europe/Moscow')::date
+    WHERE ae."created_at" >= (${fromDay}::date::timestamp - INTERVAL '3 hours')
+      AND ae."created_at" < (${beforeDay}::date::timestamp - INTERVAL '3 hours')
       AND ae."userId" IS NOT NULL
       ${evFilter}
     GROUP BY 1
@@ -779,14 +791,14 @@ export async function rollupDailyStatsSql(
   await prisma.$executeRaw`
     INSERT INTO "analytics_daily_stats" ("date", "metric_key", "dimension", "count", "unique_count")
     SELECT
-      (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date AS date,
+      (ae."created_at" + INTERVAL '3 hours')::date AS date,
       'event:' || ae."event" AS metric_key,
       '' AS dimension,
       COUNT(*) AS count,
       COUNT(DISTINCT COALESCE(ae."userId"::text, ae."anonymous_id", ae."ip")) AS unique_count
     FROM "analytics_events" ae
-    WHERE (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date >= ((NOW() AT TIME ZONE 'Europe/Moscow')::date - ${daysBack}::int)
-      AND (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date < (NOW() AT TIME ZONE 'Europe/Moscow')::date
+    WHERE ae."created_at" >= (${fromDay}::date::timestamp - INTERVAL '3 hours')
+      AND ae."created_at" < (${beforeDay}::date::timestamp - INTERVAL '3 hours')
       AND ae."event" IN ('book_search', 'tierlist_create', 'export_png', 'share_clicked')
       ${evFilter}
     GROUP BY 1, 2
@@ -797,14 +809,14 @@ export async function rollupDailyStatsSql(
   await prisma.$executeRaw`
     INSERT INTO "analytics_daily_stats" ("date", "metric_key", "dimension", "count", "unique_count")
     SELECT
-      (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date AS date,
+      (ae."created_at" + INTERVAL '3 hours')::date AS date,
       'ai_requests' AS metric_key,
       '' AS dimension,
       COUNT(*) AS count,
       COUNT(DISTINCT COALESCE(ae."userId"::text, ae."anonymous_id", ae."ip")) AS unique_count
     FROM "analytics_events" ae
-    WHERE (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date >= ((NOW() AT TIME ZONE 'Europe/Moscow')::date - ${daysBack}::int)
-      AND (ae."created_at" AT TIME ZONE 'Europe/Moscow')::date < (NOW() AT TIME ZONE 'Europe/Moscow')::date
+    WHERE ae."created_at" >= (${fromDay}::date::timestamp - INTERVAL '3 hours')
+      AND ae."created_at" < (${beforeDay}::date::timestamp - INTERVAL '3 hours')
       AND ae."event" IN ('ai_librarian_message', 'ai_librarian_suggestion', 'ai_avatar')
       ${evFilter}
     GROUP BY 1
@@ -833,8 +845,270 @@ function round1(val: number | null | undefined): number | null {
   return Math.round(Number(val) * 10) / 10;
 }
 
-export async function queryAbBookTest(
+function roundMetric(val: number | null | undefined): number | null {
+  if (val === null || val === undefined || Number.isNaN(Number(val)))
+    return null;
+  return Math.round(Number(val) * 1000) / 1000;
+}
+
+export async function queryWebVitals(
   prisma: PrismaClient,
+  excludedIds: number[],
+  days: number,
+): Promise<WebVitalsResult> {
+  const safeDays = Math.max(1, Math.min(days, 365));
+  const evFilter = excludedEventsFilterSql(excludedIds, "ae");
+  const baseWhere = Prisma.sql`ae."event" = 'web_vitals'
+        AND ae."meta"->>'name' IN ('LCP', 'INP', 'CLS')
+        AND (ae."meta"->>'value') ~ '^[0-9]+(\\.[0-9]+)?$'
+        AND ae."created_at" >= NOW() - (${safeDays} * INTERVAL '1 day')
+        ${evFilter}`;
+
+  const [metricRows, deviceRows, pageRows] = await Promise.all([
+    prisma.$queryRaw<
+      Array<{
+        name: string;
+        samples: bigint;
+        p50: number | null;
+        p75: number | null;
+        good: bigint;
+        needs_improvement: bigint;
+        poor: bigint;
+      }>
+    >`
+      SELECT
+        ae."meta"->>'name' AS name,
+        COUNT(*) AS samples,
+        PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY (ae."meta"->>'value')::float) AS p50,
+        PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY (ae."meta"->>'value')::float) AS p75,
+        COUNT(*) FILTER (WHERE ae."meta"->>'rating' = 'good') AS good,
+        COUNT(*) FILTER (WHERE ae."meta"->>'rating' = 'needs-improvement') AS needs_improvement,
+        COUNT(*) FILTER (WHERE ae."meta"->>'rating' = 'poor') AS poor
+      FROM "analytics_events" ae
+      WHERE ${baseWhere}
+      GROUP BY 1
+    `,
+    prisma.$queryRaw<
+      Array<{
+        device_type: string;
+        name: string;
+        samples: bigint;
+        p75: number | null;
+      }>
+    >`
+      SELECT
+        COALESCE(ae."device_type", 'desktop') AS device_type,
+        ae."meta"->>'name' AS name,
+        COUNT(*) AS samples,
+        PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY (ae."meta"->>'value')::float) AS p75
+      FROM "analytics_events" ae
+      WHERE ${baseWhere}
+      GROUP BY 1, 2
+    `,
+    prisma.$queryRaw<
+      Array<{
+        url: string;
+        samples: bigint;
+        lcp_p75: number | null;
+        inp_p75: number | null;
+      }>
+    >`
+      SELECT
+        ae."url" AS url,
+        COUNT(*) AS samples,
+        PERCENTILE_CONT(0.75) WITHIN GROUP (
+          ORDER BY CASE WHEN ae."meta"->>'name' = 'LCP' THEN (ae."meta"->>'value')::float END
+        ) AS lcp_p75,
+        PERCENTILE_CONT(0.75) WITHIN GROUP (
+          ORDER BY CASE WHEN ae."meta"->>'name' = 'INP' THEN (ae."meta"->>'value')::float END
+        ) AS inp_p75
+      FROM "analytics_events" ae
+      WHERE ${baseWhere}
+        AND ae."url" IS NOT NULL
+      GROUP BY 1
+      HAVING COUNT(*) >= 5
+      ORDER BY lcp_p75 DESC NULLS LAST
+      LIMIT 10
+    `,
+  ]);
+
+  const metricOrder: Record<string, number> = { LCP: 0, INP: 1, CLS: 2 };
+  const metrics: WebVitalsMetricRow[] = metricRows
+    .map((r) => ({
+      name: r.name,
+      samples: Number(r.samples ?? 0),
+      p50: roundMetric(r.p50),
+      p75: roundMetric(r.p75),
+      good: Number(r.good ?? 0),
+      needsImprovement: Number(r.needs_improvement ?? 0),
+      poor: Number(r.poor ?? 0),
+    }))
+    .sort((a, b) => (metricOrder[a.name] ?? 9) - (metricOrder[b.name] ?? 9));
+
+  const deviceMap = new Map<string, WebVitalsDeviceRow>();
+  for (const row of deviceRows) {
+    const deviceType = row.device_type || "desktop";
+    let entry = deviceMap.get(deviceType);
+    if (!entry) {
+      entry = {
+        deviceType,
+        samples: 0,
+        lcpP75: null,
+        inpP75: null,
+        clsP75: null,
+      };
+      deviceMap.set(deviceType, entry);
+    }
+    entry.samples += Number(row.samples ?? 0);
+    const p75 = roundMetric(row.p75);
+    if (row.name === "LCP") entry.lcpP75 = p75;
+    else if (row.name === "INP") entry.inpP75 = p75;
+    else if (row.name === "CLS") entry.clsP75 = p75;
+  }
+  const byDevice = [...deviceMap.values()].sort(
+    (a, b) => b.samples - a.samples,
+  );
+
+  const worstPages: WebVitalsPageRow[] = pageRows.map((r) => ({
+    url: r.url,
+    samples: Number(r.samples ?? 0),
+    lcpP75: roundMetric(r.lcp_p75),
+    inpP75: roundMetric(r.inp_p75),
+  }));
+
+  return { days: safeDays, metrics, byDevice, worstPages };
+}
+
+export interface IntentSurveyAggregate {
+  impressions: number;
+  answered: number;
+  dismissed: number;
+  uniqueBrowsersWithShown: number;
+  uniqueBrowsersWithAnswer: number;
+  intents: Array<{ intent: IntentSurveyIntent; count: number }>;
+}
+
+/**
+ * Агрегирует события опроса о цели визита в PostgreSQL.
+ * Один «показ» = один surveyInstanceId из intent_survey_shown; ответ важнее
+ * закрытия; при нескольких ответах берётся последний (по id).
+ */
+export async function queryIntentSurveyReport(
+  prisma: PrismaClient,
+  excludedIds: number[],
+  days: number,
+  sourceGroup?: IntentSurveySourceGroup,
+): Promise<IntentSurveyAggregate> {
+  const safeDays = Math.max(1, Math.min(days, 365));
+  const evFilter = excludedEventsFilterSql(excludedIds, "ae");
+  const sourceHaving =
+    sourceGroup !== undefined
+      ? Prisma.sql`HAVING MIN(source_group) = ${sourceGroup}`
+      : Prisma.empty;
+
+  const ctes = Prisma.sql`
+    WITH ev AS (
+      SELECT
+        ae."meta"->>'surveyInstanceId' AS instance_id,
+        ae."event" AS event,
+        ae."meta"->>'sourceGroup' AS source_group,
+        ae."meta"->>'intent' AS intent,
+        ae."anonymous_id" AS anonymous_id,
+        ae."id" AS id
+      FROM "analytics_events" ae
+      WHERE ae."created_at" >= NOW() - (${safeDays} * INTERVAL '1 day')
+        AND ae."event" IN ('intent_survey_shown', 'intent_survey_answered', 'intent_survey_dismissed')
+        AND NULLIF(TRIM(ae."meta"->>'surveyInstanceId'), '') IS NOT NULL
+        AND LENGTH(ae."meta"->>'surveyInstanceId') <= 128
+        ${evFilter}
+    ),
+    shown AS (
+      SELECT
+        instance_id,
+        MIN(anonymous_id) FILTER (WHERE anonymous_id IS NOT NULL) AS anon,
+        MIN(source_group) AS source_group
+      FROM ev
+      WHERE event = 'intent_survey_shown'
+      GROUP BY instance_id
+      ${sourceHaving}
+    ),
+    answered AS (
+      SELECT DISTINCT ON (instance_id)
+        instance_id,
+        intent,
+        anonymous_id,
+        id
+      FROM ev
+      WHERE event = 'intent_survey_answered'
+        AND intent IN ('download', 'read_online', 'listen', 'buy', 'information', 'opinions', 'other')
+      ORDER BY instance_id, id DESC
+    ),
+    dismissed AS (
+      SELECT DISTINCT instance_id
+      FROM ev
+      WHERE event = 'intent_survey_dismissed'
+    ),
+    impressions AS (
+      SELECT
+        s.instance_id,
+        COALESCE(s.anon, a.anonymous_id) AS anon,
+        CASE
+          WHEN a.instance_id IS NOT NULL THEN 'answered'
+          WHEN d.instance_id IS NOT NULL THEN 'dismissed'
+          ELSE NULL
+        END AS outcome
+      FROM shown s
+      LEFT JOIN answered a ON a.instance_id = s.instance_id
+      LEFT JOIN dismissed d ON d.instance_id = s.instance_id
+    )
+  `;
+
+  const [summaryRows, intentRows] = await Promise.all([
+    prisma.$queryRaw<
+      Array<{
+        impressions: bigint;
+        answered: bigint;
+        dismissed: bigint;
+        unique_browsers_shown: bigint;
+        unique_browsers_answer: bigint;
+      }>
+    >`
+      ${ctes}
+      SELECT
+        COUNT(*) AS impressions,
+        COUNT(*) FILTER (WHERE outcome = 'answered') AS answered,
+        COUNT(*) FILTER (WHERE outcome = 'dismissed') AS dismissed,
+        COUNT(DISTINCT anon) FILTER (WHERE anon IS NOT NULL) AS unique_browsers_shown,
+        COUNT(DISTINCT anon) FILTER (WHERE anon IS NOT NULL AND outcome = 'answered') AS unique_browsers_answer
+      FROM impressions
+    `,
+    prisma.$queryRaw<Array<{ intent: string; count: bigint }>>`
+      ${ctes}
+      SELECT
+        a.intent AS intent,
+        COUNT(*) AS count
+      FROM answered a
+      JOIN shown s ON s.instance_id = a.instance_id
+      GROUP BY a.intent
+      ORDER BY count DESC, a.intent
+    `,
+  ]);
+
+  const summary = summaryRows[0];
+  return {
+    impressions: Number(summary?.impressions ?? 0),
+    answered: Number(summary?.answered ?? 0),
+    dismissed: Number(summary?.dismissed ?? 0),
+    uniqueBrowsersWithShown: Number(summary?.unique_browsers_shown ?? 0),
+    uniqueBrowsersWithAnswer: Number(summary?.unique_browsers_answer ?? 0),
+    intents: intentRows.map((r) => ({
+      intent: r.intent as IntentSurveyIntent,
+      count: Number(r.count ?? 0),
+    })),
+  };
+}
+
+export async function queryAbBookTest(  prisma: PrismaClient,
   excludedIds: number[],
   days: number,
   experiment: string,

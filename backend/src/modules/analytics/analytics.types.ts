@@ -264,3 +264,35 @@ export interface AbBookTestResult {
   };
   byDevice: AbBookTestDeviceRow[];
 }
+
+export interface WebVitalsMetricRow {
+  name: string;
+  samples: number;
+  p50: number | null;
+  p75: number | null;
+  good: number;
+  needsImprovement: number;
+  poor: number;
+}
+
+export interface WebVitalsDeviceRow {
+  deviceType: string;
+  samples: number;
+  lcpP75: number | null;
+  inpP75: number | null;
+  clsP75: number | null;
+}
+
+export interface WebVitalsPageRow {
+  url: string;
+  samples: number;
+  lcpP75: number | null;
+  inpP75: number | null;
+}
+
+export interface WebVitalsResult {
+  days: number;
+  metrics: WebVitalsMetricRow[];
+  byDevice: WebVitalsDeviceRow[];
+  worstPages: WebVitalsPageRow[];
+}

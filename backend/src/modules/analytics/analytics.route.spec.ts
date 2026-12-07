@@ -48,6 +48,9 @@ const mockAnalyticsService = {
   getIntentSurveyReport: vi
     .fn()
     .mockResolvedValue({ impressions: 0, intents: [] }),
+  getWebVitals: vi
+    .fn()
+    .mockResolvedValue({ days: 30, metrics: [], byDevice: [], worstPages: [] }),
 };
 
 vi.mock("./analytics.service.js", () => ({
@@ -256,8 +259,18 @@ describe("Analytics Routes", () => {
       expect(mockAnalyticsService.getFunnel).toHaveBeenCalledWith(14);
     });
 
-    it("GET /api/admin/analytics/retention разрешён для админа (200)", async () => {
+    it("GET /api/admin/analytics/funnel отклоняет нечисловой days (400)", async () => {
       const response = await app.inject({
+        method: "GET",
+        url: "/api/admin/analytics/funnel?days=abc",
+        headers: { authorization: "Bearer admin-token" },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(mockAnalyticsService.getFunnel).not.toHaveBeenCalled();
+    });
+
+    it("GET /api/admin/analytics/retention разрешён для админа (200)", async () => {      const response = await app.inject({
         method: "GET",
         url: "/api/admin/analytics/retention",
         headers: {
@@ -267,6 +280,27 @@ describe("Analytics Routes", () => {
 
       expect(response.statusCode).toBe(200);
       expect(mockAnalyticsService.getRetention).toHaveBeenCalled();
+    });
+
+    it("GET /api/admin/analytics/web-vitals разрешён для админа и принимает days (200)", async () => {
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/admin/analytics/web-vitals?days=14",
+        headers: { authorization: "Bearer admin-token" },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(mockAnalyticsService.getWebVitals).toHaveBeenCalledWith(14);
+    });
+
+    it("GET /api/admin/analytics/web-vitals запрещён обычному пользователю (403)", async () => {
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/admin/analytics/web-vitals",
+        headers: { authorization: "Bearer user-token" },
+      });
+
+      expect(response.statusCode).toBe(403);
     });
 
     it("GET /api/admin/analytics/intent-survey доступен админу и принимает фильтры", async () => {

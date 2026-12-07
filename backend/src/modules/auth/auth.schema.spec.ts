@@ -21,6 +21,15 @@ describe("loginBodySchema", () => {
       loginBodySchema.parse({ username: "a".repeat(256), password: "password123" }),
     ).toThrow();
   });
+
+  it("сохраняет anonymousId в результате парсинга для связки в аналитике", () => {
+    const parsed = loginBodySchema.parse({
+      username: "existinguser",
+      password: "password123",
+      anonymousId: "anon-guest-2",
+    });
+    expect(parsed.anonymousId).toBe("anon-guest-2");
+  });
 });
 
 describe("registerBodySchema", () => {
@@ -44,5 +53,28 @@ describe("registerBodySchema", () => {
         acceptedTerms: true,
       }),
     ).toThrow("минимум 6 символов");
+  });
+
+  it("сохраняет anonymousId в результате парсинга для связки в аналитике", () => {
+    const parsed = registerBodySchema.parse({
+      username: "validuser",
+      email: "valid@example.com",
+      password: "123456",
+      acceptedTerms: true,
+      anonymousId: "anon-guest-1",
+    });
+    expect(parsed.anonymousId).toBe("anon-guest-1");
+  });
+
+  it("отклоняет anonymousId длиннее 128 символов", () => {
+    expect(() =>
+      registerBodySchema.parse({
+        username: "validuser",
+        email: "valid@example.com",
+        password: "123456",
+        acceptedTerms: true,
+        anonymousId: "a".repeat(129),
+      }),
+    ).toThrow();
   });
 });
