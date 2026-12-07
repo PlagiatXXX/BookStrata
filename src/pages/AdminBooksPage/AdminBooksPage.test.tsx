@@ -60,6 +60,7 @@ const bookDetail = {
   authorId: 1,
   description: "Роман о любви и обществе.",
   publishedYear: 1877,
+  pageCount: null,
   isbn: null,
   contextChain: null,
   readingGuide: null,

@@ -31,6 +31,7 @@ const baseBook = {
   description: "",
   coverImageUrl: "/c/dune.jpg",
   publishedYear: 1965,
+  pageCount: null,
   isbn: null,
   rating: null,
   likesCount: 0,
@@ -171,6 +172,58 @@ describe("BookEditModal — rating", () => {
     fireEvent.click(screen.getByRole("button", { name: /сохранить/i }));
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ rating: null }),
+    );
+  });
+});
+
+describe("BookEditModal — количество страниц", () => {
+  const renderModal = (
+    book: typeof baseBook,
+    onSave = vi.fn(),
+  ) =>
+    render(
+      <BookEditModal
+        book={book}
+        saving={false}
+        publishing={false}
+        unpublishing={false}
+        enriching={false}
+        enrichResult={null}
+        onSave={onSave}
+        onPublish={vi.fn()}
+        onUnpublish={vi.fn()}
+        onEnrich={vi.fn()}
+        onMerge={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+  it("отображает заполненное количество страниц и сохраняет целое число", () => {
+    const onSave = vi.fn();
+    renderModal({ ...baseBook, pageCount: 384 }, onSave);
+
+    const field = screen.getByLabelText(/количество страниц/i) as HTMLInputElement;
+    expect(field.value).toBe("384");
+
+    fireEvent.change(field, { target: { value: "512" } });
+    fireEvent.click(screen.getByRole("button", { name: /сохранить/i }));
+
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ pageCount: 512 }),
+    );
+  });
+
+  it("пустое количество страниц отправляет null", () => {
+    const onSave = vi.fn();
+    renderModal({ ...baseBook, pageCount: 384 }, onSave);
+
+    fireEvent.change(screen.getByLabelText(/количество страниц/i), {
+      target: { value: "" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /сохранить/i }));
+
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ pageCount: null }),
     );
   });
 });

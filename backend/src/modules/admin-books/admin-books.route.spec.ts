@@ -634,6 +634,45 @@ describe("Admin Books Routes", () => {
   });
 
   describe("PATCH /:id — правка полей и slug", () => {
+    it("сохраняет количество страниц книги", async () => {
+      mocks.prisma.book.findUnique.mockResolvedValueOnce({ ...bookRow, id: 10 } as any);
+      mocks.prisma.book.update.mockResolvedValueOnce({
+        ...bookRow,
+        pageCount: 512,
+      } as any);
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: "/api/admin/books/10",
+        headers: { authorization: "Bearer admin-token" },
+        payload: { pageCount: 512 },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(mocks.prisma.book.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ pageCount: 512 }),
+        }),
+      );
+    });
+
+    it.each([0, -1, 1.5])(
+      "отклоняет нецелое или неположительное количество страниц: %s",
+      async (pageCount) => {
+        mocks.prisma.book.findUnique.mockResolvedValueOnce({ ...bookRow, id: 10 } as any);
+
+        const res = await app.inject({
+          method: "PATCH",
+          url: "/api/admin/books/10",
+          headers: { authorization: "Bearer admin-token" },
+          payload: { pageCount },
+        });
+
+        expect(res.statusCode).toBe(400);
+        expect(mocks.prisma.book.update).not.toHaveBeenCalled();
+      },
+    );
+
     it("смена slug у published → oldSlug пишется в BookSlugHistory (upsert)", async () => {
       mocks.prisma.book.findUnique
         .mockResolvedValueOnce({ ...bookRow, id: 10 }) // текущая книга

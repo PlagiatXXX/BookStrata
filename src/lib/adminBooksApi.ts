@@ -81,6 +81,7 @@ export interface AdminBookDetail extends AdminBookListItem {
   authorId: number | null;
   description: string | null;
   publishedYear: number | null;
+  pageCount: number | null;
   isbn: string | null;
   contextChain: ContextChainItem[] | null;
   readingGuide: ReadingGuide | null;
@@ -144,6 +145,7 @@ export interface BookUpdateInput {
   ogImageUrl?: string | null;
   animatedCoverUrl?: string | null;
   publishedYear?: number | null;
+  pageCount?: number | null;
   ageRating?: string | null;
   slug?: string;
   contextChain?: ContextChainItem[] | null;

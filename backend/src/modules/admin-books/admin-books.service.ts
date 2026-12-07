@@ -502,6 +502,7 @@ export async function getBookAdmin(id: number) {
       ogImageUrl: true,
       animatedCoverUrl: true,
       publishedYear: true,
+      pageCount: true,
       ageRating: true,
       isbn: true,
       rating: true,
@@ -556,6 +557,7 @@ export interface BookUpdateInput {
   ogImageUrl?: string | null;
   animatedCoverUrl?: string | null;
   publishedYear?: number | null;
+  pageCount?: number | null;
   ageRating?: string | null;
   slug?: string;
   contextChain?: Array<{ icon: string; title: string; text: string }> | null;
@@ -659,6 +661,17 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
   }
   if (data.publishedYear !== undefined)
     updateData.publishedYear = data.publishedYear;
+  if (data.pageCount !== undefined) {
+    if (
+      data.pageCount !== null &&
+      (!Number.isSafeInteger(data.pageCount) || data.pageCount <= 0)
+    ) {
+      throw new ValidationError(
+        "Количество страниц должно быть положительным целым числом",
+      );
+    }
+    updateData.pageCount = data.pageCount;
+  }
   if (data.ageRating !== undefined) {
     updateData.ageRating = data.ageRating?.trim() || null;
   }

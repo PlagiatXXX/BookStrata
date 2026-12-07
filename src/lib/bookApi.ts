@@ -126,6 +126,7 @@ export interface BookPageData {
     rating: number | null;
     likesCount: number;
     publishedYear: number | null;
+    pageCount: number | null;
     ageRating: string | null;
     isbn: string | null;
     seriesOrder?: number | null;

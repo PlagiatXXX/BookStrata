@@ -41,6 +41,7 @@ export interface BookPageData {
     rating: number | null;
     likesCount: number;
     publishedYear: number | null;
+    pageCount: number | null;
     ageRating: string | null;
     isbn: string | null;
     seriesOrder: number | null;
@@ -96,6 +97,7 @@ export async function getBookPageData(
       rating: true,
       likesCount: true,
       publishedYear: true,
+      pageCount: true,
       ageRating: true,
       isbn: true,
       contextChain: true,
@@ -298,6 +300,7 @@ export async function getBookPageData(
       rating: book.rating,
       likesCount: book.likesCount,
       publishedYear: book.publishedYear,
+      pageCount: book.pageCount,
       ageRating: book.ageRating,
       isbn: book.isbn,
       seriesOrder: book.seriesOrder,

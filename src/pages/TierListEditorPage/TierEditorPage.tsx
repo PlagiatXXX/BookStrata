@@ -240,6 +240,7 @@ const TierListEditorContent = () => {
     for (const [bookKey, status] of Object.entries(guestShelf)) {
       if (shelfSection === "read" && status !== "read") continue;
       if (shelfSection === "want" && status !== "want_to_read") continue;
+      if (shelfSection === "reading" && status !== "reading") continue;
       const meta = guestBookMeta[bookKey];
       if (!meta?.title) continue; // без данных книги карточку не собрать
       books.push({
@@ -250,6 +251,7 @@ const TierListEditorContent = () => {
         genre: meta.genre ?? "",
         description: meta.description ?? "",
         slug: meta.slug ?? null,
+        pageCount: meta.pageCount ?? null,
       });
     }
     return books;
@@ -737,7 +739,13 @@ const TierListEditorContent = () => {
     try {
       if (isAuthenticated) {
         const entries = await fetchShelfBooks();
-        const bookIds = entries.map((e) => e.bookId);
+        const bookIds = entries.map(({ bookId }) => {
+          const id = typeof bookId === "number" ? bookId : Number(bookId);
+          if (!Number.isSafeInteger(id) || id <= 0) {
+            throw new Error("На полке найден некорректный ID книги");
+          }
+          return id;
+        });
         if (bookIds.length === 0) {
           sileo.info({ title: "На Полке пока нет книг" });
           return;

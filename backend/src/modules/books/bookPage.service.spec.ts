@@ -50,6 +50,7 @@ const publishedBook = {
   status: "published",
   rating: 9.1,
   likesCount: 5,
+  pageCount: 512,
   contextChain: [{ icon: "📖", title: "Факт", text: "Текст" }],
   authorRel: { id: 10, name: "Лев Толстой", slug: "lev-tolstoy" },
 };
@@ -104,6 +105,7 @@ describe("getBookPageData", () => {
     expect(asBookPage(page).collections).toHaveLength(1);
     expect(asBookPage(page).celebrities).toHaveLength(1);
     expect(asBookPage(page).book.animatedCoverUrl).toBe("/animated.mp4");
+    expect(asBookPage(page).book.pageCount).toBe(512);
     // Фильтры видимости в where
     expect(
       (prisma.collection.findMany as any).mock.calls[0][0].where.isPublished,

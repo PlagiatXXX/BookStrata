@@ -160,6 +160,9 @@ fastify.get('/', handler);
 - `GET /api/shelf` — Вся полка текущего пользователя
 - `GET /api/shelf/books` — Полка с данными книг
 - `PUT /api/shelf/books/:bookId` — Установить/переключить статус
+- `PATCH /api/shelf/books/:bookId/planned-start-date` — Желаемая дата начала чтения
+- `POST /api/shelf/books/:bookId/reading-sessions` — Создать запись чтения
+- `PATCH /api/shelf/books/:bookId/reading-sessions/:sessionId` — Обновить запись чтения
 - `DELETE /api/shelf/books/:bookKey` — Снять отметку
 - `POST /api/shelf/import` — Merge гостевой полки в аккаунт
 

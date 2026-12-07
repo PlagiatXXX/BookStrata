@@ -51,6 +51,7 @@ const baseModalBook: AdminBookDetail = {
   description: "Пустынная планета Арракис.",
   coverImageUrl: "/c/dune.jpg",
   publishedYear: 1965,
+  pageCount: null,
   isbn: null,
   rating: null,
   likesCount: 0,

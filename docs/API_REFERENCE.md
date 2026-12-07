@@ -28,7 +28,7 @@
 - `GET /api/books/trending` — трендовые книги недели
 - `GET /api/books/match` — подбор книг (Book Match; параметр `genres` — жанровая ось)
 - **LiveLib импорт** — `POST /api/books/livelib-import` (по username)
-- **Полка** — `GET /api/shelf`, `GET /api/shelf/books`, `PUT/DELETE /api/shelf/books/:id`, `POST /api/shelf/import`
+- **Полка** — `GET /api/shelf`, `GET /api/shelf/books`, `PUT/DELETE /api/shelf/books/:id`, `POST /api/shelf/import`; прогресс чтения — `POST/PATCH /api/shelf/books/:bookId/reading-sessions`, желаемая дата — `PATCH /api/shelf/books/:bookId/planned-start-date`
 
 ## Авторы
 - `GET /api/authors` — список авторов (`sort=name|popular`)
