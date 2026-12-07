@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { BookMarked, Check, ChevronUp, Eye, EyeOff, Heart, Library, ListPlus, LogIn, Plus, Share2, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { BookMarked, Check, ChevronUp, Eye, EyeOff, Flame, Heart, Library, ListPlus, LogIn, Plus, Share2, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DashboardLayout } from "@/layouts/DashboardLayout/DashboardLayout";
 import { SEOHead } from "@/components/SEO/SEOHead";
@@ -43,6 +43,7 @@ const SHELF_TABS: Array<{
   { status: "reading", label: "Читаю", icon: BookMarked },
   { status: "read", label: "Прочитано", icon: Check },
   { status: "want_to_read", label: "Хочу прочитать", icon: Heart },
+  { status: "anhol", label: "Анхол", icon: Flame },
 ];
 
 const STATUS_TITLES: Record<ShelfTab, string> = {
@@ -50,6 +51,7 @@ const STATUS_TITLES: Record<ShelfTab, string> = {
   reading: "Моё чтение",
   read: "Прочитанное",
   want_to_read: "Хочу прочитать",
+  anhol: "Анхол",
 };
 const ACTIVE_TAB_STORAGE_KEY = "bs-shelf-active-tab";
 const shelfLogger = createLogger("ShelfPage");
@@ -100,11 +102,13 @@ function toGuestEntry(
   },
   readingSessions: ShelfBookEntry["readingSessions"],
   plannedStartAt: string | null,
+  reason: string | null,
 ): ShelfBookEntry {
   return {
     bookId,
     status,
     plannedStartAt,
+    reason,
     book: {
       id: bookId,
       title: metadata.title,
@@ -152,6 +156,8 @@ function ShelfPageContent({
     guestBookMeta,
     guestReadingSessions,
     guestPlannedStartDates,
+    guestShelfReasons,
+    anholCount,
     totalCount,
     readCount,
     wantToReadCount,
@@ -165,6 +171,7 @@ function ShelfPageContent({
     createSession,
     deleteSession,
     clearSessions,
+    updateReason,
     updatePlannedStartDate,
     isSaving,
   } = useShelfReading();
@@ -238,6 +245,7 @@ function ShelfPageContent({
           metadata,
           guestReadingSessions[bookId] ?? [],
           guestPlannedStartDates[bookId] ?? null,
+          guestShelfReasons?.[bookId] ?? null,
         ),
       ];
     });
@@ -245,6 +253,7 @@ function ShelfPageContent({
     guestBookMeta,
     guestReadingSessions,
     guestPlannedStartDates,
+    guestShelfReasons,
     isAuthenticated,
     serverEntries,
     shelf,
@@ -259,6 +268,7 @@ function ShelfPageContent({
       reading: [],
       read: [],
       want_to_read: [],
+      anhol: [],
     };
     for (const entry of entries) grouped[entry.status].push(entry);
     const seqOf = (entry: ShelfBookEntry) =>
@@ -433,6 +443,10 @@ function ShelfPageContent({
     () => booksByStatus.want_to_read.map(toBook),
     [booksByStatus.want_to_read],
   );
+  const anholBooks = useMemo(
+    () => booksByStatus.anhol.map(toBook),
+    [booksByStatus.anhol],
+  );
 
   const handleSetStatus = (bookId: string, status: ShelfStatus) => {
     const entry = entries.find((item) => String(item.bookId) === bookId);
@@ -479,6 +493,7 @@ function ShelfPageContent({
     reading: readingCount,
     read: readCount,
     want_to_read: wantToReadCount,
+    anhol: anholCount ?? 0,
   };
 
   return (
@@ -514,7 +529,7 @@ function ShelfPageContent({
               <p className="text-xs text-(--theme-text-muted) mt-1">
                 {totalCount === 0
                   ? "Добавляйте книги и возвращайтесь к чтению"
-                  : `${readingCount} читаю · ${readCount} прочитано · ${wantToReadCount} в планах`}
+                  : `${readingCount} читаю · ${readCount} прочитано · ${wantToReadCount} в планах${anholCount > 0 ? ` · ${anholCount} в анхоле` : ""}`}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -697,6 +712,7 @@ function ShelfPageContent({
                       readBooks={readBooks}
                       readingBooks={readingBooks}
                       wantToReadBooks={wantToReadBooks}
+                      anholBooks={anholBooks}
                       activeStatus={activeStatus}
                       showHeader={false}
                       showFilters={false}
@@ -757,6 +773,7 @@ function ShelfPageContent({
                         onCreateSession={createSession}
                         onUpdateSession={updateSession}
                         onDeleteSession={deleteSession}
+                        onUpdateReason={updateReason}
                         onRequestClearHistory={() => setClearHistoryOpen(true)}
                         onRequestRemoveFromShelf={() => setRemoveBookOpen(true)}
                         onUpdatePlannedStartDate={updatePlannedStartDate}

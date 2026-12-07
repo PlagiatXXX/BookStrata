@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { BookMarked, Check, ChevronUp, Eye, Heart, Library, Lock } from "lucide-react";
+import { BookMarked, Check, ChevronUp, Eye, Flame, Heart, Library, Lock } from "lucide-react";
 import { DashboardLayout } from "@/layouts/DashboardLayout/DashboardLayout";
 import { SEOHead } from "@/components/SEO/SEOHead";
 import { Breadcrumbs } from "@/components/SEO/Breadcrumbs";
@@ -23,6 +23,7 @@ const TABS: Array<{
   { status: "reading", label: "Читаю", icon: BookMarked },
   { status: "read", label: "Прочитано", icon: Check },
   { status: "want_to_read", label: "Хочу прочитать", icon: Heart },
+  { status: "anhol", label: "Анхол", icon: Flame },
 ];
 
 function toBook(entry: ShelfBookEntry): Book {
@@ -62,6 +63,7 @@ export default function PublicShelfPage() {
       reading: 0,
       read: 0,
       want_to_read: 0,
+      anhol: 0,
     };
     for (const entry of entries) result[entry.status] += 1;
     return result;
@@ -86,11 +88,15 @@ export default function PublicShelfPage() {
       want_to_read: entries
         .filter((e) => e.status === "want_to_read")
         .map(toBook),
+      anhol: entries.filter((e) => e.status === "anhol").map(toBook),
     }),
     [entries],
   );
 
   const owner = data?.owner;
+  const isStaffPreview = Boolean(
+    data && !data.isPublic && "isStaffPreview" in data && data.isStaffPreview,
+  );
   const isPublic = data?.isPublic ?? false;
   const ogDescription = isPublic
     ? `Полка пользователя ${username} на BookStrata: ${counts.all} книг — ${counts.read} прочитано, ${counts.reading} читаю, ${counts.want_to_read} в планах. Загляни в гости!`
@@ -168,6 +174,7 @@ export default function PublicShelfPage() {
                 <p className="text-sm text-(--theme-text-muted) mt-1">
                   {counts.all} книг · {counts.read} прочитано · {counts.reading}{" "}
                   читаю · {counts.want_to_read} в планах
+                  {counts.anhol > 0 && <> · {counts.anhol} в анхоле</>}
                 </p>
                 {owner?.bio && (
                   <p className="text-sm text-(--theme-text-muted) mt-1">{owner.bio}</p>
@@ -175,7 +182,7 @@ export default function PublicShelfPage() {
               </div>
             </header>
 
-            {data?.isStaffPreview && (
+            {isStaffPreview && (
               <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-300/60 bg-amber-100/70 px-4 py-2.5 text-sm font-bold text-amber-900">
                 <Eye size={16} aria-hidden="true" />
                 Приватная полка — вы видите её как администратор

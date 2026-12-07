@@ -15,6 +15,7 @@ export type ReadStatus = Extract<ShelfStatus, "read">;
 export type GuestBookMeta = Record<string, ShelfBookData>;
 export type GuestReadingSessions = Record<string, ShelfReadingSession[]>;
 export type GuestPlannedStartDates = Record<string, string>;
+export type GuestShelfReasons = Record<string, string>;
 
 export interface BookshelfContextType {
   /** Вся полка: bookId (string) → статус */
@@ -25,11 +26,13 @@ export interface BookshelfContextType {
   guestBookMeta: GuestBookMeta;
   guestReadingSessions: GuestReadingSessions;
   guestPlannedStartDates: GuestPlannedStartDates;
+  guestShelfReasons: GuestShelfReasons;
   isLoading: boolean;
   totalCount: number;
   readCount: number;
   wantToReadCount: number;
   readingCount: number;
+  anholCount: number;
   /**
    * Установить статус книги (взаимоисключающие: одна книга = один статус).
    * Повторный клик по активному статусу — снимает отметку.
@@ -40,12 +43,14 @@ export interface BookshelfContextType {
     bookId: string,
     status: ShelfStatus,
     bookData?: Partial<ShelfBookData>,
+    opts?: { pulse?: boolean },
   ) => void;
   /** Установить статус без toggle-логики */
   setStatus: (
     bookId: string,
     status: ShelfStatus,
     bookData?: Partial<ShelfBookData>,
+    opts?: { pulse?: boolean },
   ) => void;
   updateGuestReadingSession: (
     bookId: string,
@@ -64,6 +69,7 @@ export interface BookshelfContextType {
     bookId: string,
     plannedStartAt: string | null,
   ) => void;
+  setGuestShelfReason?: (bookId: string, reason: string | null) => void;
   /** Снять отметку */
   removeStatus: (bookId: string) => void;
   /** Снять отметки с набора книг одним запросом (секция/вся полка) */

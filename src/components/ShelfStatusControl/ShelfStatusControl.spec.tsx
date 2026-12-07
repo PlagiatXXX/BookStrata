@@ -26,28 +26,36 @@ describe("ShelfStatusControl", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("button", { name: /хочу прочитать/i })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
-    expect(screen.getByRole("button", { name: "Читаю" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    // Компактный дропдаун: кнопка показывает текущий статус, меню — все четыре
+    const trigger = screen.getByRole("button", { name: "Читаю" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
 
-    await userEvent.click(screen.getByRole("button", { name: /хочу прочитать/i }));
+    await userEvent.click(trigger);
+    expect(
+      screen.getByRole("menuitemradio", { name: /хочу прочитать/i }),
+    ).toHaveAttribute("aria-checked", "false");
+    expect(
+      screen.getByRole("menuitemradio", { name: "Читаю" }),
+    ).toHaveAttribute("aria-checked", "true");
+
+    await userEvent.click(
+      screen.getByRole("menuitemradio", { name: /хочу прочитать/i }),
+    );
     expect(toggleStatusMock).toHaveBeenCalledWith(
       "42",
       "want_to_read",
       expect.objectContaining({ title: "Дюна" }),
+      undefined,
     );
     expect(onStatusChange).toHaveBeenCalledWith("want_to_read");
 
     await userEvent.click(screen.getByRole("button", { name: "Читаю" }));
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "Читаю" }));
     expect(toggleStatusMock).toHaveBeenCalledWith(
       "42",
       "reading",
       expect.objectContaining({ title: "Дюна" }),
+      undefined,
     );
     expect(onStatusChange).toHaveBeenCalledWith(null);
   });
@@ -72,6 +80,7 @@ describe("ShelfStatusControl", () => {
       "42",
       "want_to_read",
       expect.objectContaining({ title: "Дюна" }),
+      { pulse: true },
     );
     expect(onStatusChange).toHaveBeenCalledWith("want_to_read");
 

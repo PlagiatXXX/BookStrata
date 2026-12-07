@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { BookOpen, Check, Heart, LoaderCircle, Save, Trash2 } from "lucide-react";
+import { BookOpen, Check, Flame, Heart, LoaderCircle, Save, Trash2 } from "lucide-react";
 import { sileo } from "sileo";
 import { Link } from "react-router-dom";
 import { proxyImageUrl } from "@/utils/imageProxy";
@@ -27,6 +27,7 @@ interface ShelfBookDetailsProps {
     bookId: string,
     plannedStartAt: string | null,
   ) => Promise<void>;
+  onUpdateReason?: (bookId: string, reason: string) => Promise<void>;
   onDeleteSession: (bookId: string, sessionId: string | number) => Promise<void>;
   /** Запрос подтверждения очистки: модалка живёт на уровне страницы (внутри панели она клиппится) */
   onRequestClearHistory: () => void;
@@ -70,6 +71,7 @@ const STATUS_OPTIONS: Array<{
   { status: "want_to_read", label: "Хочу прочитать", icon: Heart },
   { status: "reading", label: "Читаю", icon: BookOpen },
   { status: "read", label: "Прочитано", icon: Check },
+  { status: "anhol", label: "Анхол", icon: Flame },
 ];
 
 export function ShelfBookDetails({
@@ -78,6 +80,7 @@ export function ShelfBookDetails({
   onCreateSession,
   onUpdateSession,
   onUpdatePlannedStartDate,
+  onUpdateReason,
   onDeleteSession,
   onRequestClearHistory,
   onRequestRemoveFromShelf,
@@ -98,9 +101,12 @@ export function ShelfBookDetails({
   const [plannedStartAt, setPlannedStartAt] = useState(
     toDateInput(entry.plannedStartAt),
   );
+  const [reasonText, setReasonText] = useState(entry.reason ?? "");
   const [isEditing, setIsEditing] = useState(false);
   const isComplete =
-    entry.status === "want_to_read"
+    entry.status === "anhol"
+      ? Boolean(entry.reason?.trim())
+      : entry.status === "want_to_read"
       ? Boolean(entry.plannedStartAt)
       : entry.status === "reading"
         ? Boolean(session?.startedAt && session.currentPage !== null)
@@ -145,6 +151,12 @@ export function ShelfBookDetails({
 
     try {
       const bookId = entry.bookId.toString();
+      if (entry.status === "anhol") {
+        await onUpdateReason?.(bookId, reasonText.trim());
+        sileo.success({ title: "Причина сохранена", duration: 2000 });
+        setIsEditing(false);
+        return;
+      }
       if (entry.status === "want_to_read") {
         await onUpdatePlannedStartDate(
           bookId,
@@ -288,7 +300,9 @@ export function ShelfBookDetails({
 
       <div className="bookcase-details__reading">
         <h3>
-          {entry.status === "want_to_read"
+          {entry.status === "anhol"
+            ? "Причина"
+            : entry.status === "want_to_read"
             ? "План чтения"
             : entry.status === "reading"
               ? "Прогресс чтения"
@@ -297,7 +311,12 @@ export function ShelfBookDetails({
         {!isEditing ? (
           <>
             <div className="bookcase-details__summary">
-              {entry.status === "want_to_read" ? (
+              {entry.status === "anhol" ? (
+                <p>
+                  <span>Причина</span>
+                  <strong>{entry.reason || "Не указана"}</strong>
+                </p>
+              ) : entry.status === "want_to_read" ? (
                 <p>
                   <span>Планируемая дата</span>
                   <strong>
@@ -382,7 +401,18 @@ export function ShelfBookDetails({
         ) : (
           <form onSubmit={handleSave}>
             <div className="bookcase-details__fields">
-              {entry.status === "want_to_read" ? (
+              {entry.status === "anhol" ? (
+                <label>
+                  Причина
+                  <textarea
+                    value={reasonText}
+                    onChange={(event) => setReasonText(event.target.value)}
+                    placeholder="Пара слов, за что книга попала в анхол…"
+                    rows={3}
+                    maxLength={500}
+                  />
+                </label>
+              ) : entry.status === "want_to_read" ? (
                 <label>
                   Планируемая дата начала
                   <input

@@ -253,5 +253,6 @@ export function ShelfBookSearchModal({
 function getStatusLabel(status: ShelfStatus): string {
   if (status === "read") return "Прочитано";
   if (status === "reading") return "Читаю";
+  if (status === "anhol") return "Анхол";
   return "Хочу прочитать";
 }

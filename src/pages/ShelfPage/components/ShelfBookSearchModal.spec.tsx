@@ -54,6 +54,8 @@ describe("ShelfBookSearchModal", () => {
       wantToReadCount: 0,
       readingCount: 0,
       guestReadingSessions: {},
+      guestShelfReasons: {},
+      anholCount: 0,
       guestPlannedStartDates: {},
       toggleStatus: vi.fn(),
       setStatus: mockSetStatus,

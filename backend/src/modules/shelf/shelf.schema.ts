@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** Статусы книги в «Моей полке» */
-export const shelfStatusSchema = z.enum(["read", "want_to_read", "reading"]);
+export const shelfStatusSchema = z.enum(["read", "want_to_read", "reading", "anhol"]);
 export type ShelfStatus = z.infer<typeof shelfStatusSchema>;
 
 // Используется только для вывода типа UpdateReadingSessionBody; body валидируется JSON Schema ниже
@@ -41,6 +41,7 @@ const setStatusBodySchema = z.object({
       publishedYear: z.number().int().min(0).max(2100).optional(),
     })
     .optional(),
+  reason: z.string().max(500).optional(),
 });
 
 // Используется только для вывода типов (ShelfImportBody) — body валидируется JSON Schema ниже
@@ -52,6 +53,7 @@ const importBodySchema = z.object({
         bookKey: z.string().min(1).max(300),
         status: shelfStatusSchema,
         plannedStartAt: z.string().datetime().nullable().optional(),
+        reason: z.string().max(500).optional(),
         readingSessions: z
           .array(
             z.object({
@@ -103,7 +105,8 @@ export const setShelfStatusSchema = {
     type: "object",
     required: ["status"],
     properties: {
-      status: { type: "string", enum: ["read", "want_to_read", "reading"] },
+      status: { type: "string", enum: ["read", "want_to_read", "reading", "anhol"] },
+      reason: { type: "string", maxLength: 500 },
       book: {
         type: "object",
         properties: {
@@ -187,10 +190,11 @@ export const importShelfSchema = {
           required: ["bookKey", "status"],
           properties: {
             bookKey: { type: "string", minLength: 1, maxLength: 300 },
-            status: { type: "string", enum: ["read", "want_to_read", "reading"] },
+            status: { type: "string", enum: ["read", "want_to_read", "reading", "anhol"] },
             plannedStartAt: {
               anyOf: [{ type: "string", format: "date-time" }, { type: "null" }],
             },
+            reason: { type: "string", maxLength: 500 },
             readingSessions: {
               type: "array",
               maxItems: 100,

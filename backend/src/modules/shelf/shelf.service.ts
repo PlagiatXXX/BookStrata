@@ -14,6 +14,7 @@ export interface ShelfEntry {
   status: ShelfStatus;
   plannedStartAt: Date | null;
   slug: string | null;
+  reason?: string | null;
 }
 
 export type ShelfBookSource = "google_books" | "open_library" | "livelib";
@@ -120,6 +121,7 @@ export async function getShelf(userId: number): Promise<ShelfEntry[]> {
       bookId: true,
       status: true,
       plannedStartAt: true,
+      reason: true,
       book: { select: { slug: true } },
     },
     orderBy: { createdAt: "asc" },
@@ -128,6 +130,7 @@ export async function getShelf(userId: number): Promise<ShelfEntry[]> {
     bookId: row.bookId,
     status: row.status as ShelfStatus,
     plannedStartAt: row.plannedStartAt ?? null,
+    reason: row.reason ?? null,
     slug: row.book.slug ?? null,
   }));
 }
@@ -145,6 +148,7 @@ export interface ShelfBookEntry {
     rating: number | null;
     clientId: string | null;
   }>;
+  reason: string | null;
   book: {
     id: number;
     title: string;
@@ -200,6 +204,7 @@ export async function getShelfBooks(userId: number): Promise<ShelfBookEntry[]> {
     bookId: row.bookId,
     status: row.status as ShelfStatus,
     plannedStartAt: row.plannedStartAt ?? null,
+    reason: row.reason ?? null,
     readingSessions: row.readingSessions ?? [],
     book: {
       id: row.book.id,
@@ -321,6 +326,7 @@ export async function setShelfStatus(
   bookKey: string,
   status: ShelfStatus,
   bookData?: ShelfBookData,
+  reason?: string,
 ): Promise<ShelfEntry> {
   const existingId = resolveBookId(bookKey);
   let bookId = existingId;
@@ -345,17 +351,31 @@ export async function setShelfStatus(
     select: { status: true },
   });
 
+  const trimmedReason = reason?.trim() ? reason.trim().slice(0, 500) : null;
   const row = await prisma.bookStatus.upsert({
     where: { bookId_userId: { bookId, userId } },
-    create: { bookId, userId, status },
+    create: {
+      bookId,
+      userId,
+      status,
+      reason: status === "anhol" ? trimmedReason : null,
+    },
     update: {
       status,
       ...(status === "want_to_read" ? {} : { plannedStartAt: null }),
+      // Причина живёт только в «Анхоле»: ушла из него — очищаем;
+      // в «Анхоле» без нового текста (undefined) — сохраняем прежнюю
+      ...(status === "anhol"
+        ? reason !== undefined
+          ? { reason: trimmedReason }
+          : {}
+        : { reason: null }),
     },
     select: {
       bookId: true,
       status: true,
       plannedStartAt: true,
+      reason: true,
       book: { select: { slug: true } },
     },
   });
@@ -389,6 +409,7 @@ export async function setShelfStatus(
     bookId: row.bookId,
     status: row.status as ShelfStatus,
     plannedStartAt: row.plannedStartAt ?? null,
+    reason: row.reason ?? null,
     slug: row.book.slug ?? null,
   };
 }
@@ -561,6 +582,7 @@ export async function importShelf(
     bookKey: string;
     status: ShelfStatus;
     plannedStartAt?: string | null;
+    reason?: string | null;
     book?: ShelfBookData;
     readingSessions?: Array<{
       clientId?: string;
@@ -589,6 +611,8 @@ export async function importShelf(
         bookId,
         userId,
         status: item.status,
+        reason:
+          item.status === "anhol" ? (item.reason?.trim().slice(0, 500) || null) : null,
         plannedStartAt:
           item.status === "want_to_read" && item.plannedStartAt
             ? new Date(item.plannedStartAt)
@@ -596,6 +620,12 @@ export async function importShelf(
       },
       update: {
         status: item.status,
+        reason:
+          item.status === "anhol"
+            ? item.reason !== undefined
+              ? item.reason?.trim().slice(0, 500) || null
+              : undefined
+            : null,
         plannedStartAt:
           item.status === "want_to_read"
             ? item.plannedStartAt

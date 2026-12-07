@@ -64,8 +64,8 @@ describe("Shelf Service", () => {
 
       const shelf = await getShelf(1);
       expect(shelf).toEqual([
-        { bookId: 10, status: "read", plannedStartAt: null, slug: "anna-karenina" },
-        { bookId: 11, status: "want_to_read", plannedStartAt: null, slug: null },
+        { bookId: 10, status: "read", plannedStartAt: null, reason: null, slug: "anna-karenina" },
+        { bookId: 11, status: "want_to_read", plannedStartAt: null, reason: null, slug: null },
       ]);
     });
   });
@@ -78,6 +78,7 @@ describe("Shelf Service", () => {
           bookId: 10,
           status: "read",
           plannedStartAt: null,
+          reason: null,
           book: {
             id: 10,
             title: "Дюна",
@@ -99,6 +100,7 @@ describe("Shelf Service", () => {
           bookId: 10,
           status: "read",
           plannedStartAt: null,
+          reason: null,
           book: {
             id: 10,
             title: "Дюна",
@@ -320,15 +322,16 @@ describe("Shelf Service", () => {
       } as any);
 
       const entry = await setShelfStatus(1, "10", "want_to_read");
-      expect(entry).toEqual({ bookId: 10, status: "want_to_read", plannedStartAt: null, slug: null });
+      expect(entry).toEqual({ bookId: 10, status: "want_to_read", plannedStartAt: null, reason: null, slug: null });
       expect(prisma.bookStatus.upsert).toHaveBeenCalledWith({
         where: { bookId_userId: { bookId: 10, userId: 1 } },
-        create: { bookId: 10, userId: 1, status: "want_to_read" },
-        update: { status: "want_to_read" },
+        create: { bookId: 10, userId: 1, status: "want_to_read", reason: null },
+        update: { status: "want_to_read", reason: null },
         select: {
           bookId: true,
           status: true,
           plannedStartAt: true,
+          reason: true,
           book: { select: { slug: true } },
         },
       });
@@ -350,7 +353,7 @@ describe("Shelf Service", () => {
         slug: "tsirtseya",
       });
 
-      expect(entry).toEqual({ bookId: 42, status: "read", plannedStartAt: null, slug: "tsirtseya" });
+      expect(entry).toEqual({ bookId: 42, status: "read", plannedStartAt: null, reason: null, slug: "tsirtseya" });
       expect(prisma.book.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ title: "Цирцея", author: "Мадлен Миллер", slug: "tsirtseya" }),
         select: { id: true },
@@ -376,7 +379,7 @@ describe("Shelf Service", () => {
         author: "Мадлен Миллер",
       });
 
-      expect(entry).toEqual({ bookId: 7, status: "read", plannedStartAt: null, slug: null });
+      expect(entry).toEqual({ bookId: 7, status: "read", plannedStartAt: null, reason: null, slug: null });
       expect(prisma.book.create).not.toHaveBeenCalled();
       expect(prisma.book.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -399,8 +402,8 @@ describe("Shelf Service", () => {
       expect(entry.slug).toBe("some-slug");
       expect(prisma.bookStatus.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
-          update: { status: "read", plannedStartAt: null },
-          create: { bookId: 10, userId: 1, status: "read" },
+          update: { status: "read", plannedStartAt: null, reason: null },
+          create: { bookId: 10, userId: 1, status: "read", reason: null },
         }),
       );
     });

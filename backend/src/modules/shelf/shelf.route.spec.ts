@@ -147,8 +147,8 @@ describe("Shelf Routes", () => {
 
       expect(res.statusCode).toBe(200);
       expect(res.json().data).toHaveLength(2);
-      expect(res.json().data[0]).toEqual({ bookId: 10, status: "read", plannedStartAt: null, slug: "anna-karenina" });
-      expect(res.json().data[1]).toEqual({ bookId: 11, status: "want_to_read", plannedStartAt: null, slug: null });
+      expect(res.json().data[0]).toEqual({ bookId: 10, status: "read", plannedStartAt: null, reason: null, slug: "anna-karenina" });
+      expect(res.json().data[1]).toEqual({ bookId: 11, status: "want_to_read", plannedStartAt: null, reason: null, slug: null });
     });
 
     it("должен вернуть 401 без авторизации", async () => {
@@ -199,11 +199,11 @@ describe("Shelf Routes", () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(res.json().data).toEqual({ bookId: 10, status: "read", plannedStartAt: null, slug: null });
+      expect(res.json().data).toEqual({ bookId: 10, status: "read", plannedStartAt: null, reason: null, slug: null });
       expect(prisma.bookStatus.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { bookId_userId: { bookId: 10, userId: 1 } },
-          create: { bookId: 10, userId: 1, status: "read" },
+          create: { bookId: 10, userId: 1, status: "read", reason: null },
         }),
       );
     });
@@ -234,7 +234,7 @@ describe("Shelf Routes", () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(res.json().data).toEqual({ bookId: 42, status: "read", plannedStartAt: null, slug: "astralnaya-biblioteka" });
+      expect(res.json().data).toEqual({ bookId: 42, status: "read", plannedStartAt: null, reason: null, slug: "astralnaya-biblioteka" });
       expect(prisma.book.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ title: "Астральная библиотека" }),
         select: { id: true },

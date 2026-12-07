@@ -126,6 +126,8 @@ const GUEST_BOOKSHELF = {
   readingCount: 1,
   guestReadingSessions: {},
   guestPlannedStartDates: {},
+  guestShelfReasons: {},
+  anholCount: 0,
   toggleStatus: vi.fn(),
   setStatus: vi.fn(),
   updateGuestReadingSession: vi.fn(),

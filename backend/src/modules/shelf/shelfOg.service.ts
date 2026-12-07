@@ -48,7 +48,7 @@ function hash(str: string): number {
 function buildShelfOgSvg(shelf: PublicShelfResult): string {
   const { owner } = shelf;
   const entries = shelf.isPublic ? shelf.entries : [];
-  const counts = { read: 0, reading: 0, want_to_read: 0 };
+  const counts = { read: 0, reading: 0, want_to_read: 0, anhol: 0 };
   for (const entry of entries) counts[entry.status] += 1;
   const total = entries.length;
 
@@ -167,7 +167,7 @@ export async function buildPublicShelfSeoHtml(
   const pageUrl = `${siteUrl}/users/${encodeURIComponent(username)}/shelf`;
   const ogImage = `${siteUrl}/api/shelf/public/${encodeURIComponent(username)}/og-image.png`;
 
-  const counts = { read: 0, reading: 0, want_to_read: 0 };
+  const counts = { read: 0, reading: 0, want_to_read: 0, anhol: 0 };
   if (shelf.isPublic) {
     for (const entry of shelf.entries) counts[entry.status] += 1;
   }

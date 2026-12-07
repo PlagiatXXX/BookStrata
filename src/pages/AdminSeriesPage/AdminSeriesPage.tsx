@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Plus, Pencil, Trash2, Search, X, ExternalLink } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Plus, Pencil, Trash2, Search, X, ExternalLink } from "lucide-react";
 import {
   listAdminSeries,
   createAdminSeries,
@@ -248,7 +248,20 @@ export default function AdminSeriesPage() {
                 items.map((item) => (
                   <tr key={item.id} className="hover:bg-white/2">
                     <td className="px-4 py-3 font-medium text-white">
-                      {item.name}
+                      <span className="inline-flex items-center gap-2">
+                        {item.name}
+                        {(item.author?.name || item.authorId) &&
+                          item.description?.trim() && (
+                            <span
+                              role="img"
+                              title="Заполнены: автор и описание"
+                              aria-label="Заполнены автор и описание"
+                              className="shrink-0"
+                            >
+                              <CheckCircle2 size={16} className="text-emerald-400" />
+                            </span>
+                          )}
+                      </span>
                     </td>
                     <td className="px-4 py-3 text-gray-300">
                       {item.author?.name ?? "—"}

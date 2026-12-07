@@ -267,8 +267,10 @@ model BookStatus {
   id        Int      @id @default(autoincrement())
   bookId    Int
   userId    Int
-  status    String   // "read" | "want_to_read" | "reading"
+  status    String   // "read" | "want_to_read" | "reading" | "anhol"
   plannedStartAt DateTime? @map("planned_start_at")
+  // Причина попадания в «Анхол» (короткое описание от пользователя)
+  reason    String?  @map("reason")
   createdAt DateTime @default(now()) @map("created_at")
 
   book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)

@@ -84,6 +84,60 @@
   color: #fff;
 }
 
+/* Дропдаун-меню для themed (модалки): компактно поверх футера */
+.shelf-status-menu {
+  position: absolute;
+  bottom: calc(100% + 0.5rem);
+  left: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  min-width: 11rem;
+  padding: 0.25rem;
+  border: 1px solid color-mix(in srgb, var(--theme-text, #3b3226) 14%, transparent);
+  border-radius: 0.75rem;
+  background: var(--theme-surface, #fff);
+  box-shadow: 0 12px 28px rgba(20, 14, 8, 0.22);
+}
+
+.shelf-status-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: none;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--theme-text, #3b3226);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.shelf-status-menu__item:hover {
+  background: color-mix(in srgb, var(--theme-text, #3b3226) 7%, transparent);
+}
+
+.shelf-status-menu__item.is-active {
+  color: var(--theme-accent-primary, #7c4df7);
+  background: color-mix(in srgb, var(--theme-accent-primary, #7c4df7) 12%, transparent);
+}
+
+.shelf-status-menu__item:focus-visible {
+  outline: 2px solid var(--theme-focus, #7c4df7);
+  outline-offset: 1px;
+}
+
+.shelf-status-menu__remove {
+  color: var(--theme-danger, #e85d4f);
+  border-top: 1px solid color-mix(in srgb, var(--theme-text, #3b3226) 10%, transparent);
+  border-radius: 0 0 0.5rem 0.5rem;
+  margin-top: 0.25rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .shelf-status-control__btn {
     transition: none;

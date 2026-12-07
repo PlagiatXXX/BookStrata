@@ -1,4 +1,4 @@
-import { BookOpen, Layers, Heart, Sparkles, MessageSquare, BarChart3, Dna } from "lucide-react";
+import { BookMarked, BookOpen, Layers, Heart, Sparkles, MessageSquare, BarChart3, Dna } from "lucide-react";
 
 /* ---------- Scenario card ---------- */
 export interface ScenarioItem {
@@ -14,9 +14,9 @@ export const scenarios: ScenarioItem[] = [
     icon: BookOpen,
     title: "Ведите свою библиотеку",
     points: [
-      "Добавляйте книги из Google Books и LiveLib",
-      "Отмечайте статус: прочитано / хочу прочитать",
-      "Никогда не забывайте, что читали",
+      "Ставьте книги на полку одной кнопкой — со страницы книги и из редактора",
+      "Статусы «Хочу прочитать», «Читаю», «Прочитано» и «Анхол» — с причиной",
+      "Страницы, даты и оценки: полка покажет, сколько осталось до финала",
     ],
     gradient: "from-emerald-500 to-teal-600",
   },
@@ -24,9 +24,9 @@ export const scenarios: ScenarioItem[] = [
     icon: Layers,
     title: "Создавайте личные рейтинги",
     points: [
-      "Распределяйте книги по уровням S, A, B, C, D",
+      "Распределяйте книги по уровням S, A, B, C, D перетаскиванием",
       "Кастомизируйте темы, обложки и блоки",
-      "Делитесь визуальными подборками с друзьями",
+      "Скачивайте тир-лист картинкой и делитесь подборками с друзьями",
     ],
     gradient: "from-violet-600 to-purple-600",
     featured: true,
@@ -35,8 +35,8 @@ export const scenarios: ScenarioItem[] = [
     icon: Heart,
     title: "Находите единомышленников",
     points: [
-      "Сравнивайте свои рейтинги с другими читателями",
-      "Сравнивайте совпадение вкусов",
+      "Сравнивайте свои рейтинги и полки с другими читателями",
+      "Проверяйте совпадение вкусов с друзьями",
       "Обсуждайте книги в комментариях",
     ],
     gradient: "from-rose-500 to-pink-600",
@@ -45,8 +45,8 @@ export const scenarios: ScenarioItem[] = [
     icon: Sparkles,
     title: "Открывайте новые книги",
     points: [
-      "ИИ анализирует ваши вкусы и предлагает новинки",
-      "Подборки на основе реальных читательских предпочтений",
+      "ИИ-подборки под ваш вкус и настроение",
+      "Редакционные коллекции: от детективов до нон-фикшна",
       "Попадайте в книги, которые точно зайдут",
     ],
     gradient: "from-sky-500 to-indigo-600",
@@ -55,8 +55,8 @@ export const scenarios: ScenarioItem[] = [
     icon: Dna,
     title: "Узнайте свой Книжный ДНК",
     points: [
-      "Пройдите 6 дилемм и откройте свой читательский архетип",
-      "Получите винтажный читательский билет с личным кодом",
+      "Пройдите 6 вопросов с дилеммами и откройте свой читательский архетип",
+      "Получите винтажный билет с личным кодом и шестью осями вкуса",
       "Сравните совпадение вкусов с друзьями в дуэли",
     ],
     gradient: "from-amber-500 to-orange-600",
@@ -156,6 +156,8 @@ export interface ScreenshotItem {
   videoSrc?: string;
   badgeText?: string;
   to?: string;
+  /** Клик ведёт на страницу (to), а не открывает картинку в лайтбоксе */
+  navigateOnOpen?: boolean;
 }
 
 export const screenshots: ScreenshotItem[] = [
@@ -164,28 +166,42 @@ export const screenshots: ScreenshotItem[] = [
     description: "Лента тир-листов и подборок",
     gradient: "bg-linear-to-br from-violet-900/80 to-purple-900/80",
     icon: <BookOpen size={28} />,
-    src: "/screenshots/dashboard.webp",
+    src: "/screenshots/dashboard.webp?v=20261207",
   },
   {
     title: "Редактор",
     description: "Drag-and-drop тир-листа",
     gradient: "bg-linear-to-br from-slate-800 to-slate-900/90",
     icon: <Layers size={28} />,
-    videoSrc: "/screenshots/editor-compressed.mp4",
+    videoSrc: "/screenshots/editor-compressed.mp4?v=20261207",
+  },
+  {
+    title: "Моя полка",
+    description: "Книжный шкаф: статусы, прогресс и история чтения",
+    gradient: "bg-linear-to-br from-amber-900/80 to-rose-900/80",
+    icon: <BookMarked size={28} />,
+    videoSrc: "/screenshots/shelf-mobile-compressed.mp4",
+  },
+  {
+    title: "Моя полка на компьютере",
+    description: "Шкаф, карточки книг и история чтения",
+    gradient: "bg-linear-to-br from-amber-900/80 to-rose-900/80",
+    icon: <BookMarked size={28} />,
+    videoSrc: "/screenshots/shelf-desktop-compressed.mp4",
   },
   {
     title: "Профиль",
     description: "Статистика и достижения",
     gradient: "bg-linear-to-br from-amber-900/80 to-orange-900/80",
     icon: <BarChart3 size={28} />,
-    src: "/screenshots/profile.webp",
+    src: "/screenshots/profile.webp?v=20261207",
   },
   {
     title: "Личная библиотека",
     description: "Поиск и подборки",
     gradient: "bg-linear-to-br from-emerald-900/80 to-teal-900/80",
     icon: <MessageSquare size={28} />,
-    src: "/screenshots/library.webp",
+    src: "/screenshots/library.webp?v=20261207",
   },
   {
     title: "ИИ-рекомендации",
@@ -199,7 +215,8 @@ export const screenshots: ScreenshotItem[] = [
     description: "Читательский архетип и билет",
     gradient: "bg-linear-to-br from-amber-900/80 to-orange-900/80",
     icon: <Dna size={28} />,
-    badgeText: "Пройти тест →",
+    src: "/screenshots/dna.webp?v=20261207",
     to: "/reading-dna",
+    navigateOnOpen: true,
   },
 ];

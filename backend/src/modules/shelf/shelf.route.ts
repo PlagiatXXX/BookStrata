@@ -156,6 +156,7 @@ export async function shelfRoutes(fastify: FastifyInstance) {
         request.params.bookId,
         request.body.status,
         request.body.book,
+        request.body.reason,
       );
       return reply.send(createSuccessResponse(entry));
     },

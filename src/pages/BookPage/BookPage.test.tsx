@@ -372,7 +372,7 @@ describe("BookPage", () => {
     const button = await screen.findByText("На полку");
     await userEvent.click(button);
 
-    expect(toggleStatusMock).toHaveBeenCalledWith("1", "want_to_read", expect.objectContaining({ title: "Великий Гэтсби" }));
+    expect(toggleStatusMock).toHaveBeenCalledWith("1", "want_to_read", expect.objectContaining({ title: "Великий Гэтсби" }), expect.objectContaining({ pulse: true }));
     mockedUseAuth.mockReturnValue({ user: null, isLoading: false } as never);
   });
 
@@ -390,7 +390,7 @@ describe("BookPage", () => {
     const button = await screen.findByText("На полку");
     await userEvent.click(button);
 
-    expect(toggleStatusMock).toHaveBeenCalledWith("1", "want_to_read", expect.objectContaining({ title: "Великий Гэтсби" }));
+    expect(toggleStatusMock).toHaveBeenCalledWith("1", "want_to_read", expect.objectContaining({ title: "Великий Гэтсби" }), expect.objectContaining({ pulse: true }));
   });
 
   it("добавление на полку не показывает тост (уведомление — пульс кнопки «Полка» в шапке)", async () => {
@@ -413,6 +413,7 @@ describe("BookPage", () => {
       "1",
       "want_to_read",
       expect.objectContaining({ title: "Великий Гэтсби" }),
+      expect.objectContaining({ pulse: true }),
     );
     expect(sileo.action).not.toHaveBeenCalled();
     expect(sileo.success).not.toHaveBeenCalled();
@@ -481,6 +482,7 @@ describe("BookPage", () => {
       "1",
       "want_to_read",
       expect.objectContaining({ title: "Великий Гэтсби", pageCount: 192 }),
+      expect.objectContaining({ pulse: true }),
     );
   });
 

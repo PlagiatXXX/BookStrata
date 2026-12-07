@@ -79,9 +79,22 @@ export function BookcaseShelf({ books, openBookId, onSelect, onHover }: Bookcase
       })),
     [books],
   );
+  // Запас под открытую книгу: самая тонкая книга, развернувшись обложкой,
+  // добавляет к ширине ряда (cover - толщина) + дополнительные зазоры вокруг.
+  // Без запаса соседи открытой книги уезжают за края ряда и обрезаются рамой.
+  const openReserve = useMemo(() => {
+    if (items.length === 0) return 0;
+    const minThickness = Math.min(...items.map((item) => item.thickness));
+    return Math.max(0, coverWidth - minThickness + 26);
+  }, [items, coverWidth]);
   const rows = useMemo(
-    () => chunkRows(items, rowWidth, breakpoint.perRow),
-    [items, rowWidth, breakpoint.perRow],
+    () =>
+      chunkRows(
+        items,
+        Math.max(0, rowWidth - openReserve),
+        breakpoint.perRow,
+      ),
+    [items, rowWidth, openReserve, breakpoint.perRow],
   );
 
   const selectBook = (

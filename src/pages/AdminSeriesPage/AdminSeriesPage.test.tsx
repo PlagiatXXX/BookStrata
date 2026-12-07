@@ -85,6 +85,40 @@ describe("AdminSeriesPage", () => {
     expect(screen.getByText("Анджей Сапковский")).toBeInTheDocument();
     expect(screen.getByText("/series/vedmak")).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
+    // Автор и описание заполнены — зелёная галочка полноты
+    expect(
+      screen.getByRole("img", { name: "Заполнены автор и описание" }),
+    ).toBeInTheDocument();
+  });
+
+  it("пустой цикл (нет автора/описания) — без галочки полноты", async () => {
+    listAdminSeriesMock.mockResolvedValue({
+      items: [
+        {
+          id: 2,
+          name: "Пустой цикл",
+          slug: "pustoj",
+          description: null,
+          coverImageUrl: null,
+          authorId: null,
+          author: null,
+          _count: { books: 0 },
+          createdAt: "2026-11-28T00:00:00.000Z",
+          updatedAt: "2026-11-28T00:00:00.000Z",
+        },
+      ],
+      total: 1,
+      page: 1,
+      limit: 100,
+    });
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText("Пустой цикл")).toBeInTheDocument();
+    });
+    expect(
+      screen.queryByRole("img", { name: "Заполнены автор и описание" }),
+    ).not.toBeInTheDocument();
   });
 
   it("блокирует удаление цикла с привязанными книгами", async () => {

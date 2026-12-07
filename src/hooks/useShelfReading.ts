@@ -5,6 +5,7 @@ import {
   apiClearReadingSessions,
   apiCreateReadingSession,
   apiDeleteReadingSession,
+  apiSetShelfStatus,
   apiUpdatePlannedStartDate,
   apiUpdateReadingSession,
 } from "@/lib/shelfApi";
@@ -17,6 +18,7 @@ export function useShelfReading() {
     createGuestReadingSession,
     deleteGuestReadingSession,
     clearGuestReadingSessions,
+    setGuestShelfReason,
     updateGuestPlannedStartDate,
   } = useBookshelf();
   const queryClient = useQueryClient();
@@ -119,6 +121,16 @@ export function useShelfReading() {
     clearGuestReadingSessions?.(bookId);
   };
 
+  /** Причина книги в «Анхоле» (статус не меняется — тот же anhol с новым текстом) */
+  const updateReason = async (bookId: string, reason: string) => {
+    if (isAuthenticated) {
+      await apiSetShelfStatus(bookId, "anhol", undefined, reason);
+      invalidateShelfBooks();
+      return;
+    }
+    setGuestShelfReason?.(bookId, reason.trim() ? reason : null);
+  };
+
   const updatePlannedStartDate = async (
     bookId: string,
     plannedStartAt: string | null,
@@ -135,6 +147,7 @@ export function useShelfReading() {
     createSession,
     deleteSession,
     clearSessions,
+    updateReason,
     updatePlannedStartDate,
     isSaving:
       mutation.isPending ||

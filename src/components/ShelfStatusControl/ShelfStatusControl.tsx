@@ -1,5 +1,6 @@
-import { BookOpen, Check, Heart } from "lucide-react";
+import { BookOpen, Check, ChevronDown, Flame, Heart } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useState } from "react";
 import { sileo } from "sileo";
 import { useBookshelf } from "@/hooks/useBookshelf";
 import type { ShelfBookData, ShelfStatus } from "@/lib/shelfApi";
@@ -51,6 +52,16 @@ const OPTIONS: Array<{
     },
   },
   {
+    status: "anhol",
+    icon: Flame,
+    analyticsKey: "cta.book.anhol",
+    labels: {
+      themed: { inactive: "Анхол", active: "Анхол" },
+      glass: { inactive: "В анхол", active: "В анхоле" },
+      comic: { inactive: "Анхол", active: "В анхоле" },
+    },
+  },
+  {
     status: "read",
     icon: Check,
     analyticsKey: "cta.book.mark_read",
@@ -67,6 +78,13 @@ const OPTIONS: Array<{
  * снимает отметку. Всё идёт через BookshelfContext в полку
  * (сервер — для авторизованных, localStorage — для гостя).
  */
+const ADDED_STATUS_TEXT: Record<ShelfStatus, string> = {
+  want_to_read: "в планах прочитать",
+  reading: "в «Читаю»",
+  read: "прочитано",
+  anhol: "в «Анхоле»",
+};
+
 /** Оригинальная иконка «добавить на полку»: корешки книг на полке + плюс */
 function ShelfAddIcon({ size = 16 }: { size?: number }) {
   return (
@@ -101,24 +119,30 @@ export function ShelfStatusControl({
 }: ShelfStatusControlProps) {
   const { shelf, toggleStatus } = useBookshelf();
   const navigate = useNavigate();
+  const [menuOpen, setMenuOpen] = useState(false);
   const current: ShelfStatus | null = shelf[bookId] ?? null;
   const analyticsValue =
     variant === "glass" ? "A" : variant === "comic" ? "B" : undefined;
 
   const handleClick = (status: ShelfStatus) => {
     const removing = current === status;
-    toggleStatus(bookId, status, bookData);
+    // Пульс кнопки «Полка» в шапке — только при добавлении со страницы книги (addOnly)
+    toggleStatus(bookId, status, bookData, addOnly ? { pulse: true } : undefined);
     if (onStatusChange) {
       onStatusChange(removing ? null : status);
       return;
     }
-    // Добавление подсвечивает кнопку «Полка» в шапке (shelfAdditionPulse
-    // из контекста) — тост для него не нужен. Снятие по-прежнему тостом:
+    const title = bookData?.title ?? "Книга";
     if (removing) {
-      const title = bookData?.title ?? "Книга";
       sileo.success({
         title: "Отметка снята",
         description: `«${title}» убрана с полки`,
+        duration: 3000,
+      });
+    } else if (!addOnly) {
+      sileo.success({
+        title: "Добавлено на полку",
+        description: `«${title}» — ${ADDED_STATUS_TEXT[status]}`,
         duration: 3000,
       });
     }
@@ -133,7 +157,9 @@ export function ShelfStatusControl({
         ? "Уже в плане"
         : current === "reading"
           ? "Читаю на полке"
-          : "Прочитано";
+          : current === "anhol"
+            ? "В анхоле"
+            : "Прочитано";
     const buttonClass =
       variant === "comic"
         ? `bpc-btn bpc-font-comic ${current ? "bpc-btn--primary" : "bpc-btn--ghost"} ${buttonClassName}`
@@ -167,6 +193,88 @@ export function ShelfStatusControl({
           )}
           {current ? activeLabel : variant === "comic" ? "+ На полку" : "На полку"}
         </button>
+      </div>
+    );
+  }
+
+  // Компактный дропдаун для модалок (themed): один статус — кнопка, все — в меню.
+  // В футере модалки редактора четыре кнопки перегружают ряд; меню экономит место.
+  if (variant === "themed") {
+    const CurrentIcon = current
+      ? OPTIONS.find((option) => option.status === current)?.icon
+      : null;
+    const currentLabel = current
+      ? OPTIONS.find((option) => option.status === current)?.labels.themed.active
+      : null;
+    return (
+      <div className={`relative ${className}`}>
+        <button
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          className={`shelf-status-control__btn${current ? " is-active" : ""}`}
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          {current && CurrentIcon ? (
+            <CurrentIcon size={14} aria-hidden="true" fill="currentColor" />
+          ) : (
+            <ShelfAddIcon size={16} />
+          )}
+          {currentLabel ?? "На полку"}
+          <ChevronDown
+            size={14}
+            aria-hidden="true"
+            className={`transition-transform ${menuOpen ? "rotate-180" : ""}`}
+          />
+        </button>
+        {menuOpen && (
+          <>
+            <div
+              className="fixed inset-0 z-40"
+              aria-hidden="true"
+              onClick={() => setMenuOpen(false)}
+            />
+            <div
+              role="menu"
+              aria-label="Статус книги на полке"
+              className="shelf-status-menu"
+            >
+              {OPTIONS.map(({ status, icon: Icon, labels }) => {
+                const active = current === status;
+                return (
+                  <button
+                    key={status}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={active}
+                    className={`shelf-status-menu__item${active ? " is-active" : ""}`}
+                    onClick={() => {
+                      handleClick(status);
+                      setMenuOpen(false);
+                    }}
+                  >
+                    <Icon size={14} aria-hidden="true" fill={active ? "currentColor" : "none"} />
+                    {labels.themed.inactive}
+                    {active && <Check size={14} aria-hidden="true" className="ml-auto" />}
+                  </button>
+                );
+              })}
+              {current && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="shelf-status-menu__item shelf-status-menu__remove"
+                  onClick={() => {
+                    handleClick(current);
+                    setMenuOpen(false);
+                  }}
+                >
+                  Убрать с полки
+                </button>
+              )}
+            </div>
+          </>
+        )}
       </div>
     );
   }

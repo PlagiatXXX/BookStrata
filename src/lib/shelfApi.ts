@@ -1,7 +1,7 @@
 import { apiClient } from "./api-client";
 
 /** Статус книги в «Моей полке» */
-export type ShelfStatus = "read" | "want_to_read" | "reading";
+export type ShelfStatus = "read" | "want_to_read" | "reading" | "anhol";
 
 /** Полка как state: ключ книги (string — как во фронтовых Book.id) → статус */
 export type ShelfState = Record<string, ShelfStatus>;
@@ -101,6 +101,8 @@ export interface ShelfBookEntry {
   bookId: number | string;
   status: ShelfStatus;
   plannedStartAt: string | null;
+  /** Причина книги в «Анхоле» (только для статуса anhol) */
+  reason?: string | null;
   book: ShelfBook;
   readingSessions: ShelfReadingSession[];
 }
@@ -139,8 +141,10 @@ export async function apiSetShelfStatus(
   bookKey: string,
   status: ShelfStatus,
   bookData?: Partial<ShelfBookData>,
+  reason?: string,
 ): Promise<{ bookId: number; slug: string | null }> {
   const body: Record<string, unknown> = { status };
+  if (reason !== undefined) body.reason = reason;
   // book нужен серверу только для строковых ключей (find-or-create).
   // Для числового id сервер берёт существующую запись Book и игнорирует book,
   // но валидирует его — лишняя поверхность для 400 (длинные поля внешнего поиска).
@@ -262,6 +266,7 @@ export async function apiImportShelf(
   meta: Record<string, ShelfBookData>,
   readingSessions: Record<string, ShelfReadingSession[]> = {},
   plannedStartDates: Record<string, string> = {},
+  reasons: Record<string, string> = {},
 ): Promise<number> {
   const items = Object.entries(state).map(([bookKey, status]) => {
     const book = toApiBookData(meta[bookKey] ?? {});
@@ -275,6 +280,7 @@ export async function apiImportShelf(
     return {
       bookKey,
       status,
+      ...(status === "anhol" && reasons[bookKey] ? { reason: reasons[bookKey] } : {}),
       ...(status === "want_to_read" && plannedStartDates[bookKey]
         ? { plannedStartAt: plannedStartDates[bookKey] }
         : {}),

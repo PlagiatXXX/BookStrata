@@ -9,7 +9,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 
 import { useAuth } from "@/hooks/useAuthContext";
-import { ArrowRight, ChevronUp, Menu, X, Dna } from "lucide-react";
+import { ArrowRight, BarChart3, BookMarked, ChevronDown, ChevronUp, Library, Menu, Star, Users, X, Dna } from "lucide-react";
 import { Logo } from "@/ui/Logo";
 import { Footer } from "@/ui/Footer";
 import { Spinner } from "@/components/Spinner";
@@ -56,7 +56,27 @@ const HERO_PREVIEW_TIERS = [
 /* ---------- Nav ---------- */
 function LandingNav() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [ratingsOpen, setRatingsOpen] = useState(false);
+  const ratingsRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+
+  // Закрытие дропдауна «Рейтинг книг» по клику вне его
+  useEffect(() => {
+    if (!ratingsOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!ratingsRef.current?.contains(event.target as Node)) {
+        setRatingsOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [ratingsOpen]);
+
+  const goRatingsItem = (path: string) => {
+    setRatingsOpen(false);
+    setMobileOpen(false);
+    navigate(path);
+  };
 
   return (
     <nav className="landing-nav">
@@ -74,19 +94,78 @@ function LandingNav() {
           >
             Популярные тир-листы
           </button>
+          <div className="relative landing-nav__ratings" ref={ratingsRef}>
+            <button
+              type="button"
+              data-analytics="nav.landing.rankings"
+              aria-haspopup="menu"
+              aria-expanded={ratingsOpen}
+              onClick={() => setRatingsOpen((v) => !v)}
+              className="landing-nav__link inline-flex items-center gap-1"
+            >
+              Рейтинг книг
+              <ChevronDown
+                size={14}
+                aria-hidden="true"
+                className={`transition-transform ${ratingsOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+            {ratingsOpen && (
+              <div
+                role="menu"
+                aria-label="Рейтинг книг"
+                className="landing-nav__ratings-menu absolute left-0 top-full z-50 mt-1 w-56 rounded-xl border border-slate-700/50 bg-[#0f1525]/95 py-1.5 shadow-2xl shadow-black/60 backdrop-blur-xl"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-analytics="nav.landing.ratings_books"
+                  onClick={() => goRatingsItem("/rankings")}
+                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-gray-300 transition-colors hover:bg-slate-800/50 hover:text-white"
+                >
+                  <BarChart3 size={16} className="shrink-0 text-cyan-400" />
+                  <span>Лучшие книги 2026</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-analytics="nav.landing.ratings_celebrities"
+                  onClick={() => goRatingsItem("/celebrities")}
+                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-gray-300 transition-colors hover:bg-slate-800/50 hover:text-white"
+                >
+                  <Star size={16} className="shrink-0 text-amber-400" />
+                  <span>Топ знаменитостей</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-analytics="nav.landing.ratings_authors"
+                  onClick={() => goRatingsItem("/authors")}
+                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-gray-300 transition-colors hover:bg-slate-800/50 hover:text-white"
+                >
+                  <Users size={16} className="shrink-0 text-orange-400" />
+                  <span>Все авторы</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-analytics="nav.landing.ratings_series"
+                  onClick={() => goRatingsItem("/series")}
+                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-gray-300 transition-colors hover:bg-slate-800/50 hover:text-white"
+                >
+                  <Library size={16} className="shrink-0 text-emerald-400" />
+                  <span>Циклы книг</span>
+                </button>
+              </div>
+            )}
+          </div>
           <Link
-            data-analytics="nav.landing.rankings"
-            to="/rankings"
-            className="landing-nav__link"
+            data-analytics="nav.landing.shelf"
+            to="/shelf"
+            className="landing-nav__link inline-flex items-center gap-1.5"
           >
-            Рейтинг книг
-          </Link>
-          <Link
-            data-analytics="nav.landing.celebrities"
-            to="/celebrities"
-            className="landing-nav__link"
-          >
-            Знаменитости
+            <BookMarked size={15} aria-hidden="true" className="text-yellow-400" />
+            Книжная полка
           </Link>
           <Link
             data-analytics="nav.landing.reading_dna"
@@ -97,13 +176,6 @@ function LandingNav() {
             <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider bg-linear-to-r from-amber-400 to-amber-500 text-slate-950 border border-amber-300/50 shadow-xs">
               Новинка
             </span>
-          </Link>
-          <Link
-            data-analytics="nav.landing.authors"
-            to="/authors"
-            className="landing-nav__link"
-          >
-            Авторы
           </Link>
 
           <div className="landing-nav__auth">

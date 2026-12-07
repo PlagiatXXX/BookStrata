@@ -16,6 +16,7 @@ interface BookcasePreviewProps {
   readBooks: Book[];
   readingBooks?: Book[];
   wantToReadBooks: Book[];
+  anholBooks?: Book[];
   isLoading: boolean;
   onAddBook: () => void;
   activeStatus?: ShelfFilter;
@@ -36,6 +37,7 @@ export function BookcasePreview({
   readBooks,
   readingBooks = [],
   wantToReadBooks,
+  anholBooks = [],
   isLoading,
   onAddBook,
   activeStatus,
@@ -51,8 +53,8 @@ export function BookcasePreview({
   const soundPlayerRef = useRef<BookcaseSoundPlayer | null>(null);
   const userInteractedRef = useRef(false);
   const allBooks = useMemo(
-    () => [...readBooks, ...readingBooks, ...wantToReadBooks],
-    [readBooks, readingBooks, wantToReadBooks],
+    () => [...readBooks, ...readingBooks, ...wantToReadBooks, ...anholBooks],
+    [readBooks, readingBooks, wantToReadBooks, anholBooks],
   );
 
   const visibleBooks = useMemo(() => {
@@ -60,8 +62,17 @@ export function BookcasePreview({
     if (currentFilter === "read") return readBooks;
     if (currentFilter === "reading") return readingBooks;
     if (currentFilter === "want_to_read") return wantToReadBooks;
+    if (currentFilter === "anhol") return anholBooks;
     return allBooks;
-  }, [activeStatus, allBooks, filter, readBooks, readingBooks, wantToReadBooks]);
+  }, [
+    activeStatus,
+    allBooks,
+    filter,
+    readBooks,
+    readingBooks,
+    wantToReadBooks,
+    anholBooks,
+  ]);
 
   // Controlled-книга (из панели) открывает только свой ряд; остальные
   // ряды сами помнят свою открытую книгу. Без controlled — каждый ряд
@@ -98,6 +109,7 @@ export function BookcasePreview({
       label: "Хочу прочитать",
       count: wantToReadBooks.length,
     },
+    { id: "anhol", label: "Анхол", count: anholBooks.length },
   ];
 
   return (

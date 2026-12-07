@@ -329,6 +329,45 @@ export default function LandingBody({ tierLists, collections, forumStats }: Land
 
       <div className="landing-divider" />
 
+      {/* ============ SCREENSHOTS ============ */}
+      <section className="landing-section" id="screenshots">
+        <div className="landing-section__container">
+          <RevealBox>
+            <h2 className="landing-section__title">Как это выглядит</h2>
+          </RevealBox>
+          <RevealBox>
+            <p className="landing-section__subtitle">Все экраны приложения</p>
+          </RevealBox>
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {screenshots.map((shot, i) => (
+              <ScreenshotCard
+                key={i}
+                title={shot.title}
+                description={shot.description}
+                gradient={shot.gradient}
+                icon={shot.icon}
+                index={i}
+                src={shot.src}
+                videoSrc={shot.videoSrc}
+                badgeText={shot.badgeText}
+                onOpen={
+                  shot.navigateOnOpen && shot.to
+                    ? () => navigate(shot.to!)
+                    : shot.src || shot.videoSrc
+                      ? () => setActiveScreenshot(i)
+                      : shot.to
+                        ? () => navigate(shot.to!)
+                        : undefined
+                }
+              />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <div className="landing-divider" />
+
       {/* ============ COLLECTIONS (редакционные подборки) ============ */}
       <section className="landing-section" id="collections">
         <div className="landing-section__container">
@@ -454,43 +493,6 @@ export default function LandingBody({ tierLists, collections, forumStats }: Land
               </RevealBox>
             </div>
           </section>
-
-      <div className="landing-divider" />
-
-      {/* ============ SCREENSHOTS ============ */}
-      <section className="landing-section" id="screenshots">
-        <div className="landing-section__container">
-          <RevealBox>
-            <h2 className="landing-section__title">Как это выглядит</h2>
-          </RevealBox>
-          <RevealBox>
-            <p className="landing-section__subtitle">Все экраны приложения</p>
-          </RevealBox>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {screenshots.map((shot, i) => (
-              <ScreenshotCard
-                key={i}
-                title={shot.title}
-                description={shot.description}
-                gradient={shot.gradient}
-                icon={shot.icon}
-                index={i}
-                src={shot.src}
-                videoSrc={shot.videoSrc}
-                badgeText={shot.badgeText}
-                onOpen={
-                  shot.src || shot.videoSrc
-                    ? () => setActiveScreenshot(i)
-                    : shot.to
-                      ? () => navigate(shot.to!)
-                      : undefined
-                }
-              />
-            ))}
-          </div>
-        </div>
-      </section>
 
       <div className="landing-divider" />
 
