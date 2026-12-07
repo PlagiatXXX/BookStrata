@@ -35,6 +35,7 @@ export interface SeriesStats {
   totalBooks: number;
   mainBooksCount: number;
   prequelsCount: number;
+  spinOffsCount: number;
   yearRange: { from: number; to: number } | null;
   avgRating: number | null;
   genres: string[];
@@ -57,7 +58,8 @@ export function computeSeriesStats(series: SeriesDetail): SeriesStats {
   const { books } = series;
   const totalBooks = books.length;
   const prequelsCount = books.filter((b) => b.seriesRole === "prequel").length;
-  const mainBooksCount = totalBooks - prequelsCount;
+  const spinOffsCount = books.filter((b) => b.seriesRole === "spin_off").length;
+  const mainBooksCount = totalBooks - prequelsCount - spinOffsCount;
 
   const years = books
     .map((b) => b.publishedYear)
@@ -96,6 +98,7 @@ export function computeSeriesStats(series: SeriesDetail): SeriesStats {
     totalBooks,
     mainBooksCount,
     prequelsCount,
+    spinOffsCount,
     yearRange,
     avgRating,
     genres,
@@ -113,10 +116,19 @@ export function buildSeriesAutoSummary(series: SeriesDetail): string {
   }
 
   const booksWord = pluralize(stats.totalBooks, "книгу", "книги", "книг");
+  const sideParts: string[] = [];
+  if (stats.prequelsCount > 0) {
+    sideParts.push(
+      `${stats.prequelsCount} ${pluralize(stats.prequelsCount, "приквел", "приквела", "приквелов")}`,
+    );
+  }
+  if (stats.spinOffsCount > 0) {
+    sideParts.push(
+      `${stats.spinOffsCount} ${pluralize(stats.spinOffsCount, "спин-офф", "спин-оффа", "спин-оффов")}`,
+    );
+  }
   const prequelPart =
-    stats.prequelsCount > 0
-      ? ` (в том числе ${stats.prequelsCount} ${pluralize(stats.prequelsCount, "приквел", "приквела", "приквелов")})`
-      : "";
+    sideParts.length > 0 ? ` (в том числе ${sideParts.join(" и ")})` : "";
 
   let yearPart = "";
   if (stats.yearRange) {
@@ -220,7 +232,9 @@ export function computeSeriesDnaProfile(
     complexity: Math.round(sums.complexity / analyzed.length),
   };
 
-  const mainAnalyzed = analyzed.filter((b) => b.seriesRole !== "prequel");
+  const mainAnalyzed = analyzed.filter(
+    (b) => b.seriesRole !== "prequel" && b.seriesRole !== "spin_off",
+  );
   const sequence = mainAnalyzed.length >= 2 ? mainAnalyzed : analyzed;
   const first = sequence[0]!.dnaAxes;
   const last = sequence[sequence.length - 1]!.dnaAxes;
@@ -261,7 +275,10 @@ export function buildSeriesFaq(series: SeriesDetail): SeriesFaqItem[] {
 
   const stats = computeSeriesStats(series);
   const prequels = series.books.filter((b) => b.seriesRole === "prequel");
-  const mainBooks = series.books.filter((b) => b.seriesRole !== "prequel");
+  const spinOffs = series.books.filter((b) => b.seriesRole === "spin_off");
+  const mainBooks = series.books.filter(
+    (b) => b.seriesRole !== "prequel" && b.seriesRole !== "spin_off",
+  );
   const firstMain =
     mainBooks.find((b) => b.seriesOrder === 1) ?? mainBooks[0] ?? series.books[0]!;
 
@@ -271,10 +288,24 @@ export function buildSeriesFaq(series: SeriesDetail): SeriesFaqItem[] {
       ? ` Книги вышли в ${stats.yearRange.from} году.`
       : ` Произведения публиковались с ${stats.yearRange.from} по ${stats.yearRange.to} год.`
     : "";
+  const detailParts: string[] = [];
+  if (prequels.length > 0 || spinOffs.length > 0) {
+    detailParts.push(
+      `${stats.mainBooksCount} ${pluralize(stats.mainBooksCount, "основная книга", "основные книги", "основных книг")}`,
+    );
+  }
+  if (prequels.length > 0) {
+    detailParts.push(
+      `${prequels.length} ${pluralize(prequels.length, "приквел", "приквела", "приквелов")}`,
+    );
+  }
+  if (spinOffs.length > 0) {
+    detailParts.push(
+      `${spinOffs.length} ${pluralize(spinOffs.length, "спин-офф", "спин-оффа", "спин-оффов")}`,
+    );
+  }
   const prequelsDetail =
-    prequels.length > 0
-      ? ` Из них ${stats.mainBooksCount} ${pluralize(stats.mainBooksCount, "основная книга", "основные книги", "основных книг")} и ${prequels.length} ${pluralize(prequels.length, "приквел", "приквела", "приквелов")}.`
-      : "";
+    detailParts.length > 0 ? ` Из них ${detailParts.join(" и ")}.` : "";
 
   const q1: SeriesFaqItem = {
     question: `Сколько книг в цикле «${series.name}»?`,
@@ -290,10 +321,14 @@ export function buildSeriesFaq(series: SeriesDetail): SeriesFaqItem[] {
     prequels.length > 0
       ? ` Приквелы (${prequels.map((p) => `«${p.title}»`).join(", ")}) можно читать как по внутренней хронологии событий, так и после основных томов в порядке публикации.`
       : "";
+  const spinOffTip =
+    spinOffs.length > 0
+      ? ` Спин-оффы (${spinOffs.map((p) => `«${p.title}»`).join(", ")}) развивают ответвления основной истории и читаются после знакомства с основной линией.`
+      : "";
 
   const q2: SeriesFaqItem = {
     question: `В каком порядке читать цикл «${series.name}»?`,
-    answer: `Рекомендуемый порядок чтения: ${orderedTitles}${hasMore}.${prequelTip}`,
+    answer: `Рекомендуемый порядок чтения: ${orderedTitles}${hasMore}.${prequelTip}${spinOffTip}`,
   };
 
   const startTip =

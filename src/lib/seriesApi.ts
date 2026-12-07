@@ -45,7 +45,7 @@ export interface SeriesBookItem {
   publishedYear: number | null;
   ageRating: string | null;
   seriesOrder: number | null;
-  seriesRole?: "main" | "prequel";
+  seriesRole?: "main" | "prequel" | "spin_off";
   summary?: string | null;
   summarySource?: "dna" | "hook" | "description" | null;
   dnaAxes?: SeriesBookDnaAxes | null;

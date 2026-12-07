@@ -169,6 +169,36 @@ describe("seriesInsights", () => {
     expect(faq[2].answer).toContain("Философский камень");
   });
 
+  it("computeSeriesStats и buildSeriesFaq учитывают спин-оффы отдельно от основных и приквелов", () => {
+    const withSpinOff: SeriesDetail = {
+      ...BASE_SERIES,
+      books: [
+        ...BASE_SERIES.books,
+        {
+          ...BASE_SERIES.books[0],
+          id: 100,
+          title: "Ответвление",
+          seriesOrder: 3,
+          seriesRole: "spin_off",
+        },
+      ],
+    };
+
+    const stats = computeSeriesStats(withSpinOff);
+    expect(stats.totalBooks).toBe(3);
+    expect(stats.mainBooksCount).toBe(2);
+    expect(stats.prequelsCount).toBe(0);
+    expect(stats.spinOffsCount).toBe(1);
+
+    expect(buildSeriesAutoSummary(withSpinOff)).toContain("1 спин-офф");
+
+    const faq = buildSeriesFaq(withSpinOff);
+    expect(faq[0].answer).toContain("2 основные книги и 1 спин-офф");
+    expect(faq[1].answer).toContain("Спин-оффы («Ответвление»)");
+    // спин-офф не становится «первой основной книгой» в совете старта
+    expect(faq[2].answer).toContain("Философский камень");
+  });
+
   it("resolveGenreTopicHref мапит известные жанры на /topics/:id и возвращает null для неизвестных", () => {
     expect(resolveGenreTopicHref("Фэнтези")).toBe("/topics/fantasy");
     expect(resolveGenreTopicHref("Научная фантастика")).toBe("/topics/sci-fi");

@@ -111,7 +111,9 @@ export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
       origin,
       authorId: request.query.authorId && Number.isInteger(authorId) ? authorId : undefined,
       seriesRole:
-        request.query.seriesRole === "main" || request.query.seriesRole === "prequel"
+        request.query.seriesRole === "main" ||
+        request.query.seriesRole === "prequel" ||
+        request.query.seriesRole === "spin_off"
           ? request.query.seriesRole
           : undefined,
       sort: request.query.sort,

@@ -186,6 +186,7 @@ model Series {
 enum SeriesRole {
   main
   prequel
+  spin_off
 }
 
 // История slug: смена slug у published-книги не теряет проиндексированный URL (301)

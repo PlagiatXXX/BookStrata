@@ -57,7 +57,7 @@ export interface BookListParams {
   /** Фильтр по автору (для выбора книг в админ-редакторе контента автора) */
   authorId?: number;
   /** Фильтр по роли книги в цикле */
-  seriesRole?: "main" | "prequel";
+  seriesRole?: "main" | "prequel" | "spin_off";
   sort?: string;
   offset?: number;
   limit?: number;
@@ -371,7 +371,7 @@ export async function listBooks(params: BookListParams) {
   if (params.status)
     where.status = params.status as Prisma.BookWhereInput["status"];
   if (params.genre) where.genre = params.genre;
-  if (params.seriesRole === "main" || params.seriesRole === "prequel") {
+  if (params.seriesRole === "main" || params.seriesRole === "prequel" || params.seriesRole === "spin_off") {
     where.seriesRole = params.seriesRole;
   }
   if (params.authorId != null && Number.isFinite(params.authorId))
@@ -572,8 +572,8 @@ export interface BookUpdateInput {
   seriesId?: number | null;
   /** Номер книги в цикле (допускает дробные, напр. 1.5) */
   seriesOrder?: number | null;
-  /** Роль книги в цикле (main / prequel) */
-  seriesRole?: "main" | "prequel" | null;
+  /** Роль книги в цикле (main / prequel / spin_off) */
+  seriesRole?: "main" | "prequel" | "spin_off" | null;
 }
 
 export interface BookCreateInput {
@@ -723,7 +723,7 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
   if (data.seriesRole !== undefined) {
     if (data.seriesRole === null) {
       updateData.seriesRole = "main";
-    } else if (data.seriesRole !== "main" && data.seriesRole !== "prequel") {
+    } else if (data.seriesRole !== "main" && data.seriesRole !== "prequel" && data.seriesRole !== "spin_off") {
       throw new ValidationError("Некорректная роль книги в цикле");
     } else {
       updateData.seriesRole = data.seriesRole;
@@ -1179,6 +1179,9 @@ export async function mergeBooksByIds(dupId: number, canonId: number) {
     }
     if (canon.seriesRole === "main" && dup.seriesRole === "prequel") {
       canonPatch.seriesRole = "prequel";
+    }
+    if (canon.seriesRole === "main" && dup.seriesRole === "spin_off") {
+      canonPatch.seriesRole = "spin_off";
     }
   }
   if (Object.keys(canonPatch).length > 0) {

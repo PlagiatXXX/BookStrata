@@ -200,7 +200,7 @@ export default function SeriesPage() {
                 {series.author && <span className="text-white/30">·</span>}
                 <span>
                   {booksCount} {pluralize(booksCount, "книга", "книги", "книг")}
-                  {stats.prequelsCount > 0 && (
+                  {(stats.prequelsCount > 0 || stats.spinOffsCount > 0) && (
                     <span className="text-white/55">
                       {" "}
                       ({stats.mainBooksCount}{" "}
@@ -210,12 +210,27 @@ export default function SeriesPage() {
                         "основные",
                         "основных",
                       )}
-                      , {stats.prequelsCount}{" "}
-                      {pluralize(
-                        stats.prequelsCount,
-                        "приквел",
-                        "приквела",
-                        "приквелов",
+                      {stats.prequelsCount > 0 && (
+                        <>
+                          , {stats.prequelsCount}{" "}
+                          {pluralize(
+                            stats.prequelsCount,
+                            "приквел",
+                            "приквела",
+                            "приквелов",
+                          )}
+                        </>
+                      )}
+                      {stats.spinOffsCount > 0 && (
+                        <>
+                          , {stats.spinOffsCount}{" "}
+                          {pluralize(
+                            stats.spinOffsCount,
+                            "спин-офф",
+                            "спин-оффа",
+                            "спин-оффов",
+                          )}
+                        </>
                       )}
                       )
                     </span>
@@ -277,6 +292,13 @@ export default function SeriesPage() {
                   В цикле есть приквелы (отмечены бейджем). Если вы читаете серию
                   впервые, удобнее начать с книги №1 основной линии, а к
                   приквелам вернуться после погружения в мир.
+                </p>
+              )}
+              {stats.spinOffsCount > 0 && (
+                <p className="mt-3 text-xs md:text-sm text-violet-200/90 bg-violet-500/10 border border-violet-400/25 rounded-lg px-3.5 py-2.5">
+                  В цикле есть спин-оффы (отмечены бейджем) — ответвления
+                  основной истории. Их лучше читать после знакомства с
+                  основной линией.
                 </p>
               )}
             </div>
@@ -395,6 +417,11 @@ export default function SeriesPage() {
                         {book.seriesRole === "prequel" && (
                           <span className="shrink-0 rounded-lg bg-sky-400/15 border border-sky-400/35 px-2.5 py-1 text-xs font-semibold text-sky-300">
                             Приквел
+                          </span>
+                        )}
+                        {book.seriesRole === "spin_off" && (
+                          <span className="shrink-0 rounded-lg bg-violet-400/15 border border-violet-400/35 px-2.5 py-1 text-xs font-semibold text-violet-300">
+                            Спин-офф
                           </span>
                         )}
 

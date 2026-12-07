@@ -26,7 +26,7 @@ import {
 export type StatusFilter = "all" | "published" | "draft";
 
 export type OriginFilter = "all" | "tier-list" | "catalog";
-export type SeriesRoleFilter = "all" | "main" | "prequel";
+export type SeriesRoleFilter = "all" | "main" | "prequel" | "spin_off";
 
 export function useAdminBooks() {
   const queryClient = useQueryClient();

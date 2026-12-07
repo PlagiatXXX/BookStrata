@@ -88,7 +88,7 @@ export interface AdminBookDetail extends AdminBookListItem {
   readingProfile: ReadingProfile | null;
   seriesId?: number | null;
   seriesOrder?: number | null;
-  seriesRole?: "main" | "prequel" | null;
+  seriesRole?: "main" | "prequel" | "spin_off" | null;
   series?: { id: number; name: string; slug: string } | null;
   createdAt: string;
   authorRel: { name: string } | null;
@@ -129,7 +129,7 @@ export interface BookListParams {
   /** Фильтр по автору (для выбора книг в админ-редакторе контента автора) */
   authorId?: number;
   /** Фильтр по роли книги в цикле */
-  seriesRole?: "main" | "prequel";
+  seriesRole?: "main" | "prequel" | "spin_off";
   sort?: string;
   offset?: number;
   limit?: number;
@@ -158,8 +158,8 @@ export interface BookUpdateInput {
   seriesId?: number | null;
   /** Номер книги в цикле */
   seriesOrder?: number | null;
-  /** Роль книги в цикле (main/prequel) */
-  seriesRole?: "main" | "prequel" | null;
+  /** Роль книги в цикле (main/prequel/spin_off) */
+  seriesRole?: "main" | "prequel" | "spin_off" | null;
 }
 
 export interface AdminComment {

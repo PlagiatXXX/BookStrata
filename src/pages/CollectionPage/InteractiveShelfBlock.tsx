@@ -54,8 +54,8 @@ export function InteractiveShelfBlock({
           className="text-sm mb-4"
           style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", color: '#d8c3ad' }}
         >
-          Нажимайте на обложку или карточку и добавляйте книги в «Хочу прочитать»,
-          чтобы отслеживать свой план чтения.
+          Нажимайте на обложку, открывайте карточку книги и добавляйте её на полку
+          кнопкой «На полку», чтобы отслеживать свой план чтения.
         </p>
 
         <div className="collection-progress-track mb-4">

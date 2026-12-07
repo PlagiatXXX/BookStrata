@@ -130,7 +130,7 @@ export interface BookPageData {
     ageRating: string | null;
     isbn: string | null;
     seriesOrder?: number | null;
-    seriesRole?: "main" | "prequel" | null;
+    seriesRole?: "main" | "prequel" | "spin_off" | null;
     contextChain: BookContextChainItem[] | null;
     readingGuide: ReadingGuide | null;
     readingProfile: ReadingProfile | null;

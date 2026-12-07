@@ -115,7 +115,7 @@ describe("BookEditModal — isTrending", () => {
         onClose={vi.fn()}
       />,
     );
-    const select = screen.getByLabelText(/ценз/i);
+    const select = screen.getByLabelText(/возраст/i);
     expect(select).toBeInTheDocument();
     fireEvent.change(select, { target: { value: "18+" } });
     fireEvent.click(screen.getByRole("button", { name: /сохранить/i }));
@@ -202,7 +202,7 @@ describe("BookEditModal — количество страниц", () => {
     const onSave = vi.fn();
     renderModal({ ...baseBook, pageCount: 384 }, onSave);
 
-    const field = screen.getByLabelText(/количество страниц/i) as HTMLInputElement;
+    const field = screen.getByLabelText(/страниц/i) as HTMLInputElement;
     expect(field.value).toBe("384");
 
     fireEvent.change(field, { target: { value: "512" } });
@@ -217,7 +217,7 @@ describe("BookEditModal — количество страниц", () => {
     const onSave = vi.fn();
     renderModal({ ...baseBook, pageCount: 384 }, onSave);
 
-    fireEvent.change(screen.getByLabelText(/количество страниц/i), {
+    fireEvent.change(screen.getByLabelText(/страниц/i), {
       target: { value: "" },
     });
     fireEvent.click(screen.getByRole("button", { name: /сохранить/i }));
@@ -781,5 +781,35 @@ describe("BookEditModal — подтверждение объединения п
     expect(onSave.mock.calls[0]?.[1]).toEqual([
       expect.objectContaining({ characterId: 42 }),
     ]);
+  });
+});
+
+describe("BookEditModal — копирование названия и автора", () => {
+  it("копирует название и автора одной кнопкой", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    render(
+      <BookEditModal
+        book={baseBook}
+        saving={false}
+        publishing={false}
+        unpublishing={false}
+        enriching={false}
+        enrichResult={null}
+        onSave={vi.fn()}
+        onPublish={vi.fn()}
+        onUnpublish={vi.fn()}
+        onEnrich={vi.fn()}
+        onMerge={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /скопировать название и автора/i }),
+    );
+    expect(writeText).toHaveBeenCalledWith("Дюна Герберт");
   });
 });

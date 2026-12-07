@@ -193,8 +193,14 @@ export function BookEditModal({
   const [seriesOrderInput, setSeriesOrderInput] = useState<string>(
     book.seriesOrder != null ? String(book.seriesOrder) : "",
   );
-  const [seriesRoleInput, setSeriesRoleInput] = useState<"main" | "prequel">(
-    book.seriesRole === "prequel" ? "prequel" : "main",
+  const [seriesRoleInput, setSeriesRoleInput] = useState<
+    "main" | "prequel" | "spin_off"
+  >(
+    book.seriesRole === "prequel"
+      ? "prequel"
+      : book.seriesRole === "spin_off"
+        ? "spin_off"
+        : "main",
   );
 
   useEffect(() => {
@@ -251,6 +257,7 @@ export function BookEditModal({
   const [syncCoverPoster, setSyncCoverPoster] = useState<boolean>(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [copiedSpecs, setCopiedSpecs] = useState(false);
+  const [copiedTitleAuthor, setCopiedTitleAuthor] = useState(false);
   const [showPromptDetails, setShowPromptDetails] = useState(false);
   const [videoSectionOpen, setVideoSectionOpen] = useState(false);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -294,6 +301,16 @@ export function BookEditModal({
     navigator.clipboard.writeText(text);
     setCopiedSpecs(true);
     setTimeout(() => setCopiedSpecs(false), 2500);
+  };
+
+  const handleCopyTitleAuthor = () => {
+    const title = (form.title !== undefined ? form.title : book.title)?.trim() ?? "";
+    const author = (form.author !== undefined ? form.author : book.author)?.trim() ?? "";
+    const text = [title, author].filter(Boolean).join(" ");
+    if (!text) return;
+    navigator.clipboard.writeText(text);
+    setCopiedTitleAuthor(true);
+    setTimeout(() => setCopiedTitleAuthor(false), 1500);
   };
 
   const set = <K extends keyof BookUpdateInput>(
@@ -424,8 +441,8 @@ export function BookEditModal({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <label className="block">
+        <div className="mb-4 flex items-end gap-2">
+          <label className="block min-w-0 flex-1">
             <span className="mb-1 block text-sm text-(--ink-1)">
               Название *
             </span>
@@ -435,7 +452,20 @@ export function BookEditModal({
               className="w-full rounded-lg border border-(--ink-3) bg-(--bg-0) px-3 py-2 text-sm text-(--ink-0) outline-none focus:border-(--accent-main)"
             />
           </label>
-          <label className="block">
+          <button
+            type="button"
+            onClick={handleCopyTitleAuthor}
+            title="Скопировать название и автора"
+            aria-label="Скопировать название и автора"
+            className="flex h-[38px] w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-(--ink-3) bg-(--bg-0) text-(--ink-1) transition-colors hover:text-white"
+          >
+            {copiedTitleAuthor ? (
+              <Check size={15} className="text-emerald-400" />
+            ) : (
+              <Copy size={15} />
+            )}
+          </button>
+          <label className="block min-w-0 flex-1">
             <span className="mb-1 block text-sm text-(--ink-1)">Автор *</span>
             <input
               value={form.author ?? book.author ?? ""}
@@ -443,6 +473,9 @@ export function BookEditModal({
               className="w-full rounded-lg border border-(--ink-3) bg-(--bg-0) px-3 py-2 text-sm text-(--ink-0) outline-none focus:border-(--accent-main)"
             />
           </label>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <label className="block">
             <span className="mb-1 block text-sm text-(--ink-1)">Slug</span>
             <input
@@ -471,7 +504,7 @@ export function BookEditModal({
             </label>
             <label className="block">
               <span className="mb-1 block text-sm text-(--ink-1)">
-                Количество страниц
+                Страниц
               </span>
               <input
                 type="number"
@@ -493,10 +526,10 @@ export function BookEditModal({
             </label>
             <label className="block">
               <span className="mb-1 block text-sm text-(--ink-1)">
-                Возрастной ценз
+                Возраст
               </span>
               <select
-                aria-label="Возрастной ценз"
+                aria-label="Возраст"
                 value={form.ageRating ?? book.ageRating ?? ""}
                 onChange={(e) => set("ageRating", e.target.value || null)}
                 className="w-full rounded-lg border border-(--ink-3) bg-(--bg-0) px-3 py-2 text-sm text-(--ink-0) outline-none focus:border-(--accent-main)"
@@ -659,7 +692,9 @@ export function BookEditModal({
               aria-label="Тип в цикле"
               value={seriesRoleInput}
               onChange={(e) => {
-                setSeriesRoleInput(e.target.value as "main" | "prequel");
+                setSeriesRoleInput(
+                  e.target.value as "main" | "prequel" | "spin_off",
+                );
                 setSeriesDirty(true);
               }}
               disabled={!selectedSeries && !seriesQuery.trim()}
@@ -667,6 +702,7 @@ export function BookEditModal({
             >
               <option value="main">Основная книга</option>
               <option value="prequel">Приквел</option>
+              <option value="spin_off">Спин-офф</option>
             </select>
           </label>
           <label className="block">

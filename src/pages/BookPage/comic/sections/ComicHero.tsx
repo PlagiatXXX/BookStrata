@@ -127,6 +127,7 @@ export function ComicHero({
                   </span>
                 )}
                 {book.seriesRole === "prequel" && <span> · Приквел</span>}
+                {book.seriesRole === "spin_off" && <span> · Спин-офф</span>}
                 <span>·</span>
                 <Link
                   to={`/series/${series.slug}`}

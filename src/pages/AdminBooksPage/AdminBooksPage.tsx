@@ -94,6 +94,7 @@ export default function AdminBooksPage() {
             <option value="all">Все роли</option>
             <option value="main">Основные</option>
             <option value="prequel">Приквелы</option>
+            <option value="spin_off">Спин-оффы</option>
           </select>
           <select
             value={h.genre}

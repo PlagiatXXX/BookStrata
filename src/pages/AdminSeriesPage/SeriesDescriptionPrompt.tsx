@@ -4,7 +4,7 @@ import { Copy, Check, ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 export interface SeriesPromptBook {
   title: string;
   seriesOrder: number | null;
-  seriesRole?: "main" | "prequel";
+  seriesRole?: "main" | "prequel" | "spin_off";
   publishedYear: number | null;
   genre: string | null;
 }
@@ -35,7 +35,12 @@ export function buildSeriesDescriptionPrompt(params: {
           .map((book, idx) => {
             const num =
               book.seriesOrder != null ? `№${formatOrder(book.seriesOrder)}` : `${idx + 1}.`;
-            const role = book.seriesRole === "prequel" ? " (приквел)" : "";
+            const role =
+              book.seriesRole === "prequel"
+                ? " (приквел)"
+                : book.seriesRole === "spin_off"
+                  ? " (спин-офф)"
+                  : "";
             const meta = [
               book.publishedYear ? `${book.publishedYear} г.` : null,
               book.genre || null,
