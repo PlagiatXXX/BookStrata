@@ -20,6 +20,9 @@ vi.mock("../../lib/prisma.js", () => {
       findUnique: vi.fn(),
       updateMany: vi.fn(),
     },
+    user: {
+      findUnique: vi.fn(),
+    },
   };
   return { prisma: tx };
 });
@@ -47,6 +50,12 @@ describe("Shelf Routes", () => {
     const instance = Fastify({ logger: false });
     const { prisma } = await import("../../lib/prisma.js");
     instance.decorate("prisma", prisma);
+    instance.addHook("preHandler", (request: any, _reply: any, done: any) => {
+      if (request.headers.authorization === "Bearer admin-token") {
+        request.user = { userId: 1, username: "admin", role: "admin" };
+      }
+      done();
+    });
     await instance.register(shelfRoutes, { prefix: "/api/shelf" });
     await instance.ready();
     return instance;
@@ -60,6 +69,66 @@ describe("Shelf Routes", () => {
   afterEach(async () => {
     await app.close();
     vi.resetAllMocks();
+  });
+
+  describe("GET /api/shelf/public/:username", () => {
+    const closedUser = {
+      id: 77,
+      username: "owner77",
+      avatarUrl: null,
+      bio: null,
+      shelfIsPublic: false,
+    };
+    const shelfRow = {
+      bookId: 10,
+      status: "read",
+      plannedStartAt: null,
+      book: {
+        id: 10,
+        title: "Дюна",
+        author: "Фрэнк Герберт",
+        authorRel: null,
+        coverImageUrl: "/dune.jpg",
+        genre: null,
+        description: null,
+        slug: "dune",
+        pageCount: 560,
+        seriesOrder: null,
+        series: null,
+      },
+      readingSessions: [],
+    };
+
+    it("закрытая полка анониму — isPublic:false без записей", async () => {
+      const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.user.findUnique).mockResolvedValue(closedUser as any);
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/api/shelf/public/owner77",
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().data.isPublic).toBe(false);
+      expect(res.json().data.entries).toBeUndefined();
+    });
+
+    it("закрытая полка админу — с записями и флагом превью", async () => {
+      const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.user.findUnique).mockResolvedValue(closedUser as any);
+      vi.mocked(prisma.bookStatus.findMany).mockResolvedValue([shelfRow] as any);
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/api/shelf/public/owner77",
+        headers: { authorization: "Bearer admin-token" },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().data.isPublic).toBe(false);
+      expect(res.json().data.isStaffPreview).toBe(true);
+      expect(res.json().data.entries).toHaveLength(1);
+    });
   });
 
   describe("GET /api/shelf", () => {

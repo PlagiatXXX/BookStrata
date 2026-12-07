@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { BookMarked, Check, ChevronUp, Heart, Library, Lock } from "lucide-react";
+import { BookMarked, Check, ChevronUp, Eye, Heart, Library, Lock } from "lucide-react";
 import { DashboardLayout } from "@/layouts/DashboardLayout/DashboardLayout";
 import { SEOHead } from "@/components/SEO/SEOHead";
 import { Breadcrumbs } from "@/components/SEO/Breadcrumbs";
@@ -54,10 +54,8 @@ export default function PublicShelfPage() {
     enabled: Boolean(username),
   });
 
-  const entries = useMemo(
-    () => (data?.isPublic ? data.entries : []),
-    [data],
-  );
+  const entries = useMemo(() => data?.entries ?? [], [data]);
+  const hasEntries = Boolean(data && "entries" in data && data.entries);
   const counts = useMemo(() => {
     const result: Record<ShelfTab, number> = {
       all: entries.length,
@@ -134,7 +132,7 @@ export default function PublicShelfPage() {
               На главную
             </Link>
           </div>
-        ) : !isPublic ? (
+        ) : !hasEntries ? (
           <div className="clay-card p-8 text-center max-w-xl mx-auto mt-10">
             <Lock size={40} className="mx-auto mb-4 text-(--theme-text-muted)" aria-hidden="true" />
             <h1 className="text-xl font-black mb-2">
@@ -177,6 +175,12 @@ export default function PublicShelfPage() {
               </div>
             </header>
 
+            {data?.isStaffPreview && (
+              <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-300/60 bg-amber-100/70 px-4 py-2.5 text-sm font-bold text-amber-900">
+                <Eye size={16} aria-hidden="true" />
+                Приватная полка — вы видите её как администратор
+              </div>
+            )}
             <div className="shelf-tabs" role="tablist" aria-label="Статусы книг">
               {TABS.map(({ status, label, icon: Icon }) => (
                 <button

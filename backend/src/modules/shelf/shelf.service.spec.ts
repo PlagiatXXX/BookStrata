@@ -17,6 +17,9 @@ vi.mock("../../lib/prisma.js", () => {
       findUnique: vi.fn(),
       updateMany: vi.fn(),
     },
+    user: {
+      findUnique: vi.fn(),
+    },
   };
   return { prisma: tx };
 });
@@ -32,6 +35,7 @@ import {
   updateReadingSession,
   createReadingSession,
   updatePlannedStartDate,
+  getPublicShelfByUsername,
 } from "./shelf.service.js";
 
 describe("Shelf Service", () => {
@@ -122,6 +126,88 @@ describe("Shelf Service", () => {
           }),
         }),
       );
+    });
+  });
+
+  describe("getPublicShelfByUsername", () => {
+    const closedUser = {
+      id: 77,
+      username: "owner77",
+      avatarUrl: null,
+      bio: null,
+      shelfIsPublic: false,
+    };
+    const shelfRow = {
+      bookId: 10,
+      status: "read",
+      plannedStartAt: null,
+      book: {
+        id: 10,
+        title: "Дюна",
+        author: "Фрэнк Герберт",
+        authorRel: null,
+        coverImageUrl: "/dune.jpg",
+        genre: null,
+        description: null,
+        slug: "dune",
+        pageCount: 560,
+        seriesOrder: null,
+        series: null,
+      },
+      readingSessions: [],
+    };
+
+    it("закрытая полка для анонима — без записей", async () => {
+      const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.user.findUnique).mockResolvedValue(closedUser as any);
+
+      const result = await getPublicShelfByUsername("owner77", null);
+      expect(result.isPublic).toBe(false);
+      if (!result.isPublic) expect(result.entries).toBeUndefined();
+    });
+
+    it("закрытая полка для staff — с записями и флагом превью", async () => {
+      const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.user.findUnique).mockResolvedValue(closedUser as any);
+      vi.mocked(prisma.bookStatus.findMany).mockResolvedValue([shelfRow] as any);
+
+      const result = await getPublicShelfByUsername("owner77", {
+        userId: 1,
+        role: "admin",
+      });
+      expect(result.isPublic).toBe(false);
+      if (!result.isPublic) {
+        expect(result.isStaffPreview).toBe(true);
+        expect(result.entries).toHaveLength(1);
+      }
+    });
+
+    it("закрытая полка для владельца — с записями, без staff-превью", async () => {
+      const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.user.findUnique).mockResolvedValue(closedUser as any);
+      vi.mocked(prisma.bookStatus.findMany).mockResolvedValue([shelfRow] as any);
+
+      const result = await getPublicShelfByUsername("owner77", {
+        userId: 77,
+        role: "user",
+      });
+      expect(result.isPublic).toBe(false);
+      if (!result.isPublic) {
+        expect(result.isStaffPreview).toBeFalsy();
+        expect(result.entries).toHaveLength(1);
+      }
+    });
+
+    it("открытая полка видна всем", async () => {
+      const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.user.findUnique).mockResolvedValue({
+        ...closedUser,
+        shelfIsPublic: true,
+      } as any);
+      vi.mocked(prisma.bookStatus.findMany).mockResolvedValue([shelfRow] as any);
+
+      const result = await getPublicShelfByUsername("owner77", null);
+      expect(result.isPublic).toBe(true);
     });
   });
 

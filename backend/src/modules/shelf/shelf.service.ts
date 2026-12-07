@@ -1,4 +1,8 @@
 import { prisma } from "../../lib/prisma.js";
+import { createLogger } from "../../lib/logger.js";
+import { isStaff } from "../../middleware/requireRole.js";
+
+const logger = createLogger("ShelfService", { color: "cyan" });
 import { NotFoundError, ValidationError } from "../../lib/errors.js";
 import type {
   ShelfStatus,
@@ -226,7 +230,13 @@ export interface PublicShelfOwner {
 }
 
 export type PublicShelfResult =
-  | { isPublic: false; owner: PublicShelfOwner }
+  | {
+      isPublic: false;
+      owner: PublicShelfOwner;
+      /** Только для staff/владельца при закрытой полке (превью в админском виде) */
+      entries?: ShelfBookEntry[];
+      isStaffPreview?: boolean;
+    }
   | { isPublic: true; owner: PublicShelfOwner; entries: ShelfBookEntry[] };
 
 /** Видимость собственной полки (публичная страница /users/:username/shelf) */
@@ -259,6 +269,7 @@ export async function setShelfVisibility(
  */
 export async function getPublicShelfByUsername(
   username: string,
+  viewer?: { userId?: number; role?: string | null } | null,
 ): Promise<PublicShelfResult> {
   const user = await prisma.user.findUnique({
     where: { username },
@@ -278,7 +289,22 @@ export async function getPublicShelfByUsername(
     bio: user.bio,
   };
   if (!user.shelfIsPublic) {
-    return { isPublic: false, owner };
+    const isOwner = viewer?.userId === user.id;
+    const staff = isStaff(viewer);
+    if (!isOwner && !staff) {
+      return { isPublic: false, owner };
+    }
+    if (staff && !isOwner) {
+      // Аудит-след: staff открыл чужую приватную полку (как в приватных тир-листах)
+      logger.info("Staff-доступ к приватной полке", {
+        viewerId: viewer?.userId,
+        viewerRole: viewer?.role,
+        ownerId: user.id,
+        username: user.username,
+      });
+    }
+    const entries = await getShelfBooks(user.id);
+    return { isPublic: false, owner, entries, isStaffPreview: staff && !isOwner };
   }
   const entries = await getShelfBooks(user.id);
   return { isPublic: true, owner, entries };

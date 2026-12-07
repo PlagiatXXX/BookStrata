@@ -38,20 +38,33 @@ interface ApiRemoveResponse {
   removed: number;
 }
 
-/** Убрать данные, которые нельзя слать на сервер (NaN/пустые) */
+/**
+ * Убрать данные, которые нельзя слать на сервер (NaN/пустые), и обрезать
+ * строки до лимитов JSON Schema бэка (setShelfStatusSchema/importShelfSchema):
+ * иначе Fastify отвечает 400 ещё до хендлера. coverImageUrl длиннее 500
+ * не режем (обрезанный URL бесполезен) — просто не отправляем поле.
+ */
 function toApiBookData(book: Partial<ShelfBookData>): ShelfBookData | undefined {
   if (!book?.title) return undefined;
-  const data: ShelfBookData = { title: book.title };
-  if (book.author) data.author = book.author;
-  if (book.coverImageUrl) data.coverImageUrl = book.coverImageUrl;
-  if (book.genre) data.genre = book.genre;
-  if (book.description) data.description = book.description;
-  if (book.slug) data.slug = book.slug;
+  const data: ShelfBookData = { title: book.title.slice(0, 500) };
+  if (book.author) data.author = book.author.slice(0, 300);
+  if (book.coverImageUrl && book.coverImageUrl.length <= 500) {
+    data.coverImageUrl = book.coverImageUrl;
+  }
+  if (book.genre) data.genre = book.genre.slice(0, 200);
+  if (book.description) data.description = book.description.slice(0, 5000);
+  if (book.slug) data.slug = book.slug.slice(0, 300);
   if (book.pageCount) data.pageCount = book.pageCount;
-  if (book.externalId) data.externalId = book.externalId;
+  if (book.externalId) data.externalId = book.externalId.slice(0, 200);
   if (book.source) data.source = book.source;
   if (book.publishedYear) data.publishedYear = book.publishedYear;
   return data;
+}
+
+/** Числовой ключ — id существующей книги в таблице Book (как resolveBookId на бэке) */
+function isNumericBookKey(bookKey: string): boolean {
+  const parsed = Number(bookKey);
+  return Number.isInteger(parsed) && parsed > 0;
 }
 
 /** Получить полку авторизованного пользователя */
@@ -128,8 +141,13 @@ export async function apiSetShelfStatus(
   bookData?: Partial<ShelfBookData>,
 ): Promise<{ bookId: number; slug: string | null }> {
   const body: Record<string, unknown> = { status };
-  const book = toApiBookData(bookData ?? {});
-  if (book) body.book = book;
+  // book нужен серверу только для строковых ключей (find-or-create).
+  // Для числового id сервер берёт существующую запись Book и игнорирует book,
+  // но валидирует его — лишняя поверхность для 400 (длинные поля внешнего поиска).
+  if (!isNumericBookKey(bookKey)) {
+    const book = toApiBookData(bookData ?? {});
+    if (book) body.book = book;
+  }
   const entry = await apiClient.put<ApiShelfEntry>(
     `/shelf/books/${encodeURIComponent(bookKey)}`,
     body,
@@ -195,7 +213,13 @@ export interface PublicShelfOwner {
 }
 
 export type PublicShelfResponse =
-  | { isPublic: false; owner: PublicShelfOwner }
+  | {
+      isPublic: false;
+      owner: PublicShelfOwner;
+      /** Только staff/владелец при закрытой полке: превью, а не публичный доступ */
+      entries?: ShelfBookEntry[];
+      isStaffPreview?: boolean;
+    }
   | { isPublic: true; owner: PublicShelfOwner; entries: ShelfBookEntry[] };
 
 export async function fetchPublicShelf(

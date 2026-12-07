@@ -80,7 +80,10 @@ export async function shelfRoutes(fastify: FastifyInstance) {
   fastify.get<{ Params: { username: string } }>(
     "/public/:username",
     async (request, reply) => {
-      const shelf = await getPublicShelfByUsername(request.params.username);
+      const shelf = await getPublicShelfByUsername(
+        request.params.username,
+        request.user ?? null,
+      );
       return reply.send(createSuccessResponse(shelf));
     },
   );
