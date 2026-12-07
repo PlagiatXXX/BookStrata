@@ -84,6 +84,25 @@ export function normalizeCharactersForSave(
 }
 
 /**
+ * Оставляет только точные совпадения имени (или алиаса) с запросом.
+ * Бэкендовый поиск подстрочный («contains»): «Марк» находит «Ремарка», но это
+ * разные герои — спрашивать «тот же герой или новый» нужно только при
+ * полном равенстве имени без учёта регистра и пробелов по краям.
+ */
+export function filterExactCharacterMatches<T extends { name: string; aliases: readonly string[] }>(
+  query: string,
+  items: readonly T[],
+): T[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  return items.filter(
+    (item) =>
+      item.name.trim().toLowerCase() === q ||
+      item.aliases.some((alias) => alias.trim().toLowerCase() === q),
+  );
+}
+
+/**
  * Проверяет список персонажей книги перед сохранением (синхронно с Zod-схемой бэкенда).
  * Возвращает понятную ошибку на русском или null, если всё валидно.
  */

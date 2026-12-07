@@ -575,7 +575,7 @@ describe("BookEditModal — подтверждение объединения п
   const geraltMatch = {
     id: 42,
     slug: "geralt",
-    name: "Геральт из Ривии",
+    name: "Геральт",
     aliases: ["Белый Волк"],
     universeSlug: "the-witcher",
     traits: ["ведьмак"],
@@ -605,7 +605,7 @@ describe("BookEditModal — подтверждение объединения п
       />,
     );
 
-  const importGeralt = (universeSlug?: string) => {
+  const importGeralt = (universeSlug?: string, name = "Геральт") => {
     fireEvent.click(
       screen.getByRole("button", { name: /вставить json из ии/i }),
     );
@@ -613,7 +613,7 @@ describe("BookEditModal — подтверждение объединения п
       target: {
         value: JSON.stringify([
           {
-            name: "Геральт",
+            name,
             aliases: [],
             universeSlug: universeSlug ?? "",
             role: "protagonist",
@@ -690,6 +690,39 @@ describe("BookEditModal — подтверждение объединения п
       await screen.findByText(/но другой вселенной/i),
     ).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("не спрашивает и не связывает при частичном совпадении имени (Марк ≠ Ремарк)", async () => {
+    mocks.searchAdminCharacters.mockResolvedValue({
+      items: [
+        {
+          id: 99,
+          slug: "remark",
+          name: "Ремарк",
+          aliases: [],
+          universeSlug: null,
+          traits: [],
+          bookCount: 5,
+        },
+      ],
+    });
+    const onSave = vi.fn();
+    renderModal(onSave);
+
+    importGeralt(undefined, "Марк");
+    fireEvent.click(screen.getByRole("button", { name: /^сохранить$/i }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByText(/но другой вселенной/i)).not.toBeInTheDocument();
+    expect(onSave.mock.calls[0]?.[1]).toEqual([
+      expect.objectContaining({ name: "Марк" }),
+    ]);
+    expect(
+      (onSave.mock.calls[0]?.[1]?.[0] as { characterId?: number })
+        .characterId,
+    ).toBeUndefined();
   });
 
   it("в одной вселенной выбирает самого используемого героя", async () => {

@@ -376,6 +376,69 @@ describe("BookCharactersEditor", () => {
     expect(traitsInput.value).toBe("1, 2, 3, 4, 5");
   });
 
+  it("не показывает плашку похожих героев при частичном совпадении имени (Марк ≠ Ремарк)", async () => {
+    vi.useFakeTimers();
+    mockedSearch.mockResolvedValue({
+      items: [
+        {
+          id: 99,
+          slug: "remark",
+          name: "Ремарк",
+          aliases: [],
+          universeSlug: null,
+          traits: [],
+          bookCount: 5,
+        },
+      ],
+    });
+
+    render(<ControlledEditor initial={[makeChar({ name: "Марк" })]} />);
+
+    const nameInput = screen.getByLabelText(/имя персонажа/i);
+    fireEvent.focus(nameInput);
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+    fireEvent.blur(nameInput);
+
+    expect(
+      screen.queryByText(/похожие герои уже есть в базе/i),
+    ).not.toBeInTheDocument();
+  });
+
+  it("показывает плашку похожих героев при точном совпадении имени", async () => {
+    vi.useFakeTimers();
+    mockedSearch.mockResolvedValue({
+      items: [
+        {
+          id: 7,
+          slug: "mark",
+          name: "Марк",
+          aliases: [],
+          universeSlug: "some-universe",
+          traits: [],
+          bookCount: 2,
+        },
+      ],
+    });
+
+    render(<ControlledEditor initial={[makeChar({ name: "Марк" })]} />);
+
+    const nameInput = screen.getByLabelText(/имя персонажа/i);
+    fireEvent.focus(nameInput);
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+    fireEvent.blur(nameInput);
+
+    expect(
+      screen.getByText(/похожие герои уже есть в базе/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /связать/i }),
+    ).toBeInTheDocument();
+  });
+
   it("ищет существующих персонажей через searchAdminCharacters с debounce, закрывает список по Escape и привязывает characterId", async () => {
     vi.useFakeTimers();
     const onChange = vi.fn();
@@ -508,13 +571,13 @@ describe("BookCharactersEditor", () => {
     );
 
     const nameInput = screen.getByLabelText(/имя персонажа/i);
-    fireEvent.change(nameInput, { target: { value: "Геральт" } });
+    fireEvent.change(nameInput, { target: { value: "Геральт из Ривии" } });
 
     await act(async () => {
       vi.advanceTimersByTime(300);
     });
 
-    const updated = { ...initial, name: "Геральт" };
+    const updated = { ...initial, name: "Геральт из Ривии" };
     rerender(
       <BookCharactersEditor
         {...baseProps}
@@ -568,13 +631,13 @@ describe("BookCharactersEditor", () => {
     );
 
     const nameInput = screen.getByLabelText(/имя персонажа/i);
-    fireEvent.change(nameInput, { target: { value: "Геральт" } });
+    fireEvent.change(nameInput, { target: { value: "Геральт из Ривии" } });
 
     await act(async () => {
       vi.advanceTimersByTime(300);
     });
 
-    const updated = { ...initial, name: "Геральт" };
+    const updated = { ...initial, name: "Геральт из Ривии" };
     rerender(
       <BookCharactersEditor
         {...baseProps}

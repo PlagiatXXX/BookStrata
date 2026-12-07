@@ -10,7 +10,10 @@ import {
   type BookCharacterInput,
 } from "@/lib/adminBooksApi";
 import type { CharacterRole } from "@/lib/bookApi";
-import { ROLE_OPTIONS } from "./charactersEditorUtils";
+import {
+  filterExactCharacterMatches,
+  ROLE_OPTIONS,
+} from "./charactersEditorUtils";
 
 interface CsvInputProps {
   value: string[];
@@ -211,6 +214,14 @@ export function CharacterCard({
     setRelLabel("");
   };
 
+  // Плашка «Похожие герои уже есть в базе» — только для точных совпадений
+  // имени: подстрочный поиск автокомплита находит «Ремарка» для «Марка»,
+  // но это разные герои.
+  const exactSuggestions = filterExactCharacterMatches(
+    character.name,
+    suggestions,
+  );
+
   const summaryLen = character.summary.trim().length;
   const summaryCountClass =
     summaryLen > 500
@@ -299,13 +310,13 @@ export function CharacterCard({
           )}
           {!dropdownOpen &&
             character.characterId == null &&
-            suggestions.length > 0 && (
+            exactSuggestions.length > 0 && (
               <div className="mt-1 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2">
                 <p className="mb-1 text-[11px] font-medium text-amber-200">
                   Похожие герои уже есть в базе — свяжите или создайте нового
                 </p>
                 <div className="space-y-1">
-                  {suggestions.slice(0, 3).map((item) => (
+                  {exactSuggestions.slice(0, 3).map((item) => (
                     <div
                       key={item.id}
                       className="flex items-center justify-between gap-2"

@@ -42,6 +42,7 @@ import { ReadingProfilePrompt } from "./ReadingProfilePrompt";
 import { ReadingGuidePrompt } from "./ReadingGuidePrompt";
 import { BookCharactersEditor } from "./BookCharactersEditor";
 import {
+  filterExactCharacterMatches,
   normalizeCharactersForSave,
   toCharacterInputs,
   validateBookCharacters,
@@ -1298,9 +1299,13 @@ export function BookEditModal({
                         name: character.name.trim(),
                         universeSlug:
                           character.universeSlug?.trim().toLowerCase() ?? "",
-                        items: (
-                          await searchAdminCharacters(character.name.trim())
-                        ).items,
+                        // Бэк ищет подстрокой: «Марк» находит «Ремарка».
+                        // Спрашиваем/автолинковываем только при точном имени.
+                        items: filterExactCharacterMatches(
+                          character.name,
+                          (await searchAdminCharacters(character.name.trim()))
+                            .items,
+                        ),
                       })),
                     );
 
