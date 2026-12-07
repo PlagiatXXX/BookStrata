@@ -19,7 +19,7 @@ vi.mock("sileo", () => ({
 describe("ShelfBookSearchModal", () => {
   const mockSearch = vi.fn().mockResolvedValue(1);
   const mockClearResults = vi.fn();
-  const mockToggleStatus = vi.fn();
+  const mockSetStatus = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -52,8 +52,14 @@ describe("ShelfBookSearchModal", () => {
       totalCount: 0,
       readCount: 0,
       wantToReadCount: 0,
-      toggleStatus: mockToggleStatus,
-      setStatus: vi.fn(),
+      readingCount: 0,
+      guestReadingSessions: {},
+      guestPlannedStartDates: {},
+      toggleStatus: vi.fn(),
+      setStatus: mockSetStatus,
+      updateGuestReadingSession: vi.fn(),
+      createGuestReadingSession: vi.fn(),
+      updateGuestPlannedStartDate: vi.fn(),
       removeStatus: vi.fn(),
       removeBooks: vi.fn(),
       clearShelf: vi.fn(),
@@ -61,8 +67,14 @@ describe("ShelfBookSearchModal", () => {
     });
   });
 
-  it("выполняет поиск книги и добавляет на Полку как 'Прочитал' или 'Хочу прочитать'", () => {
-    render(<ShelfBookSearchModal isOpen={true} onClose={vi.fn()} />);
+  it("добавляет книгу в статус активной вкладки, не снимая статус повторным нажатием", () => {
+    render(
+      <ShelfBookSearchModal
+        isOpen={true}
+        initialStatus="reading"
+        onClose={vi.fn()}
+      />,
+    );
 
     const input = screen.getByPlaceholderText(/название книги или автора/i);
     fireEvent.change(input, { target: { value: "Мастер" } });
@@ -70,10 +82,10 @@ describe("ShelfBookSearchModal", () => {
 
     expect(mockSearch).toHaveBeenCalledWith("Мастер");
 
-    fireEvent.click(screen.getByRole("button", { name: /^Прочитал$/i }));
-    expect(mockToggleStatus).toHaveBeenCalledWith(
+    fireEvent.click(screen.getByRole("button", { name: /добавить на полку/i }));
+    expect(mockSetStatus).toHaveBeenCalledWith(
       "101",
-      "read",
+      "reading",
       expect.objectContaining({
         title: "Мастер и Маргарита",
         author: "Михаил Булгаков",
@@ -81,11 +93,5 @@ describe("ShelfBookSearchModal", () => {
       }),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /^Хочу прочитать$/i }));
-    expect(mockToggleStatus).toHaveBeenCalledWith(
-      "101",
-      "want_to_read",
-      expect.objectContaining({ title: "Мастер и Маргарита" }),
-    );
   });
 });

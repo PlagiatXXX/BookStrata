@@ -3,6 +3,12 @@
    тёплый крем, пухлые кнопки с глянцем и объёмными тенями,
    мягкие «пластилиновые» карточки. */
 
+/* Как в TierEditorPage.css: overflow-x: hidden на main создаёт scroll container
+   и ломает position: sticky боковой панели — переключаем на clip */
+main.grid:has(.clay-shelf) {
+  overflow-x: clip !important;
+}
+
 .clay-shelf {
   /* Переменные — как в clay-теме редактора, чтобы ui-компоненты
      (BookCover-бейджи, Button, Modal) получили тот же язык */
@@ -34,6 +40,7 @@
 
   color: var(--theme-text);
   font-family: var(--theme-font-body);
+  position: relative;
 }
 
 /* Заголовки — округлый Comfortaa, как в clay-теме редактора */
@@ -196,5 +203,457 @@
   .clay-shelf .nb-book-card {
     width: clamp(60px, 19vw, 76px);
     border-radius: 11px;
+  }
+}
+
+.shelf-page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+  padding-top: 0.5rem;
+}
+
+.shelf-tabs {
+  display: flex;
+  gap: 0.55rem;
+  margin-bottom: 0.5rem;
+  overflow-x: auto;
+  padding: 0.25rem 0.1rem 0.8rem;
+  scrollbar-width: thin;
+}
+
+.shelf-tabs__tab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  border: 1px solid color-mix(in srgb, var(--theme-text) 14%, transparent);
+  border-radius: 999px;
+  padding: 0.55rem 0.9rem;
+  background: color-mix(in srgb, var(--theme-surface) 86%, transparent);
+  color: var(--theme-text-muted);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 900;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease-out,
+    color 140ms ease-out,
+    transform 140ms ease-out;
+}
+
+.shelf-tabs__tab:hover {
+  transform: translateY(-1px);
+  color: var(--theme-text);
+}
+
+.shelf-tabs__tab.is-active {
+  border-color: var(--theme-accent-primary);
+  background: var(--theme-accent-primary);
+  color: var(--theme-on-accent);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--theme-accent-primary) 52%, #5c4b3a);
+}
+
+.shelf-tabs__count {
+  display: inline-grid;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  place-items: center;
+  border-radius: 999px;
+  padding: 0 0.3rem;
+  background: color-mix(in srgb, var(--theme-text) 10%, transparent);
+  font-size: 0.7rem;
+}
+
+.shelf-tabs__tab.is-active .shelf-tabs__count {
+  background: color-mix(in srgb, white 22%, transparent);
+}
+
+/* Виджет «?» — чуть выше кнопки поддержки (тот же правый край и отступы) */
+.shelf-help-widget {
+  position: fixed;
+  right: 1.5rem;
+  bottom: calc(var(--support-widget-bottom, 1.5rem) + 4.25rem);
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(
+    120deg,
+    #a487fa,
+    #7dd3fc,
+    #6ee7b7,
+    #fbbf24,
+    #f9a8d4,
+    #a487fa
+  );
+  background-size: 200% 200%;
+  animation: shelf-help-shimmer 6s ease infinite;
+  color: #fff;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -4px 6px rgba(0, 0, 0, 0.18),
+    0 6px 0 #4a2aa0;
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.shelf-help-widget:hover {
+  transform: translateY(-2px);
+}
+
+@keyframes shelf-help-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shelf-help-widget {
+    animation: none;
+  }
+}
+
+.shelf-help-widget:active {
+  transform: translateY(2px);
+}
+
+.shelf-help-widget:focus-visible {
+  outline: 3px solid var(--theme-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  /* На мобильных виджет — у заголовка страницы, размером с кнопки шапки */
+  .shelf-help-widget {
+    position: absolute;
+    top: 3.85rem;
+    right: 1rem;
+    bottom: auto;
+    width: 1.8125rem;
+    height: 1.8125rem;
+    font-size: 1rem;
+  }
+}
+
+/* Виджеты шапки: те же clay-btn-sm, что у соседних кнопок, — единая высота ряда */
+.shelf-page-header .clay-btn {
+  height: 1.8125rem;
+}
+
+.shelf-sound-toggle {
+  flex: 0 0 auto;
+  width: 1.8125rem;
+  height: 1.8125rem;
+  padding: 0;
+  border-radius: 999px;
+  color: var(--theme-text-muted);
+}
+
+.shelf-sound-toggle:hover {
+  color: var(--theme-text);
+}
+
+.shelf-sound-toggle[aria-pressed="true"] {
+  color: var(--theme-accent-primary);
+}
+
+/* Тумблер публичности полки в шапке */
+.shelf-visibility-toggle {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding-inline: 0.85rem;
+  color: var(--theme-text-muted);
+  white-space: nowrap;
+}
+
+.shelf-visibility-toggle[aria-pressed="true"] {
+  color: var(--theme-accent-primary);
+}
+
+.shelf-visibility-toggle:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.shelf-empty-tab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.5rem 0;
+  padding: 0.9rem 1rem;
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--theme-surface) 68%, transparent);
+  color: var(--theme-text-muted);
+  font-size: 0.85rem;
+}
+
+.shelf-empty-tab p {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .shelf-page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  /* Один ряд без переноса: виджет звука не съезжает на отдельную строку */
+  .shelf-page-header > div:last-child {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+
+  .shelf-page-header .clay-btn {
+    padding-inline: 0.7em;
+    white-space: nowrap;
+  }
+
+  .shelf-empty-tab {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 479px) {
+  /* Узкий экран: подпись тир-листа прячем, остаётся иконка (aria-label сохранён) */
+  .shelf-header-btn-label {
+    display: none;
+  }
+}
+
+/* ── Раскладка полки: шкаф + карточка книги ──
+   Десктоп: липкая боковая панель. Мобильный: карточка — bottom sheet. */
+.shelf-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.shelf-layout__main {
+  min-width: 0;
+}
+
+/* Верх шкафа — строго по верхнему краю боковой панели */
+.shelf-layout__main .bookcase-preview {
+  padding-top: 0;
+}
+
+.shelf-layout__main .bookcase-preview__display {
+  padding-top: 0;
+}
+
+.shelf-panel {
+  position: relative;
+  min-width: 0;
+}
+
+.shelf-panel__close {
+  display: none;
+}
+
+/* Мини-плашка выбранной книги (только мобильный sheet-режим) */
+.shelf-peek {
+  display: none;
+}
+
+/* Затемнение под bottom-sheet: тап по пустому месту закрывает карточку */
+.shelf-panel-backdrop {
+  display: none;
+}
+
+.shelf-panel .bookcase-details {
+  margin-top: 0;
+}
+
+.shelf-panel__hint {
+  padding: 1.1rem 1.25rem;
+  color: var(--theme-text-muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.shelf-panel__hint p {
+  margin: 0;
+}
+
+@media (min-width: 1024px) {
+  .shelf-layout {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 1.25rem;
+  }
+
+  /* Панель липнет, но своего скролла не имеет: колесо над ней
+     прокручивает саму страницу (без overscroll-contain, который это блокировал).
+     top — ниже фиксированной шапки (64px + зазор) */
+  .shelf-panel {
+    position: sticky;
+    top: 5.5rem;
+  }
+}
+
+@media (max-width: 1023.98px) {
+  /* Место под тулбар (4rem + safe-area) и мини-плашку над ним */
+  .shelf-layout {
+    padding-bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .shelf-peek {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    position: fixed;
+    inset-inline: 0.75rem;
+    /* Поверх мобильного тулбара DashboardLayout (4rem + safe-area), не закрывая его */
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+    z-index: 58;
+    padding: 0.6rem 0.9rem;
+    border: none;
+    border-radius: 18px;
+    background: var(--theme-surface);
+    box-shadow:
+      inset 0 2px 0 rgba(255, 255, 255, 0.5),
+      0 10px 24px rgba(38, 28, 18, 0.28);
+    color: var(--theme-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .shelf-peek:focus-visible {
+    outline: 3px solid var(--theme-focus);
+    outline-offset: 2px;
+  }
+
+  .shelf-peek__cover {
+    width: 34px;
+    height: 48px;
+    flex: 0 0 auto;
+    border-radius: 4px;
+    object-fit: cover;
+    box-shadow: 0 2px 6px rgba(38, 28, 18, 0.25);
+  }
+
+  .shelf-peek__cover--empty {
+    background: color-mix(in srgb, var(--theme-accent-tertiary) 40%, white);
+  }
+
+  .shelf-peek__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .shelf-peek__title {
+    overflow: hidden;
+    font-size: 0.92rem;
+    font-weight: 800;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .shelf-peek__author {
+    overflow: hidden;
+    color: var(--theme-text-muted);
+    font-size: 0.78rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .shelf-peek__more {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    flex: 0 0 auto;
+    color: var(--theme-accent-primary);
+    font-size: 0.8rem;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  .shelf-panel-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 59;
+    background: rgba(38, 28, 18, 0.35);
+    cursor: pointer;
+  }
+
+  .shelf-panel {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 60;
+    max-height: 78dvh;
+    overflow-y: auto;
+    padding: 2.9rem 1rem calc(1rem + env(safe-area-inset-bottom));
+    border-radius: 22px 22px 0 0;
+    background: var(--theme-surface);
+    box-shadow: 0 -12px 32px rgba(38, 28, 18, 0.28);
+    transform: translateY(105%);
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+      visibility 0s linear 0.35s;
+  }
+
+  .shelf-panel.is-open {
+    transform: translateY(0);
+    visibility: visible;
+    pointer-events: auto;
+    transition:
+      transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+      visibility 0s;
+  }
+
+  .shelf-panel__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid color-mix(in srgb, var(--theme-text) 16%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--theme-surface) 86%, transparent);
+    color: var(--theme-text);
+    cursor: pointer;
+  }
+
+  .shelf-panel .bookcase-details {
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shelf-panel {
+    transition: none;
   }
 }

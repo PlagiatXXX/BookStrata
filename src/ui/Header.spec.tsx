@@ -96,7 +96,8 @@ describe("Header — «Полка» и «Угостить» выделены в 
 
     expect(nav).not.toContain(shelf);
     expect(nav).not.toContain(treat);
-    expect(shelf.parentElement).toBe(treat.parentElement);
+    // Кнопка «Полка» — внутри своей relative-обёртки (подсказка о добавлении)
+    expect(treat.parentElement).toContain(shelf);
     expect(shelf.parentElement).not.toBe(nav);
   });
 

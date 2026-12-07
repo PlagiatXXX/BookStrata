@@ -191,8 +191,8 @@ describe("UserProfilePage", () => {
     expect(screen.getByRole("tab", { name: "Настройки" })).toBeDefined()
     expect(screen.getByRole("button", { name: /Как видят другие/ })).toBeDefined()
     expect(screen.getByRole("button", { name: /Редактировать профиль/ })).toBeDefined()
-    // Данные владельца идут только из авторизованных эндпоинтов.
-    expect(m.apiGetPublicUser).not.toHaveBeenCalled()
+    // Публичный профиль грузится и владельцу — ради карточки полки
+    expect(m.apiGetPublicUser).toHaveBeenCalledWith("2")
     expect(m.apiGetTasteMatch).not.toHaveBeenCalled()
   })
 

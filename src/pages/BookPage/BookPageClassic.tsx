@@ -16,6 +16,7 @@ import { BookCharacters } from "./BookCharacters";
 import { BookMatch, BookMatchBadge } from "@/features/book-match/components";
 import { BookComments } from "./BookComments";
 import { BookSignUpCta } from "./BookSignUpCta";
+import { ShelfStatusControl } from "@/components/ShelfStatusControl/ShelfStatusControl";
 import { getAffiliateLinks } from "@/lib/affiliateLinks";
 import { rememberBookReturnScroll } from "@/utils/bookNavigation";
 import { pluralize } from "@/utils/pluralize";
@@ -28,11 +29,10 @@ export function BookPageClassic({
   data,
   breadcrumbs,
   genreHref,
-  isWantToRead,
-  isRead,
   onBack,
-  onWantToRead,
-  onMarkRead,
+  shelfBookId,
+  shelfBookData,
+  onShelfStatusChange,
   onOpenTierListDropdown,
   tierDropdownOpen,
   dropdownRef,
@@ -257,47 +257,13 @@ export function BookPageClassic({
                   ref={dropdownRef}
                   className="relative flex flex-wrap items-center gap-2 sm:gap-4"
                 >
-                  <button
-                    type="button"
-                    data-analytics="cta.book.want_to_read"
-                    data-analytics-value="A"
-                    onClick={onWantToRead}
-                    className="h-12 whitespace-nowrap bg-black/40 backdrop-blur-md border border-white/20 hover:border-white/50 text-white bp-label-caps bp-label-caps-compact px-3 sm:px-4 rounded-lg transition-all flex items-center gap-2 shadow-lg hover:bg-white/5"
-                  >
-                    <Icon
-                      name="bookmarks"
-                      className="text-sm text-(--bp-primary)"
-                      style={{
-                        fontVariationSettings: isWantToRead
-                          ? "'FILL' 1"
-                          : "'FILL' 0",
-                      }}
-                    />
-                    {isWantToRead ? "Уже в плане" : "Хочу прочитать"}
-                  </button>
-
-                  <button
-                    type="button"
-                    data-analytics="cta.book.mark_read"
-                    data-analytics-value="A"
-                    onClick={onMarkRead}
-                    className={`h-12 whitespace-nowrap backdrop-blur-md border text-white bp-label-caps bp-label-caps-compact px-3 sm:px-4 rounded-lg transition-all flex items-center gap-2 shadow-lg ${
-                      isRead
-                        ? "bg-emerald-500/20 border-emerald-400/60 hover:bg-emerald-500/30"
-                        : "bg-black/40 border-white/20 hover:border-white/50 hover:bg-white/5"
-                    }`}
-                  >
-                    <Icon
-                      name="check_circle"
-                      className="text-sm text-emerald-400"
-                      style={{
-                        fontVariationSettings: isRead
-                          ? "'FILL' 1"
-                          : "'FILL' 0",
-                      }}
-                    />
-                    {isRead ? "Прочитано" : "Прочитал"}
-                  </button>
+                  <ShelfStatusControl
+                    variant="glass"
+                    bookId={shelfBookId}
+                    bookData={shelfBookData}
+                    onStatusChange={onShelfStatusChange}
+                    addOnly
+                  />
 
                   {/* «В тир-лист» — выпадающий список листов */}
                   <button

@@ -42,6 +42,14 @@ export interface PublicUser {
   badges: UserBadge[];
   genrePreferences: CategoryId[];
   dna: PublicUserDna | null;
+  /** Публичная полка: счётчики только при isPublic */
+  shelf?: {
+    isPublic: boolean;
+    total: number;
+    read: number;
+    reading: number;
+    wantToRead: number;
+  };
 }
 
 export interface SocialLink {

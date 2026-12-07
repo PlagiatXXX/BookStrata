@@ -534,6 +534,47 @@ select.inp {
   padding: 14px 10px;
 }
 
+/* Карточка публичной полки — в фирменной .card системе профиля */
+.profile-shelf-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 24px;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.profile-shelf-card:hover {
+  border-color: rgba(125, 211, 252, 0.5);
+  background: #1d1d33;
+}
+
+.profile-shelf-card:focus-visible {
+  outline: 2px solid rgba(125, 211, 252, 0.8);
+  outline-offset: 2px;
+}
+
+.profile-shelf-card__title {
+  font-weight: 800;
+}
+
+.profile-shelf-card__meta {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #a8aac0;
+}
+
+.profile-shelf-card__action {
+  font-size: 13px;
+  font-weight: 800;
+  color: #7dd3fc;
+}
+
 .profile-stat-num {
   font-size: 24px;
   font-weight: 800;

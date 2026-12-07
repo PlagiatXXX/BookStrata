@@ -1,7 +1,7 @@
 import { apiClient } from "./api-client";
 
 /** Статус книги в «Моей полке» */
-export type ShelfStatus = "read" | "want_to_read";
+export type ShelfStatus = "read" | "want_to_read" | "reading";
 
 /** Полка как state: ключ книги (string — как во фронтовых Book.id) → статус */
 export type ShelfState = Record<string, ShelfStatus>;
@@ -17,6 +17,11 @@ export interface ShelfBookData {
   genre?: string;
   description?: string;
   slug?: string;
+  pageCount?: number;
+  /** Внешний идентификатор из поиска — для матчинга и черновика в админке */
+  externalId?: string;
+  source?: "google_books" | "open_library" | "livelib";
+  publishedYear?: number;
 }
 
 interface ApiShelfEntry {
@@ -42,6 +47,10 @@ function toApiBookData(book: Partial<ShelfBookData>): ShelfBookData | undefined 
   if (book.genre) data.genre = book.genre;
   if (book.description) data.description = book.description;
   if (book.slug) data.slug = book.slug;
+  if (book.pageCount) data.pageCount = book.pageCount;
+  if (book.externalId) data.externalId = book.externalId;
+  if (book.source) data.source = book.source;
+  if (book.publishedYear) data.publishedYear = book.publishedYear;
   return data;
 }
 
@@ -61,18 +70,42 @@ export async function fetchShelf(): Promise<[ShelfState, SlugShelfState]> {
 
 /** Книга полки (снимок из таблицы Book) */
 export interface ShelfBook {
-  id: number;
+  id: number | string;
   title: string;
   author: string | null;
+  /** Slug страницы автора (authorRel), null — у автора нет страницы */
+  authorSlug?: string | null;
   coverImageUrl: string;
   genre: string | null;
   description: string | null;
+  slug: string | null;
+  pageCount: number | null;
+  /** Цикл книги, если известен сайту */
+  series?: { name: string; slug: string; order: number | null } | null;
 }
 
 export interface ShelfBookEntry {
-  bookId: number;
+  bookId: number | string;
   status: ShelfStatus;
+  plannedStartAt: string | null;
   book: ShelfBook;
+  readingSessions: ShelfReadingSession[];
+}
+
+export interface ShelfReadingSession {
+  id: number | string;
+  clientId?: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  currentPage: number | null;
+  rating: number | null;
+}
+
+export interface ShelfReadingSessionUpdate {
+  currentPage?: number | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  rating?: number | null;
 }
 
 /**
@@ -104,6 +137,85 @@ export async function apiSetShelfStatus(
   return { bookId: entry.bookId, slug: entry.slug ?? null };
 }
 
+export async function apiUpdateReadingSession(
+  bookId: string,
+  sessionId: number,
+  updates: ShelfReadingSessionUpdate,
+): Promise<void> {
+  await apiClient.patch(
+    `/shelf/books/${encodeURIComponent(bookId)}/reading-sessions/${sessionId}`,
+    updates,
+  );
+}
+
+export async function apiCreateReadingSession(
+  bookId: string,
+  updates: ShelfReadingSessionUpdate,
+): Promise<ShelfReadingSession> {
+  return apiClient.post<ShelfReadingSession>(
+    `/shelf/books/${encodeURIComponent(bookId)}/reading-sessions`,
+    updates,
+  );
+}
+
+export async function apiDeleteReadingSession(
+  bookId: string,
+  sessionId: number,
+): Promise<void> {
+  await apiClient.delete(
+    `/shelf/books/${encodeURIComponent(bookId)}/reading-sessions/${sessionId}`,
+  );
+}
+
+export async function apiClearReadingSessions(bookId: string): Promise<void> {
+  await apiClient.delete(
+    `/shelf/books/${encodeURIComponent(bookId)}/reading-sessions`,
+  );
+}
+
+export interface ShelfVisibility {
+  isPublic: boolean;
+}
+
+export async function fetchShelfVisibility(): Promise<ShelfVisibility> {
+  return apiClient.get<ShelfVisibility>("/shelf/visibility");
+}
+
+export async function updateShelfVisibility(
+  isPublic: boolean,
+): Promise<ShelfVisibility> {
+  return apiClient.patch<ShelfVisibility>("/shelf/visibility", { isPublic });
+}
+
+export interface PublicShelfOwner {
+  id: number;
+  username: string;
+  avatarUrl: string | null;
+  bio: string | null;
+}
+
+export type PublicShelfResponse =
+  | { isPublic: false; owner: PublicShelfOwner }
+  | { isPublic: true; owner: PublicShelfOwner; entries: ShelfBookEntry[] };
+
+export async function fetchPublicShelf(
+  username: string,
+): Promise<PublicShelfResponse> {
+  return apiClient.get<PublicShelfResponse>(
+    `/shelf/public/${encodeURIComponent(username)}`,
+  );
+}
+
+export async function apiUpdatePlannedStartDate(
+  bookId: string,
+  plannedStartAt: string | null,
+): Promise<void> {
+  await apiClient.patch(
+    `/shelf/books/${encodeURIComponent(bookId)}/planned-start-date`,
+    { plannedStartAt },
+  );
+}
+
 /** Снять отметку с книги (по ключу; числовые ключи удаляют, остальные — no-op) */
 export async function apiRemoveShelfStatus(bookKey: string): Promise<void> {
   await apiClient.delete(`/shelf/books/${encodeURIComponent(bookKey)}`);
@@ -124,10 +236,27 @@ export async function apiRemoveShelfBooks(bookKeys: string[]): Promise<number> {
 export async function apiImportShelf(
   state: ShelfState,
   meta: Record<string, ShelfBookData>,
+  readingSessions: Record<string, ShelfReadingSession[]> = {},
+  plannedStartDates: Record<string, string> = {},
 ): Promise<number> {
   const items = Object.entries(state).map(([bookKey, status]) => {
     const book = toApiBookData(meta[bookKey] ?? {});
-    return book ? { bookKey, status, book } : { bookKey, status };
+    const sessions = (readingSessions[bookKey] ?? []).map((session) => ({
+      clientId: session.clientId ?? (typeof session.id === "string" ? session.id : undefined),
+      startedAt: session.startedAt,
+      finishedAt: session.finishedAt,
+      currentPage: session.currentPage,
+      rating: session.rating,
+    }));
+    return {
+      bookKey,
+      status,
+      ...(status === "want_to_read" && plannedStartDates[bookKey]
+        ? { plannedStartAt: plannedStartDates[bookKey] }
+        : {}),
+      ...(book ? { book } : {}),
+      ...(sessions.length > 0 ? { readingSessions: sessions } : {}),
+    };
   });
   const result = await apiClient.post<ApiImportResponse>("/shelf/import", {
     items,

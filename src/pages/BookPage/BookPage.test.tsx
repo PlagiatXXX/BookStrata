@@ -35,8 +35,14 @@ vi.mock("@/hooks/useBookRating", () => ({
 }));
 
 const toggleStatusMock = vi.fn();
+const setStatusMock = vi.fn();
 vi.mock("@/hooks/useBookshelf", () => ({
-  useBookshelf: vi.fn(() => ({ shelf: {}, slugShelf: {}, toggleStatus: toggleStatusMock })),
+  useBookshelf: vi.fn(() => ({
+    shelf: {},
+    slugShelf: {},
+    toggleStatus: toggleStatusMock,
+    setStatus: setStatusMock,
+  })),
 }));
 
 // Мокаем «тяжёлые» общие компоненты — они не относятся к странице книги
@@ -102,6 +108,7 @@ const bookPageData: BookPageData = {
     rating: 8.4,
     likesCount: 12,
     publishedYear: 1925,
+    pageCount: 192,
     ageRating: null,
     isbn: null,
     contextChain: null,
@@ -183,8 +190,8 @@ describe("BookPage", () => {
     expect(screen.getAllByText("1925 г.").length).toBeGreaterThan(0);
     expect(screen.getByText("#Классика")).toBeTruthy();
     expect(screen.getAllByText("8.4").length).toBeGreaterThan(0);
-    // Кнопка «Хочу прочитать» вместо лайка
-    expect(screen.getByText("Хочу прочитать")).toBeTruthy();
+    // Единая кнопка «На полку» вместо лайка
+    expect(screen.getByText("На полку")).toBeTruthy();
     expect(screen.queryByText("12 лайков")).toBeNull();
     // Описание (лонгрид) видно всем, включая гостя
     expect(screen.getByText("Роман, ставший символом века джаза.")).toBeTruthy();
@@ -362,7 +369,7 @@ describe("BookPage", () => {
     } as never);
     renderPage();
 
-    const button = await screen.findByText("Хочу прочитать");
+    const button = await screen.findByText("На полку");
     await userEvent.click(button);
 
     expect(toggleStatusMock).toHaveBeenCalledWith("1", "want_to_read", expect.objectContaining({ title: "Великий Гэтсби" }));
@@ -380,14 +387,15 @@ describe("BookPage", () => {
     } as never);
     renderPage();
 
-    const button = await screen.findByText("Хочу прочитать");
+    const button = await screen.findByText("На полку");
     await userEvent.click(button);
 
     expect(toggleStatusMock).toHaveBeenCalledWith("1", "want_to_read", expect.objectContaining({ title: "Великий Гэтсби" }));
   });
 
-  it("тост «Хочу прочитать» содержит кнопку «Открыть полку» (мостик к полке)", async () => {
+  it("добавление на полку не показывает тост (уведомление — пульс кнопки «Полка» в шапке)", async () => {
     vi.mocked(sileo.action).mockClear();
+    vi.mocked(sileo.success).mockClear();
     toggleStatusMock.mockClear();
     mockedUseAuth.mockReturnValue({ user: null, isLoading: false } as never);
     mockedUseBook.mockReturnValue({
@@ -398,63 +406,16 @@ describe("BookPage", () => {
     } as never);
     renderPage();
 
-    const button = await screen.findByText("Хочу прочитать");
+    const button = await screen.findByText("На полку");
     await userEvent.click(button);
 
-    expect(sileo.action).toHaveBeenCalledWith(
-      expect.objectContaining({
-        button: expect.objectContaining({
-          title: "Открыть полку",
-          onClick: expect.any(Function),
-        }),
-      }),
+    expect(toggleStatusMock).toHaveBeenCalledWith(
+      "1",
+      "want_to_read",
+      expect.objectContaining({ title: "Великий Гэтсби" }),
     );
-  });
-
-  it("клик «Открыть полку» из тоста отправляет событие в dataLayer", async () => {
-    vi.mocked(sileo.action).mockClear();
-    mockedUseAuth.mockReturnValue({ user: null, isLoading: false } as never);
-    mockedUseBook.mockReturnValue({
-      data: bookPageData,
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    } as never);
-    window.dataLayer = [];
-    renderPage();
-
-    const button = await screen.findByText("Хочу прочитать");
-    await userEvent.click(button);
-
-    const call = vi.mocked(sileo.action).mock.calls[0][0];
-    call.button?.onClick();
-
-    expect(window.dataLayer).toContainEqual(
-      expect.objectContaining({ event: "open_shelf_from_toast" }),
-    );
-    delete window.dataLayer;
-  });
-
-  it("клик «Открыть полку» скрывает тост (dismiss по id)", async () => {
-    vi.mocked(sileo.action).mockClear();
-    vi.mocked(sileo.action).mockReturnValue("toast-123" as never);
-    vi.mocked(sileo.dismiss).mockClear();
-    mockedUseAuth.mockReturnValue({ user: null, isLoading: false } as never);
-    mockedUseBook.mockReturnValue({
-      data: bookPageData,
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    } as never);
-    renderPage();
-
-    const button = await screen.findByText("Хочу прочитать");
-    await userEvent.click(button);
-
-    const call = vi.mocked(sileo.action).mock.calls[0][0];
-    call.button?.onClick();
-
-    expect(sileo.dismiss).toHaveBeenCalledWith("toast-123");
+    expect(sileo.action).not.toHaveBeenCalled();
+    expect(sileo.success).not.toHaveBeenCalled();
   });
 
   it("книга уже на полке → кнопка «Уже в плане»", async () => {
@@ -475,9 +436,13 @@ describe("BookPage", () => {
     mockedUseBookshelf.mockReturnValue({ shelf: {}, slugShelf: {}, toggleStatus: toggleStatusMock } as never);
   });
 
-  it("кнопка «Прочитал» рядом с «Хочу прочитать» добавляет книгу со статусом read", async () => {
+  it("книга уже на полке (read) → кнопка «Прочитано» ведёт на полку, статус не трогает", async () => {
     toggleStatusMock.mockClear();
-    mockedUseAuth.mockReturnValue({ user: null, isLoading: false } as never);
+    mockedUseBookshelf.mockReturnValue({
+      shelf: { "1": "read" },
+      slugShelf: {},
+      toggleStatus: toggleStatusMock,
+    } as never);
     mockedUseBook.mockReturnValue({
       data: bookPageData,
       isLoading: false,
@@ -486,13 +451,36 @@ describe("BookPage", () => {
     } as never);
     renderPage();
 
-    const readBtn = await screen.findByRole("button", { name: /прочитал/i });
+    const readBtn = await screen.findByRole("button", { name: /прочитано/i });
     await userEvent.click(readBtn);
+
+    expect(toggleStatusMock).not.toHaveBeenCalled();
+  });
+
+  it("единая кнопка добавляет на полку в «Хочу прочитать» с количеством страниц", async () => {
+    toggleStatusMock.mockClear();
+    mockedUseBookshelf.mockReturnValue({
+      shelf: {},
+      slugShelf: {},
+      toggleStatus: toggleStatusMock,
+      setStatus: setStatusMock,
+    } as never);
+    mockedUseBook.mockReturnValue({
+      data: bookPageData,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderPage();
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: /на полку/i }),
+    );
 
     expect(toggleStatusMock).toHaveBeenCalledWith(
       "1",
-      "read",
-      expect.objectContaining({ title: "Великий Гэтсби" }),
+      "want_to_read",
+      expect.objectContaining({ title: "Великий Гэтсби", pageCount: 192 }),
     );
   });
 
@@ -919,16 +907,15 @@ describe("BookPage: мобильная адаптивность действий
   it("кнопки действий помещаются в ряд на 360px: компактный gap и паддинги на мобильных", async () => {
     renderPage();
 
-    const wantBtn = await screen.findByRole("button", { name: /Хочу прочитать/i });
-    const container = wantBtn.parentElement!;
+    const wantBtn = await screen.findByRole("button", { name: /на полку/i });
+    const container = wantBtn.closest("div.relative")!;
 
     // gap-2 (8px) на мобильных, gap-4 (16px) на sm+
     expect(container.className).toContain("gap-2");
     expect(container.className).toContain("sm:gap-4");
 
-    // «Хочу прочитать»: px-3 (12px) на мобильных, px-4 на sm+
-    expect(wantBtn.className).toContain("px-3");
-    expect(wantBtn.className).toContain("sm:px-4");
+    // Кнопки полки — общий ShelfStatusControl (стили в его CSS)
+    expect(wantBtn.className).toContain("shelf-status-control__btn");
 
     // «В тир-лист»: px-3 на мобильных, px-6 на sm+
     const tierBtn = screen.getByRole("button", { name: /В тир-лист/i });

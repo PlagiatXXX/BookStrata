@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import {
+  chunkRows,
+  colorFor,
+  GAP,
+  layoutRow,
+  pickBreakpoint,
+  readableText,
+  rowOffset,
+  SPINE_PALETTE,
+  thicknessFor,
+  thicknessForBook,
+} from "./bookcaseGeometry";
+
+describe("pickBreakpoint", () => {
+  it("выбирает книги в ряд и высоту по ширине контейнера", () => {
+    expect(pickBreakpoint(0)).toEqual({ minWidth: 0, perRow: 6, height: 240 });
+    expect(pickBreakpoint(639).perRow).toBe(6);
+    expect(pickBreakpoint(640)).toEqual({ minWidth: 640, perRow: 10, height: 280 });
+    expect(pickBreakpoint(1023).perRow).toBe(10);
+    expect(pickBreakpoint(1024)).toEqual({ minWidth: 1024, perRow: 14, height: 300 });
+  });
+});
+
+describe("chunkRows", () => {
+  it("не превышает ни perRow, ни ширину ряда", () => {
+    const items = [50, 50, 50].map((thickness) => ({ thickness }));
+    const rows = chunkRows(items, 110, 10);
+    expect(rows.map((row) => row.length)).toEqual([2, 1]);
+
+    const many = Array.from({ length: 8 }, () => ({ thickness: 10 }));
+    const capped = chunkRows(many, 1000, 3);
+    expect(capped.map((row) => row.length)).toEqual([3, 3, 2]);
+  });
+
+  it("учитывает зазор GAP между книгами", () => {
+    const items = [40, 40].map((thickness) => ({ thickness }));
+    // 40 + GAP + 40 = 83 > 82 — вторая книга уходит на следующий ряд
+    expect(chunkRows(items, 80 + GAP - 1, 10).map((r) => r.length)).toEqual([1, 1]);
+    expect(chunkRows(items, 80 + GAP, 10).map((r) => r.length)).toEqual([2]);
+  });
+});
+
+describe("layoutRow", () => {
+  it("раскладывает закрытые книги с зазором GAP", () => {
+    const layout = layoutRow([30, 30, 30], -1, 100);
+    expect(layout.slots).toEqual([0, 33, 66]);
+    expect(layout.width).toBe(96);
+  });
+
+  it("открытая книга занимает ширину обложки и раздвигает соседей на OPEN_GAP", () => {
+    const layout = layoutRow([30, 30, 30], 1, 100);
+    expect(layout.slots).toEqual([0, 46, 162]);
+    expect(layout.width).toBe(192);
+  });
+});
+
+describe("rowOffset", () => {
+  it("выравнивает ряд по левому краю, без центрирования", () => {
+    const layout = layoutRow([30, 30, 30], -1, 100);
+    expect(rowOffset(layout, 200, -1, 100)).toBe(0);
+    const withOpen = layoutRow([30, 30, 30], 1, 100);
+    expect(rowOffset(withOpen, 400, 1, 100)).toBe(0);
+  });
+
+  it("при переполнении центрирует открытую книгу, не выходя за края", () => {
+    const layout = layoutRow([40, 40, 40], 1, 200);
+    // slots [0, 56, 312], width 352; центр открытой = 56+100=156
+    expect(rowOffset(layout, 200, 1, 200)).toBe(-56);
+    expect(rowOffset(layout, 200, 1, 200)).toBeGreaterThanOrEqual(200 - layout.width);
+  });
+});
+
+describe("цвет и толщина корешка", () => {
+  it("colorFor детерминирован и из палитры", () => {
+    expect(colorFor("dune")).toBe(colorFor("dune"));
+    expect(SPINE_PALETTE).toContain(colorFor("dune"));
+    expect(colorFor("dune")).not.toBe(colorFor("1984"));
+  });
+
+  it("thicknessFor детерминирован и в диапазоне 28–52", () => {
+    const t = thicknessFor("dune");
+    expect(t).toBe(thicknessFor("dune"));
+    expect(t).toBeGreaterThanOrEqual(28);
+    expect(t).toBeLessThanOrEqual(52);
+  });
+
+  it("thicknessForBook: по pageCount толще, без pageCount — хэш, минимум 26", () => {
+    expect(thicknessForBook("x", null)).toBe(thicknessFor("x"));
+    expect(thicknessForBook("x", undefined)).toBe(thicknessFor("x"));
+    expect(thicknessForBook("x", 1000)).toBe(44);
+    expect(thicknessForBook("x", 120)).toBeGreaterThanOrEqual(26);
+    expect(thicknessForBook("x", 120)).toBeLessThan(thicknessForBook("x", 560));
+  });
+
+  it("readableText подбирает тёмный текст для светлого фона", () => {
+    expect(readableText("#000000")).toBe("#fafaf9");
+    expect(readableText("#ffffff")).toBe("#1c1917");
+    expect(readableText("не цвет")).toBe("#fafaf9");
+  });
+});

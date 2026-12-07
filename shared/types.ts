@@ -27,6 +27,7 @@ export interface Book {
   genre?: string | null;
   tags?: string[];
   ageRating?: string | null;
+  pageCount?: number | null;
 }
 
 export interface Tier {

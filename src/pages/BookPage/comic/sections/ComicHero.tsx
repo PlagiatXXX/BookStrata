@@ -6,6 +6,7 @@ import { BookMatchBadge } from "@/features/book-match/components";
 import { pluralize } from "@/utils/pluralize";
 import type { BookPageViewProps } from "../../BookPageTypes";
 import { ComicButton } from "../ui/ComicPrimitives";
+import { ShelfStatusControl } from "@/components/ShelfStatusControl/ShelfStatusControl";
 import { ComicLiveCover } from "./ComicLiveCover";
 import { ComicRatingPanel } from "./ComicRatingPanel";
 
@@ -19,11 +20,10 @@ export function ComicHero({
   data,
   breadcrumbs,
   genreHref,
-  isWantToRead,
-  isRead,
   onBack,
-  onWantToRead,
-  onMarkRead,
+  shelfBookId,
+  shelfBookData,
+  onShelfStatusChange,
   onOpenTierListDropdown,
   tierDropdownOpen,
   dropdownRef,
@@ -205,43 +205,14 @@ export function ComicHero({
               ref={dropdownRef}
               className="relative flex flex-wrap items-center gap-3 mt-5"
             >
-              <ComicButton
-                variant="primary"
-                data-analytics="cta.book.want_to_read"
-                data-analytics-value="B"
-                onClick={onWantToRead}
-                className="flex-1 sm:flex-none"
-              >
-                <Icon
-                  name="bookmarks"
-                  className="text-base"
-                  style={{
-                    fontVariationSettings: isWantToRead
-                      ? "'FILL' 1"
-                      : "'FILL' 0",
-                  }}
-                />
-                {isWantToRead ? "Уже в плане" : "+ Хочу прочитать"}
-              </ComicButton>
-
-              <ComicButton
-                variant="ghost"
-                data-analytics="cta.book.mark_read"
-                data-analytics-value="B"
-                onClick={onMarkRead}
-                className="flex-1 sm:flex-none"
-              >
-                <Icon
-                  name="check_circle"
-                  className="text-base"
-                  style={{
-                    fontVariationSettings: isRead
-                      ? "'FILL' 1"
-                      : "'FILL' 0",
-                  }}
-                />
-                {isRead ? "Прочитано" : "Прочитал"}
-              </ComicButton>
+              <ShelfStatusControl
+                variant="comic"
+                bookId={shelfBookId}
+                bookData={shelfBookData}
+                onStatusChange={onShelfStatusChange}
+                addOnly
+                buttonClassName="flex-1 sm:flex-none"
+              />
 
               <ComicButton
                 variant="ghost"

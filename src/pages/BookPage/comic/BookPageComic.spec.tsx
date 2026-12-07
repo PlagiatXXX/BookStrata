@@ -13,6 +13,9 @@ vi.mock("@/ui/MobileBottomNav", () => ({ MobileBottomNav: () => null }));
 vi.mock("@/hooks/useAuthContext", () => ({
   useAuth: vi.fn(() => ({ user: null, isLoading: false })),
 }));
+vi.mock("@/hooks/useBookshelf", () => ({
+  useBookshelf: vi.fn(() => ({ shelf: {}, toggleStatus: vi.fn() })),
+}));
 vi.mock("@/hooks/useBookRating", () => ({
   useBookRatings: vi.fn(() => ({ data: null })),
   useMyBookRating: vi.fn(() => ({ data: null })),
@@ -34,6 +37,7 @@ const fullData: BookPageData = {
     rating: 7.4,
     likesCount: 15,
     publishedYear: 2025,
+    pageCount: 384,
     ageRating: "18+",
     isbn: null,
     seriesOrder: 1,
@@ -122,12 +126,11 @@ function makeProps(overrides: Partial<BookPageViewProps> = {}): BookPageViewProp
       { name: "Эй, дьяволица!", url: "/books/ej-dyavolica" },
     ],
     genreHref: "/topics/fantasy",
-    isWantToRead: false,
-    isRead: false,
     isAuthenticated: false,
     onBack: vi.fn(),
-    onWantToRead: vi.fn(),
-    onMarkRead: vi.fn(),
+    shelfBookId: "42",
+    shelfBookData: { title: "Эй, дьяволица!" },
+    onShelfStatusChange: vi.fn(),
     onOpenTierListDropdown: vi.fn(),
     tierDropdownOpen: false,
     dropdownRef: { current: null },
@@ -163,8 +166,8 @@ describe("BookPageComic (Вариант B)", () => {
   });
 
   it("рендерит полную книгу в стиле Pulp-Comic без аффилиат-ссылок", async () => {
-    const onWantToRead = vi.fn();
-    const { container } = renderComic(makeProps({ onWantToRead }));
+    const onShelfStatusChange = vi.fn();
+    const { container } = renderComic(makeProps({ onShelfStatusChange }));
 
     expect(container.querySelector(".book-page-comic[data-book-variant='B']")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Эй, дьяволица!" })).toBeInTheDocument();
@@ -189,14 +192,23 @@ describe("BookPageComic (Вариант B)", () => {
     expect(screen.queryByText("Читай-город")).not.toBeInTheDocument();
 
     // Кнопка «Хочу прочитать» работает
-    await userEvent.click(screen.getByRole("button", { name: /Хочу прочитать/i }));
-    expect(onWantToRead).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("button", { name: /на полку/i }));
+    expect(onShelfStatusChange).toHaveBeenCalledWith("want_to_read");
 
     // Ссылка на цикл ведёт на чистый канонический URL без ?from=
     expect(screen.getByRole("link", { name: "Oye, diabla" })).toHaveAttribute(
       "href",
       "/series/oye-diabla",
     );
+  });
+
+  it("единая кнопка добавляет книгу на полку со страницы книги", async () => {
+    const onShelfStatusChange = vi.fn();
+    renderComic(makeProps({ onShelfStatusChange }));
+
+    await userEvent.click(screen.getByRole("button", { name: /на полку/i }));
+
+    expect(onShelfStatusChange).toHaveBeenCalledWith("want_to_read");
   });
 
   it("корректно рендерит книгу с пустыми опциональными полями (без гида, героев, цикла)", () => {

@@ -1,11 +1,20 @@
 import { createContext } from "react";
-import type { ShelfStatus, ShelfState, SlugShelfState, ShelfBookData } from "@/lib/shelfApi";
+import type {
+  ShelfStatus,
+  ShelfState,
+  SlugShelfState,
+  ShelfBookData,
+  ShelfReadingSession,
+  ShelfReadingSessionUpdate,
+} from "@/lib/shelfApi";
 
 /** Статус «Прочитал» — подтип статусов полки (для совместимости со старым кодом) */
 export type ReadStatus = Extract<ShelfStatus, "read">;
 
 /** Данные книг гостевой полки (ключ книги → данные для карточки/импорта) */
 export type GuestBookMeta = Record<string, ShelfBookData>;
+export type GuestReadingSessions = Record<string, ShelfReadingSession[]>;
+export type GuestPlannedStartDates = Record<string, string>;
 
 export interface BookshelfContextType {
   /** Вся полка: bookId (string) → статус */
@@ -14,10 +23,13 @@ export interface BookshelfContextType {
   slugShelf: SlugShelfState;
   /** Данные книг гостевой полки (localStorage) — для карточек неавторизованного */
   guestBookMeta: GuestBookMeta;
+  guestReadingSessions: GuestReadingSessions;
+  guestPlannedStartDates: GuestPlannedStartDates;
   isLoading: boolean;
   totalCount: number;
   readCount: number;
   wantToReadCount: number;
+  readingCount: number;
   /**
    * Установить статус книги (взаимоисключающие: одна книга = один статус).
    * Повторный клик по активному статусу — снимает отметку.
@@ -34,6 +46,23 @@ export interface BookshelfContextType {
     bookId: string,
     status: ShelfStatus,
     bookData?: Partial<ShelfBookData>,
+  ) => void;
+  updateGuestReadingSession: (
+    bookId: string,
+    sessionId: string | number,
+    updates: ShelfReadingSessionUpdate,
+  ) => void;
+  createGuestReadingSession: (
+    bookId: string,
+    updates: ShelfReadingSessionUpdate,
+  ) => void;
+  deleteGuestReadingSession?: (bookId: string, sessionId: string | number) => void;
+  clearGuestReadingSessions?: (bookId: string) => void;
+  /** Последнее добавление на полку — пульс кнопки «Полка» в шапке */
+  shelfAdditionPulse?: { id: number; title: string; status: ShelfStatus } | null;
+  updateGuestPlannedStartDate: (
+    bookId: string,
+    plannedStartAt: string | null,
   ) => void;
   /** Снять отметку */
   removeStatus: (bookId: string) => void;

@@ -14,9 +14,8 @@ import { useAuth } from "@/hooks/useAuthContext";
 import { IntentSurveyCard } from "@/components/BookIntentSurvey/IntentSurveyCard";
 import { PromptInlineSlot } from "@/prompts/PromptInlineSlot";
 import { useAddBookToTierList, useBook, useMyTierLists } from "@/hooks/useBook";
-import { useBookshelf } from "@/hooks/useBookshelf";
+import type { ShelfStatus } from "@/lib/shelfApi";
 import { createTierList } from "@/lib/tierListApi";
-import { pushDataLayerEvent } from "@/lib/gtm";
 import { GENRE_CATEGORIES, parseBookGenre } from "@/data/genre-taxonomy";
 import { buildBookJsonLd, buildDescriptionSnippet } from "./seo";
 import { useBookPageVariant } from "./ab/useBookPageVariant";
@@ -34,7 +33,6 @@ export default function BookPage() {
   const { user } = useAuth();
   const { data, isLoading, isError, refetch } = useBook(slug);
   const addToTierList = useAddBookToTierList(slug);
-  const { shelf, toggleStatus } = useBookshelf();
 
   const { variant, isOverride } = useBookPageVariant();
 
@@ -154,70 +152,23 @@ export default function BookPage() {
     seriesOrder: book.seriesOrder,
   });
 
-  const isWantToRead = Boolean(book && shelf[book.id] === "want_to_read");
-  const isRead = Boolean(book && shelf[book.id] === "read");
-
-  const handleMarkRead = () => {
-    const isAlreadyRead = shelf[book.id] === "read";
-    toggleStatus(String(book.id), "read", {
-      title: book.title,
-      author: book.author ?? undefined,
-      coverImageUrl: book.coverImageUrl || undefined,
-      genre: book.genre ?? undefined,
-      description: book.description ?? undefined,
-      slug: book.slug ?? undefined,
-    });
-    if (!isAlreadyRead) {
-      const toastId = sileo.action({
-        title: "Отмечено: «Прочитал»",
-        description: `«${book.title}» добавлена на полку.`,
-        duration: 8000,
-        button: {
-          title: "Открыть полку",
-          onClick: () => {
-            sileo.dismiss(toastId);
-            pushDataLayerEvent("open_shelf_from_toast");
-            navigate("/shelf");
-          },
-        },
-      });
-    } else {
-      sileo.success({
-        title: "Отметка снята",
-        description: `«${book.title}» убрана из прочитанного`,
-        duration: 3000,
-      });
-    }
+  const shelfBookData = {
+    title: book.title,
+    author: book.author ?? undefined,
+    coverImageUrl: book.coverImageUrl || undefined,
+    genre: book.genre ?? undefined,
+    description: book.description ?? undefined,
+    slug: book.slug ?? undefined,
+    pageCount: book.pageCount ?? undefined,
   };
 
-  const handleWantToRead = () => {
-    const isAlreadyWantToRead = shelf[book.id] === "want_to_read";
-    toggleStatus(String(book.id), "want_to_read", {
-      title: book.title,
-      author: book.author ?? undefined,
-      coverImageUrl: book.coverImageUrl || undefined,
-      genre: book.genre ?? undefined,
-      description: book.description ?? undefined,
-      slug: book.slug ?? undefined,
-    });
-    if (!isAlreadyWantToRead) {
-      const toastId = sileo.action({
-        title: "«Хочу прочитать»",
-        description: `«${book.title}» добавлена на полку.`,
-        duration: 8000,
-        button: {
-          title: "Открыть полку",
-          onClick: () => {
-            sileo.dismiss(toastId);
-            pushDataLayerEvent("open_shelf_from_toast");
-            navigate("/shelf");
-          },
-        },
-      });
-    } else {
+  const handleShelfStatusChange = (status: ShelfStatus | null) => {
+    // Добавление подсвечивает кнопку «Полка» в шапке — без тоста.
+    // Снятие отметки по-прежнему подтверждаем тостом:
+    if (!status) {
       sileo.success({
-        title: "Книга убрана с полки",
-        description: `«${book.title}» больше не в планах`,
+        title: "Отметка снята",
+        description: `«${book.title}» убрана с полки`,
         duration: 3000,
       });
     }
@@ -265,12 +216,11 @@ export default function BookPage() {
     data,
     breadcrumbs,
     genreHref,
-    isWantToRead,
-    isRead,
     isAuthenticated: Boolean(user),
     onBack: () => (window.history.length > 1 ? navigate(-1) : navigate("/")),
-    onWantToRead: handleWantToRead,
-    onMarkRead: handleMarkRead,
+    shelfBookId: String(book.id),
+    shelfBookData,
+    onShelfStatusChange: handleShelfStatusChange,
     onOpenTierListDropdown: handleOpenTierListDropdown,
     tierDropdownOpen,
     dropdownRef,

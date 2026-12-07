@@ -38,6 +38,7 @@ const FaqPage = lazy(() => import("@/pages/FaqPage/FaqPage"));
 const HistoryPage = lazy(() => import("@/pages/HistoryPage"));
 const OAuthCallbackPage = lazy(() => import("@/pages/OAuthCallbackPage"));
 const UserProfilePage = lazy(() => import("@/pages/UserProfilePage/UserProfilePage"));
+const PublicShelfPage = lazy(() => import("@/pages/PublicShelfPage/PublicShelfPage"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage/NotFoundPage"));
 const CollectionPage = lazy(() => import("@/pages/CollectionPage/CollectionPage"));
 const CollectionsPage = lazy(() => import("@/pages/CollectionsPage/CollectionsPage"));
@@ -110,6 +111,7 @@ export const router = createBrowserRouter([
       { path: "/news/:id", element: <NewsPage /> },
       // Публичный профиль пользователя — доступен всем, в т.ч. неавторизованным
       { path: "/users/:id", element: <UserProfilePage /> },
+      { path: "/users/:username/shelf", element: <PublicShelfPage /> },
       {
         element: <ProtectedRoute />,
         children: [

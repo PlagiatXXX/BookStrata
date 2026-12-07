@@ -19,8 +19,14 @@ import {
 import "./BookPageComic.css";
 
 export function BookPageComic(props: BookPageViewProps) {
-  const { slug, data, isWantToRead, onWantToRead, onOpenTierListDropdown } =
-    props;
+  const {
+    slug,
+    data,
+    shelfBookId,
+    shelfBookData,
+    onShelfStatusChange,
+    onOpenTierListDropdown,
+  } = props;
   const heroRef = useRef<HTMLElement | null>(null);
   const footerRef = useRef<HTMLDivElement | null>(null);
 
@@ -80,8 +86,9 @@ export function BookPageComic(props: BookPageViewProps) {
         heroRef={heroRef}
         footerRef={footerRef}
         bookTitle={book.title}
-        isWantToRead={isWantToRead}
-        onWantToRead={onWantToRead}
+        shelfBookId={shelfBookId}
+        shelfBookData={shelfBookData}
+        onShelfStatusChange={onShelfStatusChange}
         onOpenTierListDropdown={onOpenTierListDropdown}
       />
 

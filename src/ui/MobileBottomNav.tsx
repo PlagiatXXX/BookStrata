@@ -13,7 +13,7 @@ export function MobileBottomNav({ showTemplatesNav = true }: MobileBottomNavProp
   const navigate = useNavigate();
   const location = useLocation();
   const { isAuthenticated } = useAuth();
-  const { totalCount } = useBookshelf();
+  const { totalCount, shelfAdditionPulse } = useBookshelf();
   const bottomOffset = useBottomSafeOffset();
   const [ratingsOpen, setRatingsOpen] = useState(false);
   const ratingsRef = useRef<HTMLDivElement>(null);
@@ -110,7 +110,7 @@ export function MobileBottomNav({ showTemplatesNav = true }: MobileBottomNavProp
                 <span className="relative">
                   <Icon size={20} />
                   {"badge" in item && item.badge != null && item.badge > 0 && (
-                    <span className="absolute -right-2 -top-1 z-10 flex h-4 min-w-4 items-center justify-center rounded-full bg-cyan-400 px-1 text-[9px] font-bold text-black">
+                    <span className={`absolute -right-2 -top-1 z-10 flex h-4 min-w-4 items-center justify-center rounded-full bg-cyan-400 px-1 text-[9px] font-bold text-black ${shelfAdditionPulse ? "animate-bounce" : ""}`}>
                       {item.badge > 99 ? "99+" : item.badge}
                     </span>
                   )}
@@ -125,6 +125,27 @@ export function MobileBottomNav({ showTemplatesNav = true }: MobileBottomNavProp
                 </span>
                 <span className="text-[10px] font-medium leading-tight">{item.label}</span>
               </button>
+
+              {/* Всплывающее уведомление о добавлении на полку */}
+              {item.label === "Полка" && shelfAdditionPulse && (
+                <button
+                  type="button"
+                  onClick={() => navigate("/shelf")}
+                  className="absolute bottom-full right-0 z-50 mb-2 w-56 rounded-xl border border-slate-700 bg-[#0f1525]/95 p-3 text-left text-xs text-white shadow-xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                >
+                  <span className="block font-bold">
+                    На полке: «{shelfAdditionPulse.title}»
+                  </span>
+                  <span className="mt-0.5 block text-slate-300">
+                    {shelfAdditionPulse.status === "want_to_read"
+                      ? "в «Хочу прочитать»"
+                      : shelfAdditionPulse.status === "reading"
+                        ? "в «Читаю»"
+                        : "в «Прочитано»"}{" "}
+                    — открыть полку →
+                  </span>
+                </button>
+              )}
 
               {/* Drop-up для «Рейтинги» */}
               {isRatings && ratingsOpen && (

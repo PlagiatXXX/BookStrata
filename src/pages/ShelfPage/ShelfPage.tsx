@@ -1,232 +1,609 @@
-import { useState, useMemo, useCallback } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import { BookMarked, Check, Heart, ListPlus, LogIn, Plus, Search } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { BookMarked, Check, ChevronUp, Eye, EyeOff, Heart, Library, ListPlus, LogIn, Plus, Share2, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DashboardLayout } from "@/layouts/DashboardLayout/DashboardLayout";
 import { SEOHead } from "@/components/SEO/SEOHead";
-import { BookViewModal } from "@/components/BookViewModal/BookViewModal";
+import { Breadcrumbs } from "@/components/SEO/Breadcrumbs";
 import { Spinner } from "@/components/Spinner";
 import { ConfirmModal } from "@/ui/ConfirmModal";
-import { BookCover } from "@/ui/BookCover";
 import { useBookshelf } from "@/hooks/useBookshelf";
 import { useAuth } from "@/hooks/useAuthContext";
-import { fetchShelfBooks } from "@/lib/shelfApi";
+import { useShelfReading } from "@/hooks/useShelfReading";
+import { sileo } from "sileo";
+import { pluralize } from "@/utils/pluralize";
+import { createLogger } from "@/lib/logger";
+import {
+  fetchShelfBooks,
+  fetchShelfVisibility,
+  updateShelfVisibility,
+} from "@/lib/shelfApi";
+import { proxyImageUrl } from "@/utils/imageProxy";
+import type {
+  ShelfBookEntry,
+  ShelfStatus,
+} from "@/lib/shelfApi";
 import type { Book } from "@/types";
 import { CreateTierListModal } from "./components/CreateTierListModal";
 import { ShelfBookSearchModal } from "./components/ShelfBookSearchModal";
-import { pluralize } from "@/utils/pluralize";
+import { BookcasePreview } from "./components/BookcasePreview";
+import { ShelfBookDetails } from "./components/ShelfBookDetails";
+import { ShelfHelpModal } from "./components/ShelfHelpModal";
 import "./ShelfPage.css";
 
-/** Из снимка книги (таблица Book) в карточку BookCover */
-function toBook(b: { title: string; author: string | null; coverImageUrl: string; genre: string | null; description: string | null }): Book {
-  return {
-    id: "",
-    title: b.title,
-    author: b.author ?? "",
-    coverImageUrl: b.coverImageUrl,
-    genre: b.genre ?? "",
-    description: b.description ?? "",
-  } as Book;
+/** Вкладка полки: статус книги или «все книги сразу» */
+type ShelfTab = ShelfStatus | "all";
+
+const SHELF_TABS: Array<{
+  status: ShelfTab;
+  label: string;
+  icon: typeof BookMarked;
+}> = [
+  { status: "all", label: "Все книги", icon: Library },
+  { status: "reading", label: "Читаю", icon: BookMarked },
+  { status: "read", label: "Прочитано", icon: Check },
+  { status: "want_to_read", label: "Хочу прочитать", icon: Heart },
+];
+
+const STATUS_TITLES: Record<ShelfTab, string> = {
+  all: "Все книги",
+  reading: "Моё чтение",
+  read: "Прочитанное",
+  want_to_read: "Хочу прочитать",
+};
+const ACTIVE_TAB_STORAGE_KEY = "bs-shelf-active-tab";
+const shelfLogger = createLogger("ShelfPage");
+
+function getActiveTabStorageKey(userId?: number) {
+  return `${ACTIVE_TAB_STORAGE_KEY}:${userId ? `user:${userId}` : "guest"}`;
 }
 
-/** Источник для создания тир-листа */
-interface TierListSource {
-  books: Book[];
-  defaultTitle: string;
+function readActiveTab(storageKey: string): ShelfTab {
+  if (typeof window === "undefined") return "all";
+  try {
+    const savedStatus = window.localStorage.getItem(storageKey);
+    return (
+      SHELF_TABS.find((tab) => tab.status === savedStatus)?.status ?? "all"
+    );
+  } catch (error) {
+    shelfLogger.warn("Не удалось прочитать выбранную вкладку полки", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return "all";
+  }
+}
+
+function toBook(entry: ShelfBookEntry): Book {
+  return {
+    id: String(entry.bookId),
+    title: entry.book.title,
+    author: entry.book.author ?? "",
+    coverImageUrl: entry.book.coverImageUrl,
+    genre: entry.book.genre ?? "",
+    description: entry.book.description ?? "",
+    slug: entry.book.slug,
+    pageCount: entry.book.pageCount,
+  };
+}
+
+function toGuestEntry(
+  bookId: string,
+  status: ShelfStatus,
+  metadata: {
+    title: string;
+    author?: string;
+    coverImageUrl?: string;
+    genre?: string;
+    description?: string;
+    slug?: string;
+    pageCount?: number;
+  },
+  readingSessions: ShelfBookEntry["readingSessions"],
+  plannedStartAt: string | null,
+): ShelfBookEntry {
+  return {
+    bookId,
+    status,
+    plannedStartAt,
+    book: {
+      id: bookId,
+      title: metadata.title,
+      author: metadata.author ?? null,
+      authorSlug: null,
+      coverImageUrl: metadata.coverImageUrl ?? "",
+      genre: metadata.genre ?? null,
+      description: metadata.description ?? null,
+      slug: metadata.slug ?? null,
+      pageCount: metadata.pageCount ?? null,
+      series: null,
+    },
+    readingSessions,
+  };
 }
 
 export default function ShelfPage() {
+  const { isAuthenticated, user } = useAuth();
+  const activeTabStorageKey = getActiveTabStorageKey(
+    isAuthenticated ? user?.userId : undefined,
+  );
+
+  return (
+    <ShelfPageContent
+      key={activeTabStorageKey}
+      activeTabStorageKey={activeTabStorageKey}
+      isAuthenticated={isAuthenticated}
+      username={user?.username}
+    />
+  );
+}
+
+function ShelfPageContent({
+  activeTabStorageKey,
+  isAuthenticated,
+  username,
+}: {
+  activeTabStorageKey: string;
+  isAuthenticated: boolean;
+  username?: string;
+}) {
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
   const {
     shelf,
     guestBookMeta,
+    guestReadingSessions,
+    guestPlannedStartDates,
     totalCount,
     readCount,
     wantToReadCount,
+    readingCount,
+    setStatus,
+    removeStatus,
     clearShelf,
   } = useBookshelf();
-  const [viewedBook, setViewedBook] = useState<Book | null>(null);
+  const {
+    updateSession,
+    createSession,
+    deleteSession,
+    clearSessions,
+    updatePlannedStartDate,
+    isSaving,
+  } = useShelfReading();
+  const [activeStatus, setActiveStatus] = useState(() =>
+    readActiveTab(activeTabStorageKey),
+  );
+  const [selectedBookByStatus, setSelectedBookByStatus] = useState<
+    Partial<Record<ShelfTab, string>>
+  >({});
   const [isClearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [isSearchOpen, setSearchOpen] = useState(false);
-  const [tierListSource, setTierListSource] = useState<TierListSource | null>(
-    null,
-  );
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const queryClient = useQueryClient();
+  const { data: shelfVisibility } = useQuery({
+    queryKey: ["shelf", "visibility"],
+    queryFn: fetchShelfVisibility,
+    enabled: isAuthenticated,
+  });
+  // До загрузки запроса состояние неизвестно — кнопку не показываем,
+  // чтобы не было ложного «открыта», сменяющегося на «закрыта» после ответа
+  const shelfPublic = shelfVisibility?.isPublic ?? false;
+  const visibilityMutation = useMutation({
+    mutationFn: updateShelfVisibility,
+    onSuccess: (visibility) => {
+      queryClient.invalidateQueries({ queryKey: ["shelf", "visibility"] });
+      sileo.success({
+        title: visibility.isPublic
+          ? "Полка открыта для просмотра"
+          : "Полка закрыта для других пользователей",
+        description: visibility.isPublic
+          ? "Вашу полку увидят другие пользователи"
+          : "Вашу полку не увидят другие пользователи",
+        duration: 3000,
+      });
+    },
+  });
+  // Мобильный bottom-sheet развёрнут только по явному тапу «Подробнее»:
+  // обычный тап по книге лишь поворачивает её и показывает мини-плашку
+  const [sheetExpanded, setSheetExpanded] = useState(false);
+  const [isClearHistoryOpen, setClearHistoryOpen] = useState(false);
+  const [isRemoveBookOpen, setRemoveBookOpen] = useState(false);
+  const [isHelpOpen, setHelpOpen] = useState(false);
+  const [tierListBooks, setTierListBooks] = useState<Book[] | null>(null);
 
-  // Полка с данными книг — только для авторизованного
-  const { data: entries, isLoading } = useQuery({
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(activeTabStorageKey, activeStatus);
+    } catch (error) {
+      shelfLogger.warn("Не удалось сохранить выбранную вкладку полки", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }, [activeStatus, activeTabStorageKey]);
+
+  const { data: serverEntries, isLoading } = useQuery({
     queryKey: ["shelf", "books"],
     queryFn: fetchShelfBooks,
     enabled: isAuthenticated,
   });
 
-  // Книги секций: авторизованный — с сервера, гость — из localStorage meta
-  const sections = useMemo(() => {
-    const read: Book[] = [];
-    const wantToRead: Book[] = [];
-    if (isAuthenticated) {
-      for (const entry of entries ?? []) {
-        const book = toBook(entry.book);
-        book.id = String(entry.bookId);
-        if (entry.status === "read") read.push(book);
-        else wantToRead.push(book);
-      }
-    } else {
-      for (const [bookKey, status] of Object.entries(shelf)) {
-        const meta = guestBookMeta[bookKey];
-        if (!meta?.title) continue; // без данных книги карточку не собрать
-        const book: Book = {
-          id: bookKey,
-          title: meta.title,
-          author: meta.author ?? "",
-          coverImageUrl: meta.coverImageUrl ?? "",
-          genre: meta.genre ?? "",
-          description: meta.description ?? "",
-        };
-        if (status === "read") read.push(book);
-        else wantToRead.push(book);
+  const entries = useMemo(() => {
+    if (isAuthenticated) return serverEntries ?? [];
+    return Object.entries(shelf).flatMap(([bookId, status]) => {
+      const metadata = guestBookMeta[bookId];
+      if (!metadata?.title) return [];
+      return [
+        toGuestEntry(
+          bookId,
+          status,
+          metadata,
+          guestReadingSessions[bookId] ?? [],
+          guestPlannedStartDates[bookId] ?? null,
+        ),
+      ];
+    });
+  }, [
+    guestBookMeta,
+    guestReadingSessions,
+    guestPlannedStartDates,
+    isAuthenticated,
+    serverEntries,
+    shelf,
+  ]);
+
+  // Порядок появления книги в статусе ("статус:bookId" → seq): новая книга
+  // в статусе встаёт в его конец (справа), а не по изначальному порядку на полке
+  const [statusSeq, setStatusSeq] = useState<Record<string, number>>({});
+
+  const booksByStatus = useMemo(() => {
+    const grouped: Record<ShelfStatus, ShelfBookEntry[]> = {
+      reading: [],
+      read: [],
+      want_to_read: [],
+    };
+    for (const entry of entries) grouped[entry.status].push(entry);
+    const seqOf = (entry: ShelfBookEntry) =>
+      statusSeq[`${entry.status}:${entry.bookId}`] ?? -1;
+    for (const list of Object.values(grouped)) {
+      list.sort((a, b) => seqOf(a) - seqOf(b));
+    }
+    return grouped;
+  }, [entries, statusSeq]);
+  const activeEntries =
+    activeStatus === "all"
+      ? [...entries].sort(
+          (a, b) =>
+            (statusSeq[`${a.status}:${a.bookId}`] ?? -1) -
+            (statusSeq[`${b.status}:${b.bookId}`] ?? -1),
+        )
+      : booksByStatus[activeStatus];
+  // "" — пользователь закрыл карточку для этого статуса: автовыбор не нужен
+  const selectedForStatus = selectedBookByStatus[activeStatus];
+  const selectedBookId = selectedForStatus || undefined;
+  const storedEntry = activeEntries.find(
+    (entry) => String(entry.bookId) === selectedBookId,
+  );
+  // Автовыбор без эффекта: выбранной книги нет (или она уехала в другой
+  // статус) — показываем самую правую на полке (последнюю), как в превью.
+  // "" означает «пользователь закрыл карточку» — тогда ничего не выбираем.
+  // Одна-единственная книга на вкладке стоит закрытым корешком и
+  // открывается только по клику.
+  const selectedEntry =
+    storedEntry ??
+    (selectedForStatus === "" || activeEntries.length === 1
+      ? undefined
+      : activeEntries[activeEntries.length - 1]);
+
+  // Последняя книга, показанная в панели: при закрытии панели она
+  // остаётся визуально открытой на шкафу (панель закрыта — книга не складывается)
+  const [lastOpenBookIdByStatus, setLastOpenBookIdByStatus] = useState<
+    Partial<Record<ShelfTab, string>>
+  >({});
+
+  // Новая книга в статусе (добавлена поиском или перемещена) становится
+  // выбранной и открытой на полке, прежняя закрывается — даже если панель
+  // для этого статуса была закрыта пользователем.
+  const entriesKey = entries
+    .map((entry) => `${entry.status}:${entry.bookId}`)
+    .join(",");
+  const [prevEntriesKey, setPrevEntriesKey] = useState(entriesKey);
+  if (prevEntriesKey !== entriesKey) {
+    setPrevEntriesKey(entriesKey);
+    const prevKeys = new Set(prevEntriesKey ? prevEntriesKey.split(",") : []);
+    const updates: Partial<Record<ShelfTab, string>> = {};
+    const seqUpdates: Record<string, number> = {};
+    let nextSeq =
+      Math.max(-1, ...Object.values(statusSeq)) + 1;
+    for (const entry of entries) {
+      const key = `${entry.status}:${entry.bookId}`;
+      if (!prevKeys.has(key)) {
+        updates[entry.status] = String(entry.bookId);
+        seqUpdates[key] = nextSeq++;
       }
     }
-    return { read, wantToRead };
-  }, [entries, isAuthenticated, shelf, guestBookMeta]);
+    // Первая загрузка с пустого состояния — не выбираем единственную
+    // книгу статуса: она стоит корешком до клика (как у гостя при монтировании).
+    // Позднее добавленная первая в статус книга — как раньше, открывается сама.
+    const isInitialLoad = prevEntriesKey === "";
+    const selectionUpdates: Partial<Record<ShelfTab, string>> = { ...updates };
+    if (isInitialLoad) {
+      const countsByStatus: Record<string, number> = {};
+      for (const entry of entries) {
+        countsByStatus[entry.status] = (countsByStatus[entry.status] ?? 0) + 1;
+      }
+      for (const status of Object.keys(selectionUpdates) as ShelfTab[]) {
+        if (countsByStatus[status] === 1) delete selectionUpdates[status];
+      }
+    }
+    if (Object.keys(seqUpdates).length > 0) {
+      setStatusSeq((current) => ({ ...current, ...seqUpdates }));
+    }
+    if (Object.keys(selectionUpdates).length > 0) {
+      setSelectedBookByStatus((current) => ({ ...current, ...selectionUpdates }));
+      setLastOpenBookIdByStatus((current) => ({ ...current, ...selectionUpdates }));
+      setSheetExpanded(false);
+    }
+  }
 
-  // Все книги полки — для общего тир-листа
-  const allBooks = useMemo(
-    () => [...sections.read, ...sections.wantToRead],
-    [sections],
-  );
+  const handleShareShelf = async () => {
+    if (!shelfPublic) {
+      sileo.error({
+        title: "Полка закрыта",
+        description: "Сначала откройте полку тумблером в шапке",
+        duration: 3500,
+      });
+      return;
+    }
+    if (!username) return;
+    const url = `${window.location.origin}/users/${encodeURIComponent(username)}/shelf`;
+    try {
+      await navigator.clipboard.writeText(url);
+      sileo.success({
+        title: "Ссылка на полку скопирована",
+        description: url,
+        duration: 3500,
+      });
+    } catch {
+      sileo.error({
+        title: "Не удалось скопировать ссылку",
+        description: url,
+        duration: 5000,
+      });
+    }
+  };
 
-  const handleViewBook = useCallback((book: Book) => {
-    setViewedBook(book);
+  const handleCloseDetails = useCallback(() => {
+    if (selectedEntry) {
+      setLastOpenBookIdByStatus((current) => ({
+        ...current,
+        [activeStatus]: String(selectedEntry.bookId),
+      }));
+    }
+    setSelectedBookByStatus((current) => ({ ...current, [activeStatus]: "" }));
+  }, [activeStatus, selectedEntry]);
+
+  const handleCollapseSheet = useCallback(() => {
+    setSheetExpanded(false);
   }, []);
 
-  const handleCreateTierList = useCallback(
-    (books: Book[], defaultTitle: string) => {
-      if (books.length === 0) return;
-      if (!isAuthenticated) {
-        // Гость: вместо стены регистрации — демо-редактор с книгами полки.
-        // Регистрация спросится при сохранении (AuthOnSaveModal).
-        const section =
-          defaultTitle === "Моё прочитанное"
-            ? "read"
-            : defaultTitle === "Хочу прочитать"
-              ? "want"
-              : "all";
-        navigate(
-          `/tier-lists/new?from=shelf&section=${section}&title=${encodeURIComponent(defaultTitle)}`,
-        );
-        return;
+  const handleRemoveBook = () => {
+    if (!selectedEntry) return;
+    const title = selectedEntry.book.title;
+    removeStatus(String(selectedEntry.bookId));
+    setRemoveBookOpen(false);
+    sileo.success({
+      title: "Книга убрана с полки",
+      description: `«${title}» больше не на вашей полке`,
+      duration: 3000,
+    });
+  };
+
+  const handleClearHistory = async () => {
+    if (!selectedEntry) return;
+    try {
+      await clearSessions(String(selectedEntry.bookId));
+      setClearHistoryOpen(false);
+      sileo.success({ title: "История чтения очищена", duration: 2000 });
+    } catch {
+      sileo.error({
+        title: "Не удалось очистить историю чтения",
+        duration: 3000,
+      });
+    }
+  };
+
+  useEffect(() => {
+    if (!selectedEntry) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (sheetExpanded) {
+        handleCollapseSheet();
+      } else {
+        handleCloseDetails();
       }
-      setTierListSource({ books, defaultTitle });
-    },
-    [isAuthenticated, navigate],
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedEntry, sheetExpanded, handleCollapseSheet, handleCloseDetails]);
+  const readBooks = useMemo(() => booksByStatus.read.map(toBook), [booksByStatus.read]);
+  const readingBooks = useMemo(
+    () => booksByStatus.reading.map(toBook),
+    [booksByStatus.reading],
+  );
+  const wantToReadBooks = useMemo(
+    () => booksByStatus.want_to_read.map(toBook),
+    [booksByStatus.want_to_read],
   );
 
-  const handleClear = useCallback(() => {
+  const handleSetStatus = (bookId: string, status: ShelfStatus) => {
+    const entry = entries.find((item) => String(item.bookId) === bookId);
+    if (!entry) return;
+    setStatus(bookId, status, {
+      title: entry.book.title,
+      author: entry.book.author ?? undefined,
+      coverImageUrl: entry.book.coverImageUrl || undefined,
+      genre: entry.book.genre ?? undefined,
+      description: entry.book.description ?? undefined,
+      slug: entry.book.slug ?? undefined,
+      pageCount: entry.book.pageCount ?? undefined,
+    });
+    setActiveStatus(status);
+    setSelectedBookByStatus((current) => ({ ...current, [status]: bookId }));
+  };
+
+  const handleCreateTierList = () => {
+    const books = activeEntries.map(toBook);
+    if (books.length === 0) return;
+    if (!isAuthenticated) {
+      const section =
+        activeStatus === "read"
+          ? "read"
+          : activeStatus === "want_to_read"
+            ? "want"
+            : "reading";
+      navigate(
+        `/tier-lists/new?from=shelf&section=${section}&title=${encodeURIComponent(STATUS_TITLES[activeStatus])}`,
+      );
+      return;
+    }
+    setTierListBooks(books);
+  };
+
+  const handleClear = () => {
     setClearConfirmOpen(false);
     clearShelf();
-  }, [clearShelf]);
+    setSelectedBookByStatus({});
+  };
 
-  const renderSection = (
-    title: string,
-    icon: React.ReactNode,
-    count: number,
-    items: Book[],
-    emptyText: string,
-    chipWarm: boolean,
-    actionLabel?: string,
-    defaultTitle?: string,
-  ) => (
-    <section className="mb-10">
-      <div className="clay-section">
-        {icon}
-        <h2 className="text-sm font-black uppercase tracking-wide text-(--theme-text)">
-          {title}
-        </h2>
-        <span className={`clay-chip ${chipWarm ? "clay-chip-warm" : ""}`}>
-          {count}
-        </span>
-      </div>
-      {items.length === 0 ? (
-        <p className="text-sm text-(--theme-text-muted) py-6">{emptyText}</p>
-      ) : (
-        <>
-          <div className="flex flex-wrap gap-4">
-            {items.map((book) => (
-              <BookCover
-                key={book.id}
-                book={book}
-                isDraggable={false}
-                onView={handleViewBook}
-                priority={false}
-              />
-            ))}
-          </div>
-          {actionLabel && defaultTitle && (
-            <button
-              onClick={() => handleCreateTierList(items, defaultTitle)}
-              className="clay-btn clay-btn-soft clay-btn-sm mt-4"
-            >
-              <ListPlus size={13} />
-              {actionLabel}
-            </button>
-          )}
-        </>
-      )}
-    </section>
-  );
+  const counts: Record<ShelfTab, number> = {
+    all: totalCount,
+    reading: readingCount,
+    read: readCount,
+    want_to_read: wantToReadCount,
+  };
 
   return (
     <>
       <SEOHead
-        title="Полка — прочитанное и «хочу прочитать»"
-        description="Ваша полка: книги, которые вы отметили как прочитанные или хотите прочитать. Соберите из них свой рейтинг."
+        title="Моя книжная полка — читаю, прочитанное и планы"
+        description="Личная библиотека BookStrata: отслеживайте чтение, сохраняйте прогресс и собирайте историю прочитанных книг."
         url="/shelf"
         noindex
       />
       <DashboardLayout showSearch={false} bgVariant="clay">
         <div className="clay-shelf max-w-6xl mx-auto px-4 sm:px-6 pb-12">
-          <header className="mb-8 pt-2">
-            <div className="flex flex-col items-center gap-4 md:flex-row md:items-center md:gap-6">
-              <div className="min-w-0 flex-1 text-center md:text-left">
-                <h1 className="text-xl font-black leading-tight sm:text-2xl text-(--theme-text)">
-                  Полка
-                </h1>
-                <p className="text-xs text-(--theme-text-muted) mt-1">
-                  {totalCount === 0
-                    ? "Отмечайте книги, чтобы собрать их здесь"
-                    : `${readCount} прочитано · ${wantToReadCount} в планах`}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+          <Breadcrumbs
+            theme="light"
+            className="mb-4"
+            items={[{ label: "Главная", href: "/" }, { label: "Моя книжная полка" }]}
+          />
+          <button
+            type="button"
+            className="shelf-help-widget"
+            aria-label="Справка: что умеет полка?"
+            title="Что умеет полка?"
+            onClick={() => setHelpOpen(true)}
+          >
+            ?
+          </button>
+          <header className="shelf-page-header">
+            <div className="min-w-0">
+              <p className="bookcase-preview__eyebrow">ЛИЧНАЯ БИБЛИОТЕКА</p>
+              <h1 className="text-xl font-black leading-tight sm:text-2xl text-(--theme-text)">
+                Моя книжная полка
+              </h1>
+              <p className="text-xs text-(--theme-text-muted) mt-1">
+                {totalCount === 0
+                  ? "Добавляйте книги и возвращайтесь к чтению"
+                  : `${readingCount} читаю · ${readCount} прочитано · ${wantToReadCount} в планах`}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                className="clay-btn clay-btn-primary clay-btn-sm"
+              >
+                <Plus size={14} />
+                Найти книгу
+              </button>
+              {activeEntries.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => setSearchOpen(true)}
+                  onClick={handleCreateTierList}
                   className="clay-btn clay-btn-soft clay-btn-sm"
+                  aria-label="Создать тир-лист"
                 >
-                  <Plus size={14} />
-                  Найти книгу
+                  <ListPlus size={14} />
+                  <span className="shelf-header-btn-label">Создать тир-лист</span>
                 </button>
-                {allBooks.length > 0 && (
-                  <button
-                    onClick={() =>
-                      handleCreateTierList(allBooks, "Вся моя полка")
-                    }
-                    className="clay-btn clay-btn-primary clay-btn-sm"
-                  >
-                    <BookMarked size={14} />
-                    Создать тир-лист из всей полки
-                  </button>
+              )}
+              {totalCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setClearConfirmOpen(true)}
+                  className="clay-btn clay-btn-soft clay-btn-sm"
+                  aria-label="Очистить полку"
+                >
+                  <Trash2 size={14} />
+                </button>
+              )}
+              <button
+                type="button"
+                className="clay-btn clay-btn-soft clay-btn-sm shelf-sound-toggle"
+                aria-pressed={soundEnabled}
+                aria-label={
+                  soundEnabled ? "Выключить звук" : "Включить звук"
+                }
+                title={soundEnabled ? "Выключить звук" : "Включить звук"}
+                onClick={() => setSoundEnabled((enabled) => !enabled)}
+              >
+                {soundEnabled ? (
+                  <Volume2 size={18} aria-hidden="true" />
+                ) : (
+                  <VolumeX size={18} aria-hidden="true" />
                 )}
-                {allBooks.length > 0 && (
-                  <button
-                    onClick={() => setClearConfirmOpen(true)}
-                    className="clay-btn clay-btn-soft clay-btn-sm"
-                  >
-                    Очистить полку
-                  </button>
-                )}
-              </div>
+              </button>
+              {isAuthenticated && shelfVisibility && (
+                <button
+                  type="button"
+                  className="clay-btn clay-btn-soft clay-btn-sm shelf-visibility-toggle"
+                  aria-pressed={shelfPublic}
+                  aria-label={
+                    shelfPublic
+                      ? "Закрыть полку для просмотра другими"
+                      : "Открыть полку для просмотра"
+                  }
+                  title={shelfPublic ? "Полка открыта всем" : "Полка закрыта"}
+                  disabled={visibilityMutation.isPending}
+                  onClick={() => visibilityMutation.mutate(!shelfPublic)}
+                >
+                  {shelfPublic ? (
+                    <Eye size={16} aria-hidden="true" />
+                  ) : (
+                    <EyeOff size={16} aria-hidden="true" />
+                  )}
+                  <span className="hidden sm:inline">
+                    {shelfPublic ? "Полка открыта" : "Полка закрыта"}
+                  </span>
+                </button>
+              )}
+              {isAuthenticated && (
+                <button
+                  type="button"
+                  className="clay-btn clay-btn-soft clay-btn-sm shelf-visibility-toggle"
+                  aria-label="Поделиться полкой"
+                  title={
+                    shelfPublic
+                      ? "Скопировать ссылку на полку"
+                      : "Сначала откройте полку"
+                  }
+                  disabled={!shelfVisibility}
+                  onClick={() => void handleShareShelf()}
+                >
+                  <Share2 size={16} aria-hidden="true" />
+                  <span className="hidden sm:inline">Поделиться</span>
+                </button>
+              )}
             </div>
           </header>
 
@@ -238,11 +615,13 @@ export default function ShelfPage() {
                     Полка хранится локально на этом устройстве
                   </p>
                   <p className="text-xs text-(--theme-text-muted)">
-                    Войдите в аккаунт, чтобы полка была доступна на всех
-                    устройствах и не потерялась при очистке браузера.
+                    Войдите, чтобы синхронизировать книги и чтение между устройствами.
                   </p>
                 </div>
-                <Link to="/auth?mode=login&redirect=/shelf" className="clay-btn clay-btn-primary clay-btn-sm shrink-0">
+                <Link
+                  to="/auth?mode=login&redirect=/shelf"
+                  className="clay-btn clay-btn-primary clay-btn-sm shrink-0"
+                >
                   <LogIn size={14} />
                   Войти
                 </Link>
@@ -256,114 +635,235 @@ export default function ShelfPage() {
             </div>
           ) : (
             <>
-              {/* Баннер — когда полка пустая */}
-              {totalCount === 0 && (
-                <div className="clay-card p-8 mb-8 text-center">
-                  <p className="text-xl font-black mb-2 text-(--theme-text)">
+              <div className="shelf-tabs" role="tablist" aria-label="Мои книги">
+                {SHELF_TABS.map(({ status, label, icon: Icon }) => (
+                  <button
+                    type="button"
+                    role="tab"
+                    id={`shelf-tab-${status}`}
+                    aria-controls={`shelf-panel-${status}`}
+                    aria-selected={activeStatus === status}
+                    key={status}
+                    className={`shelf-tabs__tab${activeStatus === status ? " is-active" : ""}`}
+                    onClick={() => setActiveStatus(status)}
+                  >
+                    <Icon size={16} aria-hidden="true" />
+                    <span>{label}</span>
+                    <span className="shelf-tabs__count">{counts[status]}</span>
+                  </button>
+                ))}
+              </div>
+
+              {!isAuthenticated && totalCount === 0 && (
+                <div className="clay-card p-6 mb-6 text-center">
+                  <p className="text-lg font-black mb-2 text-(--theme-text)">
                     Полка пока пуста
                   </p>
-                  <p className="text-sm text-(--theme-text-muted) mb-6 max-w-md mx-auto">
-                    Найдите любимые книги прямо здесь или загляните в подборки
-                    и отметьте 3+ книги — затем в один клик соберёте свой тир-лист.
-                  </p>
-                  <div className="flex flex-wrap items-center justify-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setSearchOpen(true)}
-                      className="clay-btn clay-btn-primary"
-                    >
-                      <Search size={16} />
-                      Найти и добавить книгу
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate("/rankings")}
-                      className="clay-btn clay-btn-soft"
-                    >
-                      Смотреть подборки
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {totalCount > 0 && totalCount < 3 && (
-                <div className="clay-card p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <p className="text-xs sm:text-sm text-(--theme-text-muted)">
-                    На полке {totalCount} {pluralize(totalCount, "книга", "книги", "книг")} — добавьте ещё{" "}
-                    <span className="font-bold text-(--theme-text)">
-                      {3 - totalCount}
-                    </span>
-                    , чтобы собрать полноценный тир-лист.
+                  <p className="text-sm text-(--theme-text-muted) mb-5">
+                    Найдите книгу и добавьте её в выбранную вкладку.
                   </p>
                   <button
                     type="button"
                     onClick={() => setSearchOpen(true)}
-                    className="clay-btn clay-btn-soft clay-btn-sm shrink-0"
+                    className="clay-btn clay-btn-primary"
                   >
-                    <Plus size={14} />
-                    Добавить ещё
+                    Найти и добавить книгу
                   </button>
                 </div>
               )}
 
-              {totalCount > 0 && (
-                <div className="space-y-10">
-                  {renderSection(
-                    "Прочитал",
-                    <Check size={18} className="text-(--theme-success)" />,
-                    readCount,
-                    sections.read,
-                    "Здесь появятся книги, которые вы отметили как прочитанные.",
-                    false,
-                    "Создать тир-лист из прочитанных",
-                    "Моё прочитанное",
+              <section
+                id={`shelf-panel-${activeStatus}`}
+                role="tabpanel"
+                aria-labelledby={`shelf-tab-${activeStatus}`}
+                className="shelf-tab-panel"
+              >
+                {activeEntries.length === 0 && totalCount > 0 && (
+                  <div className="shelf-empty-tab">
+                    <p>В разделе «{STATUS_TITLES[activeStatus]}» пока нет книг.</p>
+                    <button
+                      type="button"
+                      onClick={() => setSearchOpen(true)}
+                      className="clay-btn clay-btn-soft clay-btn-sm"
+                    >
+                      <Plus size={14} />
+                      Добавить книгу в этот раздел
+                    </button>
+                  </div>
+                )}
+                <div className="shelf-layout">
+                  <div className="shelf-layout__main">
+                    <BookcasePreview
+                      readBooks={readBooks}
+                      readingBooks={readingBooks}
+                      wantToReadBooks={wantToReadBooks}
+                      activeStatus={activeStatus}
+                      showHeader={false}
+                      showFilters={false}
+                      isLoading={false}
+                      onAddBook={() => setSearchOpen(true)}
+                      onBookSelect={(book, isAlreadyOpen) => {
+                        if (isAlreadyOpen) {
+                          // Обратный клик: книга складывается к корешку,
+                          // панель снимает выбор и забывает «последнюю открытую»
+                          setSelectedBookByStatus((current) => ({
+                            ...current,
+                            [activeStatus]: "",
+                          }));
+                          setLastOpenBookIdByStatus((current) => ({
+                            ...current,
+                            [activeStatus]: "",
+                          }));
+                        } else {
+                          setSelectedBookByStatus((current) => ({
+                            ...current,
+                            [activeStatus]: book.id,
+                          }));
+                        }
+                        setSheetExpanded(false);
+                      }}
+                      selectedBookId={
+                        selectedEntry
+                          ? String(selectedEntry.bookId)
+                          : (lastOpenBookIdByStatus[activeStatus] ?? "")
+                      }
+                      soundEnabled={soundEnabled}
+                    />
+                  </div>
+                  {selectedEntry && sheetExpanded && (
+                    <div
+                      className="shelf-panel-backdrop"
+                      aria-hidden="true"
+                      onClick={handleCollapseSheet}
+                    />
                   )}
-                  {renderSection(
-                    "Хочу прочитать",
-                    <Heart size={18} className="text-(--theme-accent-secondary)" />,
-                    wantToReadCount,
-                    sections.wantToRead,
-                    "Здесь появятся книги, которые вы отметили «Хочу прочитать».",
-                    true,
-                    "Создать тир-лист из «хочу прочитать»",
-                    "Хочу прочитать",
+                  <aside
+                    className={`shelf-panel${sheetExpanded ? " is-open" : ""}`}
+                    aria-label="Карточка книги"
+                  >
+                    <button
+                      type="button"
+                      className="shelf-panel__close"
+                      aria-label="Закрыть карточку книги"
+                      onClick={handleCollapseSheet}
+                    >
+                      <X size={18} aria-hidden="true" />
+                    </button>
+                    {selectedEntry ? (
+                      <ShelfBookDetails
+                        key={`${selectedEntry.bookId}-${selectedEntry.status}`}
+                        entry={selectedEntry}
+                        onSetStatus={handleSetStatus}
+                        onCreateSession={createSession}
+                        onUpdateSession={updateSession}
+                        onDeleteSession={deleteSession}
+                        onRequestClearHistory={() => setClearHistoryOpen(true)}
+                        onRequestRemoveFromShelf={() => setRemoveBookOpen(true)}
+                        onUpdatePlannedStartDate={updatePlannedStartDate}
+                        isSaving={isSaving}
+                      />
+                    ) : (
+                      activeEntries.length > 0 && (
+                        <div className="clay-card shelf-panel__hint">
+                          <p>
+                            Выберите книгу на полке — здесь появятся её детали
+                            и чтение.
+                          </p>
+                        </div>
+                      )
+                    )}
+                  </aside>
+                  {selectedEntry && !sheetExpanded && (
+                    <button
+                      type="button"
+                      className="shelf-peek"
+                      aria-label={`Подробнее о книге «${selectedEntry.book.title}»`}
+                      onClick={() => setSheetExpanded(true)}
+                    >
+                      {selectedEntry.book.coverImageUrl ? (
+                        <img
+                          className="shelf-peek__cover"
+                          src={proxyImageUrl(selectedEntry.book.coverImageUrl)}
+                          alt=""
+                        />
+                      ) : (
+                        <span className="shelf-peek__cover shelf-peek__cover--empty" aria-hidden="true" />
+                      )}
+                      <span className="shelf-peek__text">
+                        <span className="shelf-peek__title">
+                          {selectedEntry.book.title}
+                        </span>
+                        {selectedEntry.book.author && (
+                          <span className="shelf-peek__author">
+                            {selectedEntry.book.author}
+                          </span>
+                        )}
+                      </span>
+                      <span className="shelf-peek__more">
+                        Подробнее
+                        <ChevronUp size={16} aria-hidden="true" />
+                      </span>
+                    </button>
                   )}
                 </div>
-              )}
+              </section>
             </>
           )}
         </div>
       </DashboardLayout>
-
-      <BookViewModal
-        book={viewedBook}
-        isOpen={viewedBook !== null}
-        onClose={() => setViewedBook(null)}
-        isReadOnly
-        hideThoughts
-      />
 
       <ConfirmModal
         isOpen={isClearConfirmOpen}
         onClose={() => setClearConfirmOpen(false)}
         onConfirm={handleClear}
         title="Очистить полку?"
-        description="Отметки будут сняты со всех книг. Это действие нельзя отменить."
+        description="Все книги и история чтения будут удалены с вашей полки. Это действие нельзя отменить."
         confirmText="Очистить"
         cancelText="Отмена"
       />
 
-      {tierListSource && (
+      {/* Подтверждение живёт на уровне страницы: внутри панели модалка
+          клиппится stacking context'ом bottom-sheet */}
+      <ConfirmModal
+        isOpen={isClearHistoryOpen && !!selectedEntry}
+        onClose={() => setClearHistoryOpen(false)}
+        onConfirm={() => void handleClearHistory()}
+        title="Очистить историю чтения?"
+        description={
+          selectedEntry
+            ? `Будут удалены все записи чтения этой книги (${selectedEntry.readingSessions.length} ${pluralize(selectedEntry.readingSessions.length, "запись", "записи", "записей")}). Текущий прогресс, даты и оценки сбросятся. Действие нельзя отменить.`
+            : ""
+        }
+        confirmText="Очистить историю"
+      />
+
+      <ShelfHelpModal isOpen={isHelpOpen} onClose={() => setHelpOpen(false)} />
+
+      <ConfirmModal
+        isOpen={isRemoveBookOpen && !!selectedEntry}
+        onClose={() => setRemoveBookOpen(false)}
+        onConfirm={handleRemoveBook}
+        title="Убрать книгу с полки?"
+        description={
+          selectedEntry
+            ? `«${selectedEntry.book.title}» будет удалена с полки вместе с историей чтения. Добавить её снова можно в любой момент.`
+            : ""
+        }
+        confirmText="Убрать с полки"
+      />
+
+      {tierListBooks && (
         <CreateTierListModal
-          isOpen={tierListSource !== null}
-          onClose={() => setTierListSource(null)}
-          books={tierListSource.books}
-          defaultTitle={tierListSource.defaultTitle}
+          isOpen={tierListBooks !== null}
+          onClose={() => setTierListBooks(null)}
+          books={tierListBooks}
+          defaultTitle={STATUS_TITLES[activeStatus]}
         />
       )}
 
       <ShelfBookSearchModal
         isOpen={isSearchOpen}
+        initialStatus={activeStatus === "all" ? "want_to_read" : activeStatus}
         onClose={() => setSearchOpen(false)}
       />
     </>

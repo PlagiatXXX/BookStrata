@@ -4,6 +4,8 @@ import type { BookCard, BookPageData } from "@/lib/bookApi";
 import { rememberBookReturnScroll } from "@/utils/bookNavigation";
 import { Icon } from "@/components/Icon";
 import { ComicButton, ComicSectionTitle } from "../ui/ComicPrimitives";
+import { ShelfStatusControl } from "@/components/ShelfStatusControl/ShelfStatusControl";
+import type { ShelfBookData, ShelfStatus } from "@/lib/shelfApi";
 
 interface ComicRelatedBlocksProps {
   data: BookPageData;
@@ -259,8 +261,9 @@ interface ComicStickyCtaProps {
   heroRef: RefObject<HTMLElement | null>;
   footerRef: RefObject<HTMLDivElement | null>;
   bookTitle: string;
-  isWantToRead: boolean;
-  onWantToRead: () => void;
+  shelfBookId: string;
+  shelfBookData: Partial<ShelfBookData>;
+  onShelfStatusChange: (status: ShelfStatus | null) => void;
   onOpenTierListDropdown: () => void;
 }
 
@@ -272,8 +275,9 @@ export function ComicStickyCta({
   heroRef,
   footerRef,
   bookTitle,
-  isWantToRead,
-  onWantToRead,
+  shelfBookId,
+  shelfBookData,
+  onShelfStatusChange,
   onOpenTierListDropdown,
 }: ComicStickyCtaProps) {
   const [visible, setVisible] = useState(false);
@@ -318,15 +322,14 @@ export function ComicStickyCta({
       <span className="text-xs font-bold text-(--bpc-muted) max-w-[260px] truncate">
         {bookTitle}
       </span>
-      <ComicButton
-        variant="primary"
-        data-analytics="cta.book.want_to_read"
-        data-analytics-value="B"
-        onClick={onWantToRead}
-        className="!py-2 !px-4 !text-xs"
-      >
-        {isWantToRead ? "Уже в плане" : "+ Хочу прочитать"}
-      </ComicButton>
+      <ShelfStatusControl
+        variant="comic"
+        bookId={shelfBookId}
+        bookData={shelfBookData}
+        onStatusChange={onShelfStatusChange}
+        addOnly
+        buttonClassName="!py-2 !px-4 !text-xs"
+      />
       <ComicButton
         variant="ghost"
         data-analytics="cta.book.add_tierlist"

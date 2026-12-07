@@ -10,6 +10,7 @@ import { sileo } from "sileo";
 
 interface ShelfBookSearchModalProps {
   isOpen: boolean;
+  initialStatus: ShelfStatus;
   onClose: () => void;
 }
 
@@ -22,6 +23,7 @@ function getBookShelfKey(book: OpenLibraryBook): string {
 
 export function ShelfBookSearchModal({
   isOpen,
+  initialStatus,
   onClose,
 }: ShelfBookSearchModalProps) {
   const [query, setQuery] = useState("");
@@ -29,7 +31,7 @@ export function ShelfBookSearchModal({
   const { search, results, isLoading, clearResults } = useBookSearch({
     cacheEnabled: true,
   });
-  const { shelf, toggleStatus } = useBookshelf();
+  const { shelf, setStatus } = useBookshelf();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -55,22 +57,30 @@ export function ShelfBookSearchModal({
     await search(trimmed);
   };
 
-  const handleToggle = (book: OpenLibraryBook, status: ShelfStatus) => {
+  const handleAdd = (book: OpenLibraryBook) => {
     const key = getBookShelfKey(book);
-    const isRemoving = shelf[key] === status;
-    toggleStatus(key, status, {
+    setStatus(key, initialStatus, {
       title: book.title,
       author: book.author || undefined,
       coverImageUrl: book.coverUrlLarge || book.coverUrl || undefined,
+      pageCount: book.numberOfPages || undefined,
+      publishedYear: book.publishYear || undefined,
+      // «bookstrata» идёт числовым ключом и внешний id не нужен
+      externalId:
+        book.source && book.source !== "bookstrata"
+          ? (book.externalId ?? book.openLibraryKey)
+          : undefined,
+      source:
+        book.source && book.source !== "bookstrata" ? book.source : undefined,
     });
     sileo.success({
-      title: isRemoving ? "Отметка снята" : "Добавлено на полку",
-      description: isRemoving
-        ? `«${book.title}» убрана с полки`
-        : `«${book.title}» — ${status === "read" ? "прочитано" : "хочу прочитать"}`,
+      title: "Добавлено на полку",
+      description: `«${book.title}» — ${getStatusLabel(initialStatus)}`,
       duration: 2500,
     });
   };
+
+  const statusLabel = getStatusLabel(initialStatus);
 
   return (
     <Modal isOpen={isOpen} onClose={handleClose} maxWidth="2xl">
@@ -81,7 +91,7 @@ export function ShelfBookSearchModal({
               Найти книгу на Полку
             </h2>
             <p className="text-xs text-(--theme-text-muted)">
-              Отметьте прочитанное или планы — книги сразу появятся на полке
+              Книга будет добавлена в «{statusLabel}»
             </p>
           </div>
           <button
@@ -124,68 +134,107 @@ export function ShelfBookSearchModal({
               <Spinner size="md" />
             </div>
           ) : results.length > 0 ? (
-            results.map((book) => {
-              const key = getBookShelfKey(book);
-              const currentStatus = shelf[key] ?? null;
-              const cover = book.coverUrl || book.coverUrlLarge;
-              return (
-                <div
-                  key={book.openLibraryKey}
-                  className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-black/10 bg-white/65 p-3"
-                >
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    {cover ? (
-                      <img
-                        src={cover}
-                        alt={book.title}
-                        className="w-11 h-16 shrink-0 rounded-lg object-cover border border-black/10"
-                      />
-                    ) : (
-                      <div className="w-11 h-16 shrink-0 rounded-lg bg-black/5 flex items-center justify-center text-(--theme-text-muted)">
-                        <BookOpen size={18} />
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-bold text-(--theme-text) line-clamp-2">
-                        {book.title}
-                      </div>
-                      {book.author && (
-                        <div className="text-xs text-(--theme-text-muted) truncate mt-0.5">
-                          {book.author}
+            (() => {
+              // Как в редакторе тир-листов: книги сайта — первыми с бейджем,
+              // ниже разделитель и остальные внешние источники
+              const siteResults = results.filter(
+                (b) => b.source === "bookstrata",
+              );
+              const externalResults = results.filter(
+                (b) => b.source !== "bookstrata",
+              );
+              const hasBoth = siteResults.length > 0 && externalResults.length > 0;
+
+              const renderRow = (book: (typeof results)[number]) => {
+                const key = getBookShelfKey(book);
+                const currentStatus = shelf[key] ?? null;
+                const cover = book.coverUrl || book.coverUrlLarge;
+                return (
+                  <div
+                    key={book.openLibraryKey}
+                    className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-black/10 bg-white/65 p-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      {cover ? (
+                        <img
+                          src={cover}
+                          alt={book.title}
+                          className="w-11 h-16 shrink-0 rounded-lg object-cover border border-black/10"
+                        />
+                      ) : (
+                        <div className="w-11 h-16 shrink-0 rounded-lg bg-black/5 flex items-center justify-center text-(--theme-text-muted)">
+                          <BookOpen size={18} />
                         </div>
                       )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-bold text-(--theme-text) line-clamp-2">
+                            {book.title}
+                          </span>
+                          {book.source === "bookstrata" && (
+                            <span className="shrink-0 rounded bg-(--theme-accent-primary)/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-(--theme-accent-primary)">
+                              На сайте
+                            </span>
+                          )}
+                        </div>
+                        {book.author && (
+                          <div className="text-xs text-(--theme-text-muted) truncate mt-0.5">
+                            {book.author}
+                          </div>
+                        )}
+                        {book.publishYear && (
+                          <div className="text-xs text-(--theme-text-muted) mt-0.5">
+                            {book.publishYear}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleAdd(book)}
+                        aria-label="Добавить на полку"
+                        className={`clay-btn clay-btn-sm ${
+                          currentStatus === initialStatus
+                            ? "clay-btn-primary"
+                            : "clay-btn-soft"
+                        }`}
+                      >
+                        {initialStatus === "read" ? (
+                          <Check size={13} />
+                        ) : initialStatus === "want_to_read" ? (
+                          <Heart size={13} />
+                        ) : (
+                          <BookOpen size={13} />
+                        )}
+                        <span>
+                          {currentStatus === initialStatus
+                            ? "Уже на полке"
+                            : statusLabel}
+                        </span>
+                      </button>
                     </div>
                   </div>
+                );
+              };
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleToggle(book, "read")}
-                      className={`clay-btn clay-btn-sm ${
-                        currentStatus === "read"
-                          ? "clay-btn-primary"
-                          : "clay-btn-soft"
-                      }`}
-                    >
-                      <Check size={13} />
-                      <span>Прочитал</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleToggle(book, "want_to_read")}
-                      className={`clay-btn clay-btn-sm ${
-                        currentStatus === "want_to_read"
-                          ? "clay-btn-primary"
-                          : "clay-btn-soft"
-                      }`}
-                    >
-                      <Heart size={13} />
-                      <span>Хочу прочитать</span>
-                    </button>
-                  </div>
-                </div>
+              return (
+                <>
+                  {siteResults.map(renderRow)}
+                  {hasBoth && (
+                    <div className="flex items-center gap-3 py-2">
+                      <div className="h-px flex-1 bg-black/10" />
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-(--theme-text-muted)">
+                        Внешние источники
+                      </span>
+                      <div className="h-px flex-1 bg-black/10" />
+                    </div>
+                  )}
+                  {externalResults.map(renderRow)}
+                </>
               );
-            })
+            })()
           ) : hasSearched ? (
             <div className="py-10 text-center text-sm text-(--theme-text-muted)">
               Ничего не найдено. Попробуйте уточнить название или автора.
@@ -199,4 +248,10 @@ export function ShelfBookSearchModal({
       </div>
     </Modal>
   );
+}
+
+function getStatusLabel(status: ShelfStatus): string {
+  if (status === "read") return "Прочитано";
+  if (status === "reading") return "Читаю";
+  return "Хочу прочитать";
 }

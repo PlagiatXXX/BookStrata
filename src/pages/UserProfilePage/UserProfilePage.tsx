@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { sileo } from "sileo";
@@ -81,7 +81,8 @@ export default function UserProfilePage() {
   const publicUserQuery = useQuery({
     queryKey: ["publicUser", id],
     queryFn: () => apiGetPublicUser(id!),
-    enabled: !!id && !isOwner,
+    // Владелец тоже грузит: нужна карточка полки (открыта/закрыта) в своём профиле
+    enabled: !!id,
   });
   const publicAchievementsQuery = useUserAchievements(isOwner ? undefined : id);
   const tierListsQuery = useQuery({
@@ -445,6 +446,52 @@ export default function UserProfilePage() {
 
             {/* Статистика */}
             {statsNode && <div className="profile-page__section">{statsNode}</div>}
+
+            {/* Публичная полка: гостям — только когда открыта; владельцу — всегда */}
+            {publicUserQuery.data?.shelf &&
+              (publicUserQuery.data.shelf.isPublic || displayMode === "owner") && (
+                <div className="profile-page__section">
+                  {publicUserQuery.data.shelf.isPublic ? (
+                    <Link
+                      to={`/users/${publicUserQuery.data.username}/shelf`}
+                      className="card profile-shelf-card"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="profile-shelf-card__title">
+                          Книжная полка {publicUserQuery.data.username}
+                        </div>
+                        <div className="profile-shelf-card__meta">
+                          {publicUserQuery.data.shelf.total} книг ·{" "}
+                          {publicUserQuery.data.shelf.read} прочитано ·{" "}
+                          {publicUserQuery.data.shelf.reading} читаю ·{" "}
+                          {publicUserQuery.data.shelf.wantToRead} в планах
+                        </div>
+                      </div>
+                      <span className="profile-shelf-card__action">
+                        Смотреть полку →
+                      </span>
+                    </Link>
+                  ) : (
+                    <Link
+                      to="/shelf"
+                      className="card profile-shelf-card"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="profile-shelf-card__title">
+                          Ваша полка закрыта для просмотра
+                        </div>
+                        <div className="profile-shelf-card__meta">
+                          Откройте её на странице полки, чтобы другие могли
+                          заглянуть в гости.
+                        </div>
+                      </div>
+                      <span className="profile-shelf-card__action">
+                        Настроить полку →
+                      </span>
+                    </Link>
+                  )}
+                </div>
+              )}
 
             {/* Табы */}
             <div className="profile-page__tabs">

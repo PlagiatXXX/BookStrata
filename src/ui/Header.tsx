@@ -86,7 +86,7 @@ export const Header = ({
   const { isAuthenticated, user: authUser, logout } = useAuth();
   const isAdmin = authUser?.role === "admin";
   const isStaff = isAdmin || authUser?.role === "moderator";
-  const { totalCount } = useBookshelf();
+  const { totalCount, shelfAdditionPulse } = useBookshelf();
   const navigate = useNavigate();
   const location = useLocation();
   const isOwnProfile = Boolean(
@@ -453,11 +453,14 @@ export const Header = ({
             {/* Right Section - Search & Settings */}
             <div className="flex items-center gap-2 xs:gap-3 shrink-0">
               {/* «Полка» и «Угостить» — выделенные кнопки, поодаль от ссылок навигации */}
+              <div className="relative hidden md:block">
               <button
                 data-analytics="nav.main.shelf"
                 onClick={() => navigate("/shelf")}
                 title="Полка"
                 className={`hidden md:flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                  shelfAdditionPulse ? "ring-2 ring-yellow-400 animate-pulse" : ""
+                }${
                   activeItem === "Полка"
                     ? isLightTheme
                       ? "border-cyan-300 bg-white/80 text-cyan-700"
@@ -483,6 +486,26 @@ export const Header = ({
                 </span>
                 <span>Полка</span>
               </button>
+              {shelfAdditionPulse && (
+                <button
+                  type="button"
+                  onClick={() => navigate("/shelf")}
+                  className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-slate-600 bg-slate-900 p-3 text-left text-xs text-white shadow-xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                >
+                  <span className="block font-bold">
+                    На полке: «{shelfAdditionPulse.title}»
+                  </span>
+                  <span className="mt-0.5 block text-slate-300">
+                    {shelfAdditionPulse.status === "want_to_read"
+                      ? "в «Хочу прочитать»"
+                      : shelfAdditionPulse.status === "reading"
+                        ? "в «Читаю»"
+                        : "в «Прочитано»"}{" "}
+                    — открыть полку →
+                  </span>
+                </button>
+              )}
+              </div>
 
               <button
                 data-analytics="nav.main.donate"

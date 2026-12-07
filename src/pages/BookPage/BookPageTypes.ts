@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 import type { BookPageData } from "@/lib/bookApi";
+import type { ShelfBookData, ShelfStatus } from "@/lib/shelfApi";
 
 export interface BookBreadcrumb {
   name: string;
@@ -17,12 +18,12 @@ export interface BookPageViewProps {
   data: BookPageData;
   breadcrumbs: BookBreadcrumb[];
   genreHref: string | null;
-  isWantToRead: boolean;
-  isRead: boolean;
   isAuthenticated: boolean;
   onBack: () => void;
-  onWantToRead: () => void;
-  onMarkRead: () => void;
+  /** «Моя полка»: id книги + данные для find-or-create + обработчик смены статуса */
+  shelfBookId: string;
+  shelfBookData: Partial<ShelfBookData>;
+  onShelfStatusChange: (status: ShelfStatus | null) => void;
   onOpenTierListDropdown: () => void;
   tierDropdownOpen: boolean;
   dropdownRef: RefObject<HTMLDivElement | null>;
