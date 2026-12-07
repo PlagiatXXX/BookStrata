@@ -55,4 +55,31 @@ describe("buildSeriesDescriptionPrompt", () => {
     expect(prompt).toContain("ПРАВИЛА ДОСТОВЕРНОСТИ");
     expect(prompt).toContain("факт");
   });
+
+  it("запрещает оговорки о неуверенности и не требует характеризовать устройство цикла вслепую", () => {
+    const prompt = buildSeriesDescriptionPrompt({
+      name: "Малоизвестный цикл",
+      authorName: "Иван Иванов",
+      books: [
+        {
+          title: "Первая книга",
+          seriesOrder: 1,
+          seriesRole: "main",
+          publishedYear: 2023,
+          genre: "Тёмная романтика",
+        },
+      ],
+    });
+
+    expect(prompt).toContain("ЗАПРЕТ НА НЕУВЕРЕННОСТЬ");
+    expect(prompt).toContain("просто опусти");
+    expect(prompt).toContain("не сообщай читателю о своём незнании");
+    expect(prompt).toContain("по имеющимся данным");
+    expect(prompt).toContain("нельзя достоверно определить");
+    expect(prompt).toContain("только если точно известно");
+    expect(prompt).not.toContain("пиши сдержанно и честно");
+    expect(prompt).not.toContain(
+      "как устроен цикл (единый сквозной сюжет или отдельные истории) и практическая рекомендация",
+    );
+  });
 });
