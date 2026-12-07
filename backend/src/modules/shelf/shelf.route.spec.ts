@@ -6,8 +6,19 @@ vi.mock("../../lib/prisma.js", () => {
     book: { findUnique: vi.fn(), findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
     bookStatus: {
       findMany: vi.fn(),
+      findUnique: vi.fn(),
       upsert: vi.fn(),
+      update: vi.fn(),
       deleteMany: vi.fn(),
+    },
+    bookReadingSession: {
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+      deleteMany: vi.fn(),
+      findUnique: vi.fn(),
+      updateMany: vi.fn(),
     },
   };
   return { prisma: tx };
@@ -67,8 +78,8 @@ describe("Shelf Routes", () => {
 
       expect(res.statusCode).toBe(200);
       expect(res.json().data).toHaveLength(2);
-      expect(res.json().data[0]).toEqual({ bookId: 10, status: "read", slug: "anna-karenina" });
-      expect(res.json().data[1]).toEqual({ bookId: 11, status: "want_to_read", slug: null });
+      expect(res.json().data[0]).toEqual({ bookId: 10, status: "read", plannedStartAt: null, slug: "anna-karenina" });
+      expect(res.json().data[1]).toEqual({ bookId: 11, status: "want_to_read", plannedStartAt: null, slug: null });
     });
 
     it("должен вернуть 401 без авторизации", async () => {
@@ -119,7 +130,7 @@ describe("Shelf Routes", () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(res.json().data).toEqual({ bookId: 10, status: "read", slug: null });
+      expect(res.json().data).toEqual({ bookId: 10, status: "read", plannedStartAt: null, slug: null });
       expect(prisma.bookStatus.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { bookId_userId: { bookId: 10, userId: 1 } },
@@ -154,7 +165,7 @@ describe("Shelf Routes", () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(res.json().data).toEqual({ bookId: 42, status: "read", slug: "astralnaya-biblioteka" });
+      expect(res.json().data).toEqual({ bookId: 42, status: "read", plannedStartAt: null, slug: "astralnaya-biblioteka" });
       expect(prisma.book.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ title: "Астральная библиотека" }),
         select: { id: true },
@@ -180,7 +191,15 @@ describe("Shelf Routes", () => {
       expect(res.statusCode).toBe(404);
     });
 
-    it("должен вернуть 400 на невалидный статус", async () => {
+    it("должен принимать статус «Читаю»", async () => {
+      const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.book.findUnique).mockResolvedValue({ id: 10 } as any);
+      vi.mocked(prisma.bookStatus.upsert).mockResolvedValue({
+        bookId: 10,
+        status: "reading",
+        book: { slug: null },
+      } as any);
+
       const res = await app.inject({
         method: "PUT",
         url: "/api/shelf/books/10",
@@ -188,7 +207,151 @@ describe("Shelf Routes", () => {
         payload: { status: "reading" },
       });
 
+      expect(res.statusCode).toBe(200);
+      expect(res.json().data.status).toBe("reading");
+    });
+  });
+
+  describe("PATCH /api/shelf/books/:bookKey/reading-sessions/:sessionId", () => {
+    it("сохраняет текущую страницу сессии", async () => {
+      const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.bookReadingSession.findFirst).mockResolvedValue({
+        id: 5,
+      } as any);
+      vi.mocked(prisma.book.findUnique).mockResolvedValue({
+        pageCount: 560,
+      } as any);
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: "/api/shelf/books/10/reading-sessions/5",
+        headers: { authorization: "Bearer user-token" },
+        payload: { currentPage: 120 },
+      });
+
+      expect(res.statusCode).toBe(204);
+      expect(prisma.bookReadingSession.update).toHaveBeenCalledWith({
+        where: { id: 5 },
+        data: { currentPage: 120 },
+      });
+    });
+
+    it("отклоняет оценку вне шкалы 1–10", async () => {
+      const res = await app.inject({
+        method: "PATCH",
+        url: "/api/shelf/books/10/reading-sessions/5",
+        headers: { authorization: "Bearer user-token" },
+        payload: { rating: 11 },
+      });
+
       expect(res.statusCode).toBe(400);
+    });
+  });
+
+  describe("POST /api/shelf/books/:bookId/reading-sessions", () => {
+    it("создаёт запись чтения для книги без истории", async () => {
+      const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.bookStatus.findUnique).mockResolvedValue({
+        status: "read",
+      } as any);
+      vi.mocked(prisma.bookReadingSession.create).mockResolvedValue({
+        id: 8,
+        startedAt: null,
+        finishedAt: new Date("2026-01-02T12:00:00.000Z"),
+        currentPage: null,
+        rating: 8.5,
+        clientId: null,
+      } as any);
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/shelf/books/10/reading-sessions",
+        headers: { authorization: "Bearer user-token" },
+        payload: {
+          startedAt: null,
+          finishedAt: "2026-01-02T12:00:00.000Z",
+          rating: 8.5,
+        },
+      });
+
+      expect(res.statusCode).toBe(201);
+      expect(res.json().data.id).toBe(8);
+    });
+  });
+
+  describe("DELETE /api/shelf/books/:bookId/reading-sessions/:sessionId", () => {
+    it("удаляет свою запись чтения и возвращает 204", async () => {
+      const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.bookReadingSession.findFirst).mockResolvedValue({ id: 5 } as any);
+      vi.mocked(prisma.bookReadingSession.delete).mockResolvedValue({} as any);
+
+      const res = await app.inject({
+        method: "DELETE",
+        url: "/api/shelf/books/10/reading-sessions/5",
+        headers: { authorization: "Bearer user-token" },
+      });
+
+      expect(res.statusCode).toBe(204);
+      expect(prisma.bookReadingSession.delete).toHaveBeenCalledWith({
+        where: { id: 5 },
+      });
+    });
+
+    it("возвращает 404 для чужой/несуществующей записи", async () => {
+      const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.bookReadingSession.findFirst).mockResolvedValue(null);
+
+      const res = await app.inject({
+        method: "DELETE",
+        url: "/api/shelf/books/10/reading-sessions/999",
+        headers: { authorization: "Bearer user-token" },
+      });
+
+      expect(res.statusCode).toBe(404);
+      expect(prisma.bookReadingSession.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("DELETE /api/shelf/books/:bookId/reading-sessions", () => {
+    it("очищает всю историю чтения книги и возвращает 204", async () => {
+      const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.bookStatus.findUnique).mockResolvedValue({
+        status: "read",
+      } as any);
+      vi.mocked(prisma.bookReadingSession.deleteMany).mockResolvedValue({ count: 3 } as any);
+
+      const res = await app.inject({
+        method: "DELETE",
+        url: "/api/shelf/books/10/reading-sessions",
+        headers: { authorization: "Bearer user-token" },
+      });
+
+      expect(res.statusCode).toBe(204);
+      expect(prisma.bookReadingSession.deleteMany).toHaveBeenCalledWith({
+        where: { bookId: 10, userId: 1 },
+      });
+    });
+  });
+
+  describe("PATCH /api/shelf/books/:bookId/planned-start-date", () => {
+    it("сохраняет желаемую дату начала для книги в планах", async () => {
+      const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.bookStatus.findUnique).mockResolvedValue({
+        status: "want_to_read",
+      } as any);
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: "/api/shelf/books/10/planned-start-date",
+        headers: { authorization: "Bearer user-token" },
+        payload: { plannedStartAt: "2026-08-01T12:00:00.000Z" },
+      });
+
+      expect(res.statusCode).toBe(204);
+      expect(prisma.bookStatus.update).toHaveBeenCalledWith({
+        where: { bookId_userId: { bookId: 10, userId: 1 } },
+        data: { plannedStartAt: new Date("2026-08-01T12:00:00.000Z") },
+      });
     });
   });
 

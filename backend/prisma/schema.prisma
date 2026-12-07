@@ -62,6 +62,9 @@ chatBannedUntil      DateTime?  @map("chat_banned_until")
 suspendedAt          DateTime?  @map("suspended_at")
 suspendedUntil       DateTime?  @map("suspended_until")
 suspensionReason     String?    @map("suspension_reason")
+  // Публичная полка /users/:username/shelf: по умолчанию открыта всем
+  // (как публичные тир-листы), владелец может закрыть в настройках полки
+  shelfIsPublic        Boolean    @default(true) @map("shelf_is_public")
   warnings             UserWarning[]       // полученные предупреждения
   warningsGiven        UserWarning[]       @relation("ModeratorWarnings")  // выданные как модератор
    contentFlags         ContentFlag[]
@@ -122,6 +125,7 @@ status          BookCatalogStatus @default(draft)
 publishedAt     DateTime?       // дата ПЕРВОГО перехода в published; не перезаписывается
 isbn            String?         // ISBN издания (для affiliate — этап 3 Roadmap)
 publishedYear   Int?            // Год издания; обязателен для published (решение 13.08)
+pageCount       Int?            @map("page_count")
 ageRating       String?         @map("age_rating") // Возрастной ценз: "0+" | "6+" | "12+" | "16+" | "18+"
 rating          Float?          // Рейтинг каталога 0–10; синхронизируется из последней сохранённой коллекции/знаменитости (last write wins)
 likesCount      Int             @default(0) // Счётчик лайков (денормализация)
@@ -263,15 +267,34 @@ model BookStatus {
   id        Int      @id @default(autoincrement())
   bookId    Int
   userId    Int
-  status    String   // "read" | "want_to_read"
+  status    String   // "read" | "want_to_read" | "reading"
+  plannedStartAt DateTime? @map("planned_start_at")
   createdAt DateTime @default(now()) @map("created_at")
 
   book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  readingSessions BookReadingSession[]
 
   @@unique([bookId, userId])
   @@index([userId, status])
   @@map("book_statuses")
+}
+
+model BookReadingSession {
+  id          Int       @id @default(autoincrement())
+  bookId      Int       @map("book_id")
+  userId      Int       @map("user_id")
+  startedAt   DateTime? @map("started_at")
+  finishedAt  DateTime? @map("finished_at")
+  currentPage Int?      @map("current_page")
+  rating      Float?
+  clientId    String?   @map("client_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  shelfEntry  BookStatus @relation(fields: [bookId, userId], references: [bookId, userId], onDelete: Cascade)
+
+  @@index([bookId, userId, startedAt])
+  @@unique([bookId, userId, clientId])
+  @@map("book_reading_sessions")
 }
  
 model TierList {

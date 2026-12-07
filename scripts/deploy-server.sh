@@ -245,6 +245,13 @@ if [ "$SKIP_BUILD" = false ] && [ "$SKIP_PRERENDER" = false ]; then
     else
       warn "Не удалось экспортировать циклы — prerender использует JSON из репы"
     fi
+    # Маршруты публичных полок: открытые полки пользователей → user-shelf-routes.json
+    if DATABASE_URL="postgresql://$DB_USER:$DB_PASS@127.0.0.1:5432/bookstrata" \
+      npx tsx scripts/export-user-shelf-routes.ts; then
+      ok "Маршруты публичных полок экспортированы"
+    else
+      warn "Не удалось экспортировать публичные полки — prerender использует JSON из репы"
+    fi
   fi
   cd "$PROJECT_DIR"
 fi

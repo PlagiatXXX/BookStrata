@@ -195,6 +195,7 @@ export async function getUserById(params: { id: string }) {
       avatarUrl: true,
       bio: true,
       socialLinks: true,
+      shelfIsPublic: true,
       genrePreferences: true,
       readingDna: {
         select: {
@@ -223,8 +224,14 @@ export async function getUserById(params: { id: string }) {
   }
 
   // Статистика
-  const [tierListStats, publishedCount, placementCount, lastUpdated, commentsCount] =
-    await Promise.all([
+  const [
+    tierListStats,
+    publishedCount,
+    placementCount,
+    lastUpdated,
+    commentsCount,
+    shelfStatusCounts,
+  ] = await Promise.all([
       tierListRepository.aggregateUserStats(userId),
       prisma.tierList.count({ where: { userId, isPublic: true } }),
       prisma.bookPlacement.count({ where: { tierList: { userId } } }),
@@ -234,6 +241,13 @@ export async function getUserById(params: { id: string }) {
         select: { updatedAt: true },
       }),
       prisma.bookComment.count({ where: { userId, deletedAt: null } }),
+      user.shelfIsPublic
+        ? prisma.bookStatus.groupBy({
+            by: ["status"],
+            where: { userId },
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
     ]);
 
   const titleEntry = getTitleEntryByXP(user.xp);
@@ -254,12 +268,24 @@ export async function getUserById(params: { id: string }) {
       }
     : null;
 
+  const shelfCounts = { read: 0, reading: 0, wantToRead: 0 };
+  for (const row of shelfStatusCounts) {
+    if (row.status === "read") shelfCounts.read = row._count._all;
+    else if (row.status === "reading") shelfCounts.reading = row._count._all;
+    else if (row.status === "want_to_read") shelfCounts.wantToRead = row._count._all;
+  }
+
   return {
     id: user.id,
     username: user.username,
     avatarUrl: user.avatarUrl,
     bio: user.bio,
     socialLinks: user.socialLinks,
+    shelf: {
+      isPublic: user.shelfIsPublic,
+      total: shelfCounts.read + shelfCounts.reading + shelfCounts.wantToRead,
+      ...shelfCounts,
+    },
     genrePreferences,
     dna,
     xp: user.xp,

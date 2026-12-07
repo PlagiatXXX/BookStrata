@@ -27,6 +27,9 @@ vi.mock("../../lib/prisma.js", () => ({
     bookComment: {
       count: vi.fn().mockResolvedValue(0),
     },
+    bookStatus: {
+      groupBy: vi.fn(),
+    },
     $executeRaw: vi.fn(),
     $queryRaw: vi.fn(),
     userBadge: {
@@ -428,6 +431,7 @@ describe("users.service", () => {
       avatarUrl: "https://example.com/avatar.jpg",
       bio: null,
       socialLinks: null,
+      shelfIsPublic: true,
       isPro: true,
       proExpiresAt: new Date("2099-01-01"),
       xp: 150,
@@ -447,6 +451,10 @@ describe("users.service", () => {
       ;(prisma.bookPlacement.count as any).mockResolvedValue(20)
       ;(prisma.tierList.findFirst as any).mockResolvedValue({ updatedAt: new Date("2024-06-01") })
       ;(prisma.bookComment.count as any).mockResolvedValue(0)
+      ;(prisma.bookStatus.groupBy as any).mockResolvedValue([
+        { status: "read", _count: { _all: 2 } },
+        { status: "reading", _count: { _all: 1 } },
+      ])
     })
 
     it("должен вернуть пользователя по ID с расширенными полями", async () => {
@@ -462,6 +470,7 @@ describe("users.service", () => {
            avatarUrl: true,
            bio: true,
            socialLinks: true,
+           shelfIsPublic: true,
            genrePreferences: true,
            readingDna: {
              select: { archetypeName: true, archetypeDesc: true, motto: true, ticketNumber: true },
@@ -486,6 +495,7 @@ describe("users.service", () => {
         avatarUrl: "https://example.com/avatar.jpg",
         bio: null,
         socialLinks: null,
+        shelf: { isPublic: true, total: 3, read: 2, reading: 1, wantToRead: 0 },
         genrePreferences: [],
         xp: 150,
         title: "Книжный червь",

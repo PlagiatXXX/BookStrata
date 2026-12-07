@@ -1,12 +1,18 @@
 import { prisma } from "../../lib/prisma.js";
-import { NotFoundError } from "../../lib/errors.js";
-import type { ShelfStatus } from "./shelf.schema.js";
+import { NotFoundError, ValidationError } from "../../lib/errors.js";
+import type {
+  ShelfStatus,
+  UpdateReadingSessionBody,
+} from "./shelf.schema.js";
 
 export interface ShelfEntry {
   bookId: number;
   status: ShelfStatus;
+  plannedStartAt: Date | null;
   slug: string | null;
 }
+
+export type ShelfBookSource = "google_books" | "open_library" | "livelib";
 
 /** Данные книги для find-or-create (когда bookId не число) */
 export interface ShelfBookData {
@@ -16,6 +22,10 @@ export interface ShelfBookData {
   genre?: string;
   description?: string;
   slug?: string;
+  pageCount?: number;
+  externalId?: string;
+  source?: ShelfBookSource;
+  publishedYear?: number;
 }
 
 /**
@@ -34,16 +44,44 @@ function resolveBookId(bookKey: string): number | null {
 export { resolveBookId };
 
 /**
- * Найти книгу по данным (title + author) или создать новую.
+ * Найти книгу или создать новую.
  * Нужно для книг коллекций: они хранятся в виде JSON внутри Collection
  * и не имеют записи в таблице Book, а полка ссылается на Book.id.
+ *
+ * Каскад (как везде): внешний id источника → опубликованный каталог
+ * по точному названию+автору → любой каталог (черновик). Создаётся
+ * ЧЕРНОВИК каталога (userId = null, status = draft по умолчанию) —
+ * он виден в админке; после публикации/склейки в канон полка
+ * автоматически подтягивает данные книги, т.к. читает строку Book живьём.
  */
 async function findOrCreateBook(data: ShelfBookData): Promise<number> {
+  if (data.externalId && data.source) {
+    const byExternalId = await prisma.book.findFirst({
+      where: {
+        source: data.source,
+        externalId: data.externalId,
+        userId: null,
+      },
+      select: { id: true },
+      orderBy: { createdAt: "asc" },
+    });
+    if (byExternalId) return byExternalId.id;
+  }
+
+  const exactWhere = {
+    title: data.title,
+    userId: null,
+    ...(data.author ? { author: data.author } : {}),
+  };
+  const published = await prisma.book.findFirst({
+    where: { ...exactWhere, status: "published" },
+    select: { id: true },
+    orderBy: { createdAt: "asc" },
+  });
+  if (published) return published.id;
+
   const existing = await prisma.book.findFirst({
-    where: {
-      title: data.title,
-      ...(data.author ? { author: data.author } : {}),
-    },
+    where: exactWhere,
     select: { id: true },
     orderBy: { createdAt: "asc" },
   });
@@ -57,6 +95,11 @@ async function findOrCreateBook(data: ShelfBookData): Promise<number> {
       genre: data.genre ?? null,
       description: data.description ?? null,
       slug: data.slug ?? null,
+      pageCount: data.pageCount ?? null,
+      publishedYear: data.publishedYear ?? null,
+      ...(data.externalId && data.source
+        ? { source: data.source, externalId: data.externalId }
+        : {}),
     },
     select: { id: true },
   });
@@ -69,12 +112,18 @@ async function findOrCreateBook(data: ShelfBookData): Promise<number> {
 export async function getShelf(userId: number): Promise<ShelfEntry[]> {
   const rows = await prisma.bookStatus.findMany({
     where: { userId },
-    select: { bookId: true, status: true, book: { select: { slug: true } } },
+    select: {
+      bookId: true,
+      status: true,
+      plannedStartAt: true,
+      book: { select: { slug: true } },
+    },
     orderBy: { createdAt: "asc" },
   });
   return rows.map((row) => ({
     bookId: row.bookId,
     status: row.status as ShelfStatus,
+    plannedStartAt: row.plannedStartAt ?? null,
     slug: row.book.slug ?? null,
   }));
 }
@@ -83,13 +132,26 @@ export async function getShelf(userId: number): Promise<ShelfEntry[]> {
 export interface ShelfBookEntry {
   bookId: number;
   status: ShelfStatus;
+  plannedStartAt: Date | null;
+  readingSessions: Array<{
+    id: number;
+    startedAt: Date | null;
+    finishedAt: Date | null;
+    currentPage: number | null;
+    rating: number | null;
+    clientId: string | null;
+  }>;
   book: {
     id: number;
     title: string;
     author: string | null;
+    authorSlug: string | null;
     coverImageUrl: string;
     genre: string | null;
     description: string | null;
+    slug: string | null;
+    pageCount: number | null;
+    series: { name: string; slug: string; order: number | null } | null;
   };
 }
 
@@ -109,6 +171,22 @@ export async function getShelfBooks(userId: number): Promise<ShelfBookEntry[]> {
           coverImageUrl: true,
           genre: true,
           description: true,
+          slug: true,
+          pageCount: true,
+          seriesOrder: true,
+          authorRel: { select: { slug: true } },
+          series: { select: { name: true, slug: true } },
+        },
+      },
+      readingSessions: {
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          startedAt: true,
+          finishedAt: true,
+          currentPage: true,
+          rating: true,
+          clientId: true,
         },
       },
     },
@@ -117,8 +195,93 @@ export async function getShelfBooks(userId: number): Promise<ShelfBookEntry[]> {
   return rows.map((row) => ({
     bookId: row.bookId,
     status: row.status as ShelfStatus,
-    book: row.book,
+    plannedStartAt: row.plannedStartAt ?? null,
+    readingSessions: row.readingSessions ?? [],
+    book: {
+      id: row.book.id,
+      title: row.book.title,
+      author: row.book.author,
+      authorSlug: row.book.authorRel?.slug ?? null,
+      coverImageUrl: row.book.coverImageUrl,
+      genre: row.book.genre,
+      description: row.book.description,
+      slug: row.book.slug,
+      pageCount: row.book.pageCount,
+      series: row.book.series
+        ? {
+            name: row.book.series.name,
+            slug: row.book.series.slug,
+            order: row.book.seriesOrder,
+          }
+        : null,
+    },
   }));
+}
+
+export interface PublicShelfOwner {
+  id: number;
+  username: string;
+  avatarUrl: string | null;
+  bio: string | null;
+}
+
+export type PublicShelfResult =
+  | { isPublic: false; owner: PublicShelfOwner }
+  | { isPublic: true; owner: PublicShelfOwner; entries: ShelfBookEntry[] };
+
+/** Видимость собственной полки (публичная страница /users/:username/shelf) */
+export async function getShelfVisibility(
+  userId: number,
+): Promise<{ isPublic: boolean }> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { shelfIsPublic: true },
+  });
+  if (!user) throw new NotFoundError("Пользователь не найден");
+  return { isPublic: user.shelfIsPublic };
+}
+
+export async function setShelfVisibility(
+  userId: number,
+  isPublic: boolean,
+): Promise<{ isPublic: boolean }> {
+  const user = await prisma.user.update({
+    where: { id: userId },
+    data: { shelfIsPublic: isPublic },
+    select: { shelfIsPublic: true },
+  });
+  return { isPublic: user.shelfIsPublic };
+}
+
+/**
+ * Публичная полка по username. Закрытая полка — не 404, а флаг isPublic:false
+ * (страница показывает «доступ закрыт», если пришли по ссылке).
+ */
+export async function getPublicShelfByUsername(
+  username: string,
+): Promise<PublicShelfResult> {
+  const user = await prisma.user.findUnique({
+    where: { username },
+    select: {
+      id: true,
+      username: true,
+      avatarUrl: true,
+      bio: true,
+      shelfIsPublic: true,
+    },
+  });
+  if (!user) throw new NotFoundError("Пользователь не найден");
+  const owner: PublicShelfOwner = {
+    id: user.id,
+    username: user.username,
+    avatarUrl: user.avatarUrl,
+    bio: user.bio,
+  };
+  if (!user.shelfIsPublic) {
+    return { isPublic: false, owner };
+  }
+  const entries = await getShelfBooks(user.id);
+  return { isPublic: true, owner, entries };
 }
 
 /**
@@ -151,14 +314,184 @@ export async function setShelfStatus(
     }
   }
 
+  const previous = await prisma.bookStatus.findUnique({
+    where: { bookId_userId: { bookId, userId } },
+    select: { status: true },
+  });
+
   const row = await prisma.bookStatus.upsert({
     where: { bookId_userId: { bookId, userId } },
     create: { bookId, userId, status },
-    update: { status },
-    select: { bookId: true, status: true, book: { select: { slug: true } } },
+    update: {
+      status,
+      ...(status === "want_to_read" ? {} : { plannedStartAt: null }),
+    },
+    select: {
+      bookId: true,
+      status: true,
+      plannedStartAt: true,
+      book: { select: { slug: true } },
+    },
   });
 
-  return { bookId: row.bookId, status: row.status as ShelfStatus, slug: row.book.slug ?? null };
+  if (previous?.status !== status) {
+    const activeSession = await prisma.bookReadingSession.findFirst({
+      where: { bookId, userId, finishedAt: null },
+      orderBy: { createdAt: "desc" },
+      select: { id: true },
+    });
+
+    if (status === "reading" && !activeSession) {
+      await prisma.bookReadingSession.create({
+        data: { bookId, userId, startedAt: new Date() },
+      });
+    } else if (status === "read") {
+      if (activeSession) {
+        await prisma.bookReadingSession.update({
+          where: { id: activeSession.id },
+          data: { finishedAt: new Date() },
+        });
+      } else {
+        await prisma.bookReadingSession.create({
+          data: { bookId, userId, finishedAt: new Date() },
+        });
+      }
+    }
+  }
+
+  return {
+    bookId: row.bookId,
+    status: row.status as ShelfStatus,
+    plannedStartAt: row.plannedStartAt ?? null,
+    slug: row.book.slug ?? null,
+  };
+}
+
+export async function updateReadingSession(
+  userId: number,
+  bookId: number,
+  sessionId: number,
+  updates: UpdateReadingSessionBody,
+): Promise<void> {
+  const session = await prisma.bookReadingSession.findFirst({
+    where: { id: sessionId, bookId, userId },
+    select: { id: true },
+  });
+  if (!session) throw new NotFoundError("Сессия чтения не найдена");
+
+  await validateCurrentPage(bookId, updates.currentPage);
+
+  await prisma.bookReadingSession.update({
+    where: { id: session.id },
+    data: {
+      ...(updates.currentPage !== undefined
+        ? { currentPage: updates.currentPage }
+        : {}),
+      ...(updates.startedAt !== undefined
+        ? { startedAt: updates.startedAt ? new Date(updates.startedAt) : null }
+        : {}),
+      ...(updates.finishedAt !== undefined
+        ? { finishedAt: updates.finishedAt ? new Date(updates.finishedAt) : null }
+        : {}),
+      ...(updates.rating !== undefined ? { rating: updates.rating } : {}),
+    },
+  });
+}
+
+export async function deleteReadingSession(
+  userId: number,
+  bookId: number,
+  sessionId: number,
+): Promise<void> {
+  const session = await prisma.bookReadingSession.findFirst({
+    where: { id: sessionId, bookId, userId },
+    select: { id: true },
+  });
+  if (!session) throw new NotFoundError("Сессия чтения не найдена");
+  await prisma.bookReadingSession.delete({ where: { id: sessionId } });
+}
+
+/** Полная очистка истории чтения книги (все сессии разом, с подтверждением на фронте) */
+export async function clearReadingSessions(
+  userId: number,
+  bookId: number,
+): Promise<void> {
+  const shelfEntry = await prisma.bookStatus.findUnique({
+    where: { bookId_userId: { bookId, userId } },
+    select: { status: true },
+  });
+  if (!shelfEntry) throw new NotFoundError("Книга не найдена на полке");
+  await prisma.bookReadingSession.deleteMany({ where: { bookId, userId } });
+}
+
+async function validateCurrentPage(
+  bookId: number,
+  currentPage: number | null | undefined,
+) {
+  if (currentPage === undefined || currentPage === null) return;
+  const book = await prisma.book.findUnique({
+    where: { id: bookId },
+    select: { pageCount: true },
+  });
+  if (!book) throw new NotFoundError("Книга не найдена");
+  if (book.pageCount !== null && currentPage > book.pageCount) {
+    throw new ValidationError("Текущая страница больше количества страниц книги");
+  }
+}
+
+export async function createReadingSession(
+  userId: number,
+  bookId: number,
+  updates: UpdateReadingSessionBody,
+) {
+  const shelfEntry = await prisma.bookStatus.findUnique({
+    where: { bookId_userId: { bookId, userId } },
+    select: { status: true },
+  });
+  if (!shelfEntry) throw new NotFoundError("Книга не найдена на полке");
+  if (shelfEntry.status === "want_to_read") {
+    throw new ValidationError("Сначала переведите книгу в статус «Читаю»");
+  }
+
+  await validateCurrentPage(bookId, updates.currentPage);
+  return prisma.bookReadingSession.create({
+    data: {
+      bookId,
+      userId,
+      startedAt: updates.startedAt ? new Date(updates.startedAt) : null,
+      finishedAt: updates.finishedAt ? new Date(updates.finishedAt) : null,
+      currentPage: updates.currentPage ?? null,
+      rating: updates.rating ?? null,
+    },
+    select: {
+      id: true,
+      startedAt: true,
+      finishedAt: true,
+      currentPage: true,
+      rating: true,
+      clientId: true,
+    },
+  });
+}
+
+export async function updatePlannedStartDate(
+  userId: number,
+  bookId: number,
+  plannedStartAt: string | null,
+): Promise<void> {
+  const shelfEntry = await prisma.bookStatus.findUnique({
+    where: { bookId_userId: { bookId, userId } },
+    select: { status: true },
+  });
+  if (!shelfEntry) throw new NotFoundError("Книга не найдена на полке");
+  if (shelfEntry.status !== "want_to_read") {
+    throw new ValidationError("Желаемую дату можно задать только для книг в планах");
+  }
+
+  await prisma.bookStatus.update({
+    where: { bookId_userId: { bookId, userId } },
+    data: { plannedStartAt: plannedStartAt ? new Date(plannedStartAt) : null },
+  });
 }
 
 /**
@@ -198,7 +531,19 @@ export async function removeShelfBooks(
  */
 export async function importShelf(
   userId: number,
-  items: Array<{ bookKey: string; status: ShelfStatus; book?: ShelfBookData }>,
+  items: Array<{
+    bookKey: string;
+    status: ShelfStatus;
+    plannedStartAt?: string | null;
+    book?: ShelfBookData;
+    readingSessions?: Array<{
+      clientId?: string;
+      startedAt: string | null;
+      finishedAt: string | null;
+      currentPage: number | null;
+      rating: number | null;
+    }>;
+  }>,
 ): Promise<{ imported: number }> {
   if (items.length === 0) return { imported: 0 };
 
@@ -214,9 +559,45 @@ export async function importShelf(
 
     await prisma.bookStatus.upsert({
       where: { bookId_userId: { bookId, userId } },
-      create: { bookId, userId, status: item.status },
-      update: { status: item.status },
+      create: {
+        bookId,
+        userId,
+        status: item.status,
+        plannedStartAt:
+          item.status === "want_to_read" && item.plannedStartAt
+            ? new Date(item.plannedStartAt)
+            : null,
+      },
+      update: {
+        status: item.status,
+        plannedStartAt:
+          item.status === "want_to_read"
+            ? item.plannedStartAt
+              ? new Date(item.plannedStartAt)
+              : null
+            : null,
+      },
     });
+    for (const session of item.readingSessions ?? []) {
+      if (!session.clientId) continue;
+      const existingSession = await prisma.bookReadingSession.findFirst({
+        where: { bookId, userId, clientId: session.clientId },
+        select: { id: true },
+      });
+      if (existingSession) continue;
+
+      await prisma.bookReadingSession.create({
+        data: {
+          bookId,
+          userId,
+          clientId: session.clientId,
+          startedAt: session.startedAt ? new Date(session.startedAt) : null,
+          finishedAt: session.finishedAt ? new Date(session.finishedAt) : null,
+          currentPage: session.currentPage,
+          rating: session.rating,
+        },
+      });
+    }
     imported += 1;
   }
 

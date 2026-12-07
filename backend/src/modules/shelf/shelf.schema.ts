@@ -1,8 +1,25 @@
 import { z } from "zod";
 
 /** Статусы книги в «Моей полке» */
-export const shelfStatusSchema = z.enum(["read", "want_to_read"]);
+export const shelfStatusSchema = z.enum(["read", "want_to_read", "reading"]);
 export type ShelfStatus = z.infer<typeof shelfStatusSchema>;
+
+// Используется только для вывода типа UpdateReadingSessionBody; body валидируется JSON Schema ниже
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const readingSessionUpdateBodySchema = z
+  .object({
+    currentPage: z.number().int().min(0).nullable().optional(),
+    startedAt: z.string().datetime().nullable().optional(),
+    finishedAt: z.string().datetime().nullable().optional(),
+    rating: z.number().min(1).max(10).nullable().optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0);
+
+// Используется только для вывода типа UpdatePlannedStartDateBody
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const plannedStartDateBodySchema = z.object({
+  plannedStartAt: z.string().datetime().nullable(),
+});
 
 // Используется только для вывода типов (SetShelfStatusBody) — body валидируется JSON Schema ниже
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -18,6 +35,10 @@ const setStatusBodySchema = z.object({
       genre: z.string().max(200).optional(),
       description: z.string().max(5000).optional(),
       slug: z.string().max(300).optional(),
+      pageCount: z.number().int().positive().optional(),
+      externalId: z.string().max(200).optional(),
+      source: z.enum(["google_books", "open_library", "livelib"]).optional(),
+      publishedYear: z.number().int().min(0).max(2100).optional(),
     })
     .optional(),
 });
@@ -30,16 +51,35 @@ const importBodySchema = z.object({
       z.object({
         bookKey: z.string().min(1).max(300),
         status: shelfStatusSchema,
-            book: z
-              .object({
-                title: z.string().min(1).max(500),
-                author: z.string().max(300).optional(),
-                coverImageUrl: z.string().max(500).optional(),
-                genre: z.string().max(200).optional(),
-                description: z.string().max(5000).optional(),
-                slug: z.string().max(300).optional(),
-              })
+        plannedStartAt: z.string().datetime().nullable().optional(),
+        readingSessions: z
+          .array(
+            z.object({
+              clientId: z.string().min(1).max(100).optional(),
+              startedAt: z.string().datetime().nullable(),
+              finishedAt: z.string().datetime().nullable(),
+              currentPage: z.number().int().min(0).nullable(),
+              rating: z.number().min(1).max(10).nullable(),
+            }),
+          )
+          .max(100)
+          .optional(),
+        book: z
+          .object({
+            title: z.string().min(1).max(500),
+            author: z.string().max(300).optional(),
+            coverImageUrl: z.string().max(500).optional(),
+            genre: z.string().max(200).optional(),
+            description: z.string().max(5000).optional(),
+            slug: z.string().max(300).optional(),
+            pageCount: z.number().int().positive().optional(),
+            externalId: z.string().max(200).optional(),
+            source: z
+              .enum(["google_books", "open_library", "livelib"])
               .optional(),
+            publishedYear: z.number().int().min(0).max(2100).optional(),
+          })
+          .optional(),
       }),
     )
     .max(1000, "Слишком много книг в полке"),
@@ -63,7 +103,7 @@ export const setShelfStatusSchema = {
     type: "object",
     required: ["status"],
     properties: {
-      status: { type: "string", enum: ["read", "want_to_read"] },
+      status: { type: "string", enum: ["read", "want_to_read", "reading"] },
       book: {
         type: "object",
         properties: {
@@ -73,6 +113,13 @@ export const setShelfStatusSchema = {
           genre: { type: "string", maxLength: 200 },
           description: { type: "string", maxLength: 5000 },
           slug: { type: "string", maxLength: 300 },
+          pageCount: { type: "integer", minimum: 1 },
+          externalId: { type: "string", maxLength: 200 },
+          source: {
+            type: "string",
+            enum: ["google_books", "open_library", "livelib"],
+          },
+          publishedYear: { type: "integer", minimum: 0, maximum: 2100 },
         },
         additionalProperties: false,
       },
@@ -80,6 +127,50 @@ export const setShelfStatusSchema = {
     additionalProperties: false,
   },
 } as const;
+
+export const updateReadingSessionSchema = {
+  description: "Обновить прогресс и данные сессии чтения",
+  tags: ["Shelf"],
+  body: {
+    type: "object",
+    minProperties: 1,
+    properties: {
+      currentPage: { anyOf: [{ type: "integer", minimum: 0 }, { type: "null" }] },
+      startedAt: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+      finishedAt: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+      rating: { anyOf: [{ type: "number", minimum: 1, maximum: 10 }, { type: "null" }] },
+    },
+    additionalProperties: false,
+  },
+} as const;
+
+export const createReadingSessionSchema = {
+  ...updateReadingSessionSchema,
+  description: "Создать запись чтения",
+} as const;
+
+export const updatePlannedStartDateSchema = {
+  description: "Установить желаемую дату начала чтения",
+  tags: ["Shelf"],
+  body: {
+    type: "object",
+    required: ["plannedStartAt"],
+    properties: {
+      plannedStartAt: {
+        anyOf: [{ type: "string", format: "date-time" }, { type: "null" }],
+      },
+    },
+    additionalProperties: false,
+  },
+} as const;
+
+// Keep the runtime Zod schema as the source for the request type.
+export type UpdateReadingSessionBody = z.infer<
+  typeof readingSessionUpdateBodySchema
+>;
+export type UpdatePlannedStartDateBody = z.infer<
+  typeof plannedStartDateBodySchema
+>;
 
 export const importShelfSchema = {
   description: "Импортировать гостевую полку в аккаунт (merge по bookKey)",
@@ -96,7 +187,26 @@ export const importShelfSchema = {
           required: ["bookKey", "status"],
           properties: {
             bookKey: { type: "string", minLength: 1, maxLength: 300 },
-            status: { type: "string", enum: ["read", "want_to_read"] },
+            status: { type: "string", enum: ["read", "want_to_read", "reading"] },
+            plannedStartAt: {
+              anyOf: [{ type: "string", format: "date-time" }, { type: "null" }],
+            },
+            readingSessions: {
+              type: "array",
+              maxItems: 100,
+              items: {
+                type: "object",
+                required: ["startedAt", "finishedAt", "currentPage", "rating"],
+                properties: {
+                  clientId: { type: "string", minLength: 1, maxLength: 100 },
+                  startedAt: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+                  finishedAt: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+                  currentPage: { anyOf: [{ type: "integer", minimum: 0 }, { type: "null" }] },
+                  rating: { anyOf: [{ type: "number", minimum: 1, maximum: 10 }, { type: "null" }] },
+                },
+                additionalProperties: false,
+              },
+            },
             book: {
               type: "object",
               properties: {
@@ -106,6 +216,13 @@ export const importShelfSchema = {
                 genre: { type: "string", maxLength: 200 },
                 description: { type: "string", maxLength: 5000 },
                 slug: { type: "string", maxLength: 300 },
+                pageCount: { type: "integer", minimum: 1 },
+                externalId: { type: "string", maxLength: 200 },
+                source: {
+                  type: "string",
+                  enum: ["google_books", "open_library", "livelib"],
+                },
+                publishedYear: { type: "integer", minimum: 0, maximum: 2100 },
               },
               additionalProperties: false,
             },

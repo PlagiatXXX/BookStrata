@@ -182,6 +182,10 @@ const AUTHOR_ROUTES_PATH = resolve(ROOT, "src", "data", "author-routes.json");
 // backend/scripts/export-series-routes.ts на деплое (deploy-server.sh)
 const SERIES_ROUTES_PATH = resolve(ROOT, "src", "data", "series-routes.json");
 
+// Путь к JSON с username'ами публичных полок: обновляется
+// backend/scripts/export-user-shelf-routes.ts на деплое (deploy-server.sh)
+const USER_SHELF_ROUTES_PATH = resolve(ROOT, "src", "data", "user-shelf-routes.json");
+
 // Публичные маршруты для индексации
 const ROUTES = [
   { path: "/",           name: "Главная" },
@@ -593,6 +597,37 @@ async function addPublicSeriesRoutes() {
   } catch (err) {
     log(`⚠️  Cannot read series-routes.json: ${err.message}`);
     log("⚠️  Series prerender skipped (run backend/scripts/export-series-routes.ts)");
+  }
+}
+
+/**
+ * Добавляет публичные полки пользователей (/users/:username/shelf) в ROUTES
+ * для prerender'а. Список — из src/data/user-shelf-routes.json (только
+ * открытые полки с книгами): без пререндера мессенджеры видят общий
+ * SPA-каркас без OG-тегов полки.
+ */
+async function addPublicUserShelfRoutes() {
+  try {
+    const raw = readFileSync(USER_SHELF_ROUTES_PATH, "utf-8");
+    const items = JSON.parse(raw);
+    if (!Array.isArray(items) || items.length === 0) {
+      log("⚠️  user-shelf-routes.json is empty, skipping");
+      return;
+    }
+    for (const item of items) {
+      const username = item.username;
+      if (!username) {
+        log(`  ⚠️  User shelf without username, skipping`);
+        continue;
+      }
+      const path = `/users/${username}/shelf`;
+      ROUTES.push({ path, name: `Полка пользователя: ${username}` });
+      log(`  → ${path}`);
+    }
+    log(`✅ Added ${items.filter(i => i.username).length} user shelves to prerender`);
+  } catch (err) {
+    log(`⚠️  Cannot read user-shelf-routes.json: ${err.message}`);
+    log("⚠️  User shelf prerender skipped (run backend/scripts/export-user-shelf-routes.ts)");
   }
 }
 
@@ -1510,6 +1545,7 @@ async function prerender() {
       await addPublicBookRoutes();
       await addPublicAuthorRoutes();
       await addPublicSeriesRoutes();
+      await addPublicUserShelfRoutes();
       await addNewsRoutes();
     }
     await addTopicRoutes();
