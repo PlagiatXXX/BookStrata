@@ -115,7 +115,6 @@ export default function AdminBooksPage() {
           >
             <option value="updatedAt">По обновлению</option>
             <option value="rating">По рейтингу</option>
-            <option value="likesCount">По лайкам</option>
             <option value="views">По просмотрам</option>
             <option value="title">По названию</option>
           </select>
@@ -150,7 +149,6 @@ export default function AdminBooksPage() {
                 <th className="whitespace-nowrap px-1.5 py-1.5 font-medium">Книга</th>
                 <th className="whitespace-nowrap px-1.5 py-1.5 font-medium">Статус</th>
                 <th className="whitespace-nowrap px-1.5 py-1.5 font-medium">Рейт.</th>
-                <th className="whitespace-nowrap px-1.5 py-1.5 font-medium">Лайки</th>
                 <th className="whitespace-nowrap px-1.5 py-1.5 font-medium">Комм.</th>
                 <th className="whitespace-nowrap px-1.5 py-1.5 font-medium">Обновл.</th>
                 <th className="whitespace-nowrap px-1.5 py-1.5 text-right font-medium">Просм.</th>
@@ -159,9 +157,9 @@ export default function AdminBooksPage() {
             </thead>
             <tbody>
               {h.loading ? (
-                <tr><td colSpan={8} className="px-3 py-10 text-center text-[var(--ink-2)]">Загрузка…</td></tr>
+                <tr><td colSpan={7} className="px-3 py-10 text-center text-[var(--ink-2)]">Загрузка…</td></tr>
               ) : h.items.length === 0 ? (
-                <tr><td colSpan={8} className="px-3 py-10 text-center text-[var(--ink-2)]">Ничего не найдено</td></tr>
+                <tr><td colSpan={7} className="px-3 py-10 text-center text-[var(--ink-2)]">Ничего не найдено</td></tr>
               ) : (
                 h.items.map((b) => (
                   <tr key={b.id} className="border-b border-[var(--ink-3)]/50 last:border-0 hover:bg-[var(--ink-3)]/30">
@@ -250,7 +248,6 @@ export default function AdminBooksPage() {
                       </span>
                     </td>
                     <td className="px-1.5 py-1.5 text-[var(--ink-0)]">{b.rating ?? "—"}</td>
-                    <td className="px-1.5 py-1.5 text-[var(--ink-0)]">{b.likesCount}</td>
                     <td className="px-1.5 py-1.5 text-[var(--ink-0)]">{b._count.comments}</td>
                     <td className="px-1.5 py-1.5 text-xs text-[var(--ink-2)]">
                       {new Date(b.updatedAt).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "2-digit" })}
