@@ -90,4 +90,34 @@ describe("initWebVitals", () => {
       "/search?q=coffee",
     );
   });
+
+  it("сохраняет точность CLS (не округляет до целого), а LCP/INP округляет до мс", () => {
+    initWebVitals();
+
+    callbacks.CLS?.({
+      name: "CLS",
+      value: 0.0234,
+      rating: "good",
+      id: "v6-cls",
+      navigationType: "navigate",
+    });
+    callbacks.LCP?.({
+      name: "LCP",
+      value: 2500.6,
+      rating: "good",
+      id: "v6-lcp",
+      navigationType: "navigate",
+    });
+
+    expect(apiTrackEventMock).toHaveBeenCalledWith(
+      "web_vitals",
+      expect.objectContaining({ name: "CLS", value: 0.023 }),
+      expect.any(String),
+    );
+    expect(apiTrackEventMock).toHaveBeenCalledWith(
+      "web_vitals",
+      expect.objectContaining({ name: "LCP", value: 2501 }),
+      expect.any(String),
+    );
+  });
 });

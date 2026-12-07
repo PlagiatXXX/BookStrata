@@ -99,7 +99,7 @@ export function InsightsTab({ insights, isLoading }: InsightsTabProps) {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="rounded-xl border border-gray-800 bg-[#121212] p-4">
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
-                Устройства (сессии)
+                Устройства (посетители)
               </h3>
               <div className="space-y-1.5 text-xs">
                 {insights.devices.map((d) => (

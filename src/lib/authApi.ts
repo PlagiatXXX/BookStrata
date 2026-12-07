@@ -1,6 +1,7 @@
 import type { AuthResponse, ValidateTokenResponse } from "@/types/auth";
 import { API_BASE_URL } from "./config";
 import { createLogger } from "./logger";
+import { getAnonymousId } from "./analyticsIdentity";
 
 // Логгер для модуля аутентификации
 const authLogger = createLogger("AuthApi", { color: "cyan" });
@@ -104,7 +105,7 @@ export async function apiRegister(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ ...payload, anonymousId: getAnonymousId() }),
   });
 
   if (!response.ok) {
@@ -136,7 +137,7 @@ export async function apiLogin(payload: LoginPayload): Promise<AuthResponse> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include", // Получаем cookie с refresh токеном
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ ...payload, anonymousId: getAnonymousId() }),
   });
 
   if (!response.ok) {

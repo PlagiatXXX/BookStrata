@@ -24,7 +24,11 @@ function createReporter(url: string) {
 
     const meta: Record<string, unknown> = {
       name: metric.name,
-      value: Math.round(metric.value),
+      // CLS безразмерный и мал (~0.1) — целочисленное округление обнулило бы его.
+      value:
+        metric.name === "CLS"
+          ? Math.round(metric.value * 1000) / 1000
+          : Math.round(metric.value),
       rating: metric.rating,
       id: metric.id,
       navigationType: metric.navigationType,

@@ -25,6 +25,7 @@ vi.mock("@/lib/analyticsApi", () => ({
   apiGetAbBookTest: vi.fn(),
   apiGetIntentSurveyReport: vi.fn(),
   apiGetUserJourney: vi.fn(),
+  apiGetWebVitals: vi.fn(),
 }));
 
 vi.mock("@/lib/presenceApi", () => ({

@@ -1,7 +1,4 @@
 import { apiClient } from "./api-client";
-import { API_BASE_URL } from "./config";
-import { getAuthHeader } from "./authApi";
-import { getSessionContext } from "./analyticsIdentity";
 
 export interface AnalyticsEvent {
   id: string;
@@ -204,6 +201,38 @@ export interface AbBookTestResult {
   byDevice: AbBookTestDeviceRow[];
 }
 
+export interface WebVitalsMetricRow {
+  name: string;
+  samples: number;
+  p50: number | null;
+  p75: number | null;
+  good: number;
+  needsImprovement: number;
+  poor: number;
+}
+
+export interface WebVitalsDeviceRow {
+  deviceType: string;
+  samples: number;
+  lcpP75: number | null;
+  inpP75: number | null;
+  clsP75: number | null;
+}
+
+export interface WebVitalsPageRow {
+  url: string;
+  samples: number;
+  lcpP75: number | null;
+  inpP75: number | null;
+}
+
+export interface WebVitalsResult {
+  days: number;
+  metrics: WebVitalsMetricRow[];
+  byDevice: WebVitalsDeviceRow[];
+  worstPages: WebVitalsPageRow[];
+}
+
 export interface AnalyticsQuery {
   event?: string;
   excludeEvents?: string;
@@ -328,122 +357,16 @@ export function apiGetAbBookTest(days: number = 30) {
   });
 }
 
-// ── Тихая батч-очередь отправки событий (не триггерит UI-ошибки apiClient) ──
-
-interface QueuedAnalyticsItem {
-  event: string;
-  clientTs: number;
-  meta?: Record<string, unknown>;
-  url?: string;
-  anonymousId: string;
-  sessionId: string;
-  referrer?: string;
-  utmSource?: string;
-  utmMedium?: string;
-  utmCampaign?: string;
-}
-
-const BATCH_FLUSH_DELAY_MS = 4000;
-const BATCH_MAX_SIZE = 10;
-const MAX_BACKEND_BATCH = 20;
-
-let eventQueue: QueuedAnalyticsItem[] = [];
-let flushTimer: ReturnType<typeof setTimeout> | null = null;
-let pagehideBound = false;
-
-function ensurePagehideListener() {
-  if (pagehideBound || typeof window === "undefined") return;
-  pagehideBound = true;
-  window.addEventListener("pagehide", () => {
-    void flushAnalyticsQueue();
+export function apiGetWebVitals(days: number = 30) {
+  return apiClient.get<WebVitalsResult>("/admin/analytics/web-vitals", {
+    days,
   });
 }
 
-async function sendBatchSilently(items: QueuedAnalyticsItem[]): Promise<void> {
-  if (items.length === 0 || typeof fetch !== "function") return;
-  try {
-    await fetch(`${API_BASE_URL}/analytics/batch`, {
-      method: "POST",
-      credentials: "include",
-      keepalive: true,
-      headers: {
-        "Content-Type": "application/json",
-        ...getAuthHeader(),
-      },
-      body: JSON.stringify({ events: items }),
-    });
-  } catch {
-    // Тихий fallback — аналитика никогда не должна ломать UX или показывать тосты
-  }
-}
+// Транспорт очереди вынесен в analyticsQueue; реэкспорт сохраняет прежний API.
+export {
+  apiTrackEvent,
+  flushAnalyticsQueue,
+  _resetAnalyticsQueueForTests,
+} from "./analyticsQueue";
 
-export async function flushAnalyticsQueue(): Promise<void> {
-  if (flushTimer !== null) {
-    clearTimeout(flushTimer);
-    flushTimer = null;
-  }
-  if (eventQueue.length === 0) return;
-
-  const snapshot = eventQueue;
-  eventQueue = [];
-
-  for (let i = 0; i < snapshot.length; i += MAX_BACKEND_BATCH) {
-    await sendBatchSilently(snapshot.slice(i, i + MAX_BACKEND_BATCH));
-  }
-}
-
-/** Сброс внутреннего состояния очереди (используется в unit-тестах). */
-export function _resetAnalyticsQueueForTests(): void {
-  if (flushTimer !== null) {
-    clearTimeout(flushTimer);
-    flushTimer = null;
-  }
-  eventQueue = [];
-}
-
-export async function apiTrackEvent(
-  event: string,
-  meta?: Record<string, unknown>,
-  url?: string,
-) {
-  if (typeof window !== "undefined" && window.__PRERENDER__) return;
-  if (typeof navigator !== "undefined" && navigator.webdriver) return;
-  if (event === "session_heartbeat") return;
-
-  ensurePagehideListener();
-
-  const currentUrl =
-    url ||
-    (typeof window !== "undefined" && window.location
-      ? `${window.location.pathname}${window.location.search}`
-      : undefined);
-
-  const session = getSessionContext();
-
-  eventQueue.push({
-    event,
-    // Клиентское время возникновения события: серверное createdAt фиксирует
-    // момент записи батча (задержка до 4 с), поэтому интервалы между событиями
-    // в аналитике искажаются.
-    clientTs: Date.now(),
-    ...(meta !== undefined ? { meta } : {}),
-    ...(currentUrl !== undefined ? { url: currentUrl } : {}),
-    anonymousId: session.anonymousId,
-    sessionId: session.sessionId,
-    ...(session.referrer ? { referrer: session.referrer } : {}),
-    ...(session.utmSource ? { utmSource: session.utmSource } : {}),
-    ...(session.utmMedium ? { utmMedium: session.utmMedium } : {}),
-    ...(session.utmCampaign ? { utmCampaign: session.utmCampaign } : {}),
-  });
-
-  if (eventQueue.length >= BATCH_MAX_SIZE) {
-    await flushAnalyticsQueue();
-    return;
-  }
-
-  if (flushTimer === null) {
-    flushTimer = setTimeout(() => {
-      void flushAnalyticsQueue();
-    }, BATCH_FLUSH_DELAY_MS);
-  }
-}

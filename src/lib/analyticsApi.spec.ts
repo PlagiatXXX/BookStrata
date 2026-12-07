@@ -19,6 +19,7 @@ describe("analyticsApi", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    _resetAnalyticsQueueForTests();
     Object.defineProperty(window, "location", {
       configurable: true,
       value: originalLocation,
@@ -114,6 +115,39 @@ describe("analyticsApi", () => {
 
       await apiTrackEvent("test_event");
       await expect(flushAnalyticsQueue()).resolves.toBeUndefined();
+    });
+
+    it("возвращает батч в очередь при сетевой ошибке и отправляет повторно", async () => {
+      fetchMock.mockRejectedValueOnce(new Error("Network failed"));
+
+      await apiTrackEvent("test_event");
+      await flushAnalyticsQueue();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      await flushAnalyticsQueue();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const body = JSON.parse(fetchMock.mock.calls[1]![1].body);
+      expect(body.events[0].event).toBe("test_event");
+    });
+
+    it("повторяет отправку при ответе 500", async () => {
+      fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
+
+      await apiTrackEvent("test_event");
+      await flushAnalyticsQueue();
+      await flushAnalyticsQueue();
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("не повторяет отправку при ответе 400 (неисправимый payload)", async () => {
+      fetchMock.mockResolvedValueOnce(new Response(null, { status: 400 }));
+
+      await apiTrackEvent("test_event");
+      await flushAnalyticsQueue();
+      await flushAnalyticsQueue();
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     it("автоматически сбрасывает батч при накоплении 10 событий", async () => {

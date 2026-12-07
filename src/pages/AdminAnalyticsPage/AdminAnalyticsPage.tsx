@@ -33,6 +33,7 @@ import {
   apiGetAnalyticsInsights,
   apiGetAbBookTest,
   apiGetIntentSurveyReport,
+  apiGetWebVitals,
   type AnalyticsEvent,
 } from "@/lib/analyticsApi";
 import { apiGetOnlinePresence } from "@/lib/presenceApi";
@@ -47,6 +48,7 @@ import { TimeseriesChart } from "./components/TimeseriesChart";
 import { FunnelsAndRetentionTab } from "./components/FunnelsAndRetentionTab";
 import { InsightsTab } from "./components/InsightsTab";
 import { AbBookTestTab } from "./components/AbBookTestTab";
+import { WebVitalsTab } from "./components/WebVitalsTab";
 import { UserJourneyDrawer } from "./components/UserJourneyDrawer";
 import {
   IntentSurveyTab,
@@ -56,6 +58,7 @@ import {
 type AnalyticsTab =
   | "overview"
   | "ab-test"
+  | "web-vitals"
   | "insights"
   | "funnels"
   | "intent-survey"
@@ -336,6 +339,14 @@ export default function AdminAnalyticsPage() {
     placeholderData: keepPreviousData,
   });
 
+  const { data: webVitals, isLoading: webVitalsLoading } = useQuery({
+    queryKey: ["admin-analytics-web-vitals", periodDays],
+    queryFn: () => apiGetWebVitals(periodDays),
+    enabled: activeTab === "web-vitals",
+    refetchOnWindowFocus: true,
+    placeholderData: keepPreviousData,
+  });
+
   const { data: funnel } = useQuery({
     queryKey: ["admin-analytics-funnel", periodDays],
     queryFn: () => apiGetAnalyticsFunnel(periodDays),
@@ -453,6 +464,9 @@ export default function AdminAnalyticsPage() {
     });
     void queryClient.invalidateQueries({
       queryKey: ["admin-analytics-ab-book-test"],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["admin-analytics-web-vitals"],
     });
     void queryClient.invalidateQueries({
       queryKey: ["admin-analytics-funnel"],
@@ -589,6 +603,7 @@ export default function AdminAnalyticsPage() {
             [
               { id: "overview", label: "Обзор и Live" },
               { id: "ab-test", label: "A/B тест книги" },
+              { id: "web-vitals", label: "Web Vitals" },
               { id: "intent-survey", label: "Опрос о цели" },
               { id: "insights", label: "Контент, Поиск и Трафик" },
               { id: "funnels", label: "Воронки и Когорты" },
@@ -942,6 +957,10 @@ export default function AdminAnalyticsPage() {
 
         {activeTab === "ab-test" && (
           <AbBookTestTab data={abBookTest} isLoading={abBookTestLoading} />
+        )}
+
+        {activeTab === "web-vitals" && (
+          <WebVitalsTab data={webVitals} isLoading={webVitalsLoading} />
         )}
 
         {activeTab === "insights" && (
