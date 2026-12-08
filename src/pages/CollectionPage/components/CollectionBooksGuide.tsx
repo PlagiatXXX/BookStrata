@@ -1,6 +1,6 @@
 import { memo, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, Check, Heart, ArrowRight } from "lucide-react";
+import { BookOpen, Check, Heart, ArrowRight, Star } from "lucide-react";
 import type { Tier, Book } from "@/types";
 import type { ShelfStatus } from "@/lib/shelfApi";
 import { proxyImageUrl } from "@/utils/imageProxy";
@@ -14,6 +14,54 @@ const TIER_CRITERIA_MAP: Record<string, string> = {
   "на любителя": "Специфические книги с необычными акцентами, которые подойдут не всем",
   "must read": "Главные книги направления, мимо которых нельзя пройти",
 };
+
+/** Лимит аннотации в гиде: дальше — страница книги, не дамп издательского текста */
+const ANNOTATION_MAX_LENGTH = 280;
+const ANNOTATION_MAX_SENTENCES = 2;
+
+/**
+ * Обрезает аннотацию книги до первых двух предложений (в пределах ~280
+ * символов, по границе слова, если предложения длиннее), с многоточием.
+ * Короткие аннотации возвращаются как есть.
+ */
+function truncateBookAnnotation(description: string): string {
+  const text = description.replace(/\s+/g, " ").trim();
+
+  // Ищем границы предложений (запасное третье — чтобы знать, что текст длиннее двух)
+  const sentenceEnds: number[] = [];
+  for (
+    let i = 0;
+    i < text.length && sentenceEnds.length < ANNOTATION_MAX_SENTENCES + 1;
+    i++
+  ) {
+    const ch = text[i];
+    if (ch !== "." && ch !== "!" && ch !== "?") continue;
+    const after = text[i + 1];
+    if (after !== undefined && after !== " ") continue;
+    let j = i + 1;
+    while (text[j] === " ") j++;
+    if (j >= text.length || /[A-ZА-ЯЁ0-9«"“]/.test(text[j])) {
+      sentenceEnds.push(i + 1);
+    }
+  }
+
+  const hasMoreThanMaxSentences = sentenceEnds.length > ANNOTATION_MAX_SENTENCES;
+  if (!hasMoreThanMaxSentences && text.length <= ANNOTATION_MAX_LENGTH) return text;
+
+  const firstSentences =
+    sentenceEnds.length >= ANNOTATION_MAX_SENTENCES
+      ? text.slice(0, sentenceEnds[ANNOTATION_MAX_SENTENCES - 1]).trim()
+      : "";
+  if (firstSentences && firstSentences.length <= ANNOTATION_MAX_LENGTH) {
+    return `${firstSentences}…`;
+  }
+  return `${text.slice(0, ANNOTATION_MAX_LENGTH).replace(/\s+\S*$/, "")}…`;
+}
+
+/** Оценка редакции 0–10: целое — как есть, дробное — с запятой («7,1») */
+function formatGuideRating(rating: number): string {
+  return Number.isInteger(rating) ? String(rating) : rating.toFixed(1).replace(".", ",");
+}
 
 export interface CollectionBooksGuideProps {
   tiers: Record<string, Tier>;
@@ -194,6 +242,12 @@ export const CollectionBooksGuide = memo(function CollectionBooksGuide({
                               • {book.genre}
                             </span>
                           )}
+                          {book.rating != null && book.rating > 0 && (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#f59e0b]">
+                              <Star size={12} />
+                              {formatGuideRating(book.rating)}
+                            </span>
+                          )}
                         </div>
 
                         {/* Название и автор */}
@@ -224,7 +278,7 @@ export const CollectionBooksGuide = memo(function CollectionBooksGuide({
                         {/* Аннотация / разбор */}
                         {book.description ? (
                           <p className="collection-books-guide-card-desc text-sm sm:text-[15px] text-white/80 leading-relaxed mt-2.5 line-clamp-3 sm:line-clamp-none">
-                            {book.description}
+                            {truncateBookAnnotation(book.description)}
                           </p>
                         ) : (
                           <p className="collection-books-guide-subtle text-xs italic text-white/40 mt-2.5">

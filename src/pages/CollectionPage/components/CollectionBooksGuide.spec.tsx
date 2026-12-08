@@ -177,4 +177,71 @@ describe("CollectionBooksGuide", () => {
     expect(container.querySelector(".collection-books-guide-card-desc")).toBeInTheDocument();
     expect(container.querySelector(".collection-books-guide-btn-want")).toBeInTheDocument();
   });
+
+  it("длинная аннотация обрезается до двух предложений", () => {
+    const books: Record<string, Book> = {
+      b1: {
+        ...mockBooks.b1,
+        description:
+          "Первое предложение аннотации. Второе предложение аннотации. Третий фрагмент не должен попасть в гид и раскрывает финал сюжета подробно.",
+      },
+    };
+
+    const { container } = render(
+      <MemoryRouter>
+        <CollectionBooksGuide tiers={mockTiers} tierOrder={["tier_master"]} books={books} />
+      </MemoryRouter>,
+    );
+
+    const desc = container.querySelector(".collection-books-guide-card-desc");
+    expect(desc?.textContent).toContain("Первое предложение аннотации. Второе предложение аннотации.");
+    expect(desc?.textContent).not.toContain("Третий фрагмент");
+    expect(desc?.textContent).toContain("…");
+  });
+
+  it("очень длинное первое предложение обрезается по границе слова до ~280 символов", () => {
+    const longSentence = `Очень длинное предложение без конца ${"и слова продолжаются дальше ".repeat(12)}`;
+    const books: Record<string, Book> = {
+      b1: { ...mockBooks.b1, description: longSentence },
+    };
+
+    const { container } = render(
+      <MemoryRouter>
+        <CollectionBooksGuide tiers={mockTiers} tierOrder={["tier_master"]} books={books} />
+      </MemoryRouter>,
+    );
+
+    const desc = container.querySelector(".collection-books-guide-card-desc");
+    expect(desc?.textContent?.length ?? 999).toBeLessThanOrEqual(281);
+    expect(desc?.textContent).toContain("Очень длинное предложение без конца");
+  });
+
+  it("показывает рейтинг книги, когда он есть в данных", () => {
+    const books: Record<string, Book> = {
+      b1: { ...mockBooks.b1, rating: 7.1 },
+      b2: { ...mockBooks.b2 },
+    };
+
+    render(
+      <MemoryRouter>
+        <CollectionBooksGuide tiers={mockTiers} tierOrder={["tier_master"]} books={books} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("7,1")).toBeInTheDocument();
+  });
+
+  it("целый рейтинг форматируется без дробной части", () => {
+    const books: Record<string, Book> = {
+      b1: { ...mockBooks.b1, rating: 9 },
+    };
+
+    render(
+      <MemoryRouter>
+        <CollectionBooksGuide tiers={mockTiers} tierOrder={["tier_master"]} books={books} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("9")).toBeInTheDocument();
+  });
 });
