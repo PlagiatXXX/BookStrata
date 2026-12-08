@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { initYandexMetrika, getYmCounterId, reachYmGoal, DEFAULT_YM_COUNTER_ID } from "./ym";
+import { YM_GOALS } from "./ym-goals";
 
 /**
  * Счётчик Метрики должен инициализироваться ТОЛЬКО на продовых хостах.
@@ -131,5 +132,12 @@ describe("getYmCounterId & reachYmGoal", () => {
   it("не бросает ошибку если window.ym не определен", () => {
     delete window.ym;
     expect(() => reachYmGoal(123456)).not.toThrow();
+  });
+});
+
+describe("YM_GOALS (цели счётчика 109755750)", () => {
+  it("содержит цели ДНК и полки с ID из кабинета Метрики", () => {
+    expect(YM_GOALS.DNA_COMPLETE).toBe(726908194);
+    expect(YM_GOALS.SHELF_ADD).toBe(726908718);
   });
 });

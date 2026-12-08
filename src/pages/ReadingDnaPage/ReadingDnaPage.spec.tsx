@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -415,6 +415,63 @@ describe("ReadingDnaPage", () => {
       // Должен открыться режим перекалибровки
       expect(await screen.findByText(/Режим архивной перекалибровки/i)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /✕ Отменить перекалибровку/i })).toBeInTheDocument();
+    });
+
+    it("успешное сохранение теста дёргает цель Метрики dna_complete", async () => {
+      const user = userEvent.setup();
+      const ymSpy = vi.fn();
+      window.ym = ymSpy;
+
+      const mockTicket = {
+        id: 1,
+        ticketNumber: "BS-7777-K",
+        customName: "Тестер",
+        archetype: "meaning-architect",
+        archetypeName: "Архитектор смыслов",
+        motto: "Книга — архитектура мысли",
+        axes: { storyFocus: 80, emotionalWeight: 70, pace: 60, darkness: 50, scope: 70, complexity: 85 },
+        favoriteBooks: [
+          { title: "Книга 1", author: "Автор 1" },
+          { title: "Книга 2", author: "Автор 2" },
+          { title: "Книга 3", author: "Автор 3" },
+        ],
+        kryptoniteBook: null,
+        retestCount: 1,
+        retestsLeft: 2,
+      };
+      vi.mocked(readingDnaApi.getMyReadingDna).mockResolvedValue(mockTicket as any);
+      vi.mocked(readingDnaApi.saveReadingDna).mockResolvedValue({
+        ...mockTicket,
+        ticketNumber: "BS-8888-N",
+        retestCount: 2,
+        retestsLeft: 1,
+      } as any);
+
+      try {
+        renderPage("/reading-dna?tab=test");
+
+        const startRetestBtn = await screen.findByRole("button", { name: /Начать перекалибровку/i });
+        await user.click(startRetestBtn);
+
+        // Проходим 6 вопросов шкал до шага книг
+        for (let step = 0; step < 6; step++) {
+          const nextBtn = await screen.findByRole("button", { name: /Дальше/i });
+          if ((nextBtn as HTMLButtonElement).disabled) {
+            fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight" });
+          }
+          await user.click(nextBtn);
+        }
+
+        const sealBtn = await screen.findByRole("button", { name: /Запечатать билет/i });
+        await waitFor(() => expect(sealBtn).toBeEnabled());
+        await user.click(sealBtn);
+
+        await waitFor(() => {
+          expect(ymSpy).toHaveBeenCalledWith(109755750, "reachGoal", 726908194);
+        });
+      } finally {
+        delete window.ym;
+      }
     });
 
     it("при переходе с challenge-приглашения к тесту сохраняет баннер дуэли против оппонента", async () => {

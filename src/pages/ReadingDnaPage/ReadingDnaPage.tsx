@@ -40,6 +40,8 @@ import {
 } from "@/lib/readingDnaApi";
 import { apiTrackEvent } from "@/lib/analyticsApi";
 import { pushDataLayerEvent } from "@/lib/gtm";
+import { reachYmGoal } from "@/lib/ym";
+import { YM_GOALS } from "@/lib/ym-goals";
 import {
   getDnaTicketStorageKey,
   getDnaDraftStorageKey,
@@ -569,6 +571,8 @@ export default function ReadingDnaPage() {
         archetype: saved.archetype,
         is_guest: !user,
       });
+      // Цель Метрики: тест завершён (успешное сохранение билета)
+      reachYmGoal(YM_GOALS.DNA_COMPLETE);
 
       // Если пользователь пришёл по вызову на дуэль — автоматически проводим дуэль и открываем экран результата!
       if (

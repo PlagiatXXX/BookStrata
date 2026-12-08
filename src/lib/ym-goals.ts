@@ -35,6 +35,12 @@ export const YM_GOALS = {
 
   /** Копирование карты доната (action) */
   DONATE_COPY: 567554592,
+
+  /** Завершение теста «Книжный ДНК» (action, идентификатор dna_complete) */
+  DNA_COMPLETE: 726908194,
+
+  /** Добавление книги на полку (action, идентификатор shelf_add) */
+  SHELF_ADD: 726908718,
 } as const;
 
 export type YmGoalId = (typeof YM_GOALS)[keyof typeof YM_GOALS];

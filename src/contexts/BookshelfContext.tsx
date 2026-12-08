@@ -9,6 +9,8 @@ import {
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuthContext";
 import { createLogger } from "@/lib/logger";
+import { reachYmGoal } from "@/lib/ym";
+import { YM_GOALS } from "@/lib/ym-goals";
 import {
   fetchShelf,
   apiSetShelfStatus,
@@ -443,6 +445,8 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
     // Строковый ключ (книга коллекции) → числовой id, созданный на сервере.
     // Переписываем ключ в кэше, чтобы последующие toggle/remove ходили по числу.
     onSuccess: (entry, { bookKey, status: targetStatus, bookData, pulse }) => {
+      // Цель Метрики: книга добавлена на полку (успешный ответ сервера)
+      reachYmGoal(YM_GOALS.SHELF_ADD);
       // Пульс кнопки «Полка» — только для добавлений со страницы книги (opts.pulse)
       if (pulse) announceShelfAddition(bookData?.title, targetStatus);
       const serverKey = String(entry.bookId);
@@ -580,6 +584,8 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
           return next;
         });
       } else {
+        // Цель Метрики: гость добавил книгу на локальную полку
+        reachYmGoal(YM_GOALS.SHELF_ADD);
         setLocalReadingSessions((prev) =>
           applyLocalStatusToSessions(prev, bookKey, localShelf[bookKey], status),
         );
