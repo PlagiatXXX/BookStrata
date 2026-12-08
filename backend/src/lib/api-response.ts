@@ -28,6 +28,7 @@ export const ErrorCodes = {
   DUPLICATE_ENTRY: "duplicate_entry",
   EMAIL_TAKEN: "email_taken",
   USERNAME_TAKEN: "username_taken",
+  FAVORITES_EMPTY: "favorites_empty",
 
   // 422
   UNPROCESSABLE_ENTITY: "unprocessable_entity",

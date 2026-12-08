@@ -45,3 +45,10 @@ export {
 export { saveAll } from "./tierList.save.service.js";
 
 export { forkTierList } from "./tierList.fork.service.js";
+
+export {
+  getFavoritesPreview,
+  collectFavorites,
+  type FavoritesPreview,
+  type CollectFavoritesResult,
+} from "./tierList.favorites.service.js";

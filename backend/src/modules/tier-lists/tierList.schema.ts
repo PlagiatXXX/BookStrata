@@ -18,6 +18,15 @@ export const togglePublicBodySchema = z.object({
   isPublic: z.boolean(),
 });
 
+// Подборка «Мои любимые книги»: год опционален, 2000–2100
+export const favoritesPreviewQuerySchema = z.object({
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
+});
+
+export const collectFavoritesBodySchema = z.object({
+  year: z.number().int().min(2000).max(2100).optional(),
+});
+
 // --- JSON Schema для Swagger документации ---
 // ВАЖНО: Fastify принимает схему только в ключе schema:{} роута (см. tierList.route.ts).
 // Спред ...schema.getXSchema на верхний уровень опций молча игнорируется.
@@ -337,6 +346,34 @@ export const getPublicTierListsSchema = {
 export type GetTierListsQuery = z.infer<typeof getTierListsQuerySchema>;
 export type CreateTierListBody = z.infer<typeof createTierListBodySchema>;
 export type TogglePublicBody = z.infer<typeof togglePublicBodySchema>;
+export type FavoritesPreviewQuery = z.infer<typeof favoritesPreviewQuerySchema>;
+export type CollectFavoritesBody = z.infer<typeof collectFavoritesBodySchema>;
+
+// Подборка «Мои любимые книги» (JSON Schema для Fastify).
+// year в querystring приходит строкой: pattern отсекает мусор до хэндлера,
+// диапазон 2000–2100 дополнительно проверяет zod в хэндлере (AJV по умолчанию
+// не коэрсит скалярные строки в integer — coerceTypes: 'array').
+export const getFavoritesPreviewSchema = {
+  description: 'Preview of the system favorites collection',
+  tags: ['Tier Lists'],
+  querystring: {
+    type: 'object',
+    properties: {
+      year: { type: 'string', pattern: '^\\d{4}$' },
+    },
+  },
+};
+
+export const collectFavoritesSchema = {
+  description: 'Collect (or rebuild) the system favorites collection',
+  tags: ['Tier Lists'],
+  body: {
+    type: 'object',
+    properties: {
+      year: { type: 'integer', minimum: 2000, maximum: 2100 },
+    },
+  },
+};
 
 export const saveAllSchema = {
   description: 'Atomic save for all tier list changes (tiers, books, placements)',

@@ -25,6 +25,15 @@ function withAuthorSlug<
   return { ...placement, book: { ...book, authorSlug: authorRel?.slug ?? null } };
 }
 
+/** Дефолтный набор тиров нового тир-листа (создание через TierListRepository.create и системная подборка favorites) */
+export const DEFAULT_TIER_LIST_TIERS: Array<{ title: string; color: string; rank: number }> = [
+  { title: "Шедевр", color: "#FF6B6B", rank: 0 },
+  { title: "Отлично", color: "#4ECDC4", rank: 1 },
+  { title: "Хорошо", color: "#45B7D1", rank: 2 },
+  { title: "Средне", color: "#96CEB4", rank: 3 },
+  { title: "Плохо", color: "#FFEAA7", rank: 4 },
+];
+
 export class TierListRepository {
   constructor(private db: PrismaClient) {}
 
@@ -283,13 +292,7 @@ export class TierListRepository {
         ...(data.theme ? { theme: data.theme } : {}),
         isPublic: true,
         tiers: {
-          create: [
-            { title: "Шедевр", color: "#FF6B6B", rank: 0 },
-            { title: "Отлично", color: "#4ECDC4", rank: 1 },
-            { title: "Хорошо", color: "#45B7D1", rank: 2 },
-            { title: "Средне", color: "#96CEB4", rank: 3 },
-            { title: "Плохо", color: "#FFEAA7", rank: 4 },
-          ],
+          create: [...DEFAULT_TIER_LIST_TIERS],
         },
       },
       include: {

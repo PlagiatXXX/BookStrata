@@ -19,6 +19,10 @@ import {
   unlike,
   getLikesWithStatus,
 } from "./likes/likes.service.js";
+import {
+  getFavoritesPreview,
+  collectFavorites,
+} from "./tierList.favorites.service.js";
 import { addBooksToTierList } from "./tierList.service.js";
 import { ErrorCodes, createApiError, createSuccessResponse } from "../../lib/api-response.js";
 import { isStaff } from "../../middleware/requireRole.js";
@@ -53,6 +57,41 @@ async function runWithConcurrency<T, R>(
 }
 
 export async function tierListRoutes(fastify: FastifyInstance) {
+  // ========== ПОДБОРКА «МОИ ЛЮБИМЫЕ КНИГИ» ==========
+  // Литеральные роуты регистрируем РАНЬШЕ параметрического /:id,
+  // иначе Fastify схватит "favorites" как id тир-листа.
+
+  // GET /api/tier-lists/favorites/preview?year=2026 - превью системной подборки
+  fastify.get(
+    "/favorites/preview",
+    {
+      preHandler: [authMiddleware],
+      schema: schema.getFavoritesPreviewSchema,
+    },
+    async (request, reply) => {
+      const userId = request.user!.userId;
+      const { year } = schema.favoritesPreviewQuerySchema.parse(request.query);
+      const preview = await getFavoritesPreview(userId, year);
+      return reply.code(200).send({ data: preview });
+    },
+  );
+
+  // POST /api/tier-lists/favorites/collect - собрать (или пересобрать) подборку;
+  // пустой скоуп -> AppError 409 FAVORITES_EMPTY из сервиса (глобальный обработчик)
+  fastify.post(
+    "/favorites/collect",
+    {
+      preHandler: [authMiddleware],
+      schema: schema.collectFavoritesSchema,
+    },
+    async (request, reply) => {
+      const userId = request.user!.userId;
+      const { year } = schema.collectFavoritesBodySchema.parse(request.body ?? {});
+      const result = await collectFavorites(userId, year);
+      return reply.code(200).send({ data: result });
+    },
+  );
+
   // ========== ЛАЙКИ ==========
 
   // GET /api/tier-lists/:id/likes - получить количество лайков и статус
