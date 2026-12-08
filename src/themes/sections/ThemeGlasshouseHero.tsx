@@ -289,6 +289,9 @@ export default function ThemeGlasshouseHero({ collection, onViewBook }: Props) {
 
   return (
     <section className="cd-root">
+      {/* Заголовок на canvas не существует в DOM — для поисковиков и
+          скринридеров нужен настоящий H1 с тем же текстом */}
+      <h1 className="sr-only">{title}</h1>
       <section ref={trackRef} className="cd-track" aria-label={`Теплица — ${title}`}>
         <div ref={stageRef} className={`cd-stage${glass ? ' is-live' : ''}`}>
           <div className="cd-under" style={{ position: 'absolute', inset: 0, zIndex: 0, overflow: 'auto', background: 'var(--cd-bg)', pointerEvents: unlocked ? 'auto' : 'none', cursor: unlocked ? 'pointer' : 'default' }}>

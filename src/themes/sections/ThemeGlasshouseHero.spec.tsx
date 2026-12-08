@@ -36,4 +36,14 @@ describe("ThemeGlasshouseHero (prerender fallback)", () => {
     expect(img.getAttribute("src")).not.toMatch(/^(https?:)?\/\//);
     expect(img.getAttribute("src")).not.toContain("127.0.0.1");
   });
+
+  it("отдаёт ровно один H1 с заголовком коллекции (canvas-заголовок не в DOM)", () => {
+    window.__PRERENDER__ = true;
+    const { container } = render(<ThemeGlasshouseHero collection={collection} />);
+
+    const headings = container.querySelectorAll("h1");
+    expect(headings).toHaveLength(1);
+    expect(headings[0].textContent).toBe(collection.title);
+    expect(headings[0].className).toContain("sr-only");
+  });
 });
