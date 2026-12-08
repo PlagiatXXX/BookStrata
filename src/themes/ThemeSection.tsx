@@ -42,7 +42,7 @@ export function ThemeSection({
       return (
         <ThemeHeroSplit
           title={collection.title}
-          author="Букстраж"
+          author="Команда BookStrata"
           bookCount={Object.keys(books).length}
           coverImageUrl={collection.coverImageUrl}
         />
@@ -144,7 +144,7 @@ export function ThemeSection({
       return (
         <ThemeHeroSplit
           title={collection.title}
-          author="Букстраж"
+          author="Команда BookStrata"
           bookCount={Object.keys(books).length}
           coverImageUrl={collection.coverImageUrl}
         />

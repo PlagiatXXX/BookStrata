@@ -21,7 +21,22 @@ vi.mock("@/layouts/DashboardLayout/DashboardLayout", () => ({
   DashboardLayout: ({ children }: { children: React.ReactNode }) => <div data-testid="dashboard-layout">{children}</div>,
 }));
 
+vi.mock("./DefaultCollectionLayout", () => ({
+  DefaultCollectionLayout: ({ collection }: { collection: { title: string } }) => (
+    <div data-testid="default-layout">{collection.title}</div>
+  ),
+}));
+
+vi.mock("@/themes/ThemeSection", () => ({
+  ThemeSection: () => <div data-testid="theme-section" />,
+}));
+
+vi.mock("@/themes/ThemeDecor", () => ({
+  ThemeDecor: () => null,
+}));
+
 import { useCollection } from "./hooks/useCollection";
+import type { CollectionItem } from "@/types/collection";
 
 function renderPage(slug = "horror-classics") {
   const queryClient = new QueryClient({
@@ -40,6 +55,81 @@ function renderPage(slug = "horror-classics") {
     </QueryClientProvider>,
   );
 }
+
+function makeCollection(overrides: Partial<CollectionItem> = {}): CollectionItem {
+  return {
+    id: 1,
+    slug: "test-collection",
+    title: "Тестовая подборка",
+    type: "literary",
+    content: "<p>Текст статьи</p>",
+    excerpt: "Описание подборки",
+    isFeatured: false,
+    coverImageUrl: "",
+    tags: [],
+    isPublished: true,
+    order: 0,
+    theme: null,
+    createdAt: "2026-01-15T10:00:00.000Z",
+    updatedAt: "2026-02-20T10:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function getJsonLdByType(type: string) {
+  return Array.from(document.querySelectorAll('script[type="application/ld+json"]'))
+    .map((el) => JSON.parse(el.textContent || "{}"))
+    .find((data) => data["@type"] === type);
+}
+
+describe("CollectionPage — авторство и тип разметки", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("literary: Article JSON-LD с автором и meta author", async () => {
+    vi.mocked(useCollection).mockReturnValue({
+      collection: makeCollection(),
+      isLoading: false,
+      isError: false,
+    });
+
+    renderPage("test-collection");
+    expect(await screen.findByTestId("default-layout")).toBeInTheDocument();
+
+    const articleLd = getJsonLdByType("Article");
+    expect(articleLd.author).toEqual({ "@type": "Person", name: "Фёдор" });
+    expect(articleLd.datePublished).toBe("2026-01-15T10:00:00.000Z");
+    expect(articleLd.dateModified).toBe("2026-02-20T10:00:00.000Z");
+    expect(document.querySelector('meta[name="author"]')?.getAttribute("content")).toBe("Фёдор");
+  });
+
+  it("curated: без Article и без meta author", async () => {
+    vi.mocked(useCollection).mockReturnValue({
+      collection: makeCollection({ type: "curated", content: undefined, tiers: {}, tierOrder: [], books: {} }),
+      isLoading: false,
+      isError: false,
+    });
+
+    renderPage("test-collection");
+    expect(await screen.findByTestId("default-layout")).toBeInTheDocument();
+
+    expect(getJsonLdByType("Article")).toBeUndefined();
+    expect(document.querySelector('meta[name="author"]')).toBeNull();
+  });
+
+  it("literary с темой: byline автора в тематической ветке", async () => {
+    vi.mocked(useCollection).mockReturnValue({
+      collection: makeCollection({ theme: "autumn" }),
+      isLoading: false,
+      isError: false,
+    });
+
+    renderPage("test-collection");
+    expect((await screen.findAllByTestId("theme-section")).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Автор: Фёдор/)).toBeInTheDocument();
+  });
+});
 
 describe("CollectionPage — обработка 404 и ошибок", () => {
   beforeEach(() => {

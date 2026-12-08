@@ -305,6 +305,22 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
           </div>
         )}
 
+        {/* Byline автора для литературных коллекций */}
+        {collection.type === "literary" && (
+          <div className="collection-stats-bar mb-6">
+            <span>Автор: Фёдор</span>
+            <span className="flex items-center gap-1">
+              <Calendar size={14} />
+              Обновлено{" "}
+              {new Date(collection.updatedAt).toLocaleDateString("ru-RU", {
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
+            </span>
+          </div>
+        )}
+
         {/* Bento Grid: Notes + Interactive Shelf (side by side on desktop) */}
         <div className="collection-bento-grid">
           <NotesBlock

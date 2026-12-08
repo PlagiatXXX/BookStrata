@@ -152,7 +152,7 @@ export default function CollectionPage() {
         url={seoUrl}
         publishedTime={collection.createdAt}
         dateModified={collection.updatedAt}
-        author={collection.type === "curated" ? "Букстраж" : undefined}
+        author={collection.type === "literary" ? "Фёдор" : undefined}
         type={collection.type === "literary" ? "article" : "website"}
         breadcrumbs={seoBreadcrumbs}
       />
@@ -190,6 +190,13 @@ export default function CollectionPage() {
                   ← Назад к подборкам
                 </button>
               </div>
+
+              {/* Byline автора для литературных коллекций */}
+              {collection.type === "literary" && (
+                <p className="mb-4 text-sm" style={{ color: "var(--theme-on-surface-variant)" }}>
+                  {`Автор: Фёдор · обновлено ${new Date(collection.updatedAt).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" })}`}
+                </p>
+              )}
 
               {themeConfig.sections.map((sectionType, index) => (
                 <ThemeSection
