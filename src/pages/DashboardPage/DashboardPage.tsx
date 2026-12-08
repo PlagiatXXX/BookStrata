@@ -25,6 +25,7 @@ import { BookViewModal } from "@/components/BookViewModal/BookViewModal";
 import { SkeletonGrid, SkeletonCard } from "@/ui/Skeleton";
 import { AiLibrarianCard } from "@/components/AiLibrarian/AiLibrarianCard";
 import { AiLibrarianModal } from "@/components/AiLibrarian/AiLibrarianModal";
+import { FavoritesCard } from "@/components/Favorites/FavoritesCard";
 
 import { SEOHead } from "@/components/SEO/SEOHead";
 import "./DashboardPage.css";
@@ -315,6 +316,8 @@ export default function DashboardPage() {
                           onOpen={handleOpenTierList}
                           onRename={() => {}}
                           onDelete={() => {}}
+                          isGuest={isGuest}
+                          onCreateClick={openCreateModal}
                         />
                       )}
                     </div>
@@ -414,11 +417,17 @@ export default function DashboardPage() {
                   </div>
                 </section>
 
-                {/* AI-библиотекарь */}
-                <AiLibrarianCard
-                  isGuest={false}
-                  onAskClick={handleAiLibrarianOpen}
-                />
+                {/* Любимые книги + AI-библиотекарь: на мобильном — в одну колонку полной шириной */}
+                <div className="mb-8 grid items-start gap-4 sm:mb-10 lg:grid-cols-2">
+                  <FavoritesCard
+                    isGuest={isGuest}
+                    onCreateClick={openCreateModal}
+                  />
+                  <AiLibrarianCard
+                    isGuest={false}
+                    onAskClick={handleAiLibrarianOpen}
+                  />
+                </div>
               </>
             )}
 

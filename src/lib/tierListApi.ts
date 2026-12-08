@@ -197,6 +197,48 @@ export async function createTierList(
   return result;
 }
 
+// --- Подборка «Мои любимые книги» (системный тир-лист) ---
+
+export interface FavoritesPreview {
+  totalBooks: number;
+  totalLists: number;
+  covers: string[];
+  years: number[];
+  existingListId: string | null;
+}
+
+export interface CollectFavoritesResult {
+  id: string;
+  slug: string | null;
+  created: boolean;
+  booksCount: number;
+}
+
+export async function getFavoritesPreview(year?: number): Promise<FavoritesPreview> {
+  tierListLogger.info('Получение превью подборки «Мои любимые книги»', { year });
+  const result = await apiClient.get<FavoritesPreview>(
+    '/tier-lists/favorites/preview',
+    { ...(year !== undefined ? { year } : {}) },
+  );
+  tierListLogger.info('Превью подборки успешно получено', { totalBooks: result.totalBooks, year });
+  return result;
+}
+
+/**
+ * Собрать (или пересобрать) системную подборку.
+ * Пустой скоуп → ApiRequestError с code "favorites_empty" и status 409
+ * (apiClient сохраняет код из тела { error: { code, message } }).
+ */
+export async function collectFavorites(year?: number): Promise<CollectFavoritesResult> {
+  tierListLogger.info('Сбор подборки «Мои любимые книги»', { year });
+  const result = await apiClient.post<CollectFavoritesResult>(
+    '/tier-lists/favorites/collect',
+    { ...(year !== undefined ? { year } : {}) },
+  );
+  tierListLogger.info('Подборка успешно собрана', { id: result.id, created: result.created, year });
+  return result;
+}
+
 export async function getUserTierLists(page = 1, pageSize = 10): Promise<PaginatedTierListsResponse> {
   tierListLogger.info(`Получение списка тир-листов пользователя на странице ${page}`);
   const result = await apiClient.get<PaginatedTierListsResponse>('/tier-lists', { page, pageSize });

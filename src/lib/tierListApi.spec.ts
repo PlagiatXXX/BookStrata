@@ -10,8 +10,10 @@ import {
   THEME_COLORS,
   normalizeTheme,
   createTierList,
+  getFavoritesPreview,
+  collectFavorites,
 } from "./tierListApi";
-import { apiClient } from "./api-client";
+import { apiClient, ApiRequestError } from "./api-client";
 import type { ApiTierListResponse } from "@/types/api";
 
 const baseResponse: ApiTierListResponse = {
@@ -178,6 +180,55 @@ describe("tierListApi seasonal themes", () => {
       description: "Описание",
       theme: "autumn-leaves",
     });
+    postSpy.mockRestore();
+  });
+});
+
+describe("tierListApi — подборка «Мои любимые книги»", () => {
+  const preview = {
+    totalBooks: 12,
+    totalLists: 3,
+    covers: ["/a.jpg", "/b.jpg"],
+    years: [2024, 2025],
+    existingListId: "fav-1",
+  };
+
+  it("getFavoritesPreview пробрасывает year и возвращает данные как есть", async () => {
+    const getSpy = vi.spyOn(apiClient, "get").mockResolvedValue(preview as any);
+    const result = await getFavoritesPreview(2025);
+    expect(getSpy).toHaveBeenCalledWith("/tier-lists/favorites/preview", { year: 2025 });
+    expect(result).toEqual(preview);
+    getSpy.mockRestore();
+  });
+
+  it("getFavoritesPreview без year не передаёт параметр", async () => {
+    const getSpy = vi.spyOn(apiClient, "get").mockResolvedValue(preview as any);
+    await getFavoritesPreview();
+    expect(getSpy).toHaveBeenCalledWith("/tier-lists/favorites/preview", {});
+    getSpy.mockRestore();
+  });
+
+  it("collectFavorites шлёт year в теле и возвращает результат", async () => {
+    const collected = { id: "fav-1", slug: "moi-lyubimye-knigi", created: true, booksCount: 12 };
+    const postSpy = vi.spyOn(apiClient, "post").mockResolvedValue(collected as any);
+    const result = await collectFavorites(2025);
+    expect(postSpy).toHaveBeenCalledWith("/tier-lists/favorites/collect", { year: 2025 });
+    expect(result).toEqual(collected);
+    postSpy.mockRestore();
+  });
+
+  it("collectFavorites без year шлёт пустое тело", async () => {
+    const postSpy = vi.spyOn(apiClient, "post").mockResolvedValue({ id: "fav-1" } as any);
+    await collectFavorites();
+    expect(postSpy).toHaveBeenCalledWith("/tier-lists/favorites/collect", {});
+    postSpy.mockRestore();
+  });
+
+  it("collectFavorites пробрасывает ошибку с кодом favorites_empty (409)", async () => {
+    const postSpy = vi
+      .spyOn(apiClient, "post")
+      .mockRejectedValue(new ApiRequestError("favorites_empty", "Нет книг для подборки", 409));
+    await expect(collectFavorites()).rejects.toMatchObject({ code: "favorites_empty", status: 409 });
     postSpy.mockRestore();
   });
 });
