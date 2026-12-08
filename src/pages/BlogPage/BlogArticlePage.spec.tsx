@@ -38,6 +38,26 @@ describe("BlogArticlePage — обработка 404", () => {
     ).toHaveAttribute("href", "/blog/ssr-without-nextjs");
   });
 
+  it("показывает byline автора и отдаёт автора в Article JSON-LD", async () => {
+    renderPage("why-not-goodreads");
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Почему мы не стали копировать Goodreads",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Фёдор · создатель BookStrata")).toBeInTheDocument();
+
+    const articleLd = Array.from(
+      document.querySelectorAll('script[type="application/ld+json"]'),
+    )
+      .map((el) => JSON.parse(el.textContent || "{}"))
+      .find((data) => data["@type"] === "Article");
+    expect(articleLd.author).toEqual({ "@type": "Person", name: "Фёдор" });
+    expect(articleLd.dateModified).toBeUndefined();
+  });
+
   it("несуществующий slug статьи → рендерит NotFoundPage (вместо Soft-404)", async () => {
     renderPage("non-existent-article");
 

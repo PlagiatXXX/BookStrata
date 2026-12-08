@@ -4,6 +4,12 @@ export interface ArticleMeta {
   description: string
   date: string
   readingTime: string
+  /** Имя автора статьи (показывается в byline и уходит в Article JSON-LD) */
+  author: string
+  /** Роль/специализация автора для byline, если есть */
+  authorRole?: string
+  /** Дата последнего содержательного обновления (YYYY-MM-DD), если была */
+  updated?: string
   image?: string
 }
 
@@ -14,6 +20,8 @@ export const articlesMeta: ArticleMeta[] = [
     description: "Пятибалльная шкала не говорит о вкусе. Тир-листы — говорят. Разбираем, чем BookStrata отличается от крупнейшего книжного каталога.",
     date: "2026-07-17",
     readingTime: "4 мин",
+    author: "Фёдор",
+    authorRole: "создатель BookStrata",
   },
   {
     slug: "ssr-without-nextjs",
@@ -21,6 +29,8 @@ export const articlesMeta: ArticleMeta[] = [
     description: "Prerender через headless Chrome, nginx-прокси для ботов и никакой миграции на Next.js. Практический опыт индексации SPA-сайта в поисковых системах.",
     date: "2026-07-17",
     readingTime: "5 мин",
+    author: "Фёдор",
+    authorRole: "создатель BookStrata",
   },
   {
     slug: "kakoy-ya-chitatel",
@@ -28,6 +38,8 @@ export const articlesMeta: ArticleMeta[] = [
     description: "Узнайте, какой вы читатель. Пройдите тест «Какой я читатель», расшифруйте книжный ДНК по 6 осям, получите читательский билет и сравните вкусы с друзьями.",
     date: "2026-11-23",
     readingTime: "6 мин",
+    author: "Фёдор",
+    authorRole: "создатель BookStrata",
     image: "/og-reading-dna.webp",
   },
   {
@@ -36,6 +48,8 @@ export const articlesMeta: ArticleMeta[] = [
     description: "Разбор алгоритма Книжного ДНК: 6 осей, 16 архетипов, совместимость двух читателей, Жаккар, sigmoid-калибровка. Формулы и константы из открытого кода.",
     date: "2026-11-23",
     readingTime: "8 мин",
+    author: "Фёдор",
+    authorRole: "создатель BookStrata",
     image: "/og-reading-dna.webp",
   },
 ]
