@@ -11,7 +11,7 @@ export function NotesBlock({ excerpt, editorialNote }: NotesBlockProps) {
       <div>
         <div className="flex items-start justify-between gap-4 mb-4">
           <div className="collection-section-title flex items-center gap-2">
-            <span>Заметки кураторской коллегии</span>
+            <h2>Заметки кураторской коллегии</h2>
           </div>
         </div>
 

@@ -13,5 +13,8 @@ describe("NotesBlock", () => {
 
     expect(screen.getByRole("blockquote")).toHaveTextContent("Краткое описание");
     expect(screen.getByText("Почему эти книги вошли в подборку")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Заметки кураторской коллегии" }),
+    ).toBeInTheDocument();
   });
 });
