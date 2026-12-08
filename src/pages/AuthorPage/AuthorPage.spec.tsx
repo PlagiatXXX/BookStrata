@@ -107,6 +107,24 @@ describe("AuthorPage", () => {
     expect(screen.queryByText(/ООО «ГРАМОТА»/)).not.toBeInTheDocument();
   });
 
+  it("без seo-текста: meta description собирается из фактов автора", async () => {
+    vi.mocked(getAuthorBySlug).mockResolvedValue({
+      ...fixture,
+      author: { ...fixture.author, seoDescription: "", aboutText: null },
+      topBooks: [fixture.books[0]],
+    });
+
+    renderPage();
+
+    expect(await screen.findByRole("heading", { name: "Лев Толстой" })).toBeInTheDocument();
+    const description = document
+      .querySelector('meta[name="description"]')
+      ?.getAttribute("content");
+    expect(description).toContain("Лев Толстой");
+    expect(description).toContain("12 книг");
+    expect(description).toContain("«Война и мир»");
+  });
+
   it("вызывает API с slug из маршрута", async () => {
     vi.mocked(getAuthorBySlug).mockResolvedValue(fixture);
 

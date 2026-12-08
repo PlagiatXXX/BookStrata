@@ -66,9 +66,10 @@ export default function AuthorPage() {
   }
 
   const { author, books } = page;
-  const genres = Array.from(
+  const genreList = Array.from(
     new Set(books.map((b) => b.genre).filter((g): g is string => Boolean(g))),
-  ).join(", ");
+  );
+  const genres = genreList.join(", ");
 
   // SEO-текст: seoDescription (если заполнен) → иначе aboutText («Описание
   // автора» из админки). Поле seoDescription в админке не редактируется —
@@ -85,7 +86,12 @@ export default function AuthorPage() {
     <>
       <SEOHead
         title={buildAuthorSeoTitle(author.name)}
-        description={buildAuthorDescription(seoText)}
+        description={buildAuthorDescription(seoText, {
+          name: author.name,
+          bookCount: author.bookCount,
+          genres: genreList,
+          topBookTitles: page.topBooks.slice(0, 2).map((b) => b.title),
+        })}
         url={`/authors/${author.slug}`}
         image={books[0]?.coverImageUrl}
         noindex={books.length === 0}
