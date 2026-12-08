@@ -56,6 +56,8 @@ export interface TierListGridProps {
   onOpen: (id: string) => void;
   onRename: (tierList: TierListShort) => void;
   onDelete: (tierList: TierListShort) => void;
+  isGuest?: boolean;
+  onCreateClick?: () => void;
 }
 
 export interface PaginationProps {
