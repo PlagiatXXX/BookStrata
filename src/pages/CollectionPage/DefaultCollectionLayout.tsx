@@ -158,20 +158,25 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
               description: collection.excerpt || "",
               url: `${import.meta.env.VITE_SITE_URL || "https://bookstrata.ru"}/collections/${collection.slug}`,
               numberOfItems: Object.keys(collection.books).length,
-              itemListElement: Object.values(collection.books).map((book, index) => ({
-                "@type": "ListItem",
-                position: index + 1,
-                item: {
-                  "@type": "Book",
-                  name: book.title,
-                  author: book.author
-                    ? { "@type": "Person", name: book.author }
-                    : undefined,
-                  image: proxyImageUrl(book.coverImageUrl),
-                  ...(book.description ? { description: book.description } : {}),
-                  ...(book.genre ? { genre: book.genre } : {}),
-                },
-              })),
+              itemListElement: Object.values(collection.books).map((book, index) => {
+                const image = proxyImageUrl(book.coverImageUrl);
+                return {
+                  "@type": "ListItem",
+                  position: index + 1,
+                  item: {
+                    "@type": "Book",
+                    name: book.title,
+                    author: book.author
+                      ? { "@type": "Person", name: book.author }
+                      : undefined,
+                    // data-URI обложки в JSON-LD не кладём (как в tier-list):
+                    // краулеру не нужна, а HTML пухнет на мегабайты
+                    ...(image && !image.startsWith("data:") ? { image } : {}),
+                    ...(book.description ? { description: book.description } : {}),
+                    ...(book.genre ? { genre: book.genre } : {}),
+                  },
+                };
+              }),
             })}
           </script>
         )}

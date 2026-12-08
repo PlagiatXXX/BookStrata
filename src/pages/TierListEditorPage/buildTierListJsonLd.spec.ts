@@ -77,6 +77,24 @@ describe("buildTierListJsonLd", () => {
     expect(second.description).toBeUndefined();
   });
 
+  it("не кладёт data-URI обложку в image: раздувает JSON-LD на мегабайты", () => {
+    const data = makeListData({
+      books: {
+        b1: {
+          id: "b1",
+          title: "Книга 1",
+          author: "Автор 1",
+          coverImageUrl: "data:image/jpeg;base64," + "A".repeat(5000),
+          description: "desc1",
+        },
+      },
+      tiers: { t1: { id: "t1", title: "S", bookIds: ["b1"], color: "#fff" } },
+    });
+    const result = buildTierListJsonLd(data, { title: "Тест" }, "slug") as any;
+    expect(result.itemListElement[0].item.image).toBeUndefined();
+    expect(result.itemListElement[0].item.name).toBe("Книга 1");
+  });
+
   it("возвращает null если itemListElement пуст", () => {
     const data = makeListData({
       tiers: {

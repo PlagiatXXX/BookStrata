@@ -34,4 +34,3 @@ BookStrata предоставляет каталог пользовательс�
 - [Контакты](https://bookstrata.ru/contact): Связь с создателями проекта
 - [Политика конфиденциальности](https://bookstrata.ru/privacy): Обработка пользовательских данных
 - [Пользовательское соглашение](https://bookstrata.ru/terms): Правила использования платформы
-- [REST API](https://bookstrata.ru/documentation/): Документация API для разработчиков

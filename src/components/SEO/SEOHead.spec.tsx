@@ -36,6 +36,13 @@ describe("SEOHead", () => {
     ).toBe(true);
   });
 
+  it("WebSite JSON-LD без SearchAction: поиск закрыт от индексации, searchbox не обещаем", () => {
+    render(<SEOHead title="Тест" url="/test" />);
+    const website = getJsonLdScripts().find((s) => s["@type"] === "WebSite");
+    expect(website).toBeDefined();
+    expect(website!.potentialAction).toBeUndefined();
+  });
+
   it("не рендерит Person JSON-LD без пропа person", () => {
     render(<SEOHead title="Тест" url="/test" />);
     expect(getPersonJsonLd()).toBeUndefined();

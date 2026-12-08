@@ -37,7 +37,11 @@ export function buildTierListJsonLd(
               author: book.author
                 ? { "@type": "Person", name: book.author }
                 : undefined,
-              ...(book.coverImageUrl ? { image: book.coverImageUrl } : {}),
+              // data-URI обложки (base64 из снапшота тир-листа) в JSON-LD не кладём:
+              // краулеру такая «ссылка» не нужна, а страница пухнет на мегабайты
+              ...(book.coverImageUrl && !book.coverImageUrl.startsWith("data:")
+                ? { image: book.coverImageUrl }
+                : {}),
               ...(book.description ? { description: book.description } : {}),
             },
           };

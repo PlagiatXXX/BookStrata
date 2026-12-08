@@ -64,20 +64,15 @@ const organizationJsonLd = {
   ],
 };
 
+// Без SearchAction: /search осознанно noindex и закрыт в robots —
+// sitelinks-searchbox при таких сигналах не строится, а разметка
+// противоречила бы остальной политике индексации
 const websiteJsonLd = {
   "@context": "https://schema.org",
   "@type": "WebSite",
   "@id": `${SITE_URL}#website`,
   name: SITE_NAME,
   url: SITE_URL,
-  potentialAction: {
-    "@type": "SearchAction",
-    target: {
-      "@type": "EntryPoint",
-      urlTemplate: `${SITE_URL}/search?q={search_term_string}`,
-    },
-    "query-input": "required name=search_term_string",
-  },
 };
 
 // SiteNavigationElement — основные разделы для быстрых ссылок в поиске
