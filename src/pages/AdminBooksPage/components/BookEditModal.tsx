@@ -78,41 +78,47 @@ function parseGuideJson(raw: string): ReadingGuide | null {
 
 const MATERIAL_SYMBOLS = [
   "menu_book",
-  "movie",
-  "public",
-  "psychology",
   "lightbulb",
   "history_edu",
+  "movie",
+  "flag",
+  "groups",
+  "format_quote",
+  "fact_check",
+  "person",
+  "palette",
+  "music_note",
+  "theater_comedy",
+  "public",
+  "psychology",
   "forum",
   "newspaper",
-  "star",
-  "flag",
   "code",
   "translate",
-  "groups",
   "emoji_objects",
-  "fact_check",
-  "format_quote",
 ];
 
 // Русские названия иконок для выбора в админке
 const ICON_LABELS: Record<string, string> = {
   menu_book: "Книга",
-  movie: "Фильм",
-  public: "Мир",
-  psychology: "Психология",
   lightbulb: "Идея",
   history_edu: "История",
+  movie: "Фильм",
+  flag: "Достижение",
+  groups: "Сообщество",
+  format_quote: "Цитата",
+  fact_check: "Факт",
+  person: "Автор",
+  palette: "Художники",
+  music_note: "Музыка",
+  theater_comedy: "Театр",
+  public: "Мир",
+  psychology: "Психология",
   forum: "Обсуждение",
   newspaper: "Пресса",
-  star: "Звезда",
-  flag: "Достижение",
   code: "Технологии",
   translate: "Перевод",
-  groups: "Сообщество",
   emoji_objects: "Заметка",
-  fact_check: "Факт",
-  format_quote: "Цитата",
 };
 
 interface Props {
@@ -458,7 +464,7 @@ export function BookEditModal({
             onClick={handleCopyTitleAuthor}
             title="Скопировать название и автора"
             aria-label="Скопировать название и автора"
-            className="flex h-[38px] w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-(--ink-3) bg-(--bg-0) text-(--ink-1) transition-colors hover:text-white"
+            className="flex h-9.5 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-(--ink-3) bg-(--bg-0) text-(--ink-1) transition-colors hover:text-white"
           >
             {copiedTitleAuthor ? (
               <Check size={15} className="text-emerald-400" />

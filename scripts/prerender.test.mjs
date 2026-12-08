@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 // escapeHtml экспортируется из prerender.mjs для тестирования
 // (импорт файла не запускает prerender: main() вызывается только напрямую)
-import { escapeHtml, filterRoutes, parseOnlyArgs, parseCoreOnlyArg, stripToastMarkup, stripDynamicModulepreloads, tuneBookFontPreloads } from "./prerender.mjs";
+import { escapeHtml, filterRoutes, parseOnlyArgs, parseCoreOnlyArg, stripToastMarkup, stripDynamicModulepreloads, tuneBookFontPreloads, stripPreviewOrigin } from "./prerender.mjs";
 
 describe("escapeHtml (prerender fallback XSS-гвард)", () => {
   it("экранирует HTML-инъекцию в заголовке тир-листа", () => {
@@ -193,5 +193,35 @@ describe("tuneBookFontPreloads (шрифты на страницах книг)",
   it("обрабатывает пустой html и нестроковый путь", () => {
     expect(tuneBookFontPreloads("", "/books/x")).toBe("");
     expect(tuneBookFontPreloads(page, undefined)).toBe(page);
+  });
+});
+
+describe("stripPreviewOrigin (абсолютные URL превью-хоста в снимке)", () => {
+  it("убирает http://127.0.0.1:4173 из src, оставляя корневой путь", () => {
+    const raw = `<img src="http://127.0.0.1:4173/assets/greenhouse-abc.webp" alt="">`;
+    expect(stripPreviewOrigin(raw)).toBe(`<img src="/assets/greenhouse-abc.webp" alt="">`);
+  });
+
+  it("убирает http://localhost:4173 из href с одинарными кавычками", () => {
+    const raw = `<a href='http://localhost:4173/books/x'>книга</a>`;
+    expect(stripPreviewOrigin(raw)).toBe(`<a href='/books/x'>книга</a>`);
+  });
+
+  it("обрабатывает все кандидаты в srcset", () => {
+    const raw = `<img srcset="http://127.0.0.1:4173/a.webp 1x, http://127.0.0.1:4173/b.webp 2x" src="/a.webp">`;
+    expect(stripPreviewOrigin(raw)).toBe(
+      `<img srcset="/a.webp 1x, /b.webp 2x" src="/a.webp">`,
+    );
+  });
+
+  it("не трогает обычные URL и текстовые вхождения адреса превью", () => {
+    const raw = `<p>Локально сайт гоняется на http://127.0.0.1:4173/ — см. статью</p><img src="https://bookstrata.ru/cover.webp"><link href="/assets/index.css">`;
+    expect(stripPreviewOrigin(raw)).toBe(raw);
+  });
+
+  it("обрабатывает пустую строку, undefined и null", () => {
+    expect(stripPreviewOrigin("")).toBe("");
+    expect(stripPreviewOrigin(undefined)).toBe(undefined);
+    expect(stripPreviewOrigin(null)).toBe(null);
   });
 });

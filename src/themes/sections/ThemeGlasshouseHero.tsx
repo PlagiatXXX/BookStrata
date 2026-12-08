@@ -6,6 +6,8 @@ import { createLogger } from '@/lib/logger'
 const logger = createLogger('GlasshouseHero', { color: 'green' })
 import type { CollectionItem } from '@/types/collection'
 import type { Tier, Book } from '@/types'
+import sharpImg from '../../assets/greenhouse.webp'
+import fogImg from '../../assets/greenhouse-fog.webp'
 import './glasshouse.css'
 
 import '@fontsource/instrument-serif/400.css'
@@ -14,8 +16,12 @@ import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/500.css'
 
 
-const SHARP = new URL('../../assets/greenhouse.webp', import.meta.url).href
-const FOG = new URL('../../assets/greenhouse-fog.webp', import.meta.url).href
+// Статические импорты, а не new URL(..., import.meta.url): в билде Vite
+// отдаёт корневой путь /assets/greenhouse-[hash].webp, поэтому URL не
+// зависит от хоста и не протекает в prerender-снапшот как абсолютный
+// адрес превью-сервера (http://127.0.0.1:4173/...).
+const SHARP = sharpImg
+const FOG = fogImg
 
 // In-memory cache: survives SPA navigation, reset on full reload
 const maskCache = new Map<string, { mask: Float32Array; gw: number; gh: number; unlocked: boolean; cleared: boolean }>()

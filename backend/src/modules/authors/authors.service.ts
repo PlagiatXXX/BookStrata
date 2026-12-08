@@ -19,8 +19,8 @@ export interface AuthorResult {
 /** Минимум оценок книги для попадания в топ/худшие на странице автора */
 export const MIN_RATINGS = 5;
 
-/** Максимум авто-фактов об экранизациях (из лонгридов книг) на странице автора */
-export const MAX_FILM_FACTS = 8;
+/** Максимум авто-фактов об адаптациях (из лонгридов книг) на странице автора */
+export const MAX_ADAPTATION_FACTS = 8;
 
 export type { AuthorBookDto, AuthorPageData };
 
@@ -72,27 +72,35 @@ function toBookDto(b: BookWithCount): AuthorBookDto {
 /** Блок лонгрида «Погружение в контекст»: { icon, title, text } */
 type ContextChainBlock = { icon?: unknown; title?: unknown; text?: unknown };
 
-/** Валидный блок contextChain с фактом об экранизации */
-type FilmFactBlock = { icon: string; title: string; text: string };
+/**
+ * Иконки лонгрида, которые на странице автора становятся адаптациями:
+ * movie → «Фильм», theater_comedy → «Театр» (блок «Кино & Театр»).
+ */
+const ADAPTATION_KIND_BY_ICON: Record<string, AuthorAdaptation["kind"]> = {
+  movie: "film",
+  theater_comedy: "theatre",
+};
 
-function isFilmFactBlock(value: unknown): value is FilmFactBlock {
-  if (!value || typeof value !== "object") return false;
+/** Валидный блок contextChain с фактом об адаптации */
+type AdaptationFactBlock = { icon: string; title: string; text: string };
+
+function adaptationFactKind(value: unknown): AuthorAdaptation["kind"] | null {
+  if (!value || typeof value !== "object") return null;
   const block = value as ContextChainBlock;
-  return (
-    block.icon === "movie" &&
-    typeof block.title === "string" &&
-    block.title.trim() !== "" &&
-    typeof block.text === "string" &&
-    block.text.trim() !== ""
-  );
+  if (typeof block.icon !== "string") return null;
+  const kind = ADAPTATION_KIND_BY_ICON[block.icon];
+  if (!kind) return null;
+  if (typeof block.title !== "string" || block.title.trim() === "") return null;
+  if (typeof block.text !== "string" || block.text.trim() === "") return null;
+  return kind;
 }
 
 /**
- * Собирает факты об экранизациях из лонгридов (contextChain) книг автора.
+ * Собирает факты об адаптациях из лонгридов (contextChain) книг автора.
  * Порядок: новые книги первыми (null-год в конец), внутри книги — порядок блоков.
  * Битые элементы JSON пропускаются, страница не падает.
  */
-function collectFilmFacts(
+function collectAdaptationFacts(
   books: Array<{ title: string; slug: string | null; publishedYear: number | null; contextChain: unknown }>,
 ): AuthorAdaptation[] {
   const ordered = [...books].sort(
@@ -103,15 +111,17 @@ function collectFilmFacts(
   for (const book of ordered) {
     if (!Array.isArray(book.contextChain)) continue;
     for (const block of book.contextChain) {
-      if (!isFilmFactBlock(block)) continue;
+      const kind = adaptationFactKind(block);
+      if (!kind) continue;
+      const { title, text } = block as AdaptationFactBlock;
       facts.push({
-        kind: "film",
-        title: block.title.trim(),
-        description: block.text,
+        kind,
+        title: title.trim(),
+        description: text,
         meta: book.title,
         url: book.slug ? `/books/${book.slug}` : null,
       });
-      if (facts.length >= MAX_FILM_FACTS) return facts;
+      if (facts.length >= MAX_ADAPTATION_FACTS) return facts;
     }
   }
   return facts;
@@ -399,8 +409,8 @@ export function createAuthorService(prisma: PrismaClient) {
         ...(author.adaptations ?? []).map((a) => ({
           kind: a.kind, title: a.title, meta: a.meta, description: a.description, url: a.url,
         })),
-        // Авто-факты об экранизациях из лонгридов книг — после ручных
-        ...collectFilmFacts(author.books),
+        // Авто-факты об адаптациях из лонгридов книг — после ручных
+        ...collectAdaptationFacts(author.books),
       ],
       pressQuotes: (author.pressQuotes ?? []).map((q) => ({
         quote: q.quote, source: q.source, sourceRole: q.sourceRole,

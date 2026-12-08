@@ -124,6 +124,33 @@ export function tuneBookFontPreloads(html, routePath) {
 }
 
 /**
+ * Убирает абсолютный origin превью-сервера (HOST:PORT ниже) из атрибутов
+ * ресурсов в снимке страницы. Ассеты, взятые через
+ * `new URL('./asset', import.meta.url).href`, в превью раскрываются в
+ * http://127.0.0.1:4173/... и запекаются в статичный HTML дословно —
+ * поисковики видят mixed content, а no-JS/fallback-картинки биты.
+ * Режем только значения src/href/srcset: текстовые упоминания адреса
+ * превью (например, статья про SSR) не трогаем.
+ * Синхронизировано с HOST/PORT превью-сервера ниже.
+ */
+const PREVIEW_ORIGINS = ["http://127.0.0.1:4173", "http://localhost:4173"];
+
+export function stripPreviewOrigin(html) {
+  if (!html) return html;
+  return html.replace(
+    /\b(src|href|srcset)=(["'])(.*?)\2/gi,
+    (_match, attr, quote, value) => {
+      let cleaned = value;
+      for (const origin of PREVIEW_ORIGINS) {
+        cleaned = cleaned.replaceAll(`${origin}/`, "/");
+        if (cleaned === origin) cleaned = "/";
+      }
+      return `${attr}=${quote}${cleaned}${quote}`;
+    },
+  );
+}
+
+/**
  * CLI-флаг --core-only: рендерить только ключевые статические маршруты
  * (для сверхбыстрого деплоя за ~1-2 минуты вместо 40 минут).
  */
@@ -1406,7 +1433,7 @@ async function processRoute(browser, route) {
 
     // Очищаем тоасты (sileo), дублирующиеся теги в <head> и служебные
     // modulepreload-ссылки, добавленные Vite во время исполнения страницы.
-    html = stripDynamicModulepreloads(stripToastMarkup(deduplicateHeadTags(html)));
+    html = stripPreviewOrigin(stripDynamicModulepreloads(stripToastMarkup(deduplicateHeadTags(html))));
     // На страницах книг меняем preload шрифтов: убираем неиспользуемый
     // лендинговый space-grotesk, добавляем Manrope (шрифт тела книги).
     html = tuneBookFontPreloads(html, route.path);

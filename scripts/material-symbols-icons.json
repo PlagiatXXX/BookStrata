@@ -33,21 +33,24 @@
       "description": "Icons available in admin panel (MATERIAL_SYMBOLS constant in BookEditModal.tsx)",
       "icons": [
         "menu_book",
-        "movie",
-        "public",
-        "psychology",
         "lightbulb",
         "history_edu",
+        "movie",
+        "flag",
+        "groups",
+        "format_quote",
+        "fact_check",
+        "person",
+        "palette",
+        "music_note",
+        "theater_comedy",
+        "public",
+        "psychology",
         "forum",
         "newspaper",
-        "star",
-        "flag",
         "code",
         "translate",
-        "groups",
-        "emoji_objects",
-        "fact_check",
-        "format_quote"
+        "emoji_objects"
       ]
     },
     "themeSidebar": {

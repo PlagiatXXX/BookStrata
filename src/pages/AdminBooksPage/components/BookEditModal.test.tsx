@@ -846,3 +846,57 @@ describe("BookEditModal — копирование названия и авто�
     expect(writeText).toHaveBeenCalledWith("Дюна Герберт");
   });
 });
+
+describe("BookEditModal — иконки contextChain", () => {
+  it("список иконок: порядок, новые пункты, без star", () => {
+    render(
+      <BookEditModal
+        book={{
+          ...baseBook,
+          contextChain: [{ icon: "menu_book", title: "Факт", text: "Текст" }],
+        }}
+        saving={false}
+        publishing={false}
+        unpublishing={false}
+        enriching={false}
+        enrichResult={null}
+        onSave={vi.fn()}
+        onPublish={vi.fn()}
+        onUnpublish={vi.fn()}
+        onEnrich={vi.fn()}
+        onMerge={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    const select = screen.getByDisplayValue(/Книга \(menu_book\)/);
+    const values = Array.from(select.querySelectorAll("option")).map(
+      (o) => o.value,
+    );
+    expect(values).toEqual([
+      "menu_book",
+      "lightbulb",
+      "history_edu",
+      "movie",
+      "flag",
+      "groups",
+      "format_quote",
+      "fact_check",
+      "person",
+      "palette",
+      "music_note",
+      "theater_comedy",
+      "public",
+      "psychology",
+      "forum",
+      "newspaper",
+      "code",
+      "translate",
+      "emoji_objects",
+    ]);
+    expect(values).not.toContain("star");
+    expect(screen.getByText(/Автор \(person\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Художники \(palette\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Музыка \(music_note\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Театр \(theater_comedy\)/)).toBeInTheDocument();
+  });
+});

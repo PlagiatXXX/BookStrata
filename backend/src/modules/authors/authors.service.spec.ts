@@ -348,6 +348,35 @@ describe("getBySlug — авто-факты из лонгридов (contextChai
     });
   });
 
+  it("добавляет блоки theater_comedy как kind=theatre рядом с movie", async () => {
+    const { service } = makeService({
+      authorFindUnique: base([
+        makeBook({ contextChain: makeChain([
+          { icon: "theater_comedy", title: "Постановка 1980 года", text: "Спектакль в театре X." },
+          { icon: "movie", title: "Экранизация 1975 года", text: "Фильм снят режиссёром X." },
+        ]) }),
+      ]),
+      placementFindMany: [],
+    });
+    const data = await service.getBySlug("avtor");
+    expect(data!.adaptations).toEqual([
+      {
+        kind: "theatre",
+        title: "Постановка 1980 года",
+        description: "Спектакль в театре X.",
+        meta: "Книга",
+        url: "/books/kniga",
+      },
+      {
+        kind: "film",
+        title: "Экранизация 1975 года",
+        description: "Фильм снят режиссёром X.",
+        meta: "Книга",
+        url: "/books/kniga",
+      },
+    ]);
+  });
+
   it("ручные адаптации идут перед авто-фактами", async () => {
     const { service } = makeService({
       authorFindUnique: base(
