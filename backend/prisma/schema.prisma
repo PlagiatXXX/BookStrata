@@ -308,6 +308,7 @@ userId      Int
 title       String
 description String?
 year        Int?
+systemKind String? @map("system_kind") // "favorites" — системная подборка
 isTemplate  Boolean         @default(false) @map("is_template")
 isPublic   Boolean         @default(false) @map("is_public")
 likesCount  Int             @default(0) @map("likes_count")
