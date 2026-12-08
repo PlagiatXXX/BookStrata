@@ -52,4 +52,13 @@ export const articlesMeta: ArticleMeta[] = [
     authorRole: "создатель BookStrata",
     image: "/og-reading-dna.webp",
   },
+  {
+    slug: "kak-sozdat-idealnyy-tir-list",
+    title: "Как создать идеальный тир-лист",
+    description: "Руководство для начинающих: критерии оценки, выбор категории, шаблоны и эксперименты с уровнями — как собрать тир-лист, который говорит о вашем вкусе.",
+    date: "2026-06-09",
+    readingTime: "1 мин",
+    author: "Фёдор",
+    authorRole: "создатель BookStrata",
+  },
 ]

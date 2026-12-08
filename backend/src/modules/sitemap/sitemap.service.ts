@@ -35,6 +35,7 @@ export async function generateSitemap(): Promise<string> {
     { url: `${SITE_URL}/blog/ssr-without-nextjs`, priority: "0.6", changefreq: "monthly" },
     { url: `${SITE_URL}/blog/kakoy-ya-chitatel`, priority: "0.7", changefreq: "monthly" },
     { url: `${SITE_URL}/blog/matematika-chitatelskogo-dnk`, priority: "0.6", changefreq: "monthly" },
+    { url: `${SITE_URL}/blog/kak-sozdat-idealnyy-tir-list`, priority: "0.6", changefreq: "monthly" },
     { url: `${SITE_URL}/celebrities`, priority: "0.7", changefreq: "weekly" },
     { url: `${SITE_URL}/authors`, priority: "0.7", changefreq: "weekly" },
     { url: `${SITE_URL}/series`, priority: "0.8", changefreq: "weekly" },
