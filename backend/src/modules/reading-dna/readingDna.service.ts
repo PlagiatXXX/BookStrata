@@ -1022,6 +1022,71 @@ export interface ArchetypeStatsResult {
   distribution: Record<string, { count: number; percent: number }>;
 }
 
+/** Витринный минимум публичного билета для лент (лендинг и т.п.) — без приватных полей. */
+export interface PublicDnaTicket {
+  ticketNumber: string;
+  customName: string | null;
+  archetypeName: string;
+  motto: string | null;
+  theme: string;
+  axes: {
+    storyFocus: number;
+    emotionalWeight: number;
+    pace: number;
+    darkness: number;
+    scope: number;
+    complexity: number;
+  };
+  ticketImageUrl: string | null;
+  viewsCount: number;
+}
+
+/**
+ * Последние по популярности публичные читательские билеты для витрины.
+ * В ленту попадают только билеты с isPublic=true (включая гостевые);
+ * приватные поля (userId, guestToken, книги) в ответ не отдаются.
+ */
+export async function getPublicTickets(limit = 6): Promise<PublicDnaTicket[]> {
+  const rows = await prisma.readingDna.findMany({
+    where: { isPublic: true },
+    orderBy: [{ viewsCount: "desc" }, { createdAt: "desc" }],
+    take: limit,
+    select: {
+      ticketNumber: true,
+      customName: true,
+      archetypeName: true,
+      motto: true,
+      theme: true,
+      storyFocus: true,
+      emotionalWeight: true,
+      pace: true,
+      darkness: true,
+      scope: true,
+      complexity: true,
+      ticketImageUrl: true,
+      viewsCount: true,
+    },
+  });
+
+  return rows.map((row) => ({
+    ticketNumber: row.ticketNumber,
+    customName: row.customName,
+    archetypeName: row.archetypeName,
+    motto: row.motto,
+    theme: row.theme,
+    axes: {
+      storyFocus: row.storyFocus,
+      emotionalWeight: row.emotionalWeight,
+      pace: row.pace,
+      darkness: row.darkness,
+      scope: row.scope,
+      complexity: row.complexity,
+    },
+    ticketImageUrl: row.ticketImageUrl,
+    viewsCount: row.viewsCount,
+  }));
+}
+
 const STATS_CACHE_TTL_MS = 60_000;
 let statsCache: { data: ArchetypeStatsResult; expiresAt: number } | null = null;
 

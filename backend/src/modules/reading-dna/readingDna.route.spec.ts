@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   incrementShareCount: vi.fn(),
   getTicketDuels: vi.fn(),
   getArchetypeStats: vi.fn(),
+  getPublicTickets: vi.fn(),
 }));
 
 let mockCurrentUser: { userId: number } | null = null;
@@ -33,6 +34,7 @@ vi.mock("./readingDna.service.js", () => ({
   incrementShareCount: mocks.incrementShareCount,
   getTicketDuels: mocks.getTicketDuels,
   getArchetypeStats: mocks.getArchetypeStats,
+  getPublicTickets: mocks.getPublicTickets,
 }));
 
 vi.mock("./celebrityDna.service.js", () => ({
@@ -291,6 +293,23 @@ describe("readingDna.route", () => {
       const json = response.json();
       expect(json.data.totalTickets).toBe(250);
       expect(json.data.distribution["meaning-architect"]).toEqual({ count: 15, percent: 6 });
+    });
+  });
+
+  describe("GET /api/reading-dna/public", () => {
+    it("возвращает публичные билеты и клампит limit сверху до 12", async () => {
+      mocks.getPublicTickets.mockResolvedValue([
+        { ticketNumber: "BS-1111-A", archetypeName: "Архитектор смыслов" },
+      ]);
+
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/reading-dna/public?limit=99",
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(mocks.getPublicTickets).toHaveBeenCalledWith(12);
+      expect(response.json().data.tickets).toHaveLength(1);
     });
   });
 

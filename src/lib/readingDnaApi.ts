@@ -260,6 +260,29 @@ export async function getReadingArchetypeStats(): Promise<ReadingDnaArchetypeSta
   return apiClient.get<ReadingDnaArchetypeStatsData>("/reading-dna/stats");
 }
 
+export interface PublicReadingTicketData {
+  ticketNumber: string;
+  customName?: string | null;
+  archetypeName: string;
+  motto?: string | null;
+  theme: string;
+  axes: DnaAxesData;
+  ticketImageUrl?: string | null;
+  viewsCount: number;
+}
+
+/**
+ * Публичные читательские билеты для витрины (лендинг): только isPublic=true,
+ * витринный минимум полей, сортировка по просмотрам.
+ */
+export async function getPublicReadingTickets(limit = 6): Promise<PublicReadingTicketData[]> {
+  const res = await apiClient.get<{ tickets: PublicReadingTicketData[] }>(
+    "/reading-dna/public",
+    { limit }
+  );
+  return res.tickets;
+}
+
 export interface CelebrityDnaProfileData {
   id: number;
   slug: string;

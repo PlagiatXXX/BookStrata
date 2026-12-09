@@ -39,6 +39,7 @@ import {
   findTwins,
   incrementShareCount,
   getTicketDuels,
+  getPublicTickets,
 } from "./readingDna.service.js";
 import type { ReadingDnaInput } from "./readingDna.schema.js";
 
@@ -886,6 +887,66 @@ describe("readingDna.service", () => {
       } finally {
         delete (prisma as any).$queryRaw;
       }
+    });
+  });
+
+  describe("getPublicTickets", () => {
+    it("отдаёт только публичные билеты витринным минимумом, без приватных полей", async () => {
+      vi.mocked(prisma.readingDna.findMany).mockResolvedValue([
+        {
+          ticketNumber: "BS-1111-A",
+          customName: "Гость",
+          archetypeName: "Архитектор смыслов",
+          motto: "Читаю, чтобы понять",
+          theme: "dark",
+          storyFocus: 80,
+          emotionalWeight: 70,
+          pace: 60,
+          darkness: 50,
+          scope: 75,
+          complexity: 90,
+          ticketImageUrl: "https://example.com/ticket.webp",
+          viewsCount: 12,
+          // Приватные поля строки БД не должны утечь в публичную ленту
+          userId: 42,
+          guestToken: "secret-token",
+          favoriteBooks: [{ title: "Улисс" }],
+        },
+      ] as any);
+
+      const tickets = await getPublicTickets(2);
+
+      expect(prisma.readingDna.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { isPublic: true },
+          orderBy: [{ viewsCount: "desc" }, { createdAt: "desc" }],
+          take: 2,
+        })
+      );
+      const select = vi.mocked(prisma.readingDna.findMany).mock.calls[0][0]?.select as any;
+      expect(select).toMatchObject({ ticketNumber: true, archetypeName: true, motto: true });
+      expect(select?.guestToken).toBeUndefined();
+      expect(select?.userId).toBeUndefined();
+      expect(select?.favoriteBooks).toBeUndefined();
+
+      expect(tickets).toHaveLength(1);
+      expect(tickets[0]).toEqual({
+        ticketNumber: "BS-1111-A",
+        customName: "Гость",
+        archetypeName: "Архитектор смыслов",
+        motto: "Читаю, чтобы понять",
+        theme: "dark",
+        axes: {
+          storyFocus: 80,
+          emotionalWeight: 70,
+          pace: 60,
+          darkness: 50,
+          scope: 75,
+          complexity: 90,
+        },
+        ticketImageUrl: "https://example.com/ticket.webp",
+        viewsCount: 12,
+      });
     });
   });
 });

@@ -18,6 +18,7 @@ import {
   claimGuestDna,
   getTicketDuels,
   getArchetypeStats,
+  getPublicTickets,
 } from "./readingDna.service.js";
 import {
   findReadingDnaForOg,
@@ -195,6 +196,20 @@ export async function readingDnaRoutes(fastify: FastifyInstance) {
    */
   fastify.get("/archetypes", async (_request, reply) => {
     return reply.send(createSuccessResponse({ archetypes: getArchetypeCatalog() }));
+  });
+
+  /**
+   * GET /api/reading-dna/public?limit=6
+   * Публичные читательские билеты для витрины (лендинг): только isPublic=true,
+   * витринный минимум полей, сортировка по просмотрам. Limit клампится 1–12.
+   */
+  fastify.get<{
+    Querystring: { limit?: string };
+  }>("/public", async (request, reply) => {
+    const parsed = Number.parseInt(request.query.limit ?? "", 10);
+    const limit = Number.isFinite(parsed) ? Math.min(12, Math.max(1, parsed)) : 6;
+    const tickets = await getPublicTickets(limit);
+    return reply.send(createSuccessResponse({ tickets }));
   });
 
   /**

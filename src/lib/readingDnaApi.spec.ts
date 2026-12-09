@@ -8,6 +8,7 @@ import {
   getReadingArchetypes,
   getMyReadingDna,
   shareReadingTicket,
+  getPublicReadingTickets,
   type ReadingDnaInputData,
 } from "./readingDnaApi";
 import { apiClient } from "./api-client";
@@ -127,5 +128,15 @@ describe("readingDnaApi", () => {
       ticketNumber: "BS-7492-X",
     });
     expect(result).toBe(7);
+  });
+
+  it("getPublicReadingTickets отправляет GET на /reading-dna/public с limit и возвращает tickets", async () => {
+    const mockTickets = [{ ticketNumber: "BS-7492-X", archetypeName: "Архитектор смыслов" }];
+    vi.mocked(apiClient.get).mockResolvedValueOnce({ tickets: mockTickets });
+
+    const result = await getPublicReadingTickets(4);
+
+    expect(apiClient.get).toHaveBeenCalledWith("/reading-dna/public", { limit: 4 });
+    expect(result).toEqual(mockTickets);
   });
 });
