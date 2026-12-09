@@ -1,7 +1,7 @@
 /// <reference types="vitest/globals" />
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { useTierEditorDrag } from './useTierEditorDrag';
 import type { TierListData } from '@/types';
 import type { DragEndEvent } from '@dnd-kit/core';
@@ -86,6 +86,8 @@ describe('useTierEditorDrag', () => {
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
+    // Размонтирует renderHook после каждого теста (авто-cleanup в сетапе нет)
+    cleanup();
   });
 
   describe('Инициализация', () => {
@@ -264,10 +266,113 @@ describe('useTierEditorDrag', () => {
         },
       } as DragEndEvent;
 
-      result.current.handleDragEndAndClear(mockEvent);
+      act(() => {
+        result.current.handleDragEndAndClear(mockEvent);
+      });
 
       expect(mockHandleDragEndWithUnsaved).toHaveBeenCalledWith(mockEvent);
       expect(mockSetActiveItem).toHaveBeenCalledWith(null);
+    });
+  });
+
+  describe('landedBook (анимация приземления книги)', () => {
+    const renderDragHook = () =>
+      renderHook(() =>
+        useTierEditorDrag({
+          listData: mockListData,
+          setActiveItem: mockSetActiveItem,
+          handleDragEndWithUnsaved: mockHandleDragEndWithUnsaved,
+        })
+      );
+
+    const bookDropEvent = (bookId: string, overId: string | null) =>
+      ({
+        active: {
+          id: `book-${bookId}`,
+          data: { current: { type: 'book' } },
+        },
+        over: overId === null ? null : { id: overId },
+      }) as unknown as DragEndEvent;
+
+    it('должен помечать книгу как приземлившуюся после успешного броска на тир', () => {
+      const { result } = renderDragHook();
+
+      act(() => {
+        result.current.handleDragEndAndClear(bookDropEvent('book-1', 'tier-1'));
+      });
+
+      expect(result.current.landedBook).toEqual({ bookId: 'book-1', landingKey: 1 });
+    });
+
+    it('не должен помечать книгу при броске мимо (over = null)', () => {
+      const { result } = renderDragHook();
+
+      act(() => {
+        result.current.handleDragEndAndClear(bookDropEvent('book-1', null));
+      });
+
+      expect(result.current.landedBook).toBeNull();
+    });
+
+    it('не должен помечать книгу при перетаскивании самого тира', () => {
+      const { result } = renderDragHook();
+
+      act(() => {
+        result.current.handleDragEndAndClear({
+          active: { id: 'tier-1', data: { current: { type: 'tier' } } },
+          over: { id: 'tier-1' },
+        } as unknown as DragEndEvent);
+      });
+
+      expect(result.current.landedBook).toBeNull();
+    });
+
+    it('должен увеличивать landingKey при повторном броске той же книги', () => {
+      const { result } = renderDragHook();
+
+      act(() => {
+        result.current.handleDragEndAndClear(bookDropEvent('book-1', 'tier-1'));
+      });
+      act(() => {
+        result.current.handleDragEndAndClear(bookDropEvent('book-1', 'tier-1'));
+      });
+
+      expect(result.current.landedBook).toEqual({ bookId: 'book-1', landingKey: 2 });
+    });
+
+    it('не должен сбрасывать landedBook на dragStart и по таймеру (иначе контекст дёргает все обложки посреди драга)', () => {
+      vi.useFakeTimers();
+      try {
+        const { result } = renderDragHook();
+
+        act(() => {
+          result.current.handleDragEndAndClear(bookDropEvent('book-1', 'tier-1'));
+        });
+        expect(result.current.landedBook).toEqual({ bookId: 'book-1', landingKey: 1 });
+
+        act(() => {
+          result.current.handleDragStart({
+            active: {
+              id: 'book-book-2',
+              data: { current: { type: 'book', book: mockListData.books['book-2'] } },
+            },
+          } as unknown as DragEndEvent);
+        });
+        expect(result.current.landedBook).toEqual({ bookId: 'book-1', landingKey: 1 });
+
+        act(() => {
+          vi.advanceTimersByTime(5000);
+        });
+        expect(result.current.landedBook).toEqual({ bookId: 'book-1', landingKey: 1 });
+
+        // Заменяется только следующим успешным броском
+        act(() => {
+          result.current.handleDragEndAndClear(bookDropEvent('book-2', 'tier-1'));
+        });
+        expect(result.current.landedBook).toEqual({ bookId: 'book-2', landingKey: 2 });
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

@@ -23,6 +23,8 @@ import { yieldToBrowser } from "@/utils/yieldToBrowser";
 import { useUndoDeleteBook } from "./hooks/useUndoDeleteBook";
 import { useTierEditorQueries } from "./hooks/useTierEditorQueries";
 import { useTierEditorDrag } from "./hooks/useTierEditorDrag";
+import { LandedBookContext } from "@/components/SortableBookCover/LandedBookContext";
+import { destroyBookSlam } from "@/utils/bookSlam";
 import { useTierEditorBlocker } from "./hooks/useTierEditorBlocker";
 import { useTierEditorSave } from "./hooks/useTierEditorSave";
 import { resolveDemoInitialData } from "./_initialData";
@@ -841,6 +843,7 @@ const TierListEditorContent = () => {
   // Получаем D&D логику из хука
   const {
     tierGridRef,
+    landedBook,
     handleDragStart,
     handleDragOver,
     handleDragEndAndClear,
@@ -861,6 +864,9 @@ const TierListEditorContent = () => {
     },
     [handleDragStart, onboardingStep, handleOnboardingSkip],
   );
+
+  // Canvas пыли bookSlam — синглтон на body; убираем при уходе из редактора
+  useEffect(() => () => destroyBookSlam(), []);
 
   const bookToViewCurrentContainer = useMemo(() => {
     if (!bookToView) return null;
@@ -1151,6 +1157,7 @@ const TierListEditorContent = () => {
         error={error}
         onMyRatingsClick={handleMyRatingsClick}
       >
+        <LandedBookContext.Provider value={landedBook}>
         <EditorLayout
           modals={modals}
           activeItem={activeItem}
@@ -1265,6 +1272,7 @@ const TierListEditorContent = () => {
           )}
         </>
         </EditorLayout>
+        </LandedBookContext.Provider>
 
         {/* Режим стрим: кнопка выхода в углу экрана */}
         {isStreamMode && (

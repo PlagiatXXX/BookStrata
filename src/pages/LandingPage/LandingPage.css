@@ -655,21 +655,11 @@
   animation-delay: var(--lp-d, 0ms);
 }
 
-.lp-chip--landed {
-  animation: lp-thud 0.35s var(--lp-ease);
-}
-
 @keyframes lp-fall {
   0% { transform: translateY(-340px) rotate(var(--lp-r, 8deg)); opacity: 0; }
   20% { opacity: 1; }
   70% { transform: translateY(4px) rotate(0deg) scaleY(0.94); }
   100% { transform: none; opacity: 1; }
-}
-
-@keyframes lp-thud {
-  0% { transform: scale(1.12) rotate(-3deg); }
-  60% { transform: scale(0.96); }
-  100% { transform: none; }
 }
 
 .lp-ghost {

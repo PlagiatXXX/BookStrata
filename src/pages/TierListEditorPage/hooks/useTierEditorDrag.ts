@@ -1,4 +1,6 @@
-import { useRef, useCallback } from "react";
+import { useRef, useCallback, useState } from "react";
+import type { LandedBook } from "@/components/SortableBookCover/LandedBookContext";
+import { cancelBookSlamParticles } from "@/utils/bookSlam";
 import type {
   DragStartEvent,
   DragEndEvent,
@@ -66,6 +68,8 @@ function dataUrlToFile(dataUrl: string, filename: string): File {
 
 export interface UseTierEditorDragResult {
   tierGridRef: React.RefObject<HTMLDivElement | null>;
+  /** Книга, только что брошенная дропом, — для анимации приземления; null в остальное время */
+  landedBook: LandedBook | null;
   handleDragStart: (event: DragStartEvent) => void;
   handleDragOver: (event: DragOverEvent) => void;
   handleDragEndAndClear: (event: DragEndEvent) => void;
@@ -88,8 +92,17 @@ export function useTierEditorDrag({
 }: UseTierEditorDragParams): UseTierEditorDragResult {
   const tierGridRef = useRef<HTMLDivElement>(null);
 
+  // landedBook намеренно НЕ сбрасываем по таймеру и на dragStart:
+  // смена контекста посреди следующего драга перерендеривает все обложки и роняет кадр.
+  // Он заменяется только следующим успешным броском (новый landingKey перезапускает эффект).
+  const [landedBook, setLandedBook] = useState<LandedBook | null>(null);
+  const landingSeqRef = useRef(0);
+
   const handleDragStart = useCallback(
     (event: DragStartEvent) => {
+      // Пыль предыдущего броска не должна конкурировать с новым драгом за кадр
+      cancelBookSlamParticles();
+
       const { active } = event;
       const type = active.data.current?.type;
 
@@ -110,6 +123,20 @@ export function useTierEditorDrag({
 
   const handleDragEndAndClear = useCallback(
     (event: DragEndEvent) => {
+      const { active, over } = event;
+      const activeId = String(active.id);
+      const isBookDrop =
+        over !== null &&
+        (active.data?.current?.type === "book" || activeId.startsWith("book-"));
+
+      if (isBookDrop) {
+        const bookId = activeId.startsWith("book-")
+          ? activeId.slice(5)
+          : activeId;
+        landingSeqRef.current += 1;
+        setLandedBook({ bookId, landingKey: landingSeqRef.current });
+      }
+
       handleDragEndWithUnsaved(event);
       setActiveItem(null);
     },
@@ -313,6 +340,7 @@ export function useTierEditorDrag({
 
   return {
     tierGridRef,
+    landedBook,
     handleDragStart,
     handleDragOver,
     handleDragEndAndClear,

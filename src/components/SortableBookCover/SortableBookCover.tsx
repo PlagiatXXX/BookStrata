@@ -1,7 +1,9 @@
-import { memo } from "react";
+import { memo, useContext, useEffect, useRef } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { BookCover } from "@/ui/BookCover";
+import { LandedBookContext } from "./LandedBookContext";
+import { slamCard } from "@/utils/bookSlam";
 import type { Book } from "@/types";
 
 interface SortableBookCoverProps {
@@ -26,6 +28,29 @@ export const SortableBookCover = memo(
       opacity: isDragging ? 0.3 : 1,
     };
 
+    // «Тяжёлое приземление» после броска: slamCard анимирует внутренний враппер —
+    // внешний див занят FLIP-трансформами dnd-kit, конфликтовать нельзя.
+    // landingKey в зависимостях: повторный бросок той же книги перезапускает эффект.
+    const landed = useContext(LandedBookContext);
+    const isLanded = landed?.bookId === book.id;
+    const landingKey = landed?.landingKey ?? 0;
+    const landRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+      if (!isLanded) return;
+      const el = landRef.current;
+      if (!el) return;
+
+      const track = el.closest<HTMLElement>(".nb-book-track");
+      const neighbours = track
+        ? Array.from(
+            track.querySelectorAll<HTMLElement>("[data-book-land-target]"),
+          ).filter((n) => n !== el)
+        : [];
+
+      return slamCard(el, { surface: track, shake: track, neighbours });
+    }, [isLanded, landingKey]);
+
     return (
       <div
         ref={setNodeRef}
@@ -34,15 +59,17 @@ export const SortableBookCover = memo(
         {...attributes}
         {...listeners}
       >
-        <BookCover
-          book={book}
-          onDelete={onDelete}
-          onEdit={onEdit}
-          onView={onView}
-          onQuickMove={onQuickMove}
-          isDraggable={false}
-          linkToBook={linkToBook}
-        />
+        <div ref={landRef} data-book-land-target="" className="relative">
+          <BookCover
+            book={book}
+            onDelete={onDelete}
+            onEdit={onEdit}
+            onView={onView}
+            onQuickMove={onQuickMove}
+            isDraggable={false}
+            linkToBook={linkToBook}
+          />
+        </div>
         {isOver && !isDragging && (
           <div
             className="absolute inset-0 pointer-events-none nb-book-insert-before"

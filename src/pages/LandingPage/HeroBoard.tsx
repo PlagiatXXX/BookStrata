@@ -10,6 +10,7 @@ import { Link } from "react-router-dom";
 import { Hand, RotateCcw } from "lucide-react";
 
 import { BookCover } from "./BookCover";
+import { cancelBookSlamParticles, destroyBookSlam, slamCard } from "@/utils/bookSlam";
 import {
   HERO_POOL,
   HERO_START,
@@ -93,11 +94,37 @@ export function HeroBoard() {
     return () => window.clearTimeout(t);
   }, [falling, round]);
 
+  // landedId живёт дольше slam-эффекта (пыль + трещины на полке ~1.6 с),
+  // cleanup эффекта ниже отменит анимацию только после её завершения
   useEffect(() => {
     if (!landedId) return;
-    const t = window.setTimeout(() => setLandedId(null), 400);
+    const t = window.setTimeout(() => setLandedId(null), 1700);
     return () => window.clearTimeout(t);
   }, [landedId]);
+
+  // «Тяжёлое приземление» брошенной книги: падение, пыль, трещины, соседи.
+  // Canvas пыли — синглтон на body, убираем при уходе с лендинга.
+  useEffect(() => {
+    if (!landedId) return;
+    const board = boardRef.current;
+    if (!board) return;
+    const el = Array.from(
+      board.querySelectorAll<HTMLElement>("[data-book]"),
+    ).find((c) => c.dataset.book === landedId);
+    if (!el) return;
+
+    const surface = el.closest<HTMLElement>(".lp-tier");
+    const booksBox = el.closest<HTMLElement>(".lp-tier__books");
+    const neighbours = booksBox
+      ? Array.from(booksBox.querySelectorAll<HTMLElement>("[data-book]")).filter(
+          (c) => c !== el,
+        )
+      : [];
+
+    return slamCard(el, { surface, shake: surface, neighbours });
+  }, [landedId]);
+
+  useEffect(() => () => destroyBookSlam(), []);
 
   // Возвращаем фокус книге после перемещения с клавиатуры
   useEffect(() => {
@@ -115,6 +142,8 @@ export function HeroBoard() {
       if (!d.moved) {
         if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < DRAG_THRESHOLD_PX) return;
         d.moved = true;
+        // Пыль предыдущего броска не должна конкурировать с новым драгом за кадр
+        cancelBookSlamParticles();
         setFalling(false);
         setGhostStart({ x: e.clientX - d.ox, y: e.clientY - d.oy });
         setDragId(d.id);
@@ -197,6 +226,10 @@ export function HeroBoard() {
     setLayout(next);
     setFocusId(id);
     setTouched(true);
+    // Смена ряда с клавиатуры — тоже «приземление»; ←/→ (порядок внутри ряда) без эффекта
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      setLandedId(id);
+    }
   };
 
   const shuffle = () => {
@@ -246,7 +279,6 @@ export function HeroBoard() {
                     "lp-chip",
                     falling ? "lp-chip--fall" : "",
                     dragId === id ? "lp-chip--placeholder" : "",
-                    landedId === id ? "lp-chip--landed" : "",
                   ]
                     .filter(Boolean)
                     .join(" ");
