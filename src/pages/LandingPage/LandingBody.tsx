@@ -1,752 +1,773 @@
-import { useState, useSyncExternalStore } from "react"
-import { Link, useNavigate } from "react-router-dom"
-import { Heart, Layers, Sparkles, Zap, Check, X, ArrowRight } from "lucide-react"
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { X } from "lucide-react";
 
-import { RevealBox } from "@/ui/RevealBox"
-import { Fur } from "@/components/Fur"
-import { Pointer } from "@/components/ui/pointer"
-import { BorderBeam } from "@/components/ui/border-beam"
-import { DonateModal } from "@/components/DonateModal/DonateModal"
-import { scenarios, plans, audienceItems, screenshots, type ScreenshotItem } from "./landingData"
-import { proxyImageUrl } from "@/utils/imageProxy"
-import { useBodyScrollLock } from "@/hooks/useBodyScrollLock"
-import type { TierListShort } from "@/lib/tierListApi"
-import { CollectionFlipCard } from "@/components/CommunityComponents/CollectionFlipCard"
-import type { CollectionItem } from "@/types/collection"
-import { TEMPLATES, type TemplateItem } from "@/data/mockData"
-import { pluralize } from "@/utils/pluralize"
+import type { TierListShort } from "@/lib/tierListApi";
+import type { PublicReadingTicketData } from "@/lib/readingDnaApi";
+import type { CollectionItem } from "@/types/collection";
+import { TEMPLATES, type TemplateItem } from "@/data/mockData";
+import { proxyImageUrl } from "@/utils/imageProxy";
+import { pluralize } from "@/utils/pluralize";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
-// Готовые шаблоны для секции «Попробуйте прямо сейчас» (см. mockData.ts)
-const LANDING_TEMPLATE_IDS = [101, 102, 103]
-const LANDING_TEMPLATES = TEMPLATES.filter((t) => LANDING_TEMPLATE_IDS.includes(t.id))
+import { BookCover } from "./BookCover";
+import { JellySlider } from "@/components/JellySlider/JellySlider";
+import type { LandingTheme } from "./useLandingTheme";
+import { Reveal } from "./Reveal";
+import { StrataBands } from "./StrataBands";
+import {
+  DNA_FACTS,
+  DNA_IMAGE,
+  FAQ_ITEMS,
+  ROAST_LEVELS,
+  STEPS,
+  hueFromString,
+  isPresentableTitle,
+  type TierKey,
+} from "./landingContent";
+// Скриншоты и видео — те же данные, что в старом лендинге
+import { screenshots, type ScreenshotItem } from "./landingData";
 
-/* ─── Responsive hook: мобильные — до 767px ─── */
-function useIsMobile(): boolean {
-  return useSyncExternalStore(
-    (callback) => {
-      const mql = window.matchMedia("(max-width: 767px)")
-      mql.addEventListener("change", callback)
-      return () => mql.removeEventListener("change", callback)
-    },
-    () => window.matchMedia("(max-width: 767px)").matches,
-    () => false,
-  )
+const LANDING_TEMPLATE_IDS = [101, 102, 103];
+const LANDING_TEMPLATES = TEMPLATES.filter((t) => LANDING_TEMPLATE_IDS.includes(t.id));
+
+const tierVar = (k: TierKey) => `var(--lp-tier-${k.toLowerCase()})`;
+
+/** Внешние URL — через прокси (как в старом MiniTierCard), локальные /images — как есть */
+function resolveImage(url: string | null | undefined, width: number): string | null {
+  if (!url) return null;
+  return /^https?:\/\//.test(url) ? proxyImageUrl(url, width) : url;
 }
 
-/* ---------- Tier list mini card ---------- */
-function MiniTierCard({ item }: { item: TierListShort }) {
+/* =========================================================
+   Раздел 02 · Три входа
+   ========================================================= */
+function DoorsSection({ theme }: { theme: LandingTheme }) {
+  const [snob, setSnob] = useState(2);
+  const roast = ROAST_LEVELS[snob - 1];
+
   return (
-    <Link to={`/tier-lists/${item.slug || item.id}`} className="mini-tier-card">
-      <div
-        className="mini-tier-card__cover"
-        style={{
-          backgroundImage: item.coverImageUrl
-            ? `url(${proxyImageUrl(item.coverImageUrl, 400)})`
-            : "linear-gradient(135deg, rgba(6,188,249,0.2), rgba(168,85,247,0.2))",
-        }}
-      >
-        <div className="mini-tier-card__overlay">
-          <Layers size={18} />
+    <section className="lp-section" id="features" data-layer="Три входа">
+      {/* id="features" и id="pricing" (в блоке «Автор») — якоря ссылок «Возможности» и «Всё бесплатно» из Footer variant="landing" */}
+      <div className="lp-container">
+        <Reveal className="lp-section__head">
+          <div>
+            <p className="lp-eyebrow">С чего начать</p>
+            <h2>Три способа понять свой книжный вкус</h2>
+          </div>
+          <div className="lp-layer-tag" aria-hidden="true"><b>02</b>ряд</div>
+        </Reveal>
+
+        <div className="lp-doors">
+          <Reveal className="lp-door">
+            <div className="lp-door__art" aria-hidden="true">
+              <div className="lp-art-tiers">
+                {(["S", "A", "B", "C", "D"] as TierKey[]).map((k, i) => (
+                  <div key={k}>
+                    <i style={{ background: tierVar(k) }}>{k}</i>
+                    <span style={{ maxWidth: `${100 - i * 20}%` }} />
+                  </div>
+                ))}
+              </div>
+            </div>
+            <span className="lp-door__num">01 · тир-лист</span>
+            <h3>Разложите прочитанное по&nbsp;рядам</h3>
+            <p>Перетаскивайте книги от&nbsp;«шедевр» до&nbsp;«не моё», меняйте названия рядов и&nbsp;темы, скачивайте картинку для&nbsp;сторис.</p>
+            <Link to="/tier-lists/new" className="lp-link-arrow" data-analytics="cta.landing.door_editor">Открыть редактор →</Link>
+          </Reveal>
+
+          <Reveal className="lp-door">
+            <div className="lp-door__art" aria-hidden="true">
+              <img className="lp-door__shot" src={DNA_IMAGE} alt="" loading="lazy" decoding="async" />
+            </div>
+            <span className="lp-door__num">02 · книжный ДНК</span>
+            <h3>Узнайте, какой вы читатель</h3>
+            <p>6 дилемм вкуса — и&nbsp;у&nbsp;вас архетип из&nbsp;16, место в&nbsp;одном из&nbsp;4 Орденов и&nbsp;винтажный билет с&nbsp;личным номером.</p>
+            <Link to="/reading-dna" className="lp-link-arrow" data-analytics="cta.landing.door_dna">Пройти тест →</Link>
+          </Reveal>
+
+          <Reveal className="lp-door">
+            <div className="lp-door__art">
+              <div className="lp-roast-bubble" aria-live="polite">{roast.text}</div>
+            </div>
+            <div className="lp-snob">
+              <div className="lp-snob__row">
+                <span>Градус снобизма</span>
+                <span className="lp-mono">{roast.label}</span>
+              </div>
+              {/* Шкала как в Книжном ДНК: перетягивается, 0–100 маппится в 3 градуса с доводкой к сегментам */}
+              <JellySlider
+                value={(snob - 1) * 50}
+                onChange={(v) => setSnob(v <= 25 ? 1 : v >= 75 ? 3 : 2)}
+                theme={theme === "paper" ? "craft" : "dark"}
+                ariaLabel="Градус снобизма"
+              />
+            </div>
+            <span className="lp-door__num">03 · ИИ-прожарка</span>
+            <h3>Пусть ИИ прожарит ваш тир-лист</h3>
+            <p>Ироничный разбор вашего вкуса с&nbsp;настраиваемой беспощадностью. Готовая карточка — сразу в&nbsp;Telegram.</p>
+            <Link to="/templates?section=public" className="lp-link-arrow" data-analytics="cta.landing.door_roast">Выбрать тир-лист →</Link>
+          </Reveal>
         </div>
       </div>
-      <div className="mini-tier-card__body">
-        <h3 className="mini-tier-card__title">{item.title}</h3>
-        <div className="mini-tier-card__meta">
-          <span>{item.user?.username || item.authorName || "anonymous"}</span>
-          {item.likesCount != null && (
-            <span className="mini-tier-card__likes">
-              <Heart size={12} fill="currentColor" />
-              {item.likesCount}
-            </span>
-          )}
+    </section>
+  );
+}
+
+/* =========================================================
+   Раздел 03 · Живая стена — только реальные данные:
+   публичные тир-листы пользователей (getPublicTierLists) + реальные стартовые шаблоны
+   ========================================================= */
+type WallItem =
+  | { kind: "tier"; key: string; item: TierListShort }
+  | { kind: "ticket"; key: string; ticket: PublicReadingTicketData }
+  | { kind: "template"; key: string; template: TemplateItem };
+
+function buildWallRows(
+  tierLists: TierListShort[] | undefined,
+  tickets: PublicReadingTicketData[] | undefined
+): [WallItem[], WallItem[]] {
+  const lists: WallItem[] = (tierLists ?? [])
+    .filter((t) => isPresentableTitle(t.title))
+    .map((item) => ({ kind: "tier", key: `t-${item.id}`, item }));
+  const ticketItems: WallItem[] = (tickets ?? []).map((ticket) => ({
+    kind: "ticket",
+    key: `dna-${ticket.ticketNumber}`,
+    ticket,
+  }));
+  const templates: WallItem[] = LANDING_TEMPLATES.map((template) => ({ kind: "template", key: `tpl-${template.id}`, template }));
+
+  // Билеты и шаблоны чередуем между собой, затем вставляем в ленту после каждых двух тир-листов
+  const extras: WallItem[] = [];
+  let ti = 0;
+  let pi = 0;
+  while (ti < ticketItems.length || pi < templates.length) {
+    if (ti < ticketItems.length) extras.push(ticketItems[ti++]);
+    if (pi < templates.length) extras.push(templates[pi++]);
+  }
+
+  const mixed: WallItem[] = [];
+  let e = 0;
+  lists.forEach((entry, i) => {
+    mixed.push(entry);
+    if (i % 2 === 1 && e < extras.length) mixed.push(extras[e++]);
+  });
+  while (e < extras.length) mixed.push(extras[e++]);
+
+  const half = Math.ceil(mixed.length / 2);
+  return [mixed.slice(0, half), mixed.slice(half)];
+}
+
+function MiniTiersArt() {
+  return (
+    <div className="lp-wmini" aria-hidden="true">
+      {(["S", "A", "B"] as TierKey[]).map((k, i) => (
+        <div key={k} className="lp-wmini__row">
+          <i style={{ background: tierVar(k) }}>{k}</i>
+          <span style={{ maxWidth: `${92 - i * 25}%` }} />
         </div>
+      ))}
+    </div>
+  );
+}
+
+function WallShot({ src }: { src: string | null }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) return <MiniTiersArt />;
+  return <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />;
+}
+
+function WallCard({ entry, hidden }: { entry: WallItem; hidden: boolean }) {
+  const a11y = hidden ? { "aria-hidden": true as const, tabIndex: -1 } : {};
+
+  if (entry.kind === "tier") {
+    const { item } = entry;
+    const author = item.user?.username || item.authorName || "читатель";
+    return (
+      <Link to={`/tier-lists/${item.slug || item.id}`} className="lp-wcard" data-analytics="cta.landing.wall_tierlist" {...a11y}>
+        <div className="lp-wcard__shot">
+          <WallShot src={resolveImage(item.coverImageUrl, 400)} />
+        </div>
+        <div className="lp-wcard__title">{item.title}</div>
+        <div className="lp-wcard__meta">
+          <span>@{author}</span>
+          <span>
+            {item.booksCount ? `${item.booksCount} ${pluralize(item.booksCount, "книга", "книги", "книг")}` : null}
+            {item.booksCount && item.likesCount ? " · " : null}
+            {item.likesCount ? <span className="lp-wcard__likes">♥ {item.likesCount}</span> : null}
+          </span>
+        </div>
+      </Link>
+    );
+  }
+
+  if (entry.kind === "ticket") {
+    const { ticket } = entry;
+    const axisValues = [
+      ticket.axes.storyFocus,
+      ticket.axes.emotionalWeight,
+      ticket.axes.pace,
+      ticket.axes.darkness,
+      ticket.axes.scope,
+      ticket.axes.complexity,
+    ];
+    return (
+      <Link
+        to={`/reading-dna?ticket=${ticket.ticketNumber}`}
+        className="lp-wcard lp-wcard--ticket"
+        data-analytics="cta.landing.wall_ticket"
+        {...a11y}
+      >
+        <span className="lp-mono lp-wcard__kind">читательский билет</span>
+        <div className="lp-wcard__arch">{ticket.archetypeName}</div>
+        {ticket.motto && <div className="lp-wcard__quote">«{ticket.motto}»</div>}
+        <div className="lp-wcard__axes" aria-hidden="true">
+          {axisValues.map((v, i) => (
+            <i key={i} style={{ height: `${v}%` }} />
+          ))}
+        </div>
+        <div className="lp-wcard__meta">
+          <span>{ticket.customName?.trim() ? ticket.customName : "читатель"}</span>
+          <span className="lp-mono">{ticket.ticketNumber}</span>
+        </div>
+      </Link>
+    );
+  }
+
+  const { template } = entry;
+  const books = (template.templateData.defaultBooks ?? []).slice(0, 5);
+  return (
+    <Link
+      to={`/tier-lists/new?template=${template.id}`}
+      className="lp-wcard"
+      data-analytics={`cta.landing.try_template_${template.id}`}
+      {...a11y}
+    >
+      <span className="lp-mono lp-wcard__kind">шаблон · попробуйте</span>
+      <div className="lp-wcard__title">{template.templateData.title}</div>
+      <div className="lp-wcard__covers">
+        {books.map((b, i) => (
+          <BookCover key={i} title={b.title} author={b.author} src={b.coverImageUrl} hue={hueFromString(b.title)} width={44} />
+        ))}
+      </div>
+      <div className="lp-wcard__meta">
+        <span>@{template.author}</span>
+        <span>Открыть в редакторе →</span>
       </div>
     </Link>
-  )
+  );
 }
 
-/* ---------- Stat counter (мгновенный рендер без задержек для пользователя и пререндера) ---------- */
-function StatCounter({ target, suffix = "", label }: { target: number; suffix?: string; label: string }) {
+function WallRow({ items, reverse }: { items: WallItem[]; reverse?: boolean }) {
+  if (!items.length) return null;
+  const duration = `${Math.max(40, items.length * 11)}s`;
   return (
-    <div className="landing-stat">
-      <span className="landing-stat__number">
-        {target > 0 ? `${target.toLocaleString()}${suffix}` : "—"}
-      </span>
-      <span className="landing-stat__label">{label}</span>
-    </div>
-  )
-}
-
-/* ---------- Screenshot card ---------- */
-function ScreenshotCard({ title, description, gradient, icon, index, src, videoSrc, badgeText, onOpen }: {
-  title: string
-  description: string
-  gradient: string
-  icon: React.ReactNode
-  index: number
-  src?: string
-  videoSrc?: string
-  badgeText?: string
-  onOpen?: () => void
-}) {
-  const hasMedia = !!(src || videoSrc)
-  return (
-    <RevealBox className={`group ${hasMedia || onOpen ? "cursor-pointer" : ""}`}>
-      <div style={{ animationDelay: `${index * 0.1}s` }} onClick={onOpen}>
-        <div
-          className={`relative overflow-hidden rounded-2xl shadow-md group-hover:shadow-xl transition-shadow duration-300 bg-[rgba(15,30,50,0.6)] aspect-4/3 flex items-center justify-center ${hasMedia ? "" : gradient}`}
-        >
-          {videoSrc && (
-            <video
-              src={videoSrc}
-              autoPlay
-              muted
-              loop
-              playsInline
-              className="h-full w-full object-contain rounded-2xl"
-            />
-          )}
-          {!videoSrc && src && (
-            <img
-              src={src}
-              srcSet={`
-                ${src.replace('.webp', '-400.webp')} 400w,
-                ${src.replace('.webp', '-640.webp')} 640w,
-                ${src.replace('.webp', '-800.webp')} 800w,
-                ${src} 1200w
-              `}
-              sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, calc(100vw - 32px)"
-              alt={title}
-              loading="lazy"
-              fetchPriority={index === 0 ? "high" : undefined}
-              className="h-full w-full object-contain rounded-2xl"
-            />
-          )}
-          {!hasMedia && (
-            <>
-              <div
-                className="absolute inset-0 opacity-10"
-                style={{
-                  backgroundImage: `radial-gradient(circle at 25% 25%, rgba(255,255,255,0.3) 1px, transparent 1px)`,
-                  backgroundSize: '20px 20px',
-                }}
-              />
-              <div className="relative flex flex-col items-center gap-3 text-white">
-                <div className="w-16 h-16 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
-                  {icon}
-                </div>
-                <span className="text-sm font-semibold opacity-90">
-                  {badgeText ?? "Скоро"}
-                </span>
-              </div>
-            </>
-          )}
-        </div>
-        <div className="mt-3 text-center">
-          <h3 className="text-sm font-semibold text-[#e2e8f0]">{title}</h3>
-          <p className="text-xs text-[#94a3b8] mt-0.5">{description}</p>
-        </div>
+    <div className={`lp-wall__row${reverse ? " lp-wall__row--rev" : ""}`}>
+      <div className="lp-wall__track" style={{ animationDuration: duration }}>
+        {items.map((entry) => (
+          <WallCard key={entry.key} entry={entry} hidden={false} />
+        ))}
+        {/* Вторая копия — только для бесшовной прокрутки */}
+        {items.map((entry) => (
+          <WallCard key={`${entry.key}-dup`} entry={entry} hidden />
+        ))}
       </div>
-    </RevealBox>
-  )
+    </div>
+  );
 }
 
-/* ---------- Lightbox ---------- */
-function Lightbox({ screenshot, onClose }: {
-  screenshot: ScreenshotItem
-  onClose: () => void
+function WallSection({
+  tierLists,
+  dnaTickets,
+}: {
+  tierLists: TierListShort[] | undefined;
+  dnaTickets: PublicReadingTicketData[] | undefined;
 }) {
-  useBodyScrollLock(true)
+  const [rowA, rowB] = buildWallRows(tierLists, dnaTickets);
+  return (
+    <section className="lp-section lp-section--alt" id="lp-layer-wall" data-layer="Живая стена">
+      <div className="lp-container">
+        <Reveal className="lp-section__head">
+          <div>
+            <p className="lp-eyebrow">Сообщество</p>
+            <h2>Что собирают читатели</h2>
+            <p className="lp-lead">Тир-листы и читательские билеты читателей BookStrata. Наведите курсор, чтобы остановить ленту.</p>
+          </div>
+          <div className="lp-layer-tag" aria-hidden="true"><b>03</b>ряд</div>
+        </Reveal>
+      </div>
+      <Reveal className="lp-wall">
+        <WallRow items={rowA} />
+        <WallRow items={rowB} reverse />
+      </Reveal>
+      <div className="lp-container lp-section__action">
+        <Link to="/templates?section=public" className="lp-btn lp-btn--ghost" data-analytics="cta.landing.view_all_featured">
+          Смотреть все тир-листы
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+/* =========================================================
+   Раздел 04 · Как это работает
+   ========================================================= */
+function StepsSection() {
+  return (
+    <section className="lp-section" id="lp-layer-steps" data-layer="Как это работает">
+      <div className="lp-container">
+        <Reveal className="lp-section__head">
+          <div>
+            <p className="lp-eyebrow">Как это работает</p>
+            <h2>От стопки книг до&nbsp;картинки в&nbsp;сторис — три шага</h2>
+          </div>
+          <div className="lp-layer-tag" aria-hidden="true"><b>04</b>ряд</div>
+        </Reveal>
+        <Reveal className="lp-steps">
+          {STEPS.map((s) => (
+            <div key={s.n} className="lp-step">
+              <span className="lp-step__bar" style={{ background: tierVar(s.tier) }} />
+              <div className="lp-step__n" aria-hidden="true">{s.n}</div>
+              <h3>{s.title}</h3>
+              <p>{s.text}</p>
+            </div>
+          ))}
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+/* =========================================================
+   Раздел 05 · Как это выглядит — скриншоты и мини-видео из старого лендинга
+   (данные: screenshots из ./landingData)
+   ========================================================= */
+
+/** Видео играет только в зоне видимости — не тормозит страницу */
+function LazyVideo({ src, label }: { src: string; label: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video || typeof IntersectionObserver === "undefined") return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting && !reduce) {
+            video.play().catch(() => {
+              /* автоплей заблокирован — ок */
+            });
+          } else {
+            video.pause();
+          }
+        });
+      },
+      { threshold: 0.35 },
+    );
+    io.observe(video);
+    return () => io.disconnect();
+  }, []);
+
+  return <video ref={ref} src={src} muted loop playsInline preload="metadata" aria-label={label} />;
+}
+
+function ShotLightbox({ shot, onClose }: { shot: ScreenshotItem; onClose: () => void }) {
+  useBodyScrollLock(true);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   return (
-    <div
-      className="fixed inset-0 z-200 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
-      onClick={onClose}
-    >
-      <div
-        className="relative flex items-center justify-center"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {screenshot.videoSrc ? (
-          <video
-            src={screenshot.videoSrc}
-            autoPlay
-            muted
-            loop
-            playsInline
-            controls
-            className="max-h-[85dvh] max-w-[90vw] rounded-xl shadow-2xl"
-          />
+    <div className="lp-lightbox" role="dialog" aria-modal="true" aria-label={shot.title} onClick={onClose}>
+      <div className="lp-lightbox__inner" onClick={(e) => e.stopPropagation()}>
+        {shot.videoSrc ? (
+          <video src={shot.videoSrc} autoPlay muted loop playsInline controls />
         ) : (
-          <img
-            src={screenshot.src}
-            alt={screenshot.title}
-            loading="lazy"
-            className="max-h-[85dvh] max-w-[90vw] rounded-xl shadow-2xl object-contain"
-          />
+          <img src={shot.src} alt={shot.title} />
         )}
-        <button
-          onClick={onClose}
-          className="absolute -top-3 -right-3 z-10 flex size-8 cursor-pointer items-center justify-center rounded-full border border-(--accent-main)/40 bg-(--accent-main) text-white transition-colors hover:brightness-110 shadow-lg"
-          type="button"
-          aria-label="Закрыть"
-        >
+        <button type="button" className="lp-lightbox__close" onClick={onClose} aria-label="Закрыть" autoFocus>
           <X size={16} />
         </button>
       </div>
     </div>
-  )
+  );
 }
 
-/* ---------- Landing template card (готовый тир-лист для пробы) ---------- */
-function LandingTemplateCard({ template }: { template: TemplateItem }) {
-  const covers = (template.templateData.defaultBooks || []).slice(0, 5)
-  return (
-    <Link
-      to={`/tier-lists/new?template=${template.id}`}
-      data-analytics={`cta.landing.try_template_${template.id}`}
-      className="landing-template-card"
-    >
-      <div className="landing-template-card__covers">
-        {covers.map((b, i) => (
-          <img
-            key={i}
-            src={b.coverImageUrl}
-            alt={b.title}
-            loading="lazy"
-            className="landing-template-card__cover"
-          />
-        ))}
-      </div>
-      <div className="landing-template-card__body">
-        <h3 className="landing-template-card__title">{template.templateData.title}</h3>
-        <p className="landing-template-card__desc">{template.templateData.description}</p>
-        <span className="landing-template-card__cta">
-          Открыть в редакторе <ChevronRightIcon />
-        </span>
-      </div>
-    </Link>
-  )
+/** srcset как в старом лендинге: файлы -400/-640/-800 лежат рядом с оригиналом */
+function shotSrcSet(src: string): string {
+  return [
+    `${src.replace(".webp", "-400.webp")} 400w`,
+    `${src.replace(".webp", "-640.webp")} 640w`,
+    `${src.replace(".webp", "-800.webp")} 800w`,
+    `${src} 1200w`,
+  ].join(", ");
 }
 
-/* ---------- Landing Body (секции ниже фолда) ---------- */
-interface LandingBodyProps {
-  tierLists: TierListShort[] | undefined
-  collections: CollectionItem[] | undefined
-  forumStats: {
-    totalUsers: number
-    tierLists: number
-    totalBooks: number
-    totalThoughts?: number
-  } | undefined
-}
+function ScreenshotsSection() {
+  const navigate = useNavigate();
+  const [active, setActive] = useState<number | null>(null);
+  const close = useCallback(() => setActive(null), []);
 
-export default function LandingBody({ tierLists, collections, forumStats }: LandingBodyProps) {
-  const navigate = useNavigate()
-  const isMobile = useIsMobile()
-  const [isDonateOpen, setIsDonateOpen] = useState(false)
-  const [activeScreenshot, setActiveScreenshot] = useState<number | null>(null)
-  const thoughtsCount = forumStats?.totalThoughts && forumStats.totalThoughts > 0 ? forumStats.totalThoughts : 24
+  const open = (shot: ScreenshotItem, index: number) => {
+    if (shot.navigateOnOpen && shot.to) return navigate(shot.to);
+    if (shot.src || shot.videoSrc) return setActive(index);
+    if (shot.to) navigate(shot.to);
+  };
 
   return (
-    <>
-      {/* ============ FEATURED ============ */}
-      <div className="landing-divider" />
-      <section className="landing-section landing-section--alt" id="featured">
-        <div className="landing-section__container">
-          <RevealBox>
-            {isMobile ? (
-              <h2 className="landing-section__title">Популярные тир-листы</h2>
-            ) : (
-              <Fur
-                text="Популярные тир-листы"
-                color="#a855f7"
-                className="landing-section__fur-title"
-                style={{ width: "100%", height: 88 }}
-              >
-                {/* семантический заголовок для SEO/скринридеров: визуально заменён мехом */}
-                <h2 className="sr-only">Популярные тир-листы</h2>
-              </Fur>
-            )}
-          </RevealBox>
-          <RevealBox><p className="landing-section__subtitle">Что создают наши пользователи</p></RevealBox>
-
-          <RevealBox className="landing-featured">
-            {tierLists && tierLists.length > 0
-              ? tierLists.map((item) => <MiniTierCard key={item.id} item={item} />)
-              : Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="mini-tier-card mini-tier-card--skeleton">
-                    <div className="mini-tier-card__cover" />
-                    <div className="mini-tier-card__body">
-                      <div className="mini-tier-card__skeleton-line" />
-                      <div className="mini-tier-card__skeleton-line mini-tier-card__skeleton-line--short" />
-                    </div>
-                  </div>
-                ))}
-          </RevealBox>
-
-          <RevealBox className="landing-section__action">
-            <button
-              data-analytics="cta.landing.view_all_featured"
-              onClick={() => navigate("/tier-lists/new")}
-              className="landing-hero__btn landing-hero__btn--primary"
-              type="button"
-            >
-              Создать свой тир-лист
-              <ChevronRightIcon />
-            </button>
-          </RevealBox>
-        </div>
-      </section>
-
-      <div className="landing-divider" />
-
-      {/* ============ STATS ============ */}
-      <section className="landing-stats" id="stats">
-        <div className="landing-stats__grid">
-          <StatCounter
-            target={forumStats?.totalUsers && forumStats.totalUsers > 0 ? forumStats.totalUsers : 80}
-            suffix="+"
-            label="Пользователей"
-          />
-          <StatCounter
-            target={forumStats?.tierLists && forumStats.tierLists > 0 ? forumStats.tierLists : 59}
-            suffix=""
-            label="Создано тир-листов"
-          />
-          <StatCounter
-            target={forumStats?.totalBooks && forumStats.totalBooks > 0 ? forumStats.totalBooks : 1715}
-            suffix="+"
-            label="Книг в базе"
-          />
-          <StatCounter
-            target={thoughtsCount}
-            suffix=""
-            label={pluralize(thoughtsCount, "мысль пользователя", "мысли пользователей", "мыслей пользователей")}
-          />
-        </div>
-      </section>
-
-      <div className="landing-divider" />
-
-      {/* ============ SCREENSHOTS ============ */}
-      <section className="landing-section" id="screenshots">
-        <div className="landing-section__container">
-          <RevealBox>
-            <h2 className="landing-section__title">Как это выглядит</h2>
-          </RevealBox>
-          <RevealBox>
-            <p className="landing-section__subtitle">Все экраны приложения</p>
-          </RevealBox>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {screenshots.map((shot, i) => (
-              <ScreenshotCard
-                key={i}
-                title={shot.title}
-                description={shot.description}
-                gradient={shot.gradient}
-                icon={shot.icon}
-                index={i}
-                src={shot.src}
-                videoSrc={shot.videoSrc}
-                badgeText={shot.badgeText}
-                onOpen={
-                  shot.navigateOnOpen && shot.to
-                    ? () => navigate(shot.to!)
-                    : shot.src || shot.videoSrc
-                      ? () => setActiveScreenshot(i)
-                      : shot.to
-                        ? () => navigate(shot.to!)
-                        : undefined
-                }
-              />
-            ))}
+    <section className="lp-section lp-section--alt" id="screenshots" data-layer="Как это выглядит">
+      <div className="lp-container">
+        <Reveal className="lp-section__head">
+          <div>
+            <p className="lp-eyebrow">Как это выглядит</p>
+            <h2>Все экраны BookStrata — вживую</h2>
+            <p className="lp-lead">Скриншоты и короткие видео из приложения. Нажмите, чтобы перейти в раздел.</p>
           </div>
-        </div>
-      </section>
+          <div className="lp-layer-tag" aria-hidden="true"><b>05</b>ряд</div>
+        </Reveal>
 
-      <div className="landing-divider" />
-
-      {/* ============ COLLECTIONS (редакционные подборки) ============ */}
-      <section className="landing-section" id="collections">
-        <div className="landing-section__container">
-          <RevealBox><h2 className="landing-section__title">Популярные коллекции</h2></RevealBox>
-          <RevealBox><p className="landing-section__subtitle">Редакционные подборки: что почитать по жанрам — от детективов до нон-фикшн</p></RevealBox>
-
-          {collections && collections.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {collections.slice(0, 6).map((collection) => (
-                <RevealBox key={collection.id}>
-                  <CollectionFlipCard collection={collection} />
-                </RevealBox>
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="min-h-65 rounded-sm bg-white/5 animate-pulse" />
-              ))}
-            </div>
-          )}
-
-          <RevealBox className="landing-section__action">
-            <Link
-              to="/rankings"
-              data-analytics="cta.landing.view_all_collections"
-              className="landing-hero__btn landing-hero__btn--secondary"
-            >
-              Смотреть все подборки
-            </Link>
-          </RevealBox>
-        </div>
-      </section>
-
-      <div className="landing-divider" />
-
-      {/* ============ TRY TEMPLATES (пробные тир-листы) ============ */}
-      <section className="landing-section landing-section--alt" id="try-templates">
-        <div className="landing-section__container">
-          <RevealBox><h2 className="landing-section__title">Попробуйте прямо сейчас</h2></RevealBox>
-          <RevealBox><p className="landing-section__subtitle">Готовые тир-листы: откройте, подвигайте книги и сохраните картинку. Без регистрации.</p></RevealBox>
-
-          <div className="landing-templates">
-            {LANDING_TEMPLATES.map((t) => (
-              <RevealBox key={t.id}>
-                <LandingTemplateCard template={t} />
-              </RevealBox>
-            ))}
-          </div>
-
-          <RevealBox className="landing-section__action">
-            <button
-              data-analytics="cta.landing.try_templates_all"
-              onClick={() => navigate("/templates")}
-              className="landing-hero__btn landing-hero__btn--secondary"
-              type="button"
-            >
-              Смотреть все шаблоны
-            </button>
-          </RevealBox>
-        </div>
-      </section>
-
-      <div className="landing-divider" />
-
-      {/* ============ READING DNA (интерактивный спецпроект) ============ */}
-          <section className="landing-section" id="reading-dna">
-            <div className="landing-section__container">
-              <RevealBox>
-                <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-amber-500/30 bg-gradient-to-br from-[#1c120c] via-[#24170f] to-[#140b07] p-6 sm:p-10 lg:p-12 text-left shadow-2xl shadow-black/60">
-                  <div
-                    className="absolute inset-0 pointer-events-none opacity-20"
-                    style={{
-                      backgroundImage:
-                        "radial-gradient(ellipse at 80% 20%, rgba(217, 119, 6, 0.35), transparent 70%)",
-                    }}
-                  />
-                  <div className="relative z-10 max-w-3xl space-y-5">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold tracking-wide border uppercase bg-amber-500/15 border-amber-500/30 text-amber-400">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                      Новинка · Интерактивный спецпроект BookStrata
-                    </div>
-                    <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-amber-100">
-                      Книжный ДНК: узнайте, какой вы читатель
-                    </h2>
-                    <p className="text-sm sm:text-base text-amber-200/75 leading-relaxed">
-                      Пройдите тест какой я читатель по 6 осям литературного вкуса, откройте свой архетип из 4 великих Орденов, получите персональный винтажный читательский билет и бросьте вызов друзьям в литературной дуэли.
-                    </p>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                      <div className="p-3.5 rounded-xl border border-amber-900/40 bg-black/30 text-amber-100">
-                        <div className="text-amber-400 font-bold text-sm mb-1">6 дилемм вкуса</div>
-                        <p className="text-xs text-amber-200/60 leading-relaxed">
-                          Определяют ваши предпочтения по темпу, мраку, масштабу и глубине текста
-                        </p>
-                      </div>
-                      <div className="p-3.5 rounded-xl border border-amber-900/40 bg-black/30 text-amber-100">
-                        <div className="text-amber-400 font-bold text-sm mb-1">16 редких архетипов</div>
-                        <p className="text-xs text-amber-200/60 leading-relaxed">
-                          4 великих Ордена читателей с уникальными девизами и титулами
-                        </p>
-                      </div>
-                      <div className="p-3.5 rounded-xl border border-amber-900/40 bg-black/30 text-amber-100">
-                        <div className="text-amber-400 font-bold text-sm mb-1">Литературная дуэль</div>
-                        <p className="text-xs text-amber-200/60 leading-relaxed">
-                          Сравните совпадение читательских формул с друзьями без спойлеров
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="pt-2">
-                      <Link
-                        to="/reading-dna"
-                        data-analytics="cta.landing.try_reading_dna"
-                        className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl text-sm sm:text-base font-bold transition-all shadow-lg cursor-pointer bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 text-white shadow-amber-900/30 hover:scale-[1.02] active:scale-[0.98]"
-                      >
-                        <span>Пройти тест Книжного ДНК</span>
-                        <ArrowRight size={18} />
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              </RevealBox>
-            </div>
-          </section>
-
-      <div className="landing-divider" />
-
-      {/* ============ SCENARIOS ============ */}
-      <section className="landing-section" id="scenarios">
-        <div className="landing-section__container">
-          <RevealBox><h2 className="landing-section__title">Что вы сможете делать</h2></RevealBox>
-          <RevealBox><p className="landing-section__subtitle">BookStrata закрывает главные потребности читателя</p></RevealBox>
-
-          <div className="landing-features">
-            {scenarios.map((s) => (
-              <RevealBox key={s.title} className={`landing-feature ${s.featured ? "landing-feature--featured" : ""}`}>
-                {s.featured ? (
-                  <>
-                    <div className="landing-feature__content">
-                      <h3 className="landing-feature__title">{s.title}</h3>
-                      <ul className="landing-feature__list">
-                        {s.points.map((point, i) => (
-                          <li key={i} className="landing-feature__list-item">
-                            <span className="landing-feature__check" />
-                            {point}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div className="landing-feature__icon">
-                      <s.icon size={28} />
-                    </div>
-                  </>
+        <div className="lp-shots">
+          {screenshots.map((shot, i) => {
+            const card = (
+              <>
+                <span className="lp-shot__frame">
+                  <span className="lp-shot__bar" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  <span className="lp-shot__media">
+                    {shot.videoSrc ? (
+                      <>
+                        <LazyVideo src={shot.videoSrc} label={shot.title} />
+                        <span className="lp-shot__play" aria-hidden="true">▶ видео</span>
+                      </>
+                    ) : shot.src ? (
+                      <img
+                        src={shot.src}
+                        srcSet={shotSrcSet(shot.src)}
+                        sizes="(min-width: 1024px) 25vw, (min-width: 480px) 50vw, calc(100vw - 32px)"
+                        alt={shot.title}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    ) : (
+                      <span className="lp-shot__placeholder">{shot.icon}</span>
+                    )}
+                  </span>
+                </span>
+                <span className="lp-shot__title">{shot.title}</span>
+                <span className="lp-shot__desc">{shot.description}</span>
+              </>
+            );
+            return (
+              <Reveal key={shot.title} className="lp-grid-item">
+                {shot.to && shot.navigateOnOpen ? (
+                  <Link
+                    to={shot.to}
+                    className="lp-shot"
+                    data-analytics={`ui.landing.screenshot_${i}`}
+                  >
+                    {card}
+                  </Link>
                 ) : (
-                  <>
-                    <h3 className="landing-feature__title">{s.title}</h3>
-                    <ul className="landing-feature__list">
-                      {s.points.map((point, i) => (
-                        <li key={i} className="landing-feature__list-item">
-                          <span className="landing-feature__check" />
-                          {point}
-                        </li>
-                      ))}
-                    </ul>
-                  </>
+                  <button
+                    type="button"
+                    className="lp-shot"
+                    onClick={() => open(shot, i)}
+                    data-analytics={`ui.landing.screenshot_${i}`}
+                  >
+                    {card}
+                  </button>
                 )}
-              </RevealBox>
-            ))}
-          </div>
+              </Reveal>
+            );
+          })}
         </div>
-      </section>
+      </div>
 
-      <div className="landing-divider" />
+      {active != null && <ShotLightbox shot={screenshots[active]} onClose={close} />}
+    </section>
+  );
+}
 
-      {/* ============ TARGET AUDIENCE ============ */}
-      <section className="landing-section" id="audience">
-        <div className="landing-section__container" style={{ maxWidth: 900 }}>
-          <RevealBox>
-            <h2 className="landing-section__title">Кому подойдёт BookStrata</h2>
-          </RevealBox>
-          <RevealBox>
-            <p className="landing-section__subtitle">Сценарии, в которых проект становится полезным</p>
-          </RevealBox>
-
-          <div className="grid sm:grid-cols-3 gap-6">
-            {audienceItems.map((item, i) => (
-              <RevealBox key={i} className="p-8 text-center rounded-2xl border border-white/6 bg-[rgba(15,30,50,0.4)] backdrop-blur-md hover:border-white/12 hover:-translate-y-0.5 transition-all duration-300">
-                <div className="w-12 h-12 rounded-xl bg-[rgba(6,188,249,0.1)] text-[#06bcf9] flex items-center justify-center mx-auto mb-4">
-                  <item.icon size={24} />
+/* =========================================================
+   Раздел 06 · Книжный ДНК — реальная картинка из старого лендинга
+   ========================================================= */
+function DnaSection() {
+  return (
+    <section className="lp-section" id="lp-layer-dna" data-layer="Книжный ДНК">
+      <div className="lp-container lp-dna">
+        <Reveal>
+          <p className="lp-eyebrow">Спецпроект · новинка</p>
+          <h2 className="lp-mt">Книжный ДНК: какой вы читатель на&nbsp;самом деле?</h2>
+          <div className="lp-dna__facts">
+            {DNA_FACTS.map((f) => (
+              <div key={f.title} className="lp-fact">
+                <b>{f.big}</b>
+                <div>
+                  <strong>{f.title}</strong>
+                  <span>{f.text}</span>
                 </div>
-                <h3 className="text-lg font-semibold text-[#e2e8f0] mb-2">{item.title}</h3>
-                <p className="text-sm text-[#94a3b8] leading-relaxed">{item.desc}</p>
-              </RevealBox>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <div className="landing-divider" />
-
-      {/* ============ AUTHOR NOTE ============ */}
-      <section className="landing-banner" id="author-note">
-        <div className="landing-banner__bg" />
-        <Pointer>
-          <div className="animate-heart-bounce">
-            <svg
-              width="36"
-              height="36"
-              viewBox="0 0 40 40"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              className="text-pink-400 drop-shadow-lg"
-            >
-              <path
-                d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
-                fill="currentColor"
-              />
-            </svg>
-          </div>
-        </Pointer>
-        <div className="landing-banner__content">
-          <span className="landing-banner__quote-mark">"</span>
-          <blockquote className="landing-banner__text">
-            <p>
-              BookStrata родился из простой идеи —{' '}
-              дать читателям инструмент, который не просто собирает книги,
-              а помогает увидеть свой вкус, находить единомышленников
-              и открывать новое. Я делаю этот проект один, вкладываю душу
-              и каждую свободную минуту.
-            </p>
-            <p>
-              Здесь нет маркетинговых манипуляций и пустых обещаний — только
-              искреннее желание сделать лучшую площадку для тех, кто любит
-              читать, делиться и вдохновляться.
-            </p>
-          </blockquote>
-
-          <Link
-            data-analytics="cta.landing.read_history"
-            to="/history"
-            className="mt-6 inline-flex items-center gap-2 text-sm font-semibold transition-colors"
-            style={{ color: "#fb923c" }}
-          >
-            Читать историю проекта →
-          </Link>
-
-          <div className="landing-banner__author">
-            <span className="landing-banner__author-name">Фёдор</span>
-            <span className="landing-banner__author-role">создатель BookStrata</span>
-          </div>
-        </div>
-      </section>
-
-      <div className="landing-divider" />
-
-      {/* ============ FREE / DONATE ============ */}
-      <section className="landing-section landing-section--alt" id="pricing">
-        <div className="landing-section__container">
-          <RevealBox><h2 className="landing-section__title">Всё полностью бесплатно</h2></RevealBox>
-          <RevealBox><p className="landing-section__subtitle">Никаких планов и подписок — все функции доступны сразу.</p></RevealBox>
-
-          <RevealBox className="landing-pricing">
-            {plans.map((plan) => (
-              <div
-                key={plan.name}
-                className={`landing-pricing__card relative ${plan.donate ? "landing-pricing__card--donate" : ""}`}
-              >
-                {plan.donate && (
-                  <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
-                    <BorderBeam
-                      duration={10}
-                      size={250}
-                      colorFrom="#f59e0b"
-                      colorTo="#fbbf24"
-                      borderWidth={2}
-                    />
-                  </div>
-                )}
-
-                {!plan.donate && (
-                  <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
-                    <BorderBeam
-                      duration={10}
-                      size={250}
-                      colorFrom="#3b82f6"
-                      colorTo="#60a5fa"
-                      borderWidth={2}
-                    />
-                  </div>
-                )}
-
-                {!plan.donate && (
-                  <div className="landing-pricing__free-badge">Всё включено</div>
-                )}
-
-                <h3 className="landing-pricing__name">
-                  {plan.name === "Угощение" ? (
-                    <Heart size={18} className="text-amber-300" />
-                  ) : (
-                    <Sparkles size={18} className="text-cyan-400" />
-                  )}
-                  {plan.name}
-                </h3>
-
-                {plan.donate && (
-                  <>
-                    <div className="landing-pricing__price">
-                      <span className="landing-pricing__amount">{plan.price}</span>
-                      <span className="landing-pricing__period">/{plan.period}</span>
-                    </div>
-                    {plan.desc && <p className="landing-pricing__desc">{plan.desc}</p>}
-                  </>
-                )}
-
-                <button
-                  data-analytics={plan.donate ? "cta.landing.donate" : "cta.landing.start_now"}
-                  onClick={() => plan.donate ? setIsDonateOpen(true) : navigate("/tier-lists/new")}
-                  className={`landing-pricing__cta ${plan.donate ? "landing-pricing__cta--donate" : ""}`}
-                  type="button"
-                >
-                  {plan.donate ? "Угостить" : "Начать сейчас"}
-                </button>
-
-                <ul className="landing-pricing__features">
-                  {plan.features.map((text, i) => (
-                    <li key={i} className="landing-pricing__feature">
-                      <Check size={14} />
-                      {text}
-                    </li>
-                  ))}
-                </ul>
               </div>
             ))}
-          </RevealBox>
-        </div>
-      </section>
+          </div>
+          <Link to="/reading-dna" className="lp-btn lp-btn--primary" data-analytics="cta.landing.try_reading_dna">
+            Получить свой билет →
+          </Link>
+        </Reveal>
 
-      <div className="landing-divider" />
-
-      {/* ============ FINAL CTA ============ */}
-      <section className="landing-cta">
-        <div className="landing-cta__bg" />
-        <div className="landing-cta__content">
-          <RevealBox><h2 className="landing-cta__title">Ваши книги ждут</h2></RevealBox>
-          <RevealBox><p className="landing-cta__subtitle">Начните бесплатно — без ограничений и скрытых платежей.</p></RevealBox>
-          <RevealBox>
-            <button
-              data-analytics="cta.landing.create_account_final"
-              onClick={() => navigate("/auth?mode=register&redirect=/")}
-              className="landing-cta__btn"
-              type="button"
-            >
-              Создать аккаунт
-              <Zap size={20} />
-            </button>
-          </RevealBox>
-        </div>
-      </section>
-
-      {isDonateOpen && (
-        <DonateModal onClose={() => setIsDonateOpen(false)} />
-      )}
-
-      {activeScreenshot != null && (
-        <Lightbox
-          screenshot={screenshots[activeScreenshot]}
-          onClose={() => setActiveScreenshot(null)}
-        />
-      )}
-    </>
-  )
+        <Reveal>
+          <Link to="/reading-dna" className="lp-dna-shot" data-analytics="cta.landing.dna_image">
+            <img src={DNA_IMAGE} alt="Книжный ДНК: читательский архетип и билет" loading="lazy" decoding="async" />
+          </Link>
+          <p className="lp-dna-shot__cap">Так выглядит ваш Книжный ДНК — нажмите, чтобы пройти тест</p>
+        </Reveal>
+      </div>
+    </section>
+  );
 }
 
-/* ---------- Inline icon helper ---------- */
-function ChevronRightIcon() {
+/* =========================================================
+   Раздел 07 · Подборки
+   ========================================================= */
+function CollectionCard({ collection }: { collection: CollectionItem }) {
+  const sources = collection.bookCovers?.length
+    ? collection.bookCovers
+    : collection.coverImageUrl
+      ? [collection.coverImageUrl]
+      : [];
+  const covers = sources.slice(0, 3);
+  const count = collection.books ? Object.keys(collection.books).length : 0;
+  const baseHue = hueFromString(collection.slug);
+
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="m9 18 6-6-6-6" />
-    </svg>
-  )
+    <Link to={`/collections/${collection.slug}`} className="lp-coll" data-analytics="cta.landing.collection_card">
+      <div className="lp-coll__fan" aria-hidden="true">
+        {covers.length > 0
+          ? covers.map((src, i) => (
+              <BookCover key={i} title={collection.title} src={resolveImage(src, 200)} hue={(baseHue + i * 40) % 360} width={84} />
+            ))
+          : [0, 1, 2].map((i) => (
+              <BookCover key={i} title={i === 1 ? collection.title : ""} hue={(baseHue + i * 40) % 360} width={84} />
+            ))}
+      </div>
+      <div className="lp-coll__body">
+        {count > 0 && (
+          <span className="lp-coll__count">
+            {count} {pluralize(count, "книга", "книги", "книг")}
+          </span>
+        )}
+        <h3>{collection.title}</h3>
+        {collection.excerpt && <p>{collection.excerpt}</p>}
+        <span className="lp-link-arrow">Смотреть подборку →</span>
+      </div>
+    </Link>
+  );
+}
+
+function CollectionsSection({ collections }: { collections: CollectionItem[] | undefined }) {
+  // Ряд подборок есть на лендинге всегда (как в v3): при пустом списке показываем заглушку,
+  // иначе нумерация рядов (теги «07 ряд» и глубинномер) расходится с фактическими секциями.
+
+  return (
+    <section className="lp-section" id="lp-layer-collections" data-layer="Подборки">
+      <div className="lp-container">
+        <Reveal className="lp-section__head">
+          <div>
+            <p className="lp-eyebrow">Что почитать</p>
+            <h2>Редакционные подборки — от&nbsp;детективов до&nbsp;нон-фикшна</h2>
+          </div>
+          <div className="lp-layer-tag" aria-hidden="true"><b>07</b>ряд</div>
+        </Reveal>
+
+        <div className="lp-collections">
+          {collections && collections.length > 0
+            ? collections.slice(0, 6).map((c) => (
+                <Reveal key={c.id} className="lp-grid-item">
+                  <CollectionCard collection={c} />
+                </Reveal>
+              ))
+            : collections
+              ? (
+                <p className="lp-lead lp-collections__empty">
+                  Редакционные подборки ещё не опубликованы — все подборки живут в каталоге, кнопка ниже ведёт туда.
+                </p>
+              )
+              : Array.from({ length: 3 }).map((_, i) => <div key={i} className="lp-skeleton__card" aria-hidden="true" />)}
+        </div>
+
+        <Reveal className="lp-section__action">
+          <Link to="/collections" className="lp-btn lp-btn--ghost" data-analytics="cta.landing.view_all_collections">
+            Смотреть все подборки
+          </Link>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+/* =========================================================
+   Раздел 07 · Автор + FAQ
+   ========================================================= */
+function AboutSection() {
+  return (
+    <section className="lp-section lp-section--alt" id="lp-layer-about" data-layer="Автор и вопросы">
+      <div className="lp-container lp-about">
+        <Reveal>
+          <p className="lp-eyebrow">Кто это делает</p>
+          <h2 className="lp-about__title">Сделано одним читателем — для&nbsp;всех остальных</h2>
+          <div className="lp-note">
+            <p>
+              BookStrata родился из&nbsp;простой идеи: дать читателям инструмент, который не&nbsp;просто собирает книги,
+              а&nbsp;помогает увидеть свой вкус и&nbsp;находить единомышленников.
+            </p>
+            <p>Я делаю проект один — без маркетинговых манипуляций, рекламы и&nbsp;платных тарифов.</p>
+            <div className="lp-note__sign">
+              <b>Фёдор</b>
+              <Link to="/history" className="lp-link-arrow" data-analytics="cta.landing.read_history">История проекта →</Link>
+            </div>
+          </div>
+          <div className="lp-free-line" id="pricing">
+            <span aria-hidden="true">☕</span>
+            <span>
+              <strong>Всё бесплатно и&nbsp;без лимитов.</strong> Если проект нравится — можно угостить автора кофе.
+            </span>
+            <Link to="/pricing" className="lp-link-arrow" data-analytics="cta.landing.donate">Угостить →</Link>
+          </div>
+        </Reveal>
+
+        <Reveal>
+          <p className="lp-eyebrow">Вопросы и ответы</p>
+          <div className="lp-faq">
+            {FAQ_ITEMS.map((f, i) => (
+              <details key={f.q} open={i === 0}>
+                <summary>{f.q}</summary>
+                <p>{f.a}</p>
+              </details>
+            ))}
+          </div>
+          <Link to="/faq" className="lp-link-arrow">Все вопросы →</Link>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+/* =========================================================
+   Ядро · финальный CTA
+   ========================================================= */
+function FinalSection() {
+  return (
+    <section className="lp-final" id="lp-layer-final" data-layer="Ядро">
+      <StrataBands className="lp-final__bands" height={300} top={70} gap={70} amp={22} seed={4} />
+      <Reveal className="lp-container lp-final__inner">
+        <div className="lp-final__core" aria-hidden="true">
+          {(["S", "A", "B", "C", "D"] as TierKey[]).map((k) => (
+            <i key={k} style={{ background: tierVar(k), color: tierVar(k) }} />
+          ))}
+        </div>
+        <h2>Соберите свою библиотеку</h2>
+        <p className="lp-lead">Первый тир-лист — за&nbsp;две минуты. Без регистрации, без лимитов, без&nbsp;рекламы.</p>
+        <Link to="/tier-lists/new" className="lp-btn lp-btn--primary" data-analytics="cta.landing.create_account_final">
+          Собрать свой тир-лист →
+        </Link>
+      </Reveal>
+    </section>
+  );
+}
+
+/* =========================================================
+   Глубиномер (десктоп ≥ 1240px)
+   ========================================================= */
+function DepthGauge() {
+  const [layers, setLayers] = useState<{ id: string; name: string }[]>([]);
+  const [active, setActive] = useState(0);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const els = Array.from(document.querySelectorAll<HTMLElement>(".lp-root [data-layer]"));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- слои страницы читаем из DOM после монтирования всех секций
+    setLayers(els.map((el) => ({ id: el.id, name: el.dataset.layer ?? "" })));
+
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const y = window.innerHeight * 0.45;
+      let idx = 0;
+      els.forEach((el, i) => {
+        if (el.getBoundingClientRect().top < y) idx = i;
+      });
+      setActive(idx);
+      setVisible(window.scrollY > window.innerHeight * 0.5);
+    };
+    const onScroll = () => {
+      if (!raf) raf = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  if (!layers.length) return null;
+  const pad = (n: number) => String(n).padStart(2, "0");
+
+  return (
+    <nav className={`lp-depth${visible ? " is-on" : ""}`} aria-label="Ряды страницы">
+      <span className="lp-depth__label">
+        ряд {pad(active + 1)} / {pad(layers.length)}
+      </span>
+      {layers.map((l, i) => (
+        <button
+          key={l.id}
+          type="button"
+          className={i === active ? "is-active" : ""}
+          aria-label={`Ряд ${i + 1}: ${l.name}`}
+          aria-current={i === active ? "true" : undefined}
+          onClick={() => document.getElementById(l.id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+        >
+          <span>
+            {pad(i + 1)} · {l.name}
+          </span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+/* =========================================================
+   Тело лендинга
+   ========================================================= */
+interface LandingBodyProps {
+  theme: LandingTheme;
+  tierLists: TierListShort[] | undefined;
+  dnaTickets: PublicReadingTicketData[] | undefined;
+  collections: CollectionItem[] | undefined;
+}
+
+export default function LandingBody({ theme, tierLists, dnaTickets, collections }: LandingBodyProps) {
+  return (
+    <>
+      <DoorsSection theme={theme} />
+      <WallSection tierLists={tierLists} dnaTickets={dnaTickets} />
+      <StrataBands height={46} top={8} gap={11} amp={5} seed={2} style={{ background: "var(--lp-bg-2)" }} />
+      <StepsSection />
+      <ScreenshotsSection />
+      <DnaSection />
+      <StrataBands height={46} top={8} gap={11} amp={5} seed={3} />
+      <CollectionsSection collections={collections} />
+      <AboutSection />
+      <FinalSection />
+      <DepthGauge />
+    </>
+  );
 }

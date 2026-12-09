@@ -76,7 +76,7 @@ describe("PricingPage", () => {
 
     expect(screen.getByText("Реквизиты для перевода")).toBeInTheDocument();
     expect(screen.getByText(TEST_CARD_NUMBER)).toBeInTheDocument();
-    expect(screen.getByText("ЮMoney")).toBeInTheDocument();
+    expect(screen.queryByText("ЮMoney")).not.toBeInTheDocument();
   });
 
   it("если VITE_DONATE_CARD_NUMBER не задан — открывает модалку со связью без блока карты", () => {

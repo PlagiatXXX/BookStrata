@@ -89,9 +89,6 @@ function DonateModal({ onClose }: { onClose: () => void }) {
                   {copied ? 'Скопировано' : 'Копировать'}
                 </button>
               </div>
-              <p className="mt-1.5 text-xs text-gray-500">
-                ЮMoney
-              </p>
             </div>
           ) : null}
 

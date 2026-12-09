@@ -4,16 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import LandingPage from "./LandingPage";
-
-const mockNavigate = vi.fn();
-
-vi.mock("react-router-dom", async () => {
-  const actual = await vi.importActual<typeof import("react-router-dom")>("react-router-dom");
-  return {
-    ...actual,
-    useNavigate: () => mockNavigate,
-  };
-});
+import { getFeaturedCollections } from "@/lib/collectionsApi";
 
 vi.mock("@/hooks/useAuthContext", () => ({
   useAuth: () => ({ isAuthenticated: false, isLoading: false }),
@@ -24,15 +15,55 @@ vi.mock("@/lib/authApi", () => ({
 }));
 
 vi.mock("@/lib/tierListApi", () => ({
-  getPublicTierLists: vi.fn().mockResolvedValue({ data: [] }),
+  getPublicTierLists: vi.fn().mockResolvedValue({
+    data: [
+      {
+        id: "tl-1",
+        title: "Лучшее прочитанное за год",
+        slug: "luchshee-za-god",
+        booksCount: 12,
+        likesCount: 3,
+        coverImageUrl: null,
+        user: { username: "reader1" },
+      },
+    ],
+  }),
 }));
 
-vi.mock("@/lib/battlesApi", () => ({
-  getForumStats: vi.fn().mockResolvedValue({ totalUsers: 10, tierLists: 5, totalBooks: 100 }),
+vi.mock("@/lib/readingDnaApi", () => ({
+  getPublicReadingTickets: vi.fn().mockResolvedValue([
+    {
+      ticketNumber: "BS-1111-A",
+      customName: "Читатель",
+      archetypeName: "Архитектор смыслов",
+      motto: "Читаю, чтобы понять",
+      theme: "dark",
+      axes: {
+        storyFocus: 80,
+        emotionalWeight: 70,
+        pace: 60,
+        darkness: 50,
+        scope: 75,
+        complexity: 90,
+      },
+      ticketImageUrl: null,
+      viewsCount: 5,
+    },
+  ]),
 }));
 
 vi.mock("@/lib/collectionsApi", () => ({
-  getFeaturedCollections: vi.fn().mockResolvedValue([]),
+  getFeaturedCollections: vi.fn().mockResolvedValue([
+    {
+      id: "col-1",
+      title: "Детективы для вечера",
+      slug: "detektivy",
+      excerpt: "Подборка детективов",
+      bookCovers: [],
+      coverImageUrl: null,
+      books: {},
+    },
+  ]),
   getCollections: vi.fn().mockResolvedValue([]),
 }));
 
@@ -52,42 +83,82 @@ function renderLanding() {
 describe("LandingPage Hero", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
   });
 
-  it("показывает две главные кнопки входа: 'Создать свой тир-лист' и 'Узнать свой Книжный ДНК'", () => {
+  it("показывает две главные ссылки: 'Собрать свой тир-лист' и 'Узнать свой Книжный ДНК'", () => {
     renderLanding();
 
-    const createBtn = screen.getByRole("button", { name: /создать свой тир-лист/i });
-    const dnaBtn = screen.getByRole("button", { name: /узнать свой книжный днк/i });
+    const createLink = screen.getByRole("link", { name: /собрать свой тир-лист/i });
+    const dnaLink = screen.getByRole("link", { name: /узнать свой книжный днк/i });
 
-    expect(createBtn).toBeInTheDocument();
-    expect(dnaBtn).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /как это выглядит/i })).toBeNull();
-
-    fireEvent.click(createBtn);
-    expect(mockNavigate).toHaveBeenCalledWith("/tier-lists/new");
-
-    fireEvent.click(dnaBtn);
-    expect(mockNavigate).toHaveBeenCalledWith("/reading-dna");
+    expect(createLink).toHaveAttribute("href", "/tier-lists/new");
+    expect(dnaLink).toHaveAttribute("href", "/reading-dna");
   });
 
-  it("рендерит живой превью-тир-лист с обложками книг без псевдо-хрома (светофора)", () => {
+  it("рендерит интерактивную HeroBoard с обложками книг", () => {
+    renderLanding();
+
+    expect(screen.getByText("Классика и не только")).toBeInTheDocument();
+    expect(screen.getByText(/не согласны\? перетащите/i)).toBeInTheDocument();
+    // Кириллические названия книг с обложками на доске
+    expect(screen.getByAltText("Мастер и Маргарита")).toBeInTheDocument();
+    expect(screen.getByAltText("Сто лет одиночества")).toBeInTheDocument();
+  });
+
+  it("тема по умолчанию — новогодняя, если пользователь ничего не выбирал", () => {
     const { container } = renderLanding();
 
-    expect(container.querySelector(".landing-hero__mockup-bar")).toBeNull();
-    const covers = container.querySelectorAll(".landing-hero__mockup-cover");
-    expect(covers.length).toBeGreaterThanOrEqual(6);
+    expect(container.querySelector(".lp-root")).toHaveAttribute("data-theme", "newyear");
   });
 
-  it("не упоминает отключённые баттлы и показывает Книжный ДНК в сценариях и скриншотах", async () => {
+  it("переключатель тем содержит Бумагу, Ночь и Новый год, но не Библиотеку", () => {
     renderLanding();
 
-    expect(await screen.findByText("Узнайте свой Книжный ДНК")).toBeInTheDocument();
-    expect(screen.queryByText(/участвуйте в баттлах/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/баттлы и обсуждения/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Бумага" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ночь" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Новый год" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Библиотека" })).toBeNull();
+  });
 
-    // В «Попробуйте прямо сейчас» оставлена одна кнопка «Смотреть все шаблоны»
-    expect(screen.getByRole("button", { name: /смотреть все шаблоны/i })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /зарегистрироваться бесплатно/i })).not.toBeInTheDocument();
+  it("«Градус снобизма» — перетягиваемая JellySlider-шкала из Книжного ДНК, Home уводит в «мягко»", async () => {
+    renderLanding();
+
+    const slider = await screen.findByRole("slider", { name: "Градус снобизма" });
+    expect(slider).toHaveAttribute("aria-valuenow", "50");
+
+    fireEvent.keyDown(slider, { key: "Home" });
+
+    expect(await screen.findByText(/Отличная подборка! Может, разбавить классику/)).toBeInTheDocument();
+  });
+
+  it("ряд подборок виден даже при пустом списке API (нумерация рядов не съезжает)", async () => {
+    vi.mocked(getFeaturedCollections).mockResolvedValueOnce([]);
+    renderLanding();
+
+    expect(await screen.findByText(/Редакционные подборки — от детективов до нон-фикшна/)).toBeInTheDocument();
+  });
+
+  it("стена показывает реальные тир-листы и читательские билеты из API", async () => {
+    renderLanding();
+
+    // Тир-лист из getPublicTierLists (в бегущей строке карточки дублируются для бесшовности)
+    expect((await screen.findAllByText("Лучшее прочитанное за год")).length).toBeGreaterThan(0);
+    // Билет из getPublicReadingTickets
+    expect((await screen.findAllByText("Архитектор смыслов")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("BS-1111-A").length).toBeGreaterThan(0);
+
+    // Карточки скриншотов — настоящие ссылки на страницы, а не кнопки лайтбокса
+    expect(screen.getByRole("link", { name: /главная/i })).toHaveAttribute("href", "/templates?section=public");
+    expect(screen.getByRole("link", { name: /профиль/i })).toHaveAttribute("href", "/profile");
+    expect(screen.getByRole("link", { name: /личная библиотека/i })).toHaveAttribute("href", "/search");
+    expect(screen.getByRole("link", { name: /ии-рекомендации/i })).toHaveAttribute("href", "/what-to-read");
+
+    // Ряд «Что почитать» присутствует на лендинге всегда (как в v3), даже без подборок в API
+    expect(await screen.findByText(/Редакционные подборки — от детективов до нон-фикшна/)).toBeInTheDocument();
+
+    // Секция «Что почитать»: кнопка ведёт в каталог подборок, а в футере есть пункт «Что почитать»
+    expect(await screen.findByRole("link", { name: /смотреть все подборки/i })).toHaveAttribute("href", "/collections");
+    expect(screen.getByRole("link", { name: /что почитать/i })).toHaveAttribute("href", "/what-to-read");
   });
 });

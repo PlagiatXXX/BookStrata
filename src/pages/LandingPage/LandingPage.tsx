@@ -1,232 +1,181 @@
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, BarChart3, ChevronDown, FileText, Library, Menu, Moon, Snowflake, Star, Users, X, type LucideIcon } from "lucide-react";
 
 import { useAuth } from "@/hooks/useAuthContext";
-import { ArrowRight, BarChart3, BookMarked, ChevronDown, ChevronUp, Library, Menu, Star, Users, X, Dna } from "lucide-react";
 import { Logo } from "@/ui/Logo";
 import { Footer } from "@/ui/Footer";
 import { Spinner } from "@/components/Spinner";
 import { SEOHead } from "@/components/SEO/SEOHead";
 import { hasSession } from "@/lib/authApi";
 import { getPublicTierLists } from "@/lib/tierListApi";
-import { getForumStats } from "@/lib/battlesApi";
+import { getPublicReadingTickets } from "@/lib/readingDnaApi";
 import { getFeaturedCollections } from "@/lib/collectionsApi";
-import { heroPhrases } from "./landingData";
+
+import { HeroBoard } from "./HeroBoard";
+import { StrataBands } from "./StrataBands";
+import { LANDING_THEMES, useLandingTheme, type LandingTheme } from "./useLandingTheme";
 import "./LandingPage.css";
 
-// Ленивая загрузка секций ниже фолда (motion, иконки, API-данные — в отдельном чанке)
+// Секции ниже первого экрана — отдельным чанком (как и раньше)
 const LandingBody = lazy(() => import("./LandingBody"));
 
-const HERO_PREVIEW_TIERS = [
-  {
-    tier: "S",
-    color: "#FF6B6B",
-    covers: [
-      "/images/books/master-i-margarita.webp",
-      "/images/books/sto-let-odinochestva.webp",
-    ],
-  },
-  {
-    tier: "A",
-    color: "#4ECDC4",
-    covers: [
-      "/images/books/prestuplenie-i-nakazanie.webp",
-      "/images/books/imya-vetra.webp",
-      "/images/books/schegol.webp",
-    ],
-  },
-  {
-    tier: "B",
-    color: "#45B7D1",
-    covers: [
-      "/images/books/anna-karenina.webp",
-      "/images/books/voyna-i-mir.webp",
-      "/images/books/bratya-karamazovy.webp",
-    ],
-  },
+const RATINGS_MENU = [
+  { path: "/rankings", label: "Лучшие книги 2026", analytics: "nav.landing.ratings_books", Icon: BarChart3 },
+  { path: "/celebrities", label: "Топ знаменитостей", analytics: "nav.landing.ratings_celebrities", Icon: Star },
+  { path: "/authors", label: "Все авторы", analytics: "nav.landing.ratings_authors", Icon: Users },
+  { path: "/series", label: "Циклы книг", analytics: "nav.landing.ratings_series", Icon: Library },
 ] as const;
 
-/* ---------- Nav ---------- */
-function LandingNav() {
+/* ---------- Переключатель тем ---------- */
+const THEME_META: Record<LandingTheme, { label: string; Icon: LucideIcon }> = {
+  paper: { label: "Бумага", Icon: FileText },
+  night: { label: "Ночь", Icon: Moon },
+  newyear: { label: "Новый год", Icon: Snowflake },
+};
+
+function ThemeSwitch({ theme, onChange }: { theme: LandingTheme; onChange: (t: LandingTheme) => void }) {
+  return (
+    <div className="lp-theme-switch" role="group" aria-label="Тема оформления">
+      {LANDING_THEMES.map((t) => {
+        const { label, Icon } = THEME_META[t];
+        return (
+          <button
+            key={t}
+            type="button"
+            title={label}
+            aria-label={label}
+            aria-pressed={theme === t}
+            onClick={() => onChange(t)}
+            data-analytics={`ui.landing.theme_${t}`}
+          >
+            <Icon size={15} aria-hidden="true" />
+            <i className="tt-text">{label}</i>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------- Навигация ---------- */
+function LandingNav({ theme, onThemeChange }: { theme: LandingTheme; onThemeChange: (t: LandingTheme) => void }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [ratingsOpen, setRatingsOpen] = useState(false);
   const ratingsRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
-  // Закрытие дропдауна «Рейтинг книг» по клику вне его
   useEffect(() => {
     if (!ratingsOpen) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (!ratingsRef.current?.contains(event.target as Node)) {
-        setRatingsOpen(false);
-      }
+    const onPointerDown = (event: PointerEvent) => {
+      if (!ratingsRef.current?.contains(event.target as Node)) setRatingsOpen(false);
     };
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setRatingsOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [ratingsOpen]);
 
-  const goRatingsItem = (path: string) => {
+  const closeAll = () => {
     setRatingsOpen(false);
     setMobileOpen(false);
-    navigate(path);
   };
 
   return (
-    <nav className="landing-nav">
-      <div className="landing-nav__inner">
-        <Logo onClick={() => navigate("/")} />
+    <header className={`lp-nav${mobileOpen ? " is-open" : ""}`}>
+      <div className="lp-container lp-nav__inner">
+        {/* Настоящий логотип; light — вариант для светлой «бумажной» темы */}
+        <Logo light={theme === "paper"} onClick={() => navigate("/")} />
 
-        <div
-          className={`landing-nav__links ${mobileOpen ? "landing-nav__links--open" : ""}`}
-        >
-          <button
-            data-analytics="nav.landing.featured"
-            onClick={() => navigate("/templates?section=public")}
-            className="landing-nav__link"
-            type="button"
-          >
-            Популярные тир-листы
-          </button>
-          <div className="relative landing-nav__ratings" ref={ratingsRef}>
+        <nav className="lp-nav__links" aria-label="Основная навигация">
+          <Link to="/templates?section=public" className="lp-nav__link" data-analytics="nav.landing.featured" onClick={closeAll}>
+            Тир-листы
+          </Link>
+
+          <div className="lp-nav__ratings" ref={ratingsRef}>
             <button
               type="button"
-              data-analytics="nav.landing.rankings"
+              className="lp-nav__link"
               aria-haspopup="menu"
               aria-expanded={ratingsOpen}
+              data-analytics="nav.landing.rankings"
               onClick={() => setRatingsOpen((v) => !v)}
-              className="landing-nav__link inline-flex items-center gap-1"
             >
-              Рейтинг книг
-              <ChevronDown
-                size={14}
-                aria-hidden="true"
-                className={`transition-transform ${ratingsOpen ? "rotate-180" : ""}`}
-              />
+              Рейтинги
+              <ChevronDown size={14} aria-hidden="true" className={ratingsOpen ? "lp-rot" : ""} />
             </button>
             {ratingsOpen && (
-              <div
-                role="menu"
-                aria-label="Рейтинг книг"
-                className="landing-nav__ratings-menu absolute left-0 top-full z-50 mt-1 w-56 rounded-xl border border-slate-700/50 bg-[#0f1525]/95 py-1.5 shadow-2xl shadow-black/60 backdrop-blur-xl"
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  data-analytics="nav.landing.ratings_books"
-                  onClick={() => goRatingsItem("/rankings")}
-                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-gray-300 transition-colors hover:bg-slate-800/50 hover:text-white"
-                >
-                  <BarChart3 size={16} className="shrink-0 text-cyan-400" />
-                  <span>Лучшие книги 2026</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  data-analytics="nav.landing.ratings_celebrities"
-                  onClick={() => goRatingsItem("/celebrities")}
-                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-gray-300 transition-colors hover:bg-slate-800/50 hover:text-white"
-                >
-                  <Star size={16} className="shrink-0 text-amber-400" />
-                  <span>Топ знаменитостей</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  data-analytics="nav.landing.ratings_authors"
-                  onClick={() => goRatingsItem("/authors")}
-                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-gray-300 transition-colors hover:bg-slate-800/50 hover:text-white"
-                >
-                  <Users size={16} className="shrink-0 text-orange-400" />
-                  <span>Все авторы</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  data-analytics="nav.landing.ratings_series"
-                  onClick={() => goRatingsItem("/series")}
-                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-gray-300 transition-colors hover:bg-slate-800/50 hover:text-white"
-                >
-                  <Library size={16} className="shrink-0 text-emerald-400" />
-                  <span>Циклы книг</span>
-                </button>
+              <div role="menu" aria-label="Рейтинги" className="lp-nav__menu">
+                {RATINGS_MENU.map(({ path, label, analytics, Icon }) => (
+                  <Link key={path} role="menuitem" to={path} data-analytics={analytics} onClick={closeAll}>
+                    <Icon size={16} aria-hidden="true" />
+                    {label}
+                  </Link>
+                ))}
               </div>
             )}
           </div>
-          <Link
-            data-analytics="nav.landing.shelf"
-            to="/shelf"
-            className="landing-nav__link inline-flex items-center gap-1.5"
-          >
-            <BookMarked size={15} aria-hidden="true" className="text-yellow-400" />
-            Книжная полка
-          </Link>
-          <Link
-            data-analytics="nav.landing.reading_dna"
-            to="/reading-dna"
-            className="landing-nav__link relative inline-flex items-center gap-1.5"
-          >
-            <span>Книжный ДНК</span>
-            <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider bg-linear-to-r from-amber-400 to-amber-500 text-slate-950 border border-amber-300/50 shadow-xs">
-              Новинка
-            </span>
-          </Link>
 
-          <div className="landing-nav__auth">
-            <button
-              data-analytics="auth.login_landing"
-              onClick={() => navigate("/auth")}
-              className="landing-nav__link"
-              type="button"
-            >
-              Войти
-            </button>
-            <button
-              data-analytics="auth.register_landing"
-              onClick={() => navigate("/auth?mode=register&redirect=/")}
-              className="landing-nav__cta landing-nav__cta--primary"
-              type="button"
-            >
-              Регистрация
-            </button>
-          </div>
+          <Link to="/shelf" className="lp-nav__link" data-analytics="nav.landing.shelf" onClick={closeAll}>
+            Полка
+          </Link>
+          <Link to="/reading-dna" className="lp-nav__link" data-analytics="nav.landing.reading_dna" onClick={closeAll}>
+            Книжный ДНК<span className="lp-badge-new">new</span>
+          </Link>
+          <Link to="/auth" className="lp-nav__link lp-nav__mobile-only" data-analytics="auth.login_landing" onClick={closeAll}>
+            Войти
+          </Link>
+        </nav>
+
+        <div className="lp-nav__right">
+          <ThemeSwitch theme={theme} onChange={onThemeChange} />
+          <Link to="/auth" className="lp-btn lp-btn--ghost lp-btn--sm lp-nav__desktop-only" data-analytics="auth.login_landing">
+            Войти
+          </Link>
+          <Link
+            to="/auth?mode=register&redirect=/"
+            className="lp-btn lp-btn--primary lp-btn--sm lp-nav__desktop-only"
+            data-analytics="auth.register_landing"
+          >
+            Регистрация
+          </Link>
+          <button
+            type="button"
+            className="lp-nav__burger"
+            aria-label="Меню"
+            aria-expanded={mobileOpen}
+            data-analytics="ui.landing.menu_toggle"
+            onClick={() => setMobileOpen((v) => !v)}
+          >
+            {mobileOpen ? <X size={24} /> : <Menu size={24} />}
+          </button>
         </div>
-
-        <button
-          data-analytics="ui.landing.menu_toggle"
-          onClick={() => setMobileOpen((v) => !v)}
-          className="landing-nav__burger"
-          type="button"
-          aria-label="Меню"
-        >
-          {mobileOpen ? <X size={24} /> : <Menu size={24} />}
-        </button>
       </div>
-    </nav>
+    </header>
   );
 }
 
-/* ---------- Main landing page ---------- */
+/* ---------- Страница ---------- */
 export default function LandingPage() {
-  const navigate = useNavigate();
   const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  const { theme, setTheme } = useLandingTheme();
 
   const { data: tierListsData } = useQuery({
-    queryKey: ["landing-tierlists"],
-    queryFn: () => getPublicTierLists(1, 4, "likes"),
+    queryKey: ["landing-tierlists", 8],
+    queryFn: () => getPublicTierLists(1, 8, "likes"),
     staleTime: 120_000,
     gcTime: 300_000,
   });
 
-  const { data: forumStats } = useQuery({
-    queryKey: ["landing-stats"],
-    queryFn: () => getForumStats(),
+  const { data: dnaTickets } = useQuery({
+    queryKey: ["landing-dna-tickets"],
+    queryFn: () => getPublicReadingTickets(6),
     staleTime: 120_000,
     gcTime: 300_000,
   });
@@ -238,221 +187,97 @@ export default function LandingPage() {
     gcTime: 300_000,
   });
 
-  const tierLists = tierListsData?.data;
-  const videoRef = useRef<HTMLVideoElement>(null);
-
-  const [showScrollTop, setShowScrollTop] = useState(false);
-  const [phraseIndex, setPhraseIndex] = useState(0);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setPhraseIndex((prev) => (prev + 1) % heroPhrases.length);
-    }, 2500);
-    return () => clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    video.playbackRate = 0.7;
-
-    // Poster уже в CSS background-image — LCP не зависит от видео.
-    // Стартуем видео после загрузки страницы, чтобы не конкурировать за ресурсы.
-    const startVideo = () => {
-      video.play().catch(() => {
-        /* автоплей заблокирован браузером — ок */
-      });
-    };
-
-    if (document.readyState === "complete") {
-      startVideo();
-    } else {
-      window.addEventListener("load", startVideo, { once: true });
-    }
-
-    return () => {
-      window.removeEventListener("load", startVideo);
-    };
-  }, []);
-
-  useEffect(() => {
-    const onScroll = () => {
-      setShowScrollTop(window.scrollY > window.innerHeight * 0.5);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  // Только если у пользователя была активная сессия — ждём восстановления,
-  // чтобы сразу перенаправить на /dashboard без моргания лендинга.
-  // Для гостей (PageSpeed, новые пользователи) контент рендерится сразу,
-  // не ломая пререндер и LCP.
+  // Была активная сессия — ждём восстановления, чтобы сразу уйти на /dashboard без моргания лендинга.
   if (isAuthLoading && hasSession()) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0a0a0a]">
+      <div className="min-h-screen flex items-center justify-center bg-[#0d121c]">
         <Spinner size="lg" />
       </div>
     );
   }
 
-  // Авторизованные пользователи — редирект на дашборд
   if (isAuthenticated) {
     return <Navigate to="/dashboard" replace />;
   }
 
   return (
-    <div className="landing-page">
+    <div className="lp-root" data-theme={theme}>
       <SEOHead
         title="Тир-листы книг онлайн — создавай рейтинги и делись"
         description="Создавай тир-листы книг и делись вкусами: визуальные рейтинги, личная библиотека, подборки с ИИ и сообщество читателей. Бесплатно, без ограничений."
         image="/og-landing.webp"
         url="/"
-        preloadImage="/library-bg.webp"
-        preloadImageType="image/webp"
       />
-      <LandingNav />
 
-      {/* ============ HERO ============ */}
-      <section className="landing-hero">
-        <video
-          className="landing-hero__video"
-          src="/lending-hero.mp4"
-          muted
-          loop
-          playsInline
-          preload="none"
-          ref={videoRef}
-          poster="/library-bg.webp"
-          aria-hidden="true"
-          tabIndex={-1}
-        >
-          <track kind="captions" src="data:text/vtt,WEBVTT" label="Без звука" default />
-        </video>
-        <div className="landing-hero__gradient" />
-        <div className="landing-hero__pattern" />
+      <LandingNav theme={theme} onThemeChange={setTheme} />
+      {theme === "newyear" && <div className="lp-snow" aria-hidden="true" />}
 
-        <div className="landing-hero__content">
-          <div className="landing-hero__badge">
-            Пользовательские рейтинги книг
-          </div>
-
-          <h1 className="landing-hero__title">
-            Рейтинг книг и тир-листы:{" "}
-            <br />
-            <span className="landing-hero__carousel">
-              <span
-                key={phraseIndex}
-                className="landing-hero__gradient-text landing-hero__phrase"
-              >
-                {heroPhrases[phraseIndex]}
-              </span>
-            </span>
-          </h1>
-
-          <p className="landing-hero__subtitle">
-            Создавайте тир-листы, ведите личную библиотеку, находите книги по
-            вкусу с&nbsp;ИИ и общайтесь с&nbsp;единомышленниками.
-          </p>
-
-          <div className="landing-hero__actions">
-            <button
-              data-analytics="cta.landing.start_free_hero"
-              onClick={() => navigate("/tier-lists/new")}
-              className="landing-hero__btn landing-hero__btn--primary"
-              type="button"
-            >
-              Создать свой тир-лист
-              <ArrowRight size={18} />
-            </button>
-            <button
-              data-analytics="cta.landing.reading_dna_hero"
-              onClick={() => navigate("/reading-dna")}
-              className="landing-hero__btn landing-hero__btn--secondary"
-              type="button"
-            >
-              <Dna size={18} />
-              Узнать свой Книжный ДНК
-            </button>
-          </div>
-        </div>
-
-        {/* Живое превью тир-листа (видимо на десктопе и мобильных) */}
-        <div className="landing-hero__mockup" aria-hidden="true">
-          <div className="landing-hero__mockup-inner">
-            <div className="landing-hero__mockup-header">
-              <span>Пример тир-листа</span>
-              <span className="landing-hero__mockup-tag">S — B</span>
-            </div>
-            {HERO_PREVIEW_TIERS.map((row) => (
-              <div key={row.tier} className="landing-hero__mockup-row">
-                <span
-                  className="landing-hero__mockup-tier"
-                  style={{ backgroundColor: row.color }}
-                >
-                  {row.tier}
-                </span>
-                <div className="landing-hero__mockup-books">
-                  {row.covers.map((src) => (
-                    <img
-                      key={src}
-                      src={src}
-                      alt=""
-                      width={40}
-                      height={58}
-                      loading="eager"
-                      decoding="async"
-                      className="landing-hero__mockup-cover"
-                    />
-                  ))}
-                </div>
+      <main>
+        {/* ============ СЛОЙ 01 · ПЕРВЫЙ ЭКРАН ============ */}
+        <section className="lp-hero" id="lp-layer-hero" data-layer="Поверхность">
+          <div className="lp-container lp-hero__grid">
+            <div>
+              {theme === "newyear" && (
+                <Link to="/tier-lists/new" className="lp-ny-ribbon" data-analytics="cta.landing.ny_results">
+                  🎄 Книжные итоги 2026: соберите тир-лист прочитанного за&nbsp;год →
+                </Link>
+              )}
+              <p className="lp-eyebrow">Тир-листы книг · бесплатно и без лимитов</p>
+              <h1 className="lp-hero__title">
+                Расставь книги по&nbsp;полочкам.{" "}
+                <em>
+                  Буквально.
+                  <svg className="lp-hero__underline" viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                    <path d="M3 9 C 45 2, 85 13, 125 6 S 182 5, 197 8" stroke="currentColor" strokeWidth="3.5" fill="none" strokeLinecap="round" />
+                  </svg>
+                </em>
+              </h1>
+              <p className="lp-lead lp-hero__lead">
+                Соберите тир-лист прочитанного от&nbsp;S до&nbsp;D, узнайте свой читательский архетип и&nbsp;найдите людей
+                с&nbsp;таким же вкусом. Попробуйте прямо здесь — перетащите любую книгу в&nbsp;другой ряд.
+              </p>
+              <div className="lp-hero__actions">
+                <Link to="/tier-lists/new" className="lp-btn lp-btn--primary" data-analytics="cta.landing.start_free_hero">
+                  Собрать свой тир-лист
+                  <ArrowRight size={18} aria-hidden="true" />
+                </Link>
+                <Link to="/reading-dna" className="lp-btn lp-btn--ghost" data-analytics="cta.landing.reading_dna_hero">
+                  Узнать свой Книжный ДНК
+                </Link>
               </div>
-            ))}
+              <div className="lp-hero__meta">
+                <span>Без регистрации</span>
+                <span>2 минуты</span>
+                <span>Импорт с LiveLib</span>
+              </div>
+            </div>
+
+            <HeroBoard />
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ============ СЕКЦИИ НИЖЕ ФОЛДА (ленивая загрузка) ============ */}
-      <Suspense fallback={<BodySkeleton />}>
-        <LandingBody
-          tierLists={tierLists}
-          forumStats={forumStats}
-          collections={collections}
-        />
-      </Suspense>
+        <StrataBands height={46} top={8} gap={11} amp={5} seed={1} />
 
-      {/* Scroll-to-top button */}
-      <button
-        data-analytics="ui.landing.scroll_to_top"
-        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-        className="fixed left-3 bottom-6 z-40 flex size-9 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/10 text-white backdrop-blur-sm transition-all hover:opacity-70"
-        style={{
-          opacity: showScrollTop ? 0.35 : 0,
-          pointerEvents: showScrollTop ? "auto" : "none",
-        }}
-        aria-label="Наверх"
-        type="button"
-      >
-        <ChevronUp size={18} />
-      </button>
+        <Suspense fallback={<BodySkeleton />}>
+          <LandingBody theme={theme} tierLists={tierListsData?.data} dnaTickets={dnaTickets} collections={collections} />
+        </Suspense>
+      </main>
 
-      <Footer variant="landing" />
+      <div className="lp-footer-wrap">
+        <Footer variant="landing" />
+      </div>
     </div>
   );
 }
 
-/* ---------- Скелетон для ленивых секций ---------- */
 function BodySkeleton() {
   return (
-    <div className="flex flex-col items-center gap-6 py-20 px-4">
-      <div className="w-48 h-4 rounded bg-white/5 animate-pulse" />
-      <div className="w-64 h-3 rounded bg-white/5 animate-pulse" />
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 w-full max-w-5xl">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div
-            key={i}
-            className="aspect-3/4 rounded-xl bg-white/5 animate-pulse"
-          />
+    <div className="lp-container lp-skeleton" aria-hidden="true">
+      <div className="lp-skeleton__line" />
+      <div className="lp-skeleton__line lp-skeleton__line--short" />
+      <div className="lp-skeleton__grid">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="lp-skeleton__card" />
         ))}
       </div>
     </div>

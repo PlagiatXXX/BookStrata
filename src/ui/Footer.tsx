@@ -66,7 +66,12 @@ const mainLinks = [
 
 const landingLinks: { label: string; analyticsKey: string; icon: React.ReactNode; sectionId?: string; href?: string }[] = [
   { sectionId: "features", label: "Возможности", analyticsKey: "features", icon: <Sparkles size={14} /> },
-  { sectionId: "pricing", label: "Тарифы", analyticsKey: "pricing", icon: <Shield size={14} /> },
+  { sectionId: "pricing", label: "Всё бесплатно", analyticsKey: "pricing", icon: <Shield size={14} /> },
+  { sectionId: "screenshots", label: "Как это выглядит", analyticsKey: "screenshots", icon: <List size={14} /> },
+  { href: "/reading-dna", label: "Книжный ДНК", analyticsKey: "reading_dna", icon: <BookOpen size={14} /> },
+  { href: "/templates?section=public", label: "Тир-листы", analyticsKey: "tier_lists", icon: <Folder size={14} /> },
+  { href: "/collections", label: "Подборки", analyticsKey: "collections", icon: <Library size={14} /> },
+  { href: "/what-to-read", label: "Что почитать", analyticsKey: "what_to_read", icon: <BookOpen size={14} /> },
 ];
 
 const userLinks = [
@@ -424,9 +429,6 @@ export const Footer = ({ variant }: { variant?: "default" | "landing" }) => {
                           {copied ? "Скопировано" : "Копировать"}
                         </button>
                       </div>
-                      <p className="mt-1.5 text-[10px] text-white/40">
-                        ЮMoney
-                      </p>
                     </div>
                   </div>
                 )}
