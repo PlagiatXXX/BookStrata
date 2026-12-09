@@ -151,10 +151,62 @@ export const COLLECTION_SUMMARY_SELECT = {
   isFeatured: true,
   editorialNote: true,
   tierOrder: true,
+  tiers: true,
   books: true,
   createdAt: true,
   updatedAt: true,
 } as const;
+
+/**
+ * Первые 3 обложки книг сверху тир-листа подборки — для витринного веера в списках.
+ * Заданные вручную bookCovers не перезаписываем. Если tiers нет (литературная подборка) —
+ * берём первые книги с обложками из books по порядку.
+ */
+function topTierBookCovers(c: {
+  bookCovers?: unknown;
+  tiers?: unknown;
+  tierOrder?: unknown;
+  books?: unknown;
+}): string[] {
+  if (Array.isArray(c.bookCovers) && c.bookCovers.length > 0) {
+    return c.bookCovers.filter((u): u is string => typeof u === "string" && u.length > 0);
+  }
+
+  const books =
+    c.books && typeof c.books === "object" && !Array.isArray(c.books)
+      ? (c.books as Record<string, { coverImageUrl?: unknown }>)
+      : {};
+  const tiers =
+    c.tiers && typeof c.tiers === "object" && !Array.isArray(c.tiers)
+      ? (c.tiers as Record<string, { bookIds?: unknown }>)
+      : {};
+  const tierOrder = Array.isArray(c.tierOrder) && c.tierOrder.length > 0
+    ? (c.tierOrder as string[])
+    : Object.keys(tiers);
+
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const pushCover = (id: string) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const url = books[id]?.coverImageUrl;
+    if (typeof url === "string" && url.length > 0 && out.length < 3) out.push(url);
+  };
+
+  for (const tierId of tierOrder) {
+    const bookIds = tiers[tierId]?.bookIds;
+    if (!Array.isArray(bookIds)) continue;
+    for (const id of bookIds) {
+      if (typeof id === "string") pushCover(id);
+      if (out.length >= 3) return out;
+    }
+  }
+  for (const id of Object.keys(books)) {
+    pushCover(id);
+    if (out.length >= 3) break;
+  }
+  return out;
+}
 
 export async function getCollections(options?: {
   type?: string;
@@ -204,10 +256,15 @@ export async function getCollections(options?: {
             return acc;
           }, {});
         }
-        return {
+        const summary = {
           ...c,
           books: lightBooks,
-        };
+          // Витрина (лендинг, списки): если свои обложки не заданы — первые 3 сверху тир-листа
+          bookCovers: topTierBookCovers(c),
+        } as Record<string, unknown>;
+        // tiers нужен только для вычисления обложек — в лёгкую проекцию он не попадает
+        delete summary.tiers;
+        return summary as typeof c;
       })
     : rawCollections;
 

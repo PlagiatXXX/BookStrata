@@ -143,6 +143,54 @@ describe("getCollections (легковесная проекция для пуб�
     });
   });
 
+  it("в summary подмешивает в bookCovers первые 3 обложки сверху тир-листа, если свои не заданы", async () => {
+    const mockedFindMany = vi.mocked(prisma.collection.findMany);
+    const mockedCount = vi.mocked(prisma.collection.count);
+
+    mockedFindMany.mockResolvedValueOnce([
+      {
+        id: 7,
+        slug: "horror",
+        title: "Ужасы",
+        bookCovers: [],
+        tierOrder: ["tier_s", "tier_a"],
+        tiers: {
+          tier_s: { id: "tier_s", bookIds: ["book-2", "book-x", "book-1"] },
+          tier_a: { id: "tier_a", bookIds: ["book-3", "book-4"] },
+        },
+        books: {
+          "book-1": { id: "book-1", title: "Оно", coverImageUrl: "https://cdn/ono.webp" },
+          "book-2": { id: "book-2", title: "Сияние", coverImageUrl: "https://cdn/shining.webp" },
+          "book-3": { id: "book-3", title: "Дракула", coverImageUrl: "https://cdn/dracula.webp" },
+          "book-4": { id: "book-4", title: "Франкенштейн", coverImageUrl: "https://cdn/frank.webp" },
+        },
+      } as never,
+      {
+        id: 8,
+        slug: "with-covers",
+        title: "Свои обложки",
+        bookCovers: ["https://cdn/manual.webp"],
+        tierOrder: ["tier_s"],
+        tiers: { tier_s: { id: "tier_s", bookIds: ["book-1"] } },
+        books: { "book-1": { id: "book-1", title: "Оно", coverImageUrl: "https://cdn/ono.webp" } },
+      } as never,
+    ]);
+    mockedCount.mockResolvedValueOnce(2);
+
+    const result = await getCollections({ summary: true, isFeatured: true });
+
+    // Верхний тир (tier_s) первым, bookIds по порядку; отсутствующая книга пропускается
+    expect(result.data[0].bookCovers).toEqual([
+      "https://cdn/shining.webp",
+      "https://cdn/ono.webp",
+      "https://cdn/dracula.webp",
+    ]);
+    // Ручные обложки не перезаписываем
+    expect(result.data[1].bookCovers).toEqual(["https://cdn/manual.webp"]);
+    // tiers в лёгкую проекцию не попадает
+    expect(result.data[0]).not.toHaveProperty("tiers");
+  });
+
   it("без summary возвращает полные данные без select", async () => {
     const mockedFindMany = vi.mocked(prisma.collection.findMany);
     const mockedCount = vi.mocked(prisma.collection.count);
