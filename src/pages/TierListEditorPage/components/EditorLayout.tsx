@@ -340,7 +340,7 @@ export const EditorLayout = ({
           <div
             className="flex items-center gap-2 rounded-lg px-4 py-2 shadow-2xl min-w-50 cursor-grabbing select-none"
             style={{
-              backgroundColor: activeTier.color || "#808080",
+              background: activeTier.color || "#808080",
               transform: "rotate(1.5deg) scale(1.02)",
               willChange: "transform",
             }}

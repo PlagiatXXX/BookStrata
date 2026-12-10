@@ -108,7 +108,7 @@ export const TemplatePreviewModal = memo(({
                       <div key={tier.id} className="border border-(--line-soft) rounded overflow-hidden">
                         <div
                           className="px-4 py-2 font-bold text-white text-sm uppercase tracking-wider"
-                          style={{ backgroundColor: tier.color }}
+                          style={{ background: tier.color }}
                         >
                           {tier.name} — {tierBooks.length} кн.
                         </div>
@@ -165,7 +165,7 @@ export const TemplatePreviewModal = memo(({
                 >
                   <div
                     className="w-16 h-12 flex items-center justify-center font-bold text-white text-sm rounded"
-                    style={{ backgroundColor: tier.color }}
+                    style={{ background: tier.color }}
                   >
                     {tier.name}
                   </div>

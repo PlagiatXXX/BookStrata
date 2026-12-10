@@ -106,6 +106,112 @@ describe("ColorPickerPopover", () => {
     outsideEl.remove();
   });
 
+  it("включает режим градиента и сразу отдаёт linear-gradient из текущего цвета и второго стопа", () => {
+    const anchorRef = { current: anchorEl };
+    const onChangeColor = vi.fn();
+
+    render(
+      <ColorPickerPopover
+        currentColor="#FF0000"
+        onChangeColor={onChangeColor}
+        onClose={vi.fn()}
+        anchorRef={anchorRef}
+      />,
+    );
+
+    fireEvent.click(screen.getByLabelText("Режим градиента"));
+
+    expect(onChangeColor).toHaveBeenCalledTimes(1);
+    const value = onChangeColor.mock.calls[0][0] as string;
+    expect(value).toContain("linear-gradient(180deg");
+    expect(value).toContain("#ff0000");
+    // второй стоп по умолчанию
+    expect(value.match(/#[0-9a-f]{6}/g)).toHaveLength(2);
+    // стопы видны для выбора
+    expect(screen.getByLabelText("Стоп 1 градиента")).toBeInTheDocument();
+    expect(screen.getByLabelText("Стоп 2 градиента")).toBeInTheDocument();
+  });
+
+  it("принимает существующий градиент в currentColor: HEX показывает первый стоп, режим градиента активен", () => {
+    const anchorRef = { current: anchorEl };
+
+    render(
+      <ColorPickerPopover
+        currentColor="linear-gradient(180deg, #ff0000, #0000ff)"
+        onChangeColor={vi.fn()}
+        onClose={vi.fn()}
+        anchorRef={anchorRef}
+      />,
+    );
+
+    const input = screen.getByLabelText("HEX код цвета") as HTMLInputElement;
+    expect(input.value).toBe("FF0000");
+    expect(screen.getByLabelText("Стоп 2 градиента")).toBeInTheDocument();
+  });
+
+  it("в режиме градиента HEX правит выбранный стоп, а не весь цвет", () => {
+    const anchorRef = { current: anchorEl };
+    const onChangeColor = vi.fn();
+
+    render(
+      <ColorPickerPopover
+        currentColor="linear-gradient(180deg, #ff0000, #0000ff)"
+        onChangeColor={onChangeColor}
+        onClose={vi.fn()}
+        anchorRef={anchorRef}
+      />,
+    );
+
+    fireEvent.click(screen.getByLabelText("Стоп 2 градиента"));
+    const input = screen.getByLabelText("HEX код цвета") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "00FF00" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    const value = onChangeColor.mock.calls.at(-1)?.[0] as string;
+    expect(value).toContain("linear-gradient(180deg");
+    expect(value).toContain("#ff0000");
+    expect(value).toContain("#00ff00");
+    expect(value).not.toContain("#0000ff");
+  });
+
+  it("добавляет третий стоп кнопкой «Добавить стоп градиента»", () => {
+    const anchorRef = { current: anchorEl };
+    const onChangeColor = vi.fn();
+
+    render(
+      <ColorPickerPopover
+        currentColor="linear-gradient(180deg, #ff0000, #0000ff)"
+        onChangeColor={onChangeColor}
+        onClose={vi.fn()}
+        anchorRef={anchorRef}
+      />,
+    );
+
+    fireEvent.click(screen.getByLabelText("Добавить стоп градиента"));
+
+    const value = onChangeColor.mock.calls.at(-1)?.[0] as string;
+    expect(value.match(/#[0-9a-f]{6}/g)).toHaveLength(3);
+    expect(screen.getByLabelText("Стоп 3 градиента")).toBeInTheDocument();
+  });
+
+  it("выключение градиента возвращает обычный (первый стоп) цвет", () => {
+    const anchorRef = { current: anchorEl };
+    const onChangeColor = vi.fn();
+
+    render(
+      <ColorPickerPopover
+        currentColor="linear-gradient(180deg, #ff0000, #0000ff)"
+        onChangeColor={onChangeColor}
+        onClose={vi.fn()}
+        anchorRef={anchorRef}
+      />,
+    );
+
+    fireEvent.click(screen.getByLabelText("Режим градиента"));
+
+    expect(onChangeColor).toHaveBeenCalledWith("#ff0000");
+  });
+
   it("не закрывается при клике внутри поповера", () => {
     const anchorRef = { current: anchorEl };
     const onClose = vi.fn();

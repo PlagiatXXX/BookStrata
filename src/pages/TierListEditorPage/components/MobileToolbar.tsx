@@ -586,7 +586,7 @@ export const MobileToolbar = memo(function MobileToolbar({
                         : "hover:scale-110"
                     } active:scale-95`}
                     style={{
-                      backgroundColor: c.color === "#888" ? undefined : c.color,
+                      background: c.color === "#888" ? undefined : c.color,
                       backgroundImage:
                         c.value === ""
                           ? "linear-gradient(45deg, #000 25%, #fff 25%, #fff 50%, #000 50%, #000 75%, #fff 75%)"

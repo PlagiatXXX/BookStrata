@@ -28,7 +28,7 @@ export const TierListPreview = memo(({ tierList, maxBooksPerTier, compact = fals
                 style={{
                   width: 36,
                   minHeight: 64,
-                  backgroundColor: tier.color,
+                  background: tier.color,
                   fontSize: 10,
                   letterSpacing: "0.02em",
                   borderRadius: 4,
@@ -89,7 +89,7 @@ export const TierListPreview = memo(({ tierList, maxBooksPerTier, compact = fals
               style={{
                 width: 56,
                 minHeight: 80,
-                backgroundColor: tier.color,
+                background: tier.color,
                 fontSize: 14,
                 lineHeight: 1,
                 letterSpacing: "0.05em",

@@ -1,6 +1,11 @@
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { HexColorPicker } from "react-colorful";
+import {
+  buildLinearGradient,
+  getPrimaryTierColor,
+  parseGradientStops,
+} from "@/utils/colorUtils";
 
 interface ColorPickerPopoverProps {
   currentColor: string;
@@ -23,6 +28,13 @@ const PRESET_COLORS = [
   "#808080", // Серый
   "#000000", // Чёрный
 ];
+
+const MAX_STOPS = 3;
+const MIN_STOPS = 2;
+/** Цвет, добавляемый третьим стопом по умолчанию (как в TierColorControls) */
+const DEFAULT_THIRD_STOP = "#22c55e";
+/** Второй стоп, когда градиент собирают из обычного hex (как в TierColorControls) */
+const DEFAULT_SECOND_STOP = "#f59e0b";
 
 const POPOVER_WIDTH = 224;
 const POPOVER_HEIGHT = 296;
@@ -52,8 +64,19 @@ export function ColorPickerPopover({
   onClose,
   anchorRef,
 }: ColorPickerPopoverProps) {
-  const [color, setColor] = useState(currentColor);
-  const [hexInput, setHexInput] = useState(currentColor.replace("#", ""));
+  // Градиент в currentColor: колесо и HEX работают с основным (первым) стопом
+  const initialStops = parseGradientStops(currentColor).slice(0, MAX_STOPS);
+  const [stops, setStops] = useState<string[]>(initialStops);
+  const [isGradient, setIsGradient] = useState(initialStops.length >= MIN_STOPS);
+  const [activeStopIndex, setActiveStopIndex] = useState(0);
+  const [color, setColor] = useState(() =>
+    getPrimaryTierColor(currentColor, currentColor),
+  );
+  const [hexInput, setHexInput] = useState(() =>
+    getPrimaryTierColor(currentColor, currentColor)
+      .replace("#", "")
+      .toUpperCase(),
+  );
   const popoverRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -124,14 +147,33 @@ export function ColorPickerPopover({
     };
   }, [onClose, anchorRef]);
 
+  const applyStops = useCallback(
+    (next: string[]) => {
+      setStops(next);
+      onChangeColor(buildLinearGradient(next));
+    },
+    [onChangeColor],
+  );
+
+  const applyToActive = useCallback(
+    (newColor: string) => {
+      if (isGradient) {
+        applyStops(stops.map((s, i) => (i === activeStopIndex ? newColor : s)));
+      } else {
+        onChangeColor(newColor);
+      }
+    },
+    [isGradient, stops, activeStopIndex, applyStops, onChangeColor],
+  );
+
   // Применяем цвет сразу при выборе из круга
   const handlePickerChange = useCallback(
     (newColor: string) => {
       setColor(newColor);
       setHexInput(newColor.replace("#", "").toUpperCase());
-      onChangeColor(newColor);
+      applyToActive(newColor);
     },
-    [onChangeColor],
+    [applyToActive],
   );
 
   // Применяем цвет из HEX-инпута
@@ -141,10 +183,63 @@ export function ColorPickerPopover({
       const newColor = normalizeHex(raw);
       setColor(newColor);
       setHexInput(newColor.replace("#", ""));
-      onChangeColor(newColor);
+      applyToActive(newColor);
     },
-    [onChangeColor],
+    [applyToActive],
   );
+
+  const handleSelectStop = (index: number) => {
+    setActiveStopIndex(index);
+    const stop = stops[index];
+    if (stop) {
+      setColor(stop);
+      setHexInput(stop.replace("#", "").toUpperCase());
+    }
+  };
+
+  const handleToggleGradient = () => {
+    if (!isGradient) {
+      const next =
+        stops.length >= MIN_STOPS
+          ? stops
+          : [getPrimaryTierColor(color, color).toLowerCase(), DEFAULT_SECOND_STOP];
+      setStops(next);
+      setActiveStopIndex(0);
+      setIsGradient(true);
+      onChangeColor(buildLinearGradient(next));
+    } else {
+      setIsGradient(false);
+      const primary = (stops[0] ?? color).toLowerCase();
+      setColor(primary);
+      setHexInput(primary.replace("#", "").toUpperCase());
+      onChangeColor(primary);
+    }
+  };
+
+  const handleAddStop = () => {
+    if (stops.length >= MAX_STOPS) return;
+    const next = [...stops, DEFAULT_THIRD_STOP];
+    applyStops(next);
+    handleSelectStop(next.length - 1);
+  };
+
+  const handleRemoveStop = (index: number) => {
+    if (stops.length <= MIN_STOPS) return;
+    const next = stops.filter((_, i) => i !== index);
+    applyStops(next);
+    const nextActive =
+      activeStopIndex >= next.length
+        ? next.length - 1
+        : activeStopIndex > index
+          ? activeStopIndex - 1
+          : activeStopIndex;
+    setActiveStopIndex(nextActive);
+    const stop = next[nextActive];
+    if (stop) {
+      setColor(stop);
+      setHexInput(stop.replace("#", "").toUpperCase());
+    }
+  };
 
   // Debounce для автоматического применения HEX при вводе
   const hexTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -183,7 +278,7 @@ export function ColorPickerPopover({
       applyHex(hexInput);
     } else {
       // Сброс на текущий цвет, если введён невалидный код
-      setHexInput(color.replace("#", ""));
+      setHexInput(color.replace("#", "").toUpperCase());
     }
   };
 
@@ -197,10 +292,15 @@ export function ColorPickerPopover({
     (swatch: string) => {
       setColor(swatch);
       setHexInput(swatch.replace("#", "").toUpperCase());
+      if (isGradient) {
+        // В градиент-режиме пресет красит активный стоп и не закрывает поповер
+        applyStops(stops.map((s, i) => (i === activeStopIndex ? swatch : s)));
+        return;
+      }
       onChangeColor(swatch);
       onClose();
     },
-    [onChangeColor, onClose],
+    [isGradient, stops, activeStopIndex, applyStops, onChangeColor, onClose],
   );
 
   if (typeof document === "undefined") return null;
@@ -227,7 +327,9 @@ export function ColorPickerPopover({
       <div className="mb-2 flex items-center gap-2">
         <div
           className="size-8 shrink-0 rounded border border-black"
-          style={{ backgroundColor: color }}
+          style={{
+            background: isGradient ? buildLinearGradient(stops) : color,
+          }}
         />
         <div className="flex flex-1 items-center gap-1">
           <span className="text-sm font-bold text-gray-500">#</span>
@@ -242,6 +344,74 @@ export function ColorPickerPopover({
             aria-label="HEX код цвета"
           />
         </div>
+      </div>
+
+      {/* Режим градиента: 2–3 стопа, колесо и HEX правят выбранный стоп */}
+      <div className="mb-2">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleToggleGradient();
+          }}
+          aria-label="Режим градиента"
+          aria-pressed={isGradient}
+          className={`w-full cursor-pointer border px-2 py-1 text-xs font-bold uppercase tracking-wide outline-none focus-visible:ring-2 focus-visible:ring-black ${
+            isGradient
+              ? "border-black bg-black text-white"
+              : "border-gray-300 bg-gray-50 text-gray-700 hover:border-black"
+          }`}
+        >
+          Градиент
+        </button>
+        {isGradient && (
+          <div className="mt-2 flex items-center gap-1">
+            {stops.map((stop, i) => (
+              <span key={i} className="relative inline-flex">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleSelectStop(i);
+                  }}
+                  aria-label={`Стоп ${i + 1} градиента`}
+                  aria-pressed={i === activeStopIndex}
+                  title={stop}
+                  style={{ background: stop }}
+                  className={`size-6 cursor-pointer border border-black outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-1 ${
+                    i === activeStopIndex ? "ring-2 ring-cyan-400 ring-offset-1" : ""
+                  }`}
+                />
+                {stops.length > MIN_STOPS && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRemoveStop(i);
+                    }}
+                    aria-label={`Убрать стоп ${i + 1} градиента`}
+                    className="absolute -top-1.5 -right-1.5 flex size-3.5 cursor-pointer items-center justify-center rounded-full border border-black bg-white text-[9px] leading-none text-gray-900 outline-none focus-visible:ring-2 focus-visible:ring-black"
+                  >
+                    ×
+                  </button>
+                )}
+              </span>
+            ))}
+            {stops.length < MAX_STOPS && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleAddStop();
+                }}
+                aria-label="Добавить стоп градиента"
+                className="flex size-6 cursor-pointer items-center justify-center border border-dashed border-gray-400 bg-gray-50 text-sm leading-none text-gray-700 outline-none hover:border-black focus-visible:ring-2 focus-visible:ring-black"
+              >
+                +
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Разделитель */}

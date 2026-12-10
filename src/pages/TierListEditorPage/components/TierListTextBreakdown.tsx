@@ -114,7 +114,7 @@ export function TierListTextBreakdown({
               <div className="flex items-center gap-2 min-w-0">
                 <span
                   className="inline-block size-3 shrink-0 rounded-xs"
-                  style={{ backgroundColor: group.color }}
+                  style={{ background: group.color }}
                   aria-hidden="true"
                 />
                 <h3 className="text-sm font-bold text-(--theme-text) truncate">
