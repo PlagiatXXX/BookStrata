@@ -101,7 +101,9 @@ export default function CollectionPage() {
           breadcrumbs={seoBreadcrumbs}
         />
         <DashboardLayout showSearch={false} bgVariant="collection">
-          <div className="max-w-4xl mx-auto px-6 py-12">
+          {/* min-h-svh: футер ниже экрана на время загрузки, иначе загруженный
+              контент выталкивает его из вьюпорта и даёт CLS ≈ 0,47 */}
+          <div className="max-w-4xl mx-auto px-6 py-12 min-h-svh" data-testid="collection-loading-skeleton">
             <div className="animate-pulse">
               <div className="h-4 bg-(--bg-1) rounded w-20 mb-4" />
               <div className="h-10 bg-(--bg-1) rounded w-3/4 mb-6" />
@@ -162,7 +164,7 @@ export default function CollectionPage() {
         bgVariant="collection"
       >
         {themeConfig?.id === "halloween" ? (
-          <Suspense fallback={null}>
+          <Suspense fallback={<div className="min-h-svh" aria-hidden="true" />}>
             <HalloweenCollectionLayout collection={collection} theme={themeConfig} />
           </Suspense>
         ) : themeConfig ? (

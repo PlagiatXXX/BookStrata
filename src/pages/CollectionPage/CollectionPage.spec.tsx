@@ -161,4 +161,17 @@ describe("CollectionPage — обработка 404 и ошибок", () => {
     expect(screen.getByRole("button", { name: /попробовать снова/i })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Страница не найдена" })).not.toBeInTheDocument();
   });
+
+  it("loading: скелетон занимает минимум высоту экрана (футер ниже экрана — без CLS при загрузке)", async () => {
+    vi.mocked(useCollection).mockReturnValue({
+      collection: undefined,
+      isLoading: true,
+      isError: false,
+    });
+
+    renderPage("horror-classics");
+
+    const skeleton = await screen.findByTestId("collection-loading-skeleton");
+    expect(skeleton.className).toContain("min-h-svh");
+  });
 });
