@@ -418,7 +418,7 @@ export default function DashboardPage() {
                 </section>
 
                 {/* Любимые книги + AI-библиотекарь: на мобильном — в одну колонку полной шириной */}
-                <div className="mb-8 grid items-start gap-4 sm:mb-10 lg:grid-cols-2">
+                <div className="mb-8 grid grid-cols-1 items-start gap-4 sm:mb-10 lg:grid-cols-2">
                   <FavoritesCard
                     isGuest={isGuest}
                     onCreateClick={openCreateModal}
