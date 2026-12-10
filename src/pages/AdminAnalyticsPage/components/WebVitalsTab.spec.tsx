@@ -37,14 +37,16 @@ const data: WebVitalsResult = {
   byDevice: [
     {
       deviceType: "mobile",
-      samples: 5,
+      lcpSamples: 5,
+      inpSamples: 4,
+      clsSamples: 3,
       lcpP75: 3000,
       inpP75: 250,
       clsP75: 0.12,
     },
   ],
   worstPages: [
-    { url: "/books/dune", samples: 8, lcpP75: 3100, inpP75: 210 },
+    { url: "/books/dune", lcpSamples: 8, clsSamples: 3, lcpP75: 3100, inpP75: 210, clsP75: 0.3 },
   ],
 };
 
@@ -57,6 +59,8 @@ describe("WebVitalsTab", () => {
     expect(screen.getByText("0.023")).toBeInTheDocument(); // CLS p75
     expect(screen.getByText("/books/dune")).toBeInTheDocument();
     expect(screen.getByText(/3\.10 с/)).toBeInTheDocument(); // LCP худшей страницы
+    expect(screen.getByText(/8 LCP-замеров/)).toBeInTheDocument();
+    expect(screen.getByText(/CLS 0\.300/)).toBeInTheDocument();
     expect(screen.getByText("mobile")).toBeInTheDocument();
   });
 

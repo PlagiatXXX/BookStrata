@@ -213,7 +213,14 @@ describe("Analytics: cleanupOldEvents, Metrics, Funnel, Retention", () => {
           { device_type: "mobile", name: "LCP", samples: 5n, p75: 3000 },
         ])
         .mockResolvedValueOnce([
-          { url: "/books/dune", samples: 8n, lcp_p75: 2600, inp_p75: 180 },
+          {
+            url: "/books/dune",
+            lcp_samples: 8n,
+            cls_samples: 3n,
+            lcp_p75: 2600,
+            inp_p75: 180,
+            cls_p75: 0.04,
+          },
         ]),
     };
     const service = createAnalyticsService(prismaMock as any);
@@ -231,16 +238,20 @@ describe("Analytics: cleanupOldEvents, Metrics, Funnel, Retention", () => {
     });
     expect(result.byDevice[0]).toEqual({
       deviceType: "mobile",
-      samples: 5,
+      lcpSamples: 5,
+      inpSamples: 0,
+      clsSamples: 0,
       lcpP75: 3000,
       inpP75: null,
       clsP75: null,
     });
     expect(result.worstPages[0]).toEqual({
       url: "/books/dune",
-      samples: 8,
+      lcpSamples: 8,
+      clsSamples: 3,
       lcpP75: 2600,
       inpP75: 180,
+      clsP75: 0.04,
     });
   });
 

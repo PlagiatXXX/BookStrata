@@ -213,7 +213,9 @@ export interface WebVitalsMetricRow {
 
 export interface WebVitalsDeviceRow {
   deviceType: string;
-  samples: number;
+  lcpSamples: number;
+  inpSamples: number;
+  clsSamples: number;
   lcpP75: number | null;
   inpP75: number | null;
   clsP75: number | null;
@@ -221,9 +223,11 @@ export interface WebVitalsDeviceRow {
 
 export interface WebVitalsPageRow {
   url: string;
-  samples: number;
+  lcpSamples: number;
+  clsSamples: number;
   lcpP75: number | null;
   inpP75: number | null;
+  clsP75: number | null;
 }
 
 export interface WebVitalsResult {

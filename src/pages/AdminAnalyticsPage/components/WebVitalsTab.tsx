@@ -160,7 +160,6 @@ export function WebVitalsTab({ data, isLoading }: WebVitalsTabProps) {
               <thead>
                 <tr className="border-b border-gray-800 text-gray-400">
                   <th className="py-2 pr-4 text-left font-medium">Устройство</th>
-                  <th className="py-2 px-3 text-right font-medium">Замеры</th>
                   <th className="py-2 px-3 text-right font-medium">LCP</th>
                   <th className="py-2 px-3 text-right font-medium">INP</th>
                   <th className="py-2 px-3 text-right font-medium">CLS</th>
@@ -170,16 +169,13 @@ export function WebVitalsTab({ data, isLoading }: WebVitalsTabProps) {
                 {data.byDevice.map((row) => (
                   <tr key={row.deviceType}>
                     <td className="py-2 pr-4 text-gray-300">{row.deviceType}</td>
-                    <td className="py-2 px-3 text-right text-gray-500 tabular-nums">
-                      {row.samples}
-                    </td>
                     {(
                       [
-                        ["LCP", row.lcpP75],
-                        ["INP", row.inpP75],
-                        ["CLS", row.clsP75],
+                        ["LCP", row.lcpP75, row.lcpSamples],
+                        ["INP", row.inpP75, row.inpSamples],
+                        ["CLS", row.clsP75, row.clsSamples],
                       ] as const
-                    ).map(([name, value]) => {
+                    ).map(([name, value, samples]) => {
                       const rating = ratingOf(name, value);
                       return (
                         <td
@@ -187,6 +183,9 @@ export function WebVitalsTab({ data, isLoading }: WebVitalsTabProps) {
                           className={`py-2 px-3 text-right tabular-nums ${rating ? RATING_TEXT_CLASS[rating] : "text-gray-500"}`}
                         >
                           {formatMetric(name, value)}
+                          {samples > 0 && (
+                            <div className="text-[10px] text-gray-500">n={samples}</div>
+                          )}
                         </td>
                       );
                     })}
@@ -218,13 +217,18 @@ export function WebVitalsTab({ data, isLoading }: WebVitalsTabProps) {
                   {page.url}
                 </span>
                 <div className="flex shrink-0 items-center gap-3 tabular-nums">
-                  <span className="text-gray-500">{page.samples} замеров</span>
+                  <span className="text-gray-500">{page.lcpSamples} LCP-замеров</span>
                   <span className="text-amber-400">
                     LCP {formatMetric("LCP", page.lcpP75)}
                   </span>
                   <span className="text-violet-400">
                     INP {formatMetric("INP", page.inpP75)}
                   </span>
+                  {page.clsP75 !== null && (
+                    <span className={RATING_TEXT_CLASS[ratingOf("CLS", page.clsP75)!]}>
+                      CLS {formatMetric("CLS", page.clsP75)}
+                    </span>
+                  )}
                 </div>
               </div>
             ))}

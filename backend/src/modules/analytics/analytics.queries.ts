@@ -858,11 +858,41 @@ export async function queryWebVitals(
 ): Promise<WebVitalsResult> {
   const safeDays = Math.max(1, Math.min(days, 365));
   const evFilter = excludedEventsFilterSql(excludedIds, "ae");
-  const baseWhere = Prisma.sql`ae."event" = 'web_vitals'
+  // Валидация значений по фазе A исследования (2026-12-10, прод-данные):
+  // - INP от замороженных/bfcache-вкладок даёт duration в дни (>60 000 мс);
+  //   живые значения ≤10 000 мс, диапазон 10 001–60 000 в проде пуст → cap 10 000.
+  // - LCP cap 60 000 мс — консервативная защита того же класса аномалий.
+  // - CLS до 2026-12-07 21:57 UTC писался округлённым до целого (фикс 56affa5e) —
+  //   такие строки из статистики CLS исключаем по границе деплоя.
+  // Дедуп по meta.id: одна навигация может прислать метрику несколько раз
+  // (INP в проде: 136 строк на 93 id); берём финальное (максимальное) значение.
+  const dedupedCte = Prisma.sql`
+    WITH filtered AS (
+      SELECT
+        ae."meta"->>'name' AS name,
+        (ae."meta"->>'value')::float AS v,
+        ae."meta"->>'rating' AS rating,
+        COALESCE(NULLIF(ae."meta"->>'id', ''), 'row-' || ae."id"::text) AS metric_key,
+        COALESCE(ae."device_type", 'desktop') AS device_type,
+        ae."url" AS url
+      FROM "analytics_events" ae
+      WHERE ae."event" = 'web_vitals'
         AND ae."meta"->>'name' IN ('LCP', 'INP', 'CLS')
         AND (ae."meta"->>'value') ~ '^[0-9]+(\\.[0-9]+)?$'
         AND ae."created_at" >= NOW() - (${safeDays} * INTERVAL '1 day')
-        ${evFilter}`;
+        AND (
+          (ae."meta"->>'name' = 'INP' AND (ae."meta"->>'value')::float <= 10000)
+          OR (ae."meta"->>'name' = 'LCP' AND (ae."meta"->>'value')::float <= 60000)
+          OR (ae."meta"->>'name' = 'CLS'
+              AND ae."created_at" >= TIMESTAMPTZ '2026-12-07 21:57:01+00')
+        )
+        ${evFilter}
+    ),
+    deduped AS (
+      SELECT DISTINCT ON (name, metric_key) *
+      FROM filtered
+      ORDER BY name, metric_key, v DESC
+    )`;
 
   const [metricRows, deviceRows, pageRows] = await Promise.all([
     prisma.$queryRaw<
@@ -876,16 +906,16 @@ export async function queryWebVitals(
         poor: bigint;
       }>
     >`
+      ${dedupedCte}
       SELECT
-        ae."meta"->>'name' AS name,
+        name,
         COUNT(*) AS samples,
-        PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY (ae."meta"->>'value')::float) AS p50,
-        PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY (ae."meta"->>'value')::float) AS p75,
-        COUNT(*) FILTER (WHERE ae."meta"->>'rating' = 'good') AS good,
-        COUNT(*) FILTER (WHERE ae."meta"->>'rating' = 'needs-improvement') AS needs_improvement,
-        COUNT(*) FILTER (WHERE ae."meta"->>'rating' = 'poor') AS poor
-      FROM "analytics_events" ae
-      WHERE ${baseWhere}
+        PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY v) AS p50,
+        PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY v) AS p75,
+        COUNT(*) FILTER (WHERE rating = 'good') AS good,
+        COUNT(*) FILTER (WHERE rating = 'needs-improvement') AS needs_improvement,
+        COUNT(*) FILTER (WHERE rating = 'poor') AS poor
+      FROM deduped
       GROUP BY 1
     `,
     prisma.$queryRaw<
@@ -896,37 +926,43 @@ export async function queryWebVitals(
         p75: number | null;
       }>
     >`
+      ${dedupedCte}
       SELECT
-        COALESCE(ae."device_type", 'desktop') AS device_type,
-        ae."meta"->>'name' AS name,
+        device_type,
+        name,
         COUNT(*) AS samples,
-        PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY (ae."meta"->>'value')::float) AS p75
-      FROM "analytics_events" ae
-      WHERE ${baseWhere}
+        PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY v) AS p75
+      FROM deduped
       GROUP BY 1, 2
     `,
     prisma.$queryRaw<
       Array<{
         url: string;
-        samples: bigint;
+        lcp_samples: bigint;
+        cls_samples: bigint;
         lcp_p75: number | null;
         inp_p75: number | null;
+        cls_p75: number | null;
       }>
     >`
+      ${dedupedCte}
       SELECT
-        ae."url" AS url,
-        COUNT(*) AS samples,
+        split_part(url, '?', 1) AS url,
+        COUNT(*) FILTER (WHERE name = 'LCP') AS lcp_samples,
+        COUNT(*) FILTER (WHERE name = 'CLS') AS cls_samples,
         PERCENTILE_CONT(0.75) WITHIN GROUP (
-          ORDER BY CASE WHEN ae."meta"->>'name' = 'LCP' THEN (ae."meta"->>'value')::float END
+          ORDER BY CASE WHEN name = 'LCP' THEN v END
         ) AS lcp_p75,
         PERCENTILE_CONT(0.75) WITHIN GROUP (
-          ORDER BY CASE WHEN ae."meta"->>'name' = 'INP' THEN (ae."meta"->>'value')::float END
-        ) AS inp_p75
-      FROM "analytics_events" ae
-      WHERE ${baseWhere}
-        AND ae."url" IS NOT NULL
+          ORDER BY CASE WHEN name = 'INP' THEN v END
+        ) AS inp_p75,
+        PERCENTILE_CONT(0.75) WITHIN GROUP (
+          ORDER BY CASE WHEN name = 'CLS' THEN v END
+        ) AS cls_p75
+      FROM deduped
+      WHERE url IS NOT NULL
       GROUP BY 1
-      HAVING COUNT(*) >= 5
+      HAVING COUNT(*) FILTER (WHERE name = 'LCP') >= 5
       ORDER BY lcp_p75 DESC NULLS LAST
       LIMIT 10
     `,
@@ -952,28 +988,40 @@ export async function queryWebVitals(
     if (!entry) {
       entry = {
         deviceType,
-        samples: 0,
+        lcpSamples: 0,
+        inpSamples: 0,
+        clsSamples: 0,
         lcpP75: null,
         inpP75: null,
         clsP75: null,
       };
       deviceMap.set(deviceType, entry);
     }
-    entry.samples += Number(row.samples ?? 0);
     const p75 = roundMetric(row.p75);
-    if (row.name === "LCP") entry.lcpP75 = p75;
-    else if (row.name === "INP") entry.inpP75 = p75;
-    else if (row.name === "CLS") entry.clsP75 = p75;
+    if (row.name === "LCP") {
+      entry.lcpSamples = Number(row.samples ?? 0);
+      entry.lcpP75 = p75;
+    } else if (row.name === "INP") {
+      entry.inpSamples = Number(row.samples ?? 0);
+      entry.inpP75 = p75;
+    } else if (row.name === "CLS") {
+      entry.clsSamples = Number(row.samples ?? 0);
+      entry.clsP75 = p75;
+    }
   }
   const byDevice = [...deviceMap.values()].sort(
-    (a, b) => b.samples - a.samples,
+    (a, b) =>
+      b.lcpSamples + b.inpSamples + b.clsSamples -
+      (a.lcpSamples + a.inpSamples + a.clsSamples),
   );
 
   const worstPages: WebVitalsPageRow[] = pageRows.map((r) => ({
     url: r.url,
-    samples: Number(r.samples ?? 0),
+    lcpSamples: Number(r.lcp_samples ?? 0),
+    clsSamples: Number(r.cls_samples ?? 0),
     lcpP75: roundMetric(r.lcp_p75),
     inpP75: roundMetric(r.inp_p75),
+    clsP75: roundMetric(r.cls_p75),
   }));
 
   return { days: safeDays, metrics, byDevice, worstPages };
