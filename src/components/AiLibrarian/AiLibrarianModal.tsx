@@ -405,6 +405,7 @@ export function AiLibrarianModal({ isOpen, onClose, context, variant = 'modal', 
     clearMessages,
     refreshStatus,
     switchSession,
+    activeSessionKey,
   } = useAiLibrarian()
   const [input, setInput] = useState('')
   const [draftStatusIndex, setDraftStatusIndex] = useState(0)
@@ -451,28 +452,34 @@ export function AiLibrarianModal({ isOpen, onClose, context, variant = 'modal', 
     }
   }, [isOpen, isMobile])
 
+  // Переключаем сессию в соответствии с контекстом страницы (по строковому ключу, чтобы inline-объект context не обрывал стрим).
+  // ВАЖНО: этот эффект объявлен ПЕРВЫМ — switchSession абортит активный стрим,
+  // поэтому отправка initialPrompt обязана идти только после переключения сессии.
+  const sessionKey = getSessionKey(context)
+  useEffect(() => {
+    if (isOpen) {
+      switchSession(sessionKey)
+    }
+  }, [isOpen, sessionKey, switchSession])
+
   // Пресетный вопрос (initialPrompt) отправляем один раз при открытии;
   // ref сбрасывается при закрытии, чтобы следующее открытие с тем же промптом сработало снова.
+  // Отправляем, только когда активная сессия уже переключена на sessionKey:
+  // до переключения sendMessage ушёл бы в чужую сессию, а switchSession следом
+  // абортил бы только что начавшийся запрос («Сервер не ответил вовремя»).
   // Зависимость — строка sessionKey, а не inline-объект context, чтобы эффект не перезапускался от ре-рендеров родителя.
-  const sessionKey = getSessionKey(context)
   const sentInitialPromptRef = useRef<string | null>(null)
   useEffect(() => {
     if (!isOpen) {
       sentInitialPromptRef.current = null
       return
     }
+    if (activeSessionKey !== sessionKey) return
     if (initialPrompt && sentInitialPromptRef.current !== initialPrompt) {
       sentInitialPromptRef.current = initialPrompt
       void sendMessage(initialPrompt, context)
     }
-  }, [isOpen, initialPrompt, sendMessage, sessionKey, context])
-
-  // Переключаем сессию в соответствии с контекстом страницы (по строковому ключу, чтобы inline-объект context не обрывал стрим)
-  useEffect(() => {
-    if (isOpen) {
-      switchSession(sessionKey)
-    }
-  }, [isOpen, sessionKey, switchSession])
+  }, [isOpen, initialPrompt, sendMessage, sessionKey, context, activeSessionKey])
 
   // Rotate pre-token statuses
   useEffect(() => {

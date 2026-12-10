@@ -242,7 +242,8 @@ describe('AiLibrarianModal', () => {
       clearMessages: vi.fn(),
       refreshStatus: vi.fn(),
       switchSession: vi.fn(),
-      activeSessionKey: '__global',
+      // сессия уже переключена на контекст подборки — precondition отправки initialPrompt
+      activeSessionKey: 'collection:xmas',
     })
     render(
       withRouter(
@@ -259,5 +260,47 @@ describe('AiLibrarianModal', () => {
       'Посоветуй что-то короткое из этой подборки',
       expect.objectContaining({ pageType: 'collection' }),
     )
+  })
+
+  it('при открытии сначала переключает сессию и только потом отправляет initialPrompt, иначе switchSession абортит запрос', () => {
+    const order: string[] = []
+    const sendMessage = vi.fn(() => {
+      order.push('send')
+    })
+    const switchSession = vi.fn((k: string) => {
+      order.push(`switch:${k}`)
+    })
+    const base = {
+      messages: [],
+      isStreaming: false,
+      streamingContent: '',
+      error: null,
+      status: 'online',
+      sendMessage,
+      retryLastMessage: vi.fn(),
+      editLastMessage: vi.fn(),
+      clearMessages: vi.fn(),
+      refreshStatus: vi.fn(),
+      switchSession,
+    }
+    const renderedUi = () => (
+      <AiLibrarianModal
+        isOpen={true}
+        onClose={() => {}}
+        initialPrompt="Посоветуй что-то короткое"
+        context={{ pageType: 'collection', slug: 'xmas' }}
+      />
+    )
+    // Фаза 1: активная сессия ещё не переключена switchSession на collection:xmas.
+    // Отправлять initialPrompt нельзя — switchSession следом абортил бы запрос.
+    mockUseAiLibrarian.mockReturnValue({ ...base, activeSessionKey: '__global' })
+    const { rerender } = render(withRouter(renderedUi()))
+    expect(order).toEqual(['switch:collection:xmas'])
+    // Фаза 2: провайдер переключил сессию (новый activeSessionKey) — теперь отправляем, один раз.
+    // Свежий элемент, а не тот же объект: иначе React бейлит-аут ре-рендер поддерева.
+    mockUseAiLibrarian.mockReturnValue({ ...base, activeSessionKey: 'collection:xmas' })
+    rerender(withRouter(renderedUi()))
+    expect(order).toEqual(['switch:collection:xmas', 'send'])
+    expect(sendMessage).toHaveBeenCalledTimes(1)
   })
 })
