@@ -99,6 +99,14 @@ export const EditorLayout = ({
   modals,
 }: EditorLayoutProps) => {
   const [isTopCollapsed, setIsTopCollapsed] = useState(() => {
+    // Сохранённое пользователем состояние переживает перезагрузку
+    // и имеет приоритет над мобильным дефолтом ниже
+    try {
+      const saved = localStorage.getItem("tier-editor-top-collapsed");
+      if (saved !== null) return saved === "true";
+    } catch {
+      // localStorage недоступен — падаем на дефолтное поведение
+    }
     if (
       !isReadOnly &&
       (booksCount === 0 || isDemo) &&
@@ -109,6 +117,17 @@ export const EditorLayout = ({
     }
     return false;
   });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        "tier-editor-top-collapsed",
+        String(isTopCollapsed),
+      );
+    } catch {
+      // localStorage недоступен — состояние просто не сохранится
+    }
+  }, [isTopCollapsed]);
   const [effectsEnabled, setEffectsEnabled] = useState(() => {
     try {
       return (

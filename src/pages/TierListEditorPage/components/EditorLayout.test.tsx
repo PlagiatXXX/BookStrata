@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, fireEvent, act } from "@testing-library/react";
 
 // Мокаем DashboardLayout для проверки переданных в него пропсов
@@ -187,6 +187,10 @@ describe("EditorLayout — сезонная атмосфера и ThemePicker", 
 });
 
 describe("EditorLayout — сворачивание панели оформления на мобильном", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
   const setViewport = (width: number) => {
     Object.defineProperty(window, "innerWidth", {
       writable: true,
@@ -259,5 +263,51 @@ describe("EditorLayout — сворачивание панели оформле�
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(toggle).toHaveTextContent("Оформление и описание");
+  });
+
+  it("восстанавливает свёрнутую панель из localStorage (переживает перезагрузку)", () => {
+    localStorage.clear();
+    setViewport(1280);
+    localStorage.setItem("tier-editor-top-collapsed", "true");
+    const { getByRole } = render(
+      <EditorLayout {...baseProps} isReadOnly={false} booksCount={3}>
+        <div>Контент</div>
+      </EditorLayout>,
+    );
+
+    const toggle = getByRole("button", { name: "Развернуть панель обложки и темы" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveTextContent("Оформление и описание");
+  });
+
+  it("сохранённое развёрнутое состояние приоритетнее мобильного дефолта", () => {
+    localStorage.clear();
+    setViewport(390);
+    localStorage.setItem("tier-editor-top-collapsed", "false");
+    const { getByRole } = render(
+      <EditorLayout {...baseProps} isReadOnly={false} booksCount={0}>
+        <div>Контент</div>
+      </EditorLayout>,
+    );
+
+    const toggle = getByRole("button", { name: "Свернуть панель обложки и темы" });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("записывает состояние в localStorage при клике на кнопку", () => {
+    localStorage.clear();
+    setViewport(1280);
+    const { getByRole } = render(
+      <EditorLayout {...baseProps} isReadOnly={false} booksCount={3}>
+        <div>Контент</div>
+      </EditorLayout>,
+    );
+
+    const toggle = getByRole("button", { name: "Свернуть панель обложки и темы" });
+    fireEvent.click(toggle);
+    expect(localStorage.getItem("tier-editor-top-collapsed")).toBe("true");
+
+    fireEvent.click(toggle);
+    expect(localStorage.getItem("tier-editor-top-collapsed")).toBe("false");
   });
 });
