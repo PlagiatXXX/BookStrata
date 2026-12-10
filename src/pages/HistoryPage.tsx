@@ -111,9 +111,6 @@ export default function HistoryPage() {
             </svg>
           </motion.div>
         </Pointer>
-        </div>
-
-        <div className="relative max-w-2xl mx-auto text-center">
           <span
             className="block text-[96px] leading-none font-serif -mb-5"
             style={{ color: "rgba(249,115,22,0.25)" }}
