@@ -8,6 +8,7 @@ import {
   calculateDestIndex,
   isNoopMove,
   getDragEndAction,
+  getBookMoveAnalyticsEvent,
 } from "./dragDrop";
 
 const UNRANKED_ID = "unranked-area";
@@ -340,5 +341,80 @@ describe("getDragEndAction", () => {
     } as unknown as DragEndEvent;
 
     expect(getDragEndAction(event, listData)).toBeNull();
+  });
+});
+
+// ─── getBookMoveAnalyticsEvent ─────────────────────
+
+describe("getBookMoveAnalyticsEvent", () => {
+  const listData = createTierListData({
+    unrankedBookIds: ["book-3"],
+    tiers: {
+      "tier-1": { id: "tier-1", title: "S", color: "#FF6B6B", bookIds: ["book-1", "book-2"] },
+      "tier-2": { id: "tier-2", title: "A", color: "#FFD93D", bookIds: [] },
+    },
+  });
+
+  it("книга из пула на пустую полку (over — контейнер тира без containerId) → book_placed", () => {
+    const event = {
+      active: mockActive("book-3", { type: "book", containerId: UNRANKED_ID, index: 0 }),
+      over: mockOver("tier-2", { type: "tier" }), // как TierRow: нет containerId
+    } as unknown as DragEndEvent;
+
+    expect(getBookMoveAnalyticsEvent(event, listData)).toEqual({
+      event: "book_placed",
+      destContainer: "tier-2",
+    });
+  });
+
+  it("книга на обложку в другой полке → book_placed", () => {
+    const event = {
+      active: mockActive("book-3", { type: "book", containerId: UNRANKED_ID, index: 0 }),
+      over: mockOver("book-1", { type: "book", containerId: "tier-1", index: 0 }),
+    } as unknown as DragEndEvent;
+
+    expect(getBookMoveAnalyticsEvent(event, listData)).toEqual({
+      event: "book_placed",
+      destContainer: "tier-1",
+    });
+  });
+
+  it("книга с полки в пул → book_unranked", () => {
+    const event = {
+      active: mockActive("book-1", { type: "book", containerId: "tier-1", index: 0 }),
+      over: mockOver(UNRANKED_ID, { type: "book", containerId: UNRANKED_ID }),
+    } as unknown as DragEndEvent;
+
+    expect(getBookMoveAnalyticsEvent(event, listData)).toEqual({
+      event: "book_unranked",
+      destContainer: UNRANKED_ID,
+    });
+  });
+
+  it("перестановка внутри пула → null (без ложного book_unranked)", () => {
+    const event = {
+      active: mockActive("book-3", { type: "book", containerId: UNRANKED_ID, index: 0 }),
+      over: mockOver("book-1", { type: "book", containerId: UNRANKED_ID, index: 0 }),
+    } as unknown as DragEndEvent;
+
+    expect(getBookMoveAnalyticsEvent(event, listData)).toBeNull();
+  });
+
+  it("перестановка внутри полки → null (без ложного book_placed)", () => {
+    const event = {
+      active: mockActive("book-1", { type: "book", containerId: "tier-1", index: 0 }),
+      over: mockOver("book-2", { type: "book", containerId: "tier-1", index: 1 }),
+    } as unknown as DragEndEvent;
+
+    expect(getBookMoveAnalyticsEvent(event, listData)).toBeNull();
+  });
+
+  it("перестановка тиров → null", () => {
+    const event = {
+      active: mockActive("tier-1", { type: "tier" }),
+      over: mockOver("tier-2", { type: "tier" }),
+    } as unknown as DragEndEvent;
+
+    expect(getBookMoveAnalyticsEvent(event, listData)).toBeNull();
   });
 });

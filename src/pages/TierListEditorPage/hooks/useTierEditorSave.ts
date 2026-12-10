@@ -243,15 +243,20 @@ export function useTierEditorSave({
       }
       await queryClient.invalidateQueries({ queryKey: ["userTierLists"] });
 
-      const savedPlacementsCount = payload.placements.filter(
+      const savedPlacements = payload.placements.filter(
         (p) => !missingIdsSet.has(String(p.bookId)),
+      );
+      // placementsCount — все книги (включая пул, tierId: null), rankedCount — только на полках
+      const savedRankedCount = savedPlacements.filter(
+        (p) => p.tierId !== null,
       ).length;
 
       logger.info("Сохранение успешно", { tierListId });
       apiTrackEvent("tierlist_save", {
         tierListId: effectiveId,
         title: titleForSave,
-        placementsCount: savedPlacementsCount,
+        placementsCount: savedPlacements.length,
+        rankedCount: savedRankedCount,
       });
 
       // Через 3 секунды возвращаем статус в idle

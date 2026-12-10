@@ -235,3 +235,39 @@ export function getDragEndAction(
     destIndex,
   };
 }
+
+// ─── Аналитика перемещения книги ───────────────────
+
+export interface BookMoveAnalyticsEvent {
+  event: "book_placed" | "book_unranked";
+  destContainer: string;
+}
+
+/**
+ * Событие аналитики для завершённого драга книги — или null, если событие
+ * слать не нужно (перестановка тиров, реордер внутри того же контейнера).
+ *
+ * Контейнер назначения резолвим тем же `resolveDestContainer`, что и само
+ * перемещение: бросок на саму полку (over — контейнер тира без containerId
+ * в data) тоже даёт destContainer. Проверка только `over.data.containerId`
+ * теряла все размещения на пустые полки.
+ */
+export function getBookMoveAnalyticsEvent(
+  event: DragEndEvent,
+  listData: TierListData,
+): BookMoveAnalyticsEvent | null {
+  const { active, over } = event;
+  if (!over || active.data.current?.type !== "book") return null;
+
+  const sourceContainer = active.data.current?.containerId as string | undefined;
+  const destContainer = resolveDestContainer(over, resolveOverId(over), listData);
+
+  if (!sourceContainer || !destContainer || sourceContainer === destContainer) {
+    return null;
+  }
+
+  return {
+    event: destContainer === UNRANKED_AREA_ID ? "book_unranked" : "book_placed",
+    destContainer,
+  };
+}

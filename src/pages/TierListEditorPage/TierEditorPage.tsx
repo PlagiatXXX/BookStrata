@@ -57,6 +57,7 @@ import { findBookElement, triggerDustDisintegrate } from "@/components/DustDelet
 import { DemoOnboarding } from "./components/DemoOnboarding";
 import { apiTrackEvent } from "@/lib/analyticsApi";
 import { UNRANKED_AREA_ID } from "@/constants/dnd";
+import { getBookMoveAnalyticsEvent } from "@/utils/dragDrop";
 import "./TierEditorPage.css";
 import type { Book, Tier, TierListData } from "@/types";
 
@@ -665,19 +666,21 @@ const TierListEditorContent = () => {
       // синхронно в handleDragEnd), затем — побочные эффекты и аналитика.
       await yieldToBrowser();
       setHasUnsavedChanges(true);
-      const activeData = event.active.data.current;
-      const overData = event.over?.data.current;
-      if (activeData?.type === "book" && overData?.containerId) {
+      // Контейнер назначения — тем же резолвером, что у перемещения:
+      // бросок на пустую полку не имеет containerId в over.data
+      const moveAnalytics = getBookMoveAnalyticsEvent(event, listData);
+      if (moveAnalytics) {
+        const activeData = event.active.data.current;
         const book =
-          activeData.book ||
+          activeData?.book ||
           listData.books[String(event.active.id).replace("book-", "")];
-        if (overData.containerId === UNRANKED_AREA_ID) {
+        if (moveAnalytics.event === "book_unranked") {
           apiTrackEvent("book_unranked", {
             bookTitle: book?.title,
             tierListId: listData.id,
           });
         } else {
-          const tier = listData.tiers[overData.containerId];
+          const tier = listData.tiers[moveAnalytics.destContainer];
           apiTrackEvent("book_placed", {
             tierTitle: tier?.title,
             bookTitle: book?.title,

@@ -5,7 +5,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useTierEditorSave } from "./useTierEditorSave";
 import * as tierListApi from "@/lib/tierListApi";
+import { apiTrackEvent } from "@/lib/analyticsApi";
 import type { TierListData } from "@/types";
+
+vi.mock("@/lib/analyticsApi", () => ({
+  apiTrackEvent: vi.fn(),
+}));
 
 vi.mock("@/lib/tierListApi", () => ({
   createTierList: vi.fn(),
@@ -388,5 +393,52 @@ describe("useTierEditorSave", () => {
 
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["tierList", uuid] });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["tierList", slug] });
+  });
+
+  it("tierlist_save содержит rankedCount отдельно от общего placementsCount", async () => {
+    vi.mocked(tierListApi.saveTierListAtomic).mockResolvedValueOnce({
+      bookReplacements: [],
+      tierReplacements: [],
+    });
+
+    // 1 книга на полке, 1 — в пуле (tierId: null в payload)
+    const mixedList: TierListData = {
+      ...initialListData,
+      id: "101",
+      books: {
+        "200": { id: "200", title: "На полке", author: "A", coverImageUrl: "u" },
+        "201": { id: "201", title: "В пуле", author: "B", coverImageUrl: "u" },
+      },
+      tiers: {
+        "10": { id: "10", title: "S", color: "#fff", bookIds: ["200"] },
+      },
+      tierOrder: ["10"],
+      unrankedBookIds: ["201"],
+    };
+
+    const { result } = renderHook(
+      () =>
+        useTierEditorSave({
+          tierListId: "101",
+          listData: mixedList,
+          dispatch: mockDispatch,
+          isLoading: false,
+          isReadOnly: false,
+          setHasUnsavedChanges: mockSetHasUnsavedChanges,
+          logger: mockLogger as any,
+        }),
+      { wrapper: createWrapper() },
+    );
+
+    await act(async () => {
+      await result.current.handleSave();
+    });
+
+    expect(apiTrackEvent).toHaveBeenCalledWith("tierlist_save", {
+      tierListId: "101",
+      title: "Тестовый список",
+      placementsCount: 2,
+      rankedCount: 1,
+    });
   });
 });
