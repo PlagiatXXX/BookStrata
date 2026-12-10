@@ -810,7 +810,8 @@
 
 .curated-editor-tier-row {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 0.5rem;
   padding: 0.5rem;
   background: var(--bg-0);
@@ -877,6 +878,167 @@
 .curated-editor-color-btn.active {
   border-color: var(--ink-0);
   box-shadow: 0 0 0 2px var(--bg-0);
+}
+
+/* Контролы цвета/градиента уровня */
+.tier-color-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  flex: 0 1 320px;
+  min-width: 240px;
+}
+
+.tier-color-controls-preview {
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tier-color-controls-stop-swatch {
+  width: 2rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+  padding: 0;
+  border: 2px solid var(--line-soft);
+  border-radius: 0.375rem;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+.tier-color-controls-stop-swatch:hover {
+  transform: scale(1.08);
+}
+
+.tier-color-controls-stop-swatch.active {
+  border-color: var(--ink-0);
+  box-shadow: 0 0 0 2px var(--bg-0);
+}
+
+.tier-color-controls-wheel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.5rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 0.375rem;
+  background: var(--bg-1);
+}
+
+.tier-color-controls-hex-row {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  color: var(--ink-1);
+}
+
+.tier-color-controls-main-hex {
+  width: 6.5rem;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 0.25rem;
+  background: var(--bg-0);
+  color: var(--ink-0);
+  font-family: monospace;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+.tier-color-controls-target {
+  font-size: 0.7rem;
+  color: var(--ink-1);
+}
+
+.tier-color-controls-actions {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.tier-color-controls-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 0.25rem;
+  background: var(--bg-1);
+  color: var(--ink-0);
+  font-size: 0.75rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.tier-color-controls-action-btn:hover {
+  border-color: var(--accent-main);
+}
+
+.tier-color-controls-stops {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.5rem;
+  border: 1px dashed var(--line-soft);
+  border-radius: 0.375rem;
+}
+
+.tier-color-controls-stop {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.tier-color-controls-stop-hex {
+  width: 7rem;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 0.25rem;
+  background: var(--bg-1);
+  color: var(--ink-0);
+  font-family: monospace;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+.tier-color-controls-stop-remove {
+  display: inline-flex;
+  padding: 0.25rem;
+  border: none;
+  background: transparent;
+  color: var(--ink-1);
+  cursor: pointer;
+  border-radius: 0.25rem;
+}
+
+.tier-color-controls-stop-remove:hover {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.15);
+}
+
+.tier-color-controls-add-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem 0.55rem;
+  border: 1px dashed var(--line-soft);
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--ink-0);
+  font-size: 0.75rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.tier-color-controls-add-stop:hover {
+  border-color: var(--accent-main);
 }
 
 .curated-editor-delete-btn {

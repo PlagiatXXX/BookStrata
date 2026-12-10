@@ -2,7 +2,7 @@ import { Plus, Trash2, Upload, ExternalLink } from "lucide-react";
 import { DndContext, pointerWithin } from "@dnd-kit/core";
 
 import type { CuratedCollectionEditorProps } from "./types";
-import { TIER_COLORS } from "./types";
+import { TierColorControls } from "./TierColorControls";
 import { DroppableTierGroup } from "./DroppableTierGroup";
 import { BookRow } from "./BookRow";
 import { EditBookModal } from "./EditBookModal";
@@ -57,18 +57,11 @@ export function CuratedCollectionEditor({
                 placeholder="Критерий уровня (необязательно)"
                 title="Пояснение для читателей: почему книги попадают на этот уровень"
               />
-              <div className="curated-editor-color-picker">
-                {TIER_COLORS.map((c) => (
-                  <button
-                    key={c.value}
-                    type="button"
-                    className={`curated-editor-color-btn ${tier.color === c.value ? "active" : ""}`}
-                    style={{ backgroundColor: c.value }}
-                    onClick={() => h.handleUpdateTier(tier.id, "color", c.value)}
-                    title={c.label}
-                  />
-                ))}
-              </div>
+              <TierColorControls
+                value={tier.color}
+                label={tier.title}
+                onChange={(color) => h.handleUpdateTier(tier.id, "color", color)}
+              />
               <button
                 type="button"
                 className="curated-editor-delete-btn"

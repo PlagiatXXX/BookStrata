@@ -149,7 +149,7 @@ export const TierLabel = memo(
     return (
       <div
         ref={droppableRef || wrapperRef}
-        style={{ backgroundColor: color }}
+        style={{ background: color }}
         className={`nb-rank-box group/label relative flex items-center justify-center px-1.5 focus-within:opacity-100 tier-label ${onRename || onChangeColor ? "cursor-text" : ""} outline-none focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus-visible:ring-inset`}
         onClick={handleStartEditing}
         onKeyDown={handleKeyDownContainer}

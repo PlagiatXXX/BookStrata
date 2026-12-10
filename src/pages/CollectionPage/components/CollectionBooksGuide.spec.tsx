@@ -231,6 +231,39 @@ describe("CollectionBooksGuide", () => {
     expect(screen.getByText("7,1")).toBeInTheDocument();
   });
 
+  it("градиентный цвет тира: шапка — градиент, бейдж карточки — первый стоп", () => {
+    const gradientTiers: Record<string, Tier> = {
+      tier_grad: {
+        id: "tier_grad",
+        title: "Неон",
+        color: "linear-gradient(180deg, #8b5cf6, #ec4899)",
+        bookIds: ["b1"],
+      },
+    };
+
+    const { container } = render(
+      <MemoryRouter>
+        <CollectionBooksGuide
+          tiers={gradientTiers}
+          tierOrder={["tier_grad"]}
+          books={mockBooks}
+        />
+      </MemoryRouter>,
+    );
+
+    // Шапка уровня залита градиентом (background, а не backgroundColor)
+    const headerBadge = screen.getAllByText("Неон")[0];
+    expect(headerBadge.style.background).toContain("linear-gradient");
+    expect(headerBadge.style.background).toContain("#8b5cf6");
+
+    // Бейдж на карточке книги: альфа-подложка и текст — первый стоп градиента
+    const cardBadge = screen.getAllByText("Неон")[1];
+    expect(cardBadge.style.color.toLowerCase()).toBe("#8b5cf6");
+    expect(cardBadge.style.backgroundColor.toLowerCase()).toBe("#8b5cf620");
+
+    expect(container.querySelector(".collection-books-guide")).toBeInTheDocument();
+  });
+
   it("целый рейтинг форматируется без дробной части", () => {
     const books: Record<string, Book> = {
       b1: { ...mockBooks.b1, rating: 9 },

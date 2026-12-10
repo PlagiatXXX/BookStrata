@@ -4,6 +4,7 @@ import { BookOpen, Check, Heart, ArrowRight, Star } from "lucide-react";
 import type { Tier, Book } from "@/types";
 import type { ShelfStatus } from "@/lib/shelfApi";
 import { proxyImageUrl } from "@/utils/imageProxy";
+import { getPrimaryTierColor } from "@/utils/colorUtils";
 import { BookCoverPlaceholder } from "@/components/BookCoverPlaceholder/BookCoverPlaceholder";
 
 const TIER_CRITERIA_MAP: Record<string, string> = {
@@ -174,7 +175,7 @@ export const CollectionBooksGuide = memo(function CollectionBooksGuide({
                 <div className="flex items-center gap-3">
                   <span
                     className="px-3 py-1 rounded-md text-xs sm:text-sm font-bold uppercase tracking-wider shadow-sm text-black"
-                    style={{ backgroundColor: section.tierColor }}
+                    style={{ background: section.tierColor }}
                   >
                     {section.tierTitle}
                   </span>
@@ -230,9 +231,9 @@ export const CollectionBooksGuide = memo(function CollectionBooksGuide({
                           <span
                             className="text-[10px] sm:text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded"
                             style={{
-                              backgroundColor: `${section.tierColor}20`,
-                              color: section.tierColor,
-                              border: `1px solid ${section.tierColor}40`,
+                              backgroundColor: `${getPrimaryTierColor(section.tierColor)}20`,
+                              color: getPrimaryTierColor(section.tierColor),
+                              border: `1px solid ${getPrimaryTierColor(section.tierColor)}40`,
                             }}
                           >
                             {section.tierTitle}
