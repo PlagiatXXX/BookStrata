@@ -211,7 +211,7 @@ export function ShelfBookSearchModal({
                         <span>
                           {currentStatus === initialStatus
                             ? "Уже на полке"
-                            : statusLabel}
+                            : "На полку"}
                         </span>
                       </button>
                     </div>

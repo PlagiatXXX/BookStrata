@@ -84,7 +84,13 @@ describe("ShelfBookSearchModal", () => {
 
     expect(mockSearch).toHaveBeenCalledWith("Мастер");
 
-    fireEvent.click(screen.getByRole("button", { name: /добавить на полку/i }));
+    // Кнопка — нейтральная «На полку», а не название статуса («Читаю»):
+    // куда книгу положить на полке, пользователь распределяет уже на самой полке.
+    const addButton = screen.getByRole("button", { name: /добавить на полку/i });
+    expect(addButton.textContent).toContain("На полку");
+    expect(addButton.textContent).not.toContain("Читаю");
+
+    fireEvent.click(addButton);
     expect(mockSetStatus).toHaveBeenCalledWith(
       "101",
       "reading",
