@@ -153,12 +153,12 @@ export const EditorHeader = ({
                   className="nb-btn-primary flex items-center gap-1.5"
                   title={
                     currentUserId
-                      ? "Создать свою версию"
-                      : "Войдите, чтобы скопировать"
+                      ? "Расставить книги по-своему"
+                      : "Войдите, чтобы расставить по-своему"
                   }
                 >
                   <GitFork size={18} />
-                  {isForking ? "Копирую..." : "Своя версия"}
+                  {isForking ? "Копирую..." : "Расставить по-своему"}
                 </button>
               )}
               <LikeButton

@@ -37,7 +37,7 @@ test.describe("Anonymous User Access", () => {
       await clearAuthState(page.context());
       await page.reload({ waitUntil: "domcontentloaded" });
 
-      const forkBtn = page.getByText("Своя версия").first();
+      const forkBtn = page.getByText("Расставить по-своему").first();
       if (await forkBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
         await forkBtn.click();
         await page.waitForURL("**/auth*", { timeout: 10000 });
