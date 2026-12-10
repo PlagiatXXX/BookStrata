@@ -277,4 +277,22 @@ describe("CollectionBooksGuide", () => {
 
     expect(screen.getByText("9")).toBeInTheDocument();
   });
+
+  it("затемняет карточки из dimmedBookIds (фильтр по настроению с полки)", () => {
+    const { container } = render(
+      <MemoryRouter>
+        <CollectionBooksGuide
+          tiers={mockTiers}
+          tierOrder={["tier_master"]}
+          books={mockBooks}
+          dimmedBookIds={new Set(["b2"])}
+        />
+      </MemoryRouter>,
+    );
+
+    const dimmed = container.querySelector('[data-book-id="b2"]');
+    const normal = container.querySelector('[data-book-id="b1"]');
+    expect(dimmed?.className).toContain("opacity-25");
+    expect(normal?.className).not.toContain("opacity-25");
+  });
 });

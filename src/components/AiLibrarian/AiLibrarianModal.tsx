@@ -386,11 +386,13 @@ interface AiLibrarianModalProps {
   onClose: () => void
   context?: AiLibrarianContext
   variant?: 'modal' | 'sidebar'
+  /** Пресетный вопрос: отправляется один раз при открытии (чипы-подсказки) */
+  initialPrompt?: string
 }
 
 /* ─── Main component ─── */
 
-export function AiLibrarianModal({ isOpen, onClose, context, variant = 'modal' }: AiLibrarianModalProps) {
+export function AiLibrarianModal({ isOpen, onClose, context, variant = 'modal', initialPrompt }: AiLibrarianModalProps) {
   const {
     messages,
     isStreaming,
@@ -449,8 +451,23 @@ export function AiLibrarianModal({ isOpen, onClose, context, variant = 'modal' }
     }
   }, [isOpen, isMobile])
 
-  // Переключаем сессию в соответствии с контекстом страницы (по строковому ключу, чтобы inline-объект context не обрывал стрим)
+  // Пресетный вопрос (initialPrompt) отправляем один раз при открытии;
+  // ref сбрасывается при закрытии, чтобы следующее открытие с тем же промптом сработало снова.
+  // Зависимость — строка sessionKey, а не inline-объект context, чтобы эффект не перезапускался от ре-рендеров родителя.
   const sessionKey = getSessionKey(context)
+  const sentInitialPromptRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!isOpen) {
+      sentInitialPromptRef.current = null
+      return
+    }
+    if (initialPrompt && sentInitialPromptRef.current !== initialPrompt) {
+      sentInitialPromptRef.current = initialPrompt
+      void sendMessage(initialPrompt, context)
+    }
+  }, [isOpen, initialPrompt, sendMessage, sessionKey, context])
+
+  // Переключаем сессию в соответствии с контекстом страницы (по строковому ключу, чтобы inline-объект context не обрывал стрим)
   useEffect(() => {
     if (isOpen) {
       switchSession(sessionKey)

@@ -71,6 +71,8 @@ export interface CollectionBooksGuideProps {
   shelfStatuses?: Record<string, ShelfStatus>;
   onToggleShelf?: (book: Book, status: ShelfStatus) => void;
   unrankedBookIds?: string[];
+  /** id книг, которые надо затемнить (активный фильтр по настроению с полки) */
+  dimmedBookIds?: ReadonlySet<string>;
 }
 
 export const CollectionBooksGuide = memo(function CollectionBooksGuide({
@@ -80,6 +82,7 @@ export const CollectionBooksGuide = memo(function CollectionBooksGuide({
   shelfStatuses = {},
   onToggleShelf,
   unrankedBookIds,
+  dimmedBookIds,
 }: CollectionBooksGuideProps) {
   // Подготовка группированных данных: tier -> книги
   const groupedSections = useMemo(() => {
@@ -200,10 +203,13 @@ export const CollectionBooksGuide = memo(function CollectionBooksGuide({
                 return (
                   <article
                     key={book.id}
-                    className="collection-books-guide-card group relative bg-[#171b26]/70 hover:bg-[#171b26] border border-white/10 hover:border-[#f59e0b]/30 rounded-2xl p-4 sm:p-6 transition-all duration-300 shadow-lg flex flex-col sm:flex-row gap-5 items-start"
+                    data-book-id={book.id}
+                    className={`collection-books-guide-card group relative bg-[#171b26]/70 hover:bg-[#171b26] border border-white/10 hover:border-[#f59e0b]/30 rounded-2xl p-4 sm:p-6 transition-all duration-300 shadow-lg flex flex-col sm:flex-row gap-5 items-start ${
+                      dimmedBookIds?.has(book.id) ? "opacity-25" : ""
+                    }`}
                   >
                     {/* Обложка */}
-                    <div className="collection-books-guide-cover-frame shrink-0 w-24 sm:w-28 aspect-[2/3] rounded-lg overflow-hidden bg-black/40 border border-white/10 shadow-md relative group-hover:scale-[1.02] transition-transform">
+                    <div className="collection-books-guide-cover-frame shrink-0 w-24 sm:w-28 aspect-2/3 rounded-lg overflow-hidden bg-black/40 border border-white/10 shadow-md relative group-hover:scale-[1.02] transition-transform">
                       {book.coverImageUrl ? (
                         <img
                           src={proxyImageUrl(book.coverImageUrl, 300)}

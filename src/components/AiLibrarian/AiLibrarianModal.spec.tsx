@@ -227,4 +227,37 @@ describe('AiLibrarianModal', () => {
     expect(screen.getByText(/на странице читательского билета/i)).toBeInTheDocument()
     expect(screen.getByText(/Оцени расстановку книг в этом тир-листе/i)).toBeInTheDocument()
   })
+
+  it('отправляет initialPrompt один раз при открытии', () => {
+    const sendMessage = vi.fn()
+    mockUseAiLibrarian.mockReturnValue({
+      messages: [],
+      isStreaming: false,
+      streamingContent: '',
+      error: null,
+      status: 'online',
+      sendMessage,
+      retryLastMessage: vi.fn(),
+      editLastMessage: vi.fn(),
+      clearMessages: vi.fn(),
+      refreshStatus: vi.fn(),
+      switchSession: vi.fn(),
+      activeSessionKey: '__global',
+    })
+    render(
+      withRouter(
+        <AiLibrarianModal
+          isOpen={true}
+          onClose={() => {}}
+          initialPrompt="Посоветуй что-то короткое из этой подборки"
+          context={{ pageType: 'collection', slug: 'xmas' }}
+        />,
+      ),
+    )
+    expect(sendMessage).toHaveBeenCalledTimes(1)
+    expect(sendMessage).toHaveBeenCalledWith(
+      'Посоветуй что-то короткое из этой подборки',
+      expect.objectContaining({ pageType: 'collection' }),
+    )
+  })
 })

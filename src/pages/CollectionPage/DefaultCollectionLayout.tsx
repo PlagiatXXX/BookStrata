@@ -10,6 +10,14 @@ import { BookViewModal } from "@/components/BookViewModal/BookViewModal";
 import { AiLibrarianModal } from "@/components/AiLibrarian/AiLibrarianModal";
 import { NotesBlock } from "./NotesBlock";
 import { InteractiveShelfBlock } from "./InteractiveShelfBlock";
+import { MoodShelf } from "./components/MoodShelf";
+import { AdventCalendar } from "./components/AdventCalendar";
+import {
+  CHRISTMAS_COLLECTION_SLUG,
+  matchesMood,
+  type ChristmasMoodFilter,
+  type StrazhChip,
+} from "./christmasMoods";
 import { CollectionBooksGuide } from "./components/CollectionBooksGuide";
 import { CollectionCard } from "@/components/CommunityComponents/CollectionCard";
 import { useAuth } from "@/hooks/useAuthContext";
@@ -35,12 +43,24 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
   const isHalloween = collection.theme === "halloween";
   const [viewedBook, setViewedBook] = useState<Book | null>(null);
   const [isAiOpen, setAiOpen] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState<string | undefined>(undefined);
   const [shelfFilter, setShelfFilter] = useState<"all" | "planned">("all");
+  const [mood, setMood] = useState<ChristmasMoodFilter>("all");
 
   const currentUserId = authUser?.userId ?? null;
 
-  const handleAiOpen = useCallback(() => setAiOpen(true), []);
-  const handleAiClose = useCallback(() => setAiOpen(false), []);
+  const handleAiOpen = useCallback(() => {
+    setAiPrompt(undefined);
+    setAiOpen(true);
+  }, []);
+  const handleAiClose = useCallback(() => {
+    setAiOpen(false);
+    setAiPrompt(undefined);
+  }, []);
+  const handleAskStrazh = useCallback((chip: StrazhChip) => {
+    setAiPrompt(chip.prompt);
+    setAiOpen(true);
+  }, []);
 
   const handleToggleShelf = useCallback(
     (book: Book, targetStatus: ShelfStatus) => {
@@ -78,6 +98,29 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
   }, [shelf]);
 
   const markedCount = Object.keys(statuses).length;
+
+  // Рождественская подборка: полка с фильтрами по настроению (только она)
+  const isChristmasCollection = collection.slug === CHRISTMAS_COLLECTION_SLUG;
+
+  const orderedBooks = useMemo<Book[]>(() => {
+    if (!collection.tiers || !collection.tierOrder || !collection.books) return [];
+    const books = collection.books as Record<string, Book>;
+    const tiers = collection.tiers as Record<string, import("@/types").Tier>;
+    return collection.tierOrder.flatMap((tierId) =>
+      (tiers[tierId]?.bookIds ?? [])
+        .map((id) => books[id])
+        .filter((b): b is Book => Boolean(b)),
+    );
+  }, [collection.tiers, collection.tierOrder, collection.books]);
+
+  const savedSlugs = useMemo(() => new Set(Object.keys(slugShelf)), [slugShelf]);
+
+  const dimmedBookIds = useMemo<ReadonlySet<string> | undefined>(() => {
+    if (!isChristmasCollection || mood === "all") return undefined;
+    return new Set(
+      orderedBooks.filter((book) => !matchesMood(book.slug, mood)).map((book) => book.id),
+    );
+  }, [isChristmasCollection, mood, orderedBooks]);
 
   const stats = useMemo(() => {
     if (!collection.books) return { totalBooks: 0 };
@@ -239,23 +282,50 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
                   </span>
                 </div>
               )}
-              <h1
-                className="text-[1.75rem] sm:text-4xl md:text-5xl leading-[1.08] tracking-tight"
-                style={{ fontFamily: "'Newsreader', serif", color: '#dfe2f1', fontWeight: 400 }}
-              >
-                {collection.title}{' '}
-                <span
-                  className="italic font-normal"
-                  style={{
-                    background: 'linear-gradient(90deg, #ffc174, #f59e0b, #ffb783)',
-                    WebkitBackgroundClip: 'text',
-                    WebkitTextFillColor: 'transparent',
-                    fontFamily: "'Newsreader', serif"
-                  }}
+              {isChristmasCollection ? (
+                <>
+                  <h1
+                    className="text-[1.75rem] sm:text-4xl md:text-5xl leading-[1.08] tracking-tight"
+                    style={{ fontFamily: "'Newsreader', serif", color: '#dfe2f1', fontWeight: 400 }}
+                  >
+                    15 книг для{' '}
+                    <span
+                      className="italic font-normal"
+                      style={{
+                        background: 'linear-gradient(90deg, #ffc174, #f59e0b, #ffb783)',
+                        WebkitBackgroundClip: 'text',
+                        WebkitTextFillColor: 'transparent',
+                        fontFamily: "'Newsreader', serif"
+                      }}
+                    >
+                      рождественских
+                    </span>{' '}
+                    вечеров
+                  </h1>
+                  <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-white/55">
+                    От Диккенса до уютных романов про книжный магазин: что почитать на Новый год
+                    под плед и какао.
+                  </p>
+                </>
+              ) : (
+                <h1
+                  className="text-[1.75rem] sm:text-4xl md:text-5xl leading-[1.08] tracking-tight"
+                  style={{ fontFamily: "'Newsreader', serif", color: '#dfe2f1', fontWeight: 400 }}
                 >
-                  — рейтинг книг 2026
-                </span>
-              </h1>
+                  {collection.title}{' '}
+                  <span
+                    className="italic font-normal"
+                    style={{
+                      background: 'linear-gradient(90deg, #ffc174, #f59e0b, #ffb783)',
+                      WebkitBackgroundClip: 'text',
+                      WebkitTextFillColor: 'transparent',
+                      fontFamily: "'Newsreader', serif"
+                    }}
+                  >
+                    — рейтинг книг 2026
+                  </span>
+                </h1>
+              )}
             </div>
 
             {/* AI Assistant CTA */}
@@ -326,6 +396,18 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
           </div>
         )}
 
+        {/* Полка с настроениями (рождественская подборка) */}
+        {isChristmasCollection && orderedBooks.length > 0 && (
+          <MoodShelf
+            books={orderedBooks}
+            mood={mood}
+            onMoodChange={setMood}
+            savedSlugs={savedSlugs}
+            onSelectBook={handleViewBook}
+            onAskStrazh={handleAskStrazh}
+          />
+        )}
+
         {/* Bento Grid: Notes + Interactive Shelf (side by side on desktop) */}
         <div className="collection-bento-grid">
           <NotesBlock
@@ -333,22 +415,29 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
             editorialNote={collection.editorialNote}
           />
 
-          {collection.type === "curated" && (
-            <InteractiveShelfBlock
-              books={collection.books as Record<string, import("@/types").Book>}
-              shelfFilter={shelfFilter}
-              onShelfFilterChange={setShelfFilter}
-            />
-          )}
+          {collection.type === "curated" &&
+            (isChristmasCollection && orderedBooks.length > 0 ? (
+              <AdventCalendar
+                books={orderedBooks}
+                savedSlugs={savedSlugs}
+                onSelectBook={handleViewBook}
+              />
+            ) : (
+              <InteractiveShelfBlock
+                books={collection.books as Record<string, import("@/types").Book>}
+                shelfFilter={shelfFilter}
+                onShelfFilterChange={setShelfFilter}
+              />
+            ))}
         </div>
 
         {/* Value callout */}
         {collection.type === "curated" && markedCount === 0 && (
           <div className="brutal-card brutal-border p-5 mb-8 border-l-4" style={{ borderLeftColor: "var(--accent-main)" }}>
             <p className="text-sm text-(--ink-1) leading-relaxed">
-              <span className="font-bold">Отмечайте книги, которые читали</span> —{' '}
-              нажмите на книгу и отметьте её как прочитанную.{' '}
-              Потом сможете собрать свой рейтинг из отмеченных книг.
+              <span className="font-bold">Сохраняйте понравившиеся книги на полку</span> —{' '}
+              нажмите на книгу и добавьте её кнопкой «На полку».{' '}
+              Подборка всегда будет под рукой, а из сохранённых книг соберётся ваш личный список чтения.
             </p>
           </div>
         )}
@@ -407,6 +496,7 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
             shelfStatuses={shelf}
             onToggleShelf={handleToggleShelf}
             unrankedBookIds={collection.unrankedBookIds}
+            dimmedBookIds={dimmedBookIds}
           />
         )}
 
@@ -484,6 +574,7 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
         <AiLibrarianModal
           isOpen={isAiOpen}
           onClose={handleAiClose}
+          initialPrompt={aiPrompt}
           context={{ pageType: "collection", slug: collection.slug }}
         />
 

@@ -147,7 +147,8 @@
   color: #dfe2f1;
   border-left: 2px solid #f59e0b;
   padding-left: 1rem;
-  margin: 0;
+  /* отступ от цитаты до текста заметки (margin: 0 перебивал утилиту mb-*) */
+  margin: 0 0 2rem;
 }
 
 /* ── Badge (VERIFIED SPEC) ── */
@@ -218,3 +219,15 @@
 .collection-content pre { background: var(--bg-1); padding: 1em; border-radius: 8px; overflow-x: auto; margin: 1.5em 0; }
 .collection-content code { background: var(--bg-1); padding: 0.2em 0.4em; border-radius: 4px; font-family: monospace; font-size: 0.9em; }
 .collection-content pre code { background: transparent; padding: 0; }
+
+/* Гирлянда над полкой рождественской подборки */
+@keyframes mood-garland-twinkle {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+.mood-garland-bulb {
+  animation: mood-garland-twinkle 3.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mood-garland-bulb { animation: none; }
+}

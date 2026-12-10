@@ -94,6 +94,35 @@ describe("DefaultCollectionLayout — byline автора", () => {
     expect(itemList.itemListElement[0].item.image).toBeUndefined();
   });
 
+  it("curated без отметок: призыв добавлять книги на полку, а не «отмечать прочитанные»", async () => {
+    renderLayout(
+      makeCollection({ type: "curated", content: undefined, tiers: {}, tierOrder: [], books: {} }),
+    );
+
+    const callout = await screen.findByText(/Сохраняйте понравившиеся книги на полку/);
+    expect(callout.textContent).toContain("Сохраняйте понравившиеся книги на полку");
+    expect(callout.textContent).not.toContain("как прочитанную");
+  });
+
+  it("рождественская коллекция: короткий человеческий H1 и лид вместо длинного SEO-заголовка", async () => {
+    renderLayout(
+      makeCollection({
+        slug: "top-15-rozhdestvenskih-knig-rejting-luchshih-i-chto-pochitat-2026-2027-wcs2dx",
+        type: "curated",
+        title: "Топ 15 рождественских книг — рейтинг лучших и что почитать 2026-2027",
+        content: undefined,
+        tiers: {},
+        tierOrder: [],
+        books: {},
+      }),
+    );
+
+    const h1 = await screen.findByRole("heading", { level: 1 });
+    expect(h1.textContent).toContain("15 книг для рождественских вечеров");
+    expect(h1.textContent).not.toContain("Топ 15");
+    expect(screen.getByText(/От Диккенса до уютных романов про книжный магазин/)).toBeInTheDocument();
+  });
+
   it("curated: byline автора нет", async () => {
     renderLayout(
       makeCollection({ type: "curated", content: undefined, tiers: {}, tierOrder: [], books: {} }),
