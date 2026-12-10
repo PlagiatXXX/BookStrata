@@ -164,16 +164,19 @@ export function BookCover3D({
 
   return (
     <div className={`book-3d-wrapper relative z-30 select-none flex flex-col items-center ${className}`}>
-      {/* Poster-glow: мягкое размытое свечение позади книги */}
+      {/* Poster-glow: мягкое размытое свечение позади книги.
+          Именно <img>, а не background-image: в пререндере браузер находит
+          картинку при парсинге HTML и красит её до монтирования приложения,
+          а фон обнаруживался только после JS+API и становился поздним LCP. */}
       {coverImageUrl && (
-        <div
+        <img
           aria-hidden
-          className="poster-glow pointer-events-none"
-          style={{
-            backgroundImage: `url(${coverImageUrl})`,
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-          }}
+          alt=""
+          src={coverImageUrl}
+          loading="eager"
+          decoding="async"
+          draggable={false}
+          className="poster-glow pointer-events-none object-cover"
         />
       )}
 

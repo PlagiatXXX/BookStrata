@@ -59,6 +59,26 @@ describe("BookCover3D", () => {
     expect(badge).toHaveTextContent("18+");
   });
 
+  it("poster-glow рендерится как img (обнаружение при парсинге HTML, а не фоном после монтирования)", () => {
+    const { container } = render(
+      <BookCover3D
+        coverImageUrl="https://bookstrata.ru/img/test.webp"
+        title="Тестовая книга"
+      />,
+    );
+
+    const glow = container.querySelector("img.poster-glow");
+    expect(glow).not.toBeNull();
+    expect(glow).toHaveAttribute("src", "https://bookstrata.ru/img/test.webp");
+    expect(glow).toHaveAttribute("alt", "");
+    expect(glow).toHaveAttribute("aria-hidden", "true");
+    // Фоновая картинка обложки не используется: браузер находит её поздно
+    const withBg = Array.from(container.querySelectorAll<HTMLElement>("[style]")).some((el) =>
+      el.style.backgroundImage.includes("test.webp"),
+    );
+    expect(withBg).toBe(false);
+  });
+
   it("не рендерит флажок 18+, если ageRating не указан или меньше 18+", () => {
     const { container } = render(
       <BookCover3D
