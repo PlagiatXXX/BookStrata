@@ -277,6 +277,7 @@ export async function getCollections(options?: {
     const ids = new Set<number>();
     const slugs = new Set<string>();
     const titles = new Set<string>();
+    const authors = new Set<string>();
     for (const c of rawCollections) {
       const books =
         c.books && typeof c.books === "object" && !Array.isArray(c.books)
@@ -286,12 +287,14 @@ export async function getCollections(options?: {
         if (/^\d+$/.test(key)) ids.add(Number(key));
         if (book?.slug) slugs.add(book.slug);
         if (book?.title) titles.add(book.title);
+        if (book?.author) authors.add(book.author);
       }
     }
     const or: Prisma.BookWhereInput[] = [];
     if (ids.size > 0) or.push({ id: { in: [...ids] } });
     if (slugs.size > 0) or.push({ slug: { in: [...slugs] } });
     if (titles.size > 0) or.push({ title: { in: [...titles] } });
+    if (authors.size > 0) or.push({ author: { in: [...authors] } });
     if (or.length > 0) {
       const rows = (await prisma.book.findMany({
         where: { OR: or },
@@ -306,6 +309,7 @@ export async function getCollections(options?: {
       const bySlug = new Map<string, (typeof rows)[number]>();
       const byTitleAuthor = new Map<string, (typeof rows)[number]>();
       const byTitle = new Map<string, (typeof rows)[number][]>();
+      const byAuthor = new Map<string, (typeof rows)[number][]>();
       for (const r of preferred) {
         if (r.slug && !bySlug.has(r.slug)) bySlug.set(r.slug, r);
         const nt = normalizeTitle(r.title);
@@ -314,7 +318,55 @@ export async function getCollections(options?: {
         const list = byTitle.get(nt) ?? [];
         list.push(r);
         byTitle.set(nt, list);
+        const authorList = byAuthor.get(normalizeTitle(r.author ?? "")) ?? [];
+        authorList.push(r);
+        byAuthor.set(normalizeTitle(r.author ?? ""), authorList);
       }
+
+      // Нечёткое сравнение названий (Dice по символьным биграммам):
+      // снимок «Нейромансер» vs каталог «Нейромант» — тот же автор, сходство высокое
+      const titleSimilarity = (a: string, b: string): number => {
+        const bigrams = (s: string) => {
+          const set = new Map<string, number>();
+          for (let i = 0; i + 1 < s.length; i++) {
+            const gram = s.slice(i, i + 2);
+            set.set(gram, (set.get(gram) ?? 0) + 1);
+          }
+          return set;
+        };
+        const A = bigrams(a);
+        const B = bigrams(b);
+        let common = 0;
+        for (const [gram, count] of A) {
+          common += Math.min(count, B.get(gram) ?? 0);
+        }
+        const total = a.length - 1 + (b.length - 1);
+        return total > 0 ? (2 * common) / total : 0;
+      };
+
+      const fuzzyByAuthor = (
+        title: string | null | undefined,
+        author: string | null | undefined,
+      ) => {
+        if (!title || !author) return undefined;
+        const candidates = byAuthor.get(normalizeTitle(author)) ?? [];
+        if (candidates.length === 0) return undefined;
+        const nt = normalizeTitle(title);
+        let best: (typeof rows)[number] | undefined;
+        let bestScore = 0;
+        let secondScore = 0;
+        for (const row of candidates) {
+          const score = titleSimilarity(nt, normalizeTitle(row.title));
+          if (score > bestScore) {
+            secondScore = bestScore;
+            bestScore = score;
+            best = row;
+          } else if (score > secondScore) {
+            secondScore = score;
+          }
+        }
+        return best && bestScore >= 0.75 && bestScore > secondScore ? best : undefined;
+      };
       for (const c of rawCollections) {
         const books =
           c.books && typeof c.books === "object" && !Array.isArray(c.books)
@@ -331,6 +383,7 @@ export async function getCollections(options?: {
                   `${normalizeTitle(book.title)}|${normalizeTitle(book.author ?? "")}`,
                 )
               : undefined) ??
+            fuzzyByAuthor(book?.title, book?.author) ??
             (titleMatches.length === 1 ? titleMatches[0] : undefined);
           if (row) {
             fresh.set(key, {

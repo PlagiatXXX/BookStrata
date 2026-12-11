@@ -304,6 +304,35 @@ it("с withTierPreview: добавляет topTiers и slug в лёгкие кн
     expect(result.data[0].bookCovers).toEqual(["https://cdn/fresh-karl.webp"]);
   });
 
+  it("с withTierPreview: разное написание названия (Нейромансер/Нейромант) матчится по автору + сходству названия", async () => {
+    const mockedFindMany = vi.mocked(prisma.collection.findMany);
+    const mockedCount = vi.mocked(prisma.collection.count);
+    const mockedBookFindMany = vi.mocked(prisma.book.findMany);
+
+    mockedFindMany.mockResolvedValueOnce([
+      {
+        id: 1, slug: "cyberpunk", title: "Киберпанк", bookCovers: [],
+        tierOrder: ["tier_s"],
+        tiers: { tier_s: { id: "tier_s", title: "S", color: "#ff3b5c", bookIds: ["curated_1_x"] } },
+        books: {
+          "curated_1_x": { title: "Нейромансер", author: "Уильям Гибсон", slug: null, coverImageUrl: "https://bookstrata.ru/img/image-cache/dead.webp" },
+        },
+      } as never,
+    ]);
+    mockedCount.mockResolvedValueOnce(1);
+    mockedBookFindMany.mockResolvedValueOnce([
+      { id: 2344, slug: "nejromant-uilyam-gibson", title: "Нейромант", author: "Уильям Гибсон", coverImageUrl: "https://cdn/fresh-neuromant.webp", userId: null },
+      { id: 999, slug: "graf-zero-zero", title: "Граф Зеро", author: "Уильям Гибсон", coverImageUrl: "https://cdn/graf-zero.webp", userId: null },
+    ] as never);
+
+    const result = await getCollections({ summary: true, isFeatured: true, withTierPreview: true });
+
+    expect(result.data[0].topTiers[0].books[0]).toMatchObject({
+      slug: "nejromant-uilyam-gibson",
+      coverImageUrl: "https://cdn/fresh-neuromant.webp",
+    });
+  });
+
   it("без summary возвращает полные данные без select", async () => {
     const mockedFindMany = vi.mocked(prisma.collection.findMany);
     const mockedCount = vi.mocked(prisma.collection.count);
