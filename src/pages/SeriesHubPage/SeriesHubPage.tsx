@@ -270,7 +270,7 @@ export default function SeriesHubPage() {
 
           {/* Контент: загрузка / ошибка / пусто / сетка карточек */}
           {isLoading ? (
-            <div className="py-16 flex justify-center">
+            <div className="py-16 flex justify-center" data-loading>
               <Spinner size="lg" />
             </div>
           ) : isError ? (

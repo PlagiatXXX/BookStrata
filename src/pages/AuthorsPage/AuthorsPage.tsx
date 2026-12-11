@@ -171,7 +171,7 @@ export default function AuthorsPage() {
             </div>
 
             {isLoading && (
-              <div className="flex justify-center py-10">
+              <div className="flex justify-center py-10" data-loading>
                 <Spinner size="xl" />
               </div>
             )}

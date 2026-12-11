@@ -193,7 +193,7 @@ export function DnaDuelsJournal({
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div data-loading className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="h-24 rounded-xl bg-current/10 animate-pulse" />
           <div className="h-24 rounded-xl bg-current/10 animate-pulse" />
         </div>

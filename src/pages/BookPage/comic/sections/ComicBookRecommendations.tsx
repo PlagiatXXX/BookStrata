@@ -55,6 +55,7 @@ export function ComicBookRecommendations({
 
       {isPending ? (
         <div
+          data-loading
           className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2"
           aria-hidden="true"
         >

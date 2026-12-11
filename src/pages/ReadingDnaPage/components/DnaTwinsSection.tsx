@@ -46,7 +46,7 @@ export function DnaTwinsSection({ ticketNumber, theme }: DnaTwinsSectionProps) {
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div data-loading className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {[0, 1].map((i) => (
             <div
               key={i}

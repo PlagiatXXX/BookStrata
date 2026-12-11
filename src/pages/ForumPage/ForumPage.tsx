@@ -260,7 +260,7 @@ goToTab("forum");
                 </div>
 
                 {topicsLoading ? (
-                  <div className="flex justify-center py-12"><Spinner size="md" /></div>
+                  <div className="flex justify-center py-12" data-loading><Spinner size="md" /></div>
                 ) : topics && topics.length > 0 ? (
                   <div className="forum-topics-list">
                     {topics.map((topic) => (
@@ -344,7 +344,7 @@ goToTab("forum");
                   </div>
 
                   {topicsLoading ? (
-                    <div className="flex justify-center py-12"><Spinner size="md" /></div>
+                    <div className="flex justify-center py-12" data-loading><Spinner size="md" /></div>
                   ) : topics && topics.length > 0 ? (
                     <div className="forum-topics-list">
                       {topics.map((topic) => (
