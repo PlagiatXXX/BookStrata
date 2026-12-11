@@ -1,0 +1,303 @@
+/* ==========================================================================
+   /rankings v2 — карточки рейтингов, тренды, быстрая полка
+   Неон сохранён, но цвет берётся из данных подборки (--card-accent),
+   а не по кругу от индекса.
+   Task 7: только карточка/флип и быстрая полка; тренды — Task 8.
+   Бейджи (rk-badge/rk-tier-badge в reference) перенесены в Tailwind-утилиты TSX.
+   ========================================================================== */
+.rk-card-wrap {
+  --card-accent: #00dbe9;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.rk-card-wrap:hover {
+  transform: translateY(-4px);
+}
+
+.rk-flipper {
+  transition: transform 0.65s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+}
+
+.rk-card {
+  border: 1px solid color-mix(in srgb, var(--card-accent) 55%, transparent);
+  box-shadow:
+    0 0 10px color-mix(in srgb, var(--card-accent) 30%, transparent),
+    0 0 28px color-mix(in srgb, var(--card-accent) 12%, transparent);
+  transition:
+    box-shadow 0.4s ease,
+    border-color 0.4s ease;
+}
+.rk-card-wrap:hover .rk-card,
+.rk-card-wrap[data-flipped] .rk-card {
+  border-color: var(--card-accent);
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--card-accent) 55%, transparent),
+    0 0 40px color-mix(in srgb, var(--card-accent) 28%, transparent),
+    0 0 80px color-mix(in srgb, var(--card-accent) 12%, transparent);
+}
+
+/* Лёгкий «наезд» обложки на лицевой стороне */
+.rk-card-cover {
+  transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.rk-card-wrap:hover .rk-card-cover {
+  transform: scale(1.05);
+}
+
+/* Оборот: тонкий отсвет акцента сверху */
+.rk-card-back {
+  background:
+    radial-gradient(120% 70% at 0% 0%, color-mix(in srgb, var(--card-accent) 18%, transparent), transparent 60%),
+    linear-gradient(180deg, rgba(31, 34, 46, 0.85), rgba(10, 13, 26, 0.96));
+}
+
+.rk-card-link:focus-visible {
+  outline: 2px solid var(--card-accent);
+  outline-offset: 3px;
+}
+/* Кнопка переворота: видна на тач-устройствах и при фокусе с клавиатуры */
+.rk-flip-toggle {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: rgba(10, 13, 26, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  cursor: pointer;
+  transition:
+    opacity 0.2s ease,
+    transform 0.45s ease;
+}
+.rk-flip-toggle:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--card-accent);
+  outline-offset: 2px;
+}
+.rk-card-wrap[data-flipped] .rk-flip-toggle {
+  transform: rotate(180deg);
+}
+@media (hover: none) {
+  .rk-flip-toggle {
+    opacity: 1;
+  }
+}
+/* Строки «выезжают» по очереди после переворота, обложки — «щелчком» */
+.rk-tier-row {
+  opacity: 0;
+  transform: translateX(-10px);
+  transition:
+    opacity 0.3s ease,
+    transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.rk-mini-cover {
+  opacity: 0;
+  transform: translateY(6px) scale(0.9);
+  transition:
+    opacity 0.3s ease,
+    transform 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.rk-card-wrap[data-flipped] .rk-tier-row {
+  opacity: 1;
+  transform: none;
+  transition-delay: var(--row-delay, 200ms);
+}
+.rk-card-wrap[data-flipped] .rk-mini-cover {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(var(--row-delay, 200ms) + var(--i, 0) * 45ms);
+}
+/* ───────────── Быстрая полка ───────────── */
+
+.rk-quick-shelf {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  color: #fff;
+  background: rgba(10, 13, 26, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  z-index: 3;
+  opacity: 0;
+  transform: scale(0.85);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+[data-quick-parent]:hover .rk-quick-shelf,
+.rk-quick-shelf:focus-visible,
+.rk-quick-shelf.is-on-shelf,
+.rk-card-back .rk-quick-shelf {
+  opacity: 1;
+  transform: scale(1);
+}
+.rk-quick-shelf:hover {
+  background: var(--card-accent, #00dbe9);
+  border-color: var(--card-accent, #00dbe9);
+  color: #06121a;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--card-accent, #00dbe9) 60%, transparent);
+}
+.rk-quick-shelf:focus-visible {
+  outline: 2px solid var(--card-accent, #00dbe9);
+  outline-offset: 2px;
+}
+.rk-quick-shelf.is-on-shelf {
+  color: var(--status-color);
+  border-color: color-mix(in srgb, var(--status-color) 60%, transparent);
+}
+.rk-quick-shelf.is-on-shelf:hover {
+  background: var(--status-color);
+  border-color: var(--status-color);
+  color: #06121a;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--status-color) 60%, transparent);
+}
+@media (hover: none) {
+  .rk-quick-shelf {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.rk-pop {
+  animation: rk-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes rk-pop {
+  0% {
+    transform: scale(0.5);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rk-card-wrap,
+  .rk-card-wrap:hover,
+  .rk-card-cover,
+  .rk-card-wrap:hover .rk-card-cover {
+    transform: none;
+  }
+  .rk-flipper,
+  .rk-card-wrap,
+  .rk-card-cover {
+    transition: none;
+  }
+  .rk-tier-row,
+  .rk-mini-cover {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .rk-pop {
+    animation: none;
+  }
+}
+
+/* ───────────── Тренды недели (Топ-10) — Task 8 ───────────── */
+/* Кнопки навигации (rk-nav-btn), колонка обложки и подпись перенесены
+   в Tailwind-утилиты TSX; здесь остались только не выразимые утилитами части. */
+
+.rk-trend-list {
+  list-style: none;
+  margin: 0;
+}
+
+.rk-trend-item {
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-rows: auto auto;
+}
+
+.rk-rank {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: end;
+  position: relative;
+  z-index: 0;
+  margin-right: -0.14em;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(72px, 8vw, 124px);
+  line-height: 0.78;
+  letter-spacing: -0.06em;
+  color: transparent;
+  -webkit-text-stroke: 2px rgba(224, 225, 244, 0.28);
+  user-select: none;
+  transition: -webkit-text-stroke-color 0.3s ease;
+}
+.rk-rank.is-top {
+  background: linear-gradient(180deg, #ffe08a 0%, #ffba20 55%, #b8741a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-stroke: 0;
+  filter: drop-shadow(0 0 18px rgba(255, 186, 32, 0.35));
+}
+.rk-trend-item:hover .rk-rank:not(.is-top) {
+  -webkit-text-stroke-color: rgba(0, 219, 233, 0.75);
+}
+
+.rk-trend-cover {
+  width: 7rem;
+  aspect-ratio: 2 / 3;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  transition:
+    transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.35s ease,
+    border-color 0.35s ease;
+}
+.rk-trend-cover.is-top {
+  border-color: rgba(255, 186, 32, 0.75);
+  box-shadow:
+    0 0 12px rgba(255, 186, 32, 0.35),
+    0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.rk-trend-item:hover .rk-trend-cover {
+  transform: translateY(-6px) rotate(-1.5deg);
+  border-color: rgba(0, 219, 233, 0.85);
+  box-shadow:
+    0 0 14px rgba(0, 219, 233, 0.5),
+    0 18px 40px rgba(0, 0, 0, 0.5);
+}
+.rk-trend-item:hover .rk-trend-cover.is-top {
+  border-color: #ffba20;
+  box-shadow:
+    0 0 18px rgba(255, 186, 32, 0.55),
+    0 18px 40px rgba(0, 0, 0, 0.5);
+}
+
+@media (min-width: 768px) {
+  .rk-trend-cover {
+    width: 10rem;
+  }
+}
+
+/* Мягкие края ленты вместо обрезанной последней обложки */
+.rk-fade-edges {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 64px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 64px), transparent 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rk-trend-item:hover .rk-trend-cover {
+    transform: none;
+  }
+  .rk-trend-cover,
+  .rk-rank {
+    transition: none;
+  }
+}

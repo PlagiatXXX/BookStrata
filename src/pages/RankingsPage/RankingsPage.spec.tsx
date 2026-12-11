@@ -120,6 +120,12 @@ describe("RankingsPage", () => {
     expect(skeletons.length).toBe(12); // 6 trending + 6 collections
   });
 
+  it("заголовок секции и подсказка про переворот", async () => {
+    renderPage();
+    expect(await screen.findByRole("heading", { name: "Рейтинги редакции" })).toBeInTheDocument();
+    expect(screen.getByText(/переверни карточку/i)).toBeInTheDocument();
+  });
+
   it("показывает ошибку при загрузке коллекций", async () => {
     vi.mocked(getFeaturedCollections).mockRejectedValue(new Error("fail"));
     renderPage();

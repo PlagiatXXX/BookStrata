@@ -1,116 +1,156 @@
-import { useRef, useState, useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { RetryableImage } from "@/ui/RetryableImage";
 import { proxyImageUrl } from "@/utils/imageProxy";
 import { rememberBookReturnScroll } from "@/utils/bookNavigation";
 import type { TrendingBook } from "@/lib/bookApi";
+import { QuickShelfButton } from "./QuickShelfButton";
 
 interface TrendingBooksCarouselProps {
   books: TrendingBook[];
 }
 
-const NEON_CLASSES = ["neon-border-gold", "neon-border-cyan", "neon-border-pink", "neon-border-magenta"];
+const NAV_BTN_CLASS =
+  "inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[rgba(31,34,46,0.7)] text-[#e0e1f4] cursor-pointer transition-[color,border-color,box-shadow] duration-200 hover:text-[#00dbe9] hover:border-[#00dbe9] hover:shadow-[0_0_12px_rgba(0,219,233,0.4)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00dbe9]";
 
+/**
+ * Тренды недели в формате «Топ-10»: крупная цифра места за обложкой,
+ * тройка лидеров — золото. Название и автор — под обложкой, а не поверх
+ * (обложки уже содержат название, двойной текст убран).
+ */
 export function TrendingBooksCarousel({ books }: TrendingBooksCarouselProps) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [scrollProgress, setScrollProgress] = useState(0);
+  const scrollRef = useRef<HTMLOListElement>(null);
+  const [track, setTrack] = useState({ progress: 0, ratio: 1 });
 
-  const handleScroll = useCallback(() => {
+  const measure = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
     const maxScroll = el.scrollWidth - el.clientWidth;
-    setScrollProgress(maxScroll > 0 ? el.scrollLeft / maxScroll : 0);
+    setTrack({
+      progress: maxScroll > 0 ? el.scrollLeft / maxScroll : 0,
+      ratio: el.scrollWidth > 0 ? el.clientWidth / el.scrollWidth : 1,
+    });
   }, []);
 
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- начальные метрики ленты читаем из DOM после монтирования
+    measure();
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [measure, books.length]);
+
   const scroll = (direction: "left" | "right") => {
-    scrollRef.current?.scrollBy({ left: direction === "left" ? -224 : 224, behavior: "smooth" });
+    const el = scrollRef.current;
+    if (!el) return;
+    const step = Math.max(240, el.clientWidth * 0.8);
+    el.scrollBy({ left: direction === "left" ? -step : step, behavior: "smooth" });
   };
 
+  const scrollable = track.ratio < 0.999;
+  const thumbWidth = Math.max(track.ratio * 100, 12);
+  const thumbLeft = track.progress * (100 - thumbWidth);
+
   return (
-    <div>
-      <h2 className="font-display text-xl md:text-2xl font-bold text-on-surface mb-6 text-glow-subtle">
-        Тренды недели
-      </h2>
-
-      <div className="relative flex items-center w-full group">
-        {/* Стрелка влево */}
-        <button
-          type="button"
-          onClick={() => scroll("left")}
-          aria-label="Предыдущие книги"
-          className="absolute left-0 z-10 w-9 h-9 -ml-4 bg-surface-container-high/80 backdrop-blur rounded-full border border-outline-variant/50 flex items-center justify-center text-on-surface hover:text-primary hover:border-primary transition-colors shadow-[0_0_15px_rgba(236,178,255,0.2)] opacity-0 group-hover:opacity-100 md:flex cursor-pointer"
+    <section aria-labelledby="rk-trending-title">
+      <div className="flex items-end justify-between gap-4 mb-2">
+        <h2
+          id="rk-trending-title"
+          className="font-display text-xl md:text-2xl font-bold text-on-surface text-glow-subtle"
         >
-          <ChevronLeft size={18} />
-        </button>
+          Тренды недели
+        </h2>
+        {scrollable && (
+          <div className="hidden md:flex gap-2">
+            <button type="button" onClick={() => scroll("left")} aria-label="Предыдущие книги" className={NAV_BTN_CLASS}>
+              <ChevronLeft size={18} aria-hidden="true" />
+            </button>
+            <button type="button" onClick={() => scroll("right")} aria-label="Следующие книги" className={NAV_BTN_CLASS}>
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
 
-        {/* Карусель */}
-        <div
-          ref={scrollRef}
-          onScroll={handleScroll}
-          className="flex gap-4 overflow-x-auto rankings-no-scrollbar py-6 px-4 w-full scroll-smooth snap-x snap-mandatory"
-        >
-          {books.map((book, i) => {
-            const neonClass = NEON_CLASSES[i % NEON_CLASSES.length];
-            const inner = (
-              <div className={`shrink-0 w-28 md:w-40 aspect-2/3 rounded-lg overflow-hidden relative group/card ${neonClass}`}>
-                <RetryableImage
-                  src={proxyImageUrl(book.coverImageUrl)}
-                  alt=""
-                  aria-hidden="true"
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover/card:scale-105 cover-glow"
-                  loading="lazy"
-                  decoding="async"
-                />
-                <div className="absolute inset-0 bg-linear-to-t from-black/80 via-transparent to-transparent" />
-                <div className="absolute bottom-2 left-2 right-2">
-                  <p className="text-white font-bold text-xs leading-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
-                    {book.title}
-                  </p>
-                </div>
-              </div>
-            );
+      <ol
+        ref={scrollRef}
+        onScroll={measure}
+        className={`rk-trend-list flex gap-6 md:gap-8 overflow-x-auto rankings-no-scrollbar pt-8 pb-4 px-2 w-full snap-x snap-proximity ${
+          scrollable ? "rk-fade-edges" : ""
+        }`}
+      >
+        {books.map((book, i) => (
+          <TrendingCard key={book.id} book={book} rank={i + 1} />
+        ))}
+      </ol>
 
-            return book.slug ? (
-              <Link key={book.id} to={`/books/${book.slug}`} className="snap-center" onClick={rememberBookReturnScroll}>
-                {inner}
-              </Link>
-            ) : (
-              <div key={book.id} className="snap-center">
-                {inner}
-              </div>
-            );
-          })}
+      {scrollable && (
+        <div className="mx-auto mt-3 h-0.5 w-40 rounded-full bg-surface-container-high relative overflow-hidden" aria-hidden="true">
+          <div
+            className="absolute inset-y-0 rounded-full bg-secondary-fixed-dim shadow-[0_0_8px_#00dbe9] transition-[left] duration-150"
+            style={{ width: `${thumbWidth}%`, left: `${thumbLeft}%` }}
+          />
         </div>
+      )}
+    </section>
+  );
+}
 
-        {/* Стрелка вправо */}
-        <button
-          type="button"
-          onClick={() => scroll("right")}
-          aria-label="Следующие книги"
-          className="absolute right-0 z-10 w-10 h-10 -mr-5 bg-surface-container-high/80 backdrop-blur rounded-full border border-outline-variant/50 items-center justify-center text-on-surface hover:text-primary hover:border-primary transition-colors shadow-[0_0_15px_rgba(236,178,255,0.2)] opacity-0 group-hover:opacity-100 hidden md:flex cursor-pointer"
-        >
-          <ChevronRight size={20} />
-        </button>
-      </div>
+function TrendingCard({ book, rank }: { book: TrendingBook; rank: number }) {
+  const coverRef = useRef<HTMLDivElement>(null);
+  const isTop = rank <= 3;
 
-      {/* Прогресс-бар */}
-      <div className="flex justify-center gap-2 mt-4">
-        {Array.from({ length: Math.max(1, Math.ceil(books.length / 4)) }).map((_, i, arr) => {
-          const segmentProgress = i / (arr.length - 1 || 1);
-          const isActive = Math.abs(scrollProgress - segmentProgress) < 0.5 / arr.length;
-          return (
-            <div
-              key={i}
-              className={`h-0.5 w-8 transition-colors ${
-                isActive
-                  ? "bg-secondary-fixed-dim shadow-[0_0_8px_#00dbe9]"
-                  : "bg-surface-container-high"
-              }`}
-            />
-          );
-        })}
-      </div>
+  const cover = (
+    <div ref={coverRef} className={`rk-trend-cover ${isTop ? "is-top" : ""}`}>
+      <RetryableImage
+        src={proxyImageUrl(book.coverImageUrl)}
+        alt=""
+        aria-hidden="true"
+        className="w-full h-full object-cover"
+        loading={rank <= 6 ? "eager" : "lazy"}
+        decoding="async"
+      />
     </div>
+  );
+
+  const label = `${rank} место: ${book.title}${book.author ? `, ${book.author}` : ""}`;
+
+  return (
+    <li className="rk-trend-item snap-start shrink-0" data-quick-parent>
+      <span className={`rk-rank ${isTop ? "is-top" : ""}`} aria-hidden="true">
+        {rank}
+      </span>
+
+      <div className="relative z-[1] col-start-2 row-start-1">
+        {book.slug ? (
+          <Link to={`/books/${book.slug}`} onClick={rememberBookReturnScroll} aria-label={label} className="block rounded-lg">
+            {cover}
+          </Link>
+        ) : (
+          <div aria-label={label} role="img">
+            {cover}
+          </div>
+        )}
+        <QuickShelfButton
+          bookKey={String(book.id)}
+          bookData={{
+            title: book.title,
+            author: book.author ?? undefined,
+            coverImageUrl: book.coverImageUrl,
+            slug: book.slug ?? undefined,
+          }}
+          sourceRef={coverRef}
+          className="absolute top-2 right-2"
+        />
+      </div>
+
+      <div className="col-start-2 row-start-2 w-28 md:w-40 mt-3">
+        <p className="text-sm font-semibold text-white leading-snug line-clamp-2">{book.title}</p>
+        {book.author && <p className="mt-0.5 text-xs text-white/55 line-clamp-1">{book.author}</p>}
+      </div>
+    </li>
   );
 }

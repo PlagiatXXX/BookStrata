@@ -73,6 +73,14 @@ describe("MobileBottomNav — drop-up «Рейтинги»", () => {
     expect(nav).toHaveAttribute("data-mobile-bottom-bar");
   });
 
+  it("кнопка «Полка» имеет data-analytics=\"nav.mobile.shelf\" (динамический ключ мобильной навигации)", () => {
+    renderNav();
+    expect(screen.getByRole("button", { name: "Полка" })).toHaveAttribute(
+      "data-analytics",
+      "nav.mobile.shelf",
+    );
+  });
+
   it("в таббаре вместо «Новости» отображается «ДНК» и ведёт на /reading-dna", async () => {
     const user = userEvent.setup();
     renderNav();

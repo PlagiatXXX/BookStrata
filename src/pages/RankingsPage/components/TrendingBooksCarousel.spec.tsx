@@ -1,10 +1,32 @@
 /// <reference types="vitest/globals" />
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { TrendingBooksCarousel } from "./TrendingBooksCarousel";
 import type { TrendingBook } from "@/lib/bookApi";
+
+vi.mock("@/hooks/useBookshelf", () => ({
+  useBookshelf: () => ({ shelf: {}, slugShelf: {}, toggleStatus: vi.fn() }),
+}));
+vi.mock("../lib/flyToShelf", () => ({ flyToShelf: vi.fn() }));
+
+// happy-dom не считает scrollWidth/clientWidth — ставим метрики вручную.
+// Стабы на прототипе переживают тест, поэтому чистим их в afterEach,
+// чтобы не загрязнять остальные тесты файла.
+function stubScrollMetrics() {
+  Object.defineProperty(HTMLElement.prototype, "scrollWidth", { configurable: true, get: () => 1200 });
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 400 });
+}
+
+function clearScrollMetrics() {
+  Reflect.deleteProperty(HTMLElement.prototype, "scrollWidth");
+  Reflect.deleteProperty(HTMLElement.prototype, "clientWidth");
+}
+
+afterEach(() => {
+  clearScrollMetrics();
+});
 
 const mockBooks: TrendingBook[] = [
   {
@@ -41,6 +63,8 @@ describe("TrendingBooksCarousel", () => {
   });
 
   it("кнопки навигации имеют доступные aria-label для программ чтения с экрана", () => {
+    // Стрелки рендерятся только при реальной прокрутке ленты (scrollable)
+    stubScrollMetrics();
     renderCarousel();
 
     const prevButton = screen.getByRole("button", { name: "Предыдущие книги" });
@@ -61,5 +85,24 @@ describe("TrendingBooksCarousel", () => {
       expect(img.getAttribute("alt")).toBe("");
       expect(img.getAttribute("aria-hidden")).toBe("true");
     });
+  });
+
+  it("номер места: первая книга — «1», название и автор под обложкой", () => {
+    renderCarousel();
+    expect(screen.getByText("1", { exact: true })).toBeInTheDocument();
+    expect(screen.getByText("Дж. К. Роулинг")).toBeInTheDocument();
+  });
+
+  it("кнопка быстрой полки на каждой обложке", () => {
+    renderCarousel();
+    expect(screen.getByRole("button", { name: /Хочу прочитать: «Гарри Поттер/ })).toBeInTheDocument();
+  });
+
+  it("стрелки навигации появляются, когда лента реально прокручивается", () => {
+    // happy-dom не считает scrollWidth — ставим метрики вручную до рендера
+    Object.defineProperty(HTMLElement.prototype, "scrollWidth", { configurable: true, get: () => 1200 });
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 400 });
+    renderCarousel();
+    expect(screen.getByRole("button", { name: "Следующие книги" })).toBeInTheDocument();
   });
 });

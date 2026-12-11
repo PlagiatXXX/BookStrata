@@ -3,7 +3,7 @@ import { apiClient, ApiRequestError } from "./api-client";
 
 export type CreateCollectionInput = Omit<
   CollectionItem,
-  "slug" | "id" | "createdAt" | "updatedAt"
+  "slug" | "id" | "createdAt" | "updatedAt" | "topTiers"
 >;
 export type UpdateCollectionInput = Partial<CreateCollectionInput>;
 
@@ -65,7 +65,7 @@ export async function getCollectionPreviewBySlug(
 
 
 export async function getFeaturedCollections(): Promise<CollectionItem[]> {
-  const res = await apiClient.get<{ data: CollectionItem[] }>("/collections?isFeatured=true");
+  const res = await apiClient.get<{ data: CollectionItem[] }>("/collections?isFeatured=true&tierPreview=true");
   return (res.data || []).sort((a, b) => a.order - b.order);
 }
 

@@ -15,6 +15,15 @@ describe("GenreNavigation — навигация и доступность", () 
     expect(screen.getByRole("button", { name: "Прокрутить жанры вправо" })).toBeInTheDocument();
   });
 
+  it("подзаголовок про рейтинги редакции", () => {
+    render(
+      <MemoryRouter>
+        <GenreNavigation />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Все рейтинги редакции по любимому жанру")).toBeInTheDocument();
+  });
+
   it("под каруселью жанров есть кнопка «Все коллекции» на /collections", () => {
     render(
       <MemoryRouter>

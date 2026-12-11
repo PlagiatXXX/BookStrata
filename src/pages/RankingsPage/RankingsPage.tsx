@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DashboardLayout } from "@/layouts/DashboardLayout/DashboardLayout";
 import { SEOHead } from "@/components/SEO/SEOHead";
@@ -10,6 +10,8 @@ import { TrendingBooksCarousel } from "./components/TrendingBooksCarousel";
 import { NeonFlipCollectionCard } from "./components/NeonFlipCollectionCard";
 import { GenreNavigation } from "./components/GenreNavigation";
 import { CreateRatingCta } from "./components/CreateRatingCta";
+import { arrangeCollections } from "./lib/rankingsUtils";
+import "./rankings-v2.css";
 
 export default function RankingsPage() {
   const [isAiOpen, setAiOpen] = useState(false);
@@ -21,6 +23,8 @@ export default function RankingsPage() {
     queryFn: getFeaturedCollections,
     staleTime: 120_000,
   });
+
+  const arranged = useMemo(() => arrangeCollections(collections), [collections]);
 
   const { data: trendingBooks = [], isLoading: trendingLoading } = useQuery({
     queryKey: ["trending-books"],
@@ -35,8 +39,6 @@ export default function RankingsPage() {
         description="Редакционные подборки BookStrata: лучшие книги в жанрах, составленные редакцией."
         url="/rankings"
         breadcrumbs={[{ name: "Главная", url: "/" }, { name: "Рейтинг книг", url: "/rankings" }]}
-        preloadImage="/images/rankings/hero-book3.webp"
-        preloadImageType="image/webp"
       />
       <DashboardLayout showSearch={false}>
         <RankingsHero onAiOpen={handleAiOpen} />
@@ -58,25 +60,43 @@ export default function RankingsPage() {
           ) : null}
         </div>
 
-        <div className="max-w-7xl mx-auto px-4 md:px-16 py-8 min-h-[560px]">
+        <section
+          aria-labelledby="rk-collections-title"
+          className="max-w-7xl mx-auto px-4 md:px-16 py-8 min-h-[560px]"
+        >
+          <h2
+            id="rk-collections-title"
+            className="font-display text-xl md:text-2xl font-bold text-on-surface mb-1 text-glow-subtle"
+          >
+            Рейтинги редакции
+          </h2>
+          <p className="mt-1 text-sm text-white/60">
+            Переверни карточку — увидишь верх рейтинга. Понравилась книга — сразу на полку.
+          </p>
           {collLoading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 w-full">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 grid-flow-dense gap-6 w-full">
               {[1, 2, 3, 4, 5, 6].map((i) => (
-                <div key={i} className="animate-pulse h-64 rounded-xl bg-white/5" />
+                <div key={i} className="animate-pulse h-[280px] rounded-xl bg-white/5" />
               ))}
             </div>
           ) : collError ? (
             <p className="text-center text-red-400/80 py-12">Не удалось загрузить подборки</p>
-          ) : collections.length === 0 ? (
+          ) : arranged.length === 0 ? (
             <p className="text-center text-white/40 py-12">Редакционные подборки готовятся</p>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 w-full">
-              {collections.map((collection, i) => (
-                <NeonFlipCollectionCard key={collection.id} collection={collection} index={i} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 grid-flow-dense gap-6 w-full">
+              {arranged.map(({ collection, seasonality, featured }, i) => (
+                <NeonFlipCollectionCard
+                  key={collection.id}
+                  collection={collection}
+                  index={i}
+                  featured={featured}
+                  seasonality={seasonality}
+                />
               ))}
             </div>
           )}
-        </div>
+        </section>
 
         <GenreNavigation />
         <CreateRatingCta />

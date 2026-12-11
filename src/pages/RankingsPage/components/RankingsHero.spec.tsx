@@ -47,13 +47,9 @@ describe("RankingsHero", () => {
     expect(onAiOpen).toHaveBeenCalledTimes(1);
   });
 
-  it("рендерит декоративный фон LCP через явный <img> с fetchPriority='high'", () => {
+  it("hero без фоновой картинки — как в прототипе v2", () => {
     const { container } = renderHero();
 
-    const heroImg = container.querySelector('img[src*="hero-book3"]');
-    expect(heroImg).toBeInTheDocument();
-    expect(heroImg?.getAttribute("fetchpriority")).toBe("high");
-    expect(heroImg?.getAttribute("aria-hidden")).toBe("true");
-    expect(heroImg?.getAttribute("alt")).toBe("");
+    expect(container.querySelector('img[src*="hero-book3"]')).toBeNull();
   });
 });

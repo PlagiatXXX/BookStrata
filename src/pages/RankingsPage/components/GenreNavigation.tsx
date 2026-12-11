@@ -34,7 +34,7 @@ export function GenreNavigation() {
           Навигация по жанрам
         </h2>
         <p className="text-xs text-white/70 mb-8">
-          Собери собственную подборку любимых книг в формате топ-листа
+          Все рейтинги редакции по любимому жанру
         </p>
 
         <div className="relative flex items-center justify-center w-full group">

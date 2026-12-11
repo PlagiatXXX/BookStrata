@@ -1,9 +1,10 @@
-import { BookOpen, Check, ChevronDown, Flame, Heart } from "lucide-react";
+import { Check, ChevronDown, type LucideIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { sileo } from "sileo";
 import { useBookshelf } from "@/hooks/useBookshelf";
 import type { ShelfBookData, ShelfStatus } from "@/lib/shelfApi";
+import { SHELF_STATUS_ICONS } from "@/lib/shelfStatusMeta";
 import "./ShelfStatusControl.css";
 
 export type ShelfStatusChange = (status: ShelfStatus | null) => void;
@@ -27,13 +28,13 @@ interface ShelfStatusControlProps {
 
 const OPTIONS: Array<{
   status: ShelfStatus;
-  icon: typeof Heart;
+  icon: LucideIcon;
   analyticsKey: string;
   labels: Record<NonNullable<ShelfStatusControlProps["variant"]>, { inactive: string; active: string }>;
 }> = [
   {
     status: "want_to_read",
-    icon: Heart,
+    icon: SHELF_STATUS_ICONS.want_to_read,
     analyticsKey: "cta.book.want_to_read",
     labels: {
       themed: { inactive: "Хочу прочитать", active: "Хочу прочитать" },
@@ -43,7 +44,7 @@ const OPTIONS: Array<{
   },
   {
     status: "reading",
-    icon: BookOpen,
+    icon: SHELF_STATUS_ICONS.reading,
     analyticsKey: "cta.book.start_reading",
     labels: {
       themed: { inactive: "Читаю", active: "Читаю" },
@@ -53,7 +54,7 @@ const OPTIONS: Array<{
   },
   {
     status: "anhol",
-    icon: Flame,
+    icon: SHELF_STATUS_ICONS.anhol,
     analyticsKey: "cta.book.anhol",
     labels: {
       themed: { inactive: "Анхол", active: "Анхол" },
@@ -63,7 +64,7 @@ const OPTIONS: Array<{
   },
   {
     status: "read",
-    icon: Check,
+    icon: SHELF_STATUS_ICONS.read,
     analyticsKey: "cta.book.mark_read",
     labels: {
       themed: { inactive: "Прочитано", active: "Прочитано" },
@@ -150,7 +151,7 @@ export function ShelfStatusControl({
 
   if (addOnly) {
     const ActiveIcon = current
-      ? (OPTIONS.find((option) => option.status === current)?.icon ?? Heart)
+      ? (OPTIONS.find((option) => option.status === current)?.icon ?? SHELF_STATUS_ICONS.want_to_read)
       : null;
     const activeLabel =
       current === "want_to_read"
