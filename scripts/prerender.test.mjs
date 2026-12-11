@@ -294,3 +294,23 @@ describe("prerenderResourceAction (P5: картинки не абортим, а 
     expect(TRANSPARENT_GIF.length).toBeGreaterThan(20);
   });
 });
+
+describe("resolvePrerenderSecret (P7: секрет пререндера)", () => {
+  it("явный секрет из окружения → как есть, для любого бэкенда", async () => {
+    const { resolvePrerenderSecret } = await import("./prerender.mjs");
+    expect(resolvePrerenderSecret("unique-secret", "https://api.example.com")).toBe("unique-secret");
+    expect(resolvePrerenderSecret("unique-secret", "http://localhost:8080")).toBe("unique-secret");
+  });
+
+  it("нет секрета + локальный бэкенд → дефолт только для локалки", async () => {
+    const { resolvePrerenderSecret } = await import("./prerender.mjs");
+    expect(resolvePrerenderSecret(undefined, "http://localhost:8080")).toBe("bookstrata-prerender-internal");
+    expect(resolvePrerenderSecret("", "http://127.0.0.1:8080")).toBe("bookstrata-prerender-internal");
+  });
+
+  it("нет секрета + не локальный бэкенд → пустая строка (prerender() упадёт с понятной ошибкой)", async () => {
+    const { resolvePrerenderSecret } = await import("./prerender.mjs");
+    expect(resolvePrerenderSecret(undefined, "https://bookstrata.ru")).toBe("");
+    expect(resolvePrerenderSecret(undefined, "http://localhost.evil.com:8080")).toBe("");
+  });
+});

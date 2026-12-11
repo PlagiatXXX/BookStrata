@@ -241,7 +241,20 @@ const ROUTES = [
 
 // URL бэкенда для прокси API-запросов при пререндеринге
 const BACKEND_URL = process.env.API_URL || "http://localhost:8080";
-const PRERENDER_SECRET = process.env.PRERENDER_SECRET || "bookstrata-prerender-internal";
+
+/**
+ * P7: секрет пререндера — только из окружения. Значение по умолчанию
+ * допустимо лишь для локального бэкенда (dev), для любого внешнего —
+ * пустая строка, и prerender() упадёт с понятной ошибкой до старта.
+ */
+export function resolvePrerenderSecret(envSecret, backendUrl) {
+  if (envSecret) return envSecret;
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(backendUrl || "")
+    ? "bookstrata-prerender-internal"
+    : "";
+}
+
+const PRERENDER_SECRET = resolvePrerenderSecret(process.env.PRERENDER_SECRET, BACKEND_URL);
 
 /**
  * Проксирует API-запрос из браузера на реальный бэкенд.
@@ -1581,6 +1594,13 @@ async function processRoute(browser, route) {
 }
 
 async function prerender() {
+  if (!PRERENDER_SECRET) {
+    throw new Error(
+      `PRERENDER_SECRET не задан, а BACKEND_URL (${BACKEND_URL}) не локальный. ` +
+      "Задайте уникальный секрет в окружении пререндера (тот же, что на бэкенде).",
+    );
+  }
+
   // CLI-флаг --only (повторяемый): рендерим только указанные пути.
   const onlyPaths = parseOnlyArgs(process.argv);
   // CLI-флаг --core-only: рендерим только ключевые разделы сайта без каталогов

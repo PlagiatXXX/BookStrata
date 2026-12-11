@@ -9,6 +9,7 @@
  */
 
 import { z } from "zod";
+import { resolvePrerenderSecret } from "../lib/prerender-secret.js";
 
 const envSchema = z.object({
   // --- Runtime ---
@@ -98,7 +99,9 @@ const envSchema = z.object({
   // страниц книг и spa-каркаса (SEO-фолбэк). В dev не задана — фолбэк
   // отдаёт минимальный standalone HTML с meta-тегами.
   DIST_DIR: z.string().optional(),
-  PRERENDER_SECRET: z.string().default("bookstrata-prerender-internal"),
+  // P7: обязателен и уникален на проде (см. resolvePrerenderSecret),
+  // дефолт только для dev/test.
+  PRERENDER_SECRET: z.string().optional(),
 
   // --- S3 ---
   S3_BUCKET: z.string().optional(),
@@ -163,6 +166,16 @@ export function validateEnv(): Config {
         console.error(`     (получено: ${JSON.stringify(process.env[issue.path[0] as string])})`);
       }
     }
+    process.exit(1);
+  }
+
+  try {
+    result.data.PRERENDER_SECRET = resolvePrerenderSecret(
+      result.data.NODE_ENV,
+      result.data.PRERENDER_SECRET,
+    );
+  } catch (err) {
+    console.error(`❌ ${err instanceof Error ? err.message : String(err)}`);
     process.exit(1);
   }
 
