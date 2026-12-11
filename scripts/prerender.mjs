@@ -456,6 +456,13 @@ export function selectTopicRoutes(stats, categories) {
 
 const INDEXED_PREFIXES = ["/topics/", "/collections/", "/books/", "/authors/", "/series/", "/celebrities/"];
 
+/** Снапшот недогруженной страницы: маркер data-loading остался в HTML —
+ *  данные контекста не успели загрузиться, отдавать такой снимок нельзя
+ *  (nginx тогда лучше отдаст живой SPA). */
+export function isSkeletonSnapshot(html) {
+  return html.includes("data-loading");
+}
+
 export function isNoindexGuardHit(path, html) {
   if (!INDEXED_PREFIXES.some((p) => path.startsWith(p))) return false;
   return /<meta[^>]+name=["']robots["'][^>]*content=["'][^"']*noindex/i.test(html)
@@ -947,6 +954,9 @@ const noindexGuardHits = [];
 
 /** Динамические маршруты, сохранившиеся через fallback-шаблон (для --strict) */
 const fallbackDynamicHits = [];
+
+/** Маршруты, снятые skeleton-guard'ом (недогруженный снапшот) */
+const skeletonGuardHits = [];
 
 /**
  * Кэш успешных GET-ответов API во время всего прогона пререндера.
@@ -1635,6 +1645,14 @@ async function processRoute(browser, route) {
       return { path: route.path, error: "noindex-guard", saved: false };
     }
 
+    // Skeleton-guard: данные не успели загрузиться (маркер data-loading в HTML) —
+    // такой снимок не сохраняем, nginx отдаст живой SPA, а не скелетоны.
+    if (isSkeletonSnapshot(html)) {
+      skeletonGuardHits.push(route.path);
+      log(`    ❌ skeleton-guard: ${route.path} — недогруженный снимок не сохранён`);
+      return { path: route.path, error: "skeleton-guard", saved: false };
+    }
+
     mkdirSync(dirname(savePath), { recursive: true });
     writeFileSync(savePath, html, "utf-8");
 
@@ -1815,7 +1833,10 @@ async function prerender() {
   if (fallbackDynamicHits.length > 0) {
     log(`  🧭 fallback на динамических маршрутах: ${fallbackDynamicHits.length}: ${fallbackDynamicHits.join(", ")}`);
   }
-  if (strict && (noindexGuardHits.length > 0 || fallbackDynamicHits.length > 0)) {
+  if (skeletonGuardHits.length > 0) {
+    log(`  🧭 skeleton-guard: ${skeletonGuardHits.length} маршрутов не сохранено: ${skeletonGuardHits.join(", ")}`);
+  }
+  if (strict && (noindexGuardHits.length > 0 || fallbackDynamicHits.length > 0 || skeletonGuardHits.length > 0)) {
     log("❌ --strict: есть noindex-guard/fallback на динамических маршрутах — exit 1");
     process.exitCode = 1;
   }

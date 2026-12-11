@@ -349,3 +349,16 @@ describe("selectTropeRoutes (страницы тропов при ≥6 книг�
     expect(selectTropeRoutes("romance", null, null)).toEqual([]);
   });
 });
+
+describe("isSkeletonSnapshot (снапшот с недогруженными скелетонами не сохраняем)", () => {
+  it("html с data-loading → true", async () => {
+    const { isSkeletonSnapshot } = await import("./prerender.mjs");
+    expect(isSkeletonSnapshot('<div data-loading><div class="animate-pulse"></div></div>')).toBe(true);
+  });
+
+  it("готовый html без маркера → false", async () => {
+    const { isSkeletonSnapshot } = await import("./prerender.mjs");
+    expect(isSkeletonSnapshot("<html><body><h1>Рейтинг книг</h1></body></html>")).toBe(false);
+    expect(isSkeletonSnapshot("")).toBe(false);
+  });
+});
