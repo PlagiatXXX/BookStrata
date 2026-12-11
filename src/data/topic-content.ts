@@ -4,14 +4,18 @@
 // (лид из CATEGORY_SEO), а блоки на данных (топ, авторы, карта) —
 // появляются автоматически по мере накопления данных в БД.
 import {
+  Brain,
   Coffee,
   Crown,
   Flame,
+  Footprints,
   GraduationCap,
+  Home,
   Hourglass,
   Lock,
   Mountain,
   RotateCcw,
+  SearchCheck,
   Sparkles,
   Swords,
   VenetianMask,
@@ -369,6 +373,151 @@ export const TOPIC_CONTENT: Record<string, TopicContent> = {
       {
         q: "С чего начать новичку в фэнтези?",
         a: "С standalone-книги или первой книги цикла — её легко бросить, если не зайдёт. Например, «Дом в лазурном море» для тёплой истории или «Рождённый туманом» для большого мира с продуманной магией. Маршруты в блоке «С чего начать» выше собраны именно для первого знакомства с жанром.",
+      },
+      {
+        q: "Как формируется рейтинг книг на BookStrata?",
+        a: "Рейтинг складывается из оценок читателей и оценки редакции. Не согласны — отметьте прочитанное, составьте свою версию подборки и поделитесь ей.",
+      },
+    ],
+  },
+
+  thriller: {
+    lead: "Детективы, психологические триллеры и классика жанра — выбирайте по тропу или по рейтингу читателей.",
+    seoTitle: "Триллеры и детективы — лучшие книги и рейтинг читателей",
+    seoDescription:
+      "Лучшие триллеры и детективы по рейтингу читателей BookStrata: классика Агаты Кристи, психологические триллеры, детективные серии и закрученные загадки.",
+    tropes: [
+      {
+        id: "classic-detective",
+        title: "Классика детектива",
+        hint: "Пуаро, Холмс и нуар",
+        description:
+          "Книги, с которых начался жанр: загадки, сыщики и развязки, изменившие детектив навсегда.",
+        icon: SearchCheck,
+        bookSlugs: [
+          "desyat-negrityat-agata-kristi",
+          "smert-na-nile-agata-kristi",
+          "ubiystvo-rodzhera-ekroyda-agata-kristi",
+          "ubiystvo-v-vostochnom-ekspresse-agata-kristi",
+          "etyud-v-bagrovyh-tonah-artur-konan-doyl",
+          "sobaka-baskerviley-artur-konan-doyl",
+          "vechnyy-son-reymond-chandler",
+        ],
+      },
+      {
+        id: "psychological",
+        title: "Психологические триллеры",
+        hint: "Ненадёжный рассказчик и твисты",
+        description:
+          "Напряжение внутри героев: секреты, манипуляции и повороты, которые меняют всё прочитанное.",
+        icon: Brain,
+        bookSlugs: [
+          "bezmolvnyj-pacient-aleks-mihaelides",
+          "gornichnaya-frida-makfadden",
+          "sekret-gornichnoy-frida-makfadden",
+          "nezvanaya-gostya-frida-makfadden",
+          "eto-ne-ona-mari-kubika",
+          "ego-eyo-alis-finn",
+        ],
+      },
+      {
+        id: "series-detectives",
+        title: "Детективы серий",
+        hint: "Один сыщик — много дел",
+        description:
+          "Процедурные серии, где детектив растёт от книги к книге, а дела становятся всё запутаннее.",
+        icon: Footprints,
+        bookSlugs: [
+          "zov-kukushki-robert-gelbreyt",
+          "shelkopryad-robert-gelbreyt",
+          "na-sluzhbe-zla-robert-gelbreyt",
+          "ayronvud-maykl-konnelli",
+          "kross-i-sempson-dzheyms-patterson-brian-sitts",
+          "mest-zhertvy-dzhon-sendford",
+        ],
+      },
+      {
+        id: "locked-room",
+        title: "Закрытое пространство",
+        hint: "Убийца среди своих",
+        description:
+          "Преступление в замкнутом круге: поезд, остров, особняк — выйти некуда, вычислить можно любого.",
+        icon: Lock,
+        bookSlugs: [
+          "desyat-negrityat-agata-kristi",
+          "ubiystvo-v-vostochnom-ekspresse-agata-kristi",
+          "smert-na-nile-agata-kristi",
+          "zagadochnoe-proisshestvie-v-staylze-agata-kristi",
+          "gornichnaya-frida-makfadden",
+        ],
+      },
+      {
+        id: "domestic-secrets",
+        title: "Домашние тайны",
+        hint: "Секреты за закрытой дверью",
+        description:
+          "Триллеры о семьях и домах, где страшнее всего то, что скрыто от чужих глаз.",
+        icon: Home,
+        bookSlugs: [
+          "gornichnaya-frida-makfadden",
+          "ego-eyo-alis-finn",
+          "eto-ne-ona-mari-kubika",
+          "nezvanaya-gostya-frida-makfadden",
+          "slomlennaya-zhenshhina-kollin-guver",
+        ],
+      },
+    ],
+    startRoutes: [
+      {
+        id: "classics-start",
+        title: "Классика с нуля",
+        hint: "Три книги, с которых начался детектив",
+        bookSlugs: [
+          "desyat-negrityat-agata-kristi",
+          "ubiystvo-v-vostochnom-ekspresse-agata-kristi",
+          "etyud-v-bagrovyh-tonah-artur-konan-doyl",
+        ],
+      },
+      {
+        id: "psychological-start",
+        title: "Психологические на одном дыхании",
+        hint: "Коротко, напряжённо, с твистами",
+        bookSlugs: [
+          "bezmolvnyj-pacient-aleks-mihaelides",
+          "gornichnaya-frida-makfadden",
+          "eto-ne-ona-mari-kubika",
+        ],
+      },
+      {
+        id: "strike-series",
+        title: "Серия Страйка по порядку",
+        hint: "Первые три книги цикла Роберта Гэлбрейта",
+        bookSlugs: [
+          "zov-kukushki-robert-gelbreyt",
+          "shelkopryad-robert-gelbreyt",
+          "na-sluzhbe-zla-robert-gelbreyt",
+        ],
+      },
+    ],
+    editorial: {
+      title: "Каким бывает триллер",
+      paragraphs: [
+        "Триллер — жанр напряжения: преступление, тайна или угроза, от которой герои не могут просто уйти. Внутри жанра уживаются классический детектив с Шерлоком Холмсом и Эркюлем Пуаро, процедурные серии про полицейских и частных сыщиков, психологические истории о ненадёжных рассказчиках и домашние тайны, где опасность живёт за соседней дверью.",
+        "Читатели выбирают триллер по настроению: загадку, которую можно разгадывать вместе с героем, серию, в которой сыщик становится своим человеком, или короткий психологический роман на один вечер. Поэтому на этой странице книги собраны и по тропам, и по рейтингу читателей BookStrata.",
+      ],
+    },
+    faq: [
+      {
+        q: "Чем психологический триллер отличается от детектива?",
+        a: "В классическом детективе читатель разгадывает загадку вместе с сыщиком: улики честны, нужно только их заметить. В психологическом триллере центр тяжести — в головах героев: рассказчику нельзя верить до конца, а правда переворачивается в финале.",
+      },
+      {
+        q: "Что почитать после «Десяти негритят»?",
+        a: "Если понравилась схема «замкнутый круг подозреваемых» — «Убийство в „Восточном экспрессе“» и «Смерть на Ниле» Агаты Кристи. Они собраны в тропе «Закрытое пространство» на этой странице.",
+      },
+      {
+        q: "С чего начать знакомство с жанром?",
+        a: "Если ближе классика — с «Десяти негритят» или «Этюда в багровых тонах». Если хочется современного напряжения на вечер — с «Безмолвного пациента» или «Горничной». В блоке «С чего начать» выше — три готовых маршрута на разные вкусы.",
       },
       {
         q: "Как формируется рейтинг книг на BookStrata?",

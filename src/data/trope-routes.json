@@ -84,5 +84,46 @@
       "avantyuristka-v-akademii-drakonov-aleks-najt",
       "chetvertoe-krylo-rebekka-yarros"
     ]
+  },
+  "thriller": {
+    "classic-detective": [
+      "desyat-negrityat-agata-kristi",
+      "smert-na-nile-agata-kristi",
+      "ubiystvo-rodzhera-ekroyda-agata-kristi",
+      "ubiystvo-v-vostochnom-ekspresse-agata-kristi",
+      "etyud-v-bagrovyh-tonah-artur-konan-doyl",
+      "sobaka-baskerviley-artur-konan-doyl",
+      "vechnyy-son-reymond-chandler"
+    ],
+    "psychological": [
+      "bezmolvnyj-pacient-aleks-mihaelides",
+      "gornichnaya-frida-makfadden",
+      "sekret-gornichnoy-frida-makfadden",
+      "nezvanaya-gostya-frida-makfadden",
+      "eto-ne-ona-mari-kubika",
+      "ego-eyo-alis-finn"
+    ],
+    "series-detectives": [
+      "zov-kukushki-robert-gelbreyt",
+      "shelkopryad-robert-gelbreyt",
+      "na-sluzhbe-zla-robert-gelbreyt",
+      "ayronvud-maykl-konnelli",
+      "kross-i-sempson-dzheyms-patterson-brian-sitts",
+      "mest-zhertvy-dzhon-sendford"
+    ],
+    "locked-room": [
+      "desyat-negrityat-agata-kristi",
+      "ubiystvo-v-vostochnom-ekspresse-agata-kristi",
+      "smert-na-nile-agata-kristi",
+      "zagadochnoe-proisshestvie-v-staylze-agata-kristi",
+      "gornichnaya-frida-makfadden"
+    ],
+    "domestic-secrets": [
+      "gornichnaya-frida-makfadden",
+      "ego-eyo-alis-finn",
+      "eto-ne-ona-mari-kubika",
+      "nezvanaya-gostya-frida-makfadden",
+      "slomlennaya-zhenshhina-kollin-guver"
+    ]
   }
 }
