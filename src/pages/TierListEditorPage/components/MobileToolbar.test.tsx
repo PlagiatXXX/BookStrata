@@ -179,6 +179,34 @@ describe("MobileToolbar — настройки полки по шестерён�
     expect(bar).toBeInTheDocument();
   });
 
+  it("открывает палитру любого цвета текста и применяет цвет, не снимая активность полки", async () => {
+    const onUpdateTier = vi.fn();
+    const onDeactivateTier = vi.fn();
+    render(
+      <MobileToolbar
+        {...defaultProps}
+        activeTier={tier("tier-1", "S")}
+        onUpdateTier={onUpdateTier}
+        onDeactivateTier={onDeactivateTier}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /любой цвет текста/i }),
+    );
+
+    expect(screen.getByLabelText("HEX код цвета")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Режим градиента")).not.toBeInTheDocument();
+
+    await new Promise((r) => setTimeout(r, 10));
+    fireEvent.click(screen.getByLabelText("Выбрать цвет: #1E90FF"));
+
+    expect(onUpdateTier).toHaveBeenCalledWith("tier-1", {
+      labelColor: "#1E90FF",
+    });
+    expect(onDeactivateTier).not.toHaveBeenCalled();
+  });
+
   it("отображает кнопку прожарки в меню «Ещё» и вызывает onRoast при клике", () => {
     const onRoast = vi.fn();
     render(<MobileToolbar {...defaultProps} onRoast={onRoast} />);

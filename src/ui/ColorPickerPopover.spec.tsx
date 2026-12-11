@@ -212,6 +212,29 @@ describe("ColorPickerPopover", () => {
     expect(onChangeColor).toHaveBeenCalledWith("#ff0000");
   });
 
+  it("при allowGradient={false} скрывает кнопку градиента и стопы, работает как обычный цвет", () => {
+    const anchorRef = { current: anchorEl };
+    const onChangeColor = vi.fn();
+    const onClose = vi.fn();
+
+    render(
+      <ColorPickerPopover
+        currentColor="#FF0000"
+        onChangeColor={onChangeColor}
+        onClose={onClose}
+        anchorRef={anchorRef}
+        allowGradient={false}
+      />,
+    );
+
+    expect(screen.queryByLabelText("Режим градиента")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Стоп 1 градиента")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText("Выбрать цвет: #1E90FF"));
+    expect(onChangeColor).toHaveBeenCalledWith("#1E90FF");
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it("не закрывается при клике внутри поповера", () => {
     const anchorRef = { current: anchorEl };
     const onClose = vi.fn();

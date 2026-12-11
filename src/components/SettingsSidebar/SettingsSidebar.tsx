@@ -16,12 +16,14 @@ import {
   Monitor,
   Flame,
   ChevronDown,
+  Pipette,
 } from "lucide-react";
 import type { Tier } from "@/types";
 import { Switch } from "@/ui/Switch";
 import { SaveButton } from "@/pages/TierListEditorPage/components/SaveButton";
 import type { SaveStatus } from "@/pages/TierListEditorPage/hooks/useTierEditorSave";
 import { useShare } from "@/hooks/useShare";
+import { ColorPickerPopover } from "@/ui/ColorPickerPopover";
 
 const LABEL_COLORS = [
   { value: "", label: "Авто", color: "#888" },
@@ -95,6 +97,13 @@ export const SettingsSidebar = memo(({
   const { getShareUrls, copyLink, copied, shareTo } = useShare();
   const [showSharePopover, setShowSharePopover] = useState(false);
   const [showTypography, setShowTypography] = useState(false);
+  // Палитра цвета текста относится к конкретной полке: храним её id, а не boolean
+  const [labelColorPickerTierId, setLabelColorPickerTierId] = useState<
+    string | null
+  >(null);
+  const showLabelColorPicker =
+    activeTier !== undefined && labelColorPickerTierId === activeTier.id;
+  const labelColorRef = useRef<HTMLDivElement>(null);
   const shareRef = useRef<HTMLDivElement>(null);
 
   // Закрывать поповер при клике вне
@@ -311,7 +320,7 @@ export const SettingsSidebar = memo(({
                     </div>
 
                     {/* Цвет текста */}
-                    <div>
+                    <div ref={labelColorRef} className="relative">
                       <span className="nb-label-md mb-1.5 flex items-center gap-1.5 text-[10px] text-(--theme-text-muted) uppercase tracking-widest">
                         <Palette size={12} />
                         Цвет текста
@@ -343,7 +352,48 @@ export const SettingsSidebar = memo(({
                             />
                           );
                         })}
+                        {/* Любой цвет: та же палитра, что и у цвета полки, но без градиента */}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setLabelColorPickerTierId((prev) =>
+                              prev === activeTier?.id
+                                ? null
+                                : (activeTier?.id ?? null),
+                            )
+                          }
+                          aria-expanded={showLabelColorPicker}
+                          aria-haspopup="true"
+                          className={`nb-heavy-border flex size-6 cursor-pointer items-center justify-center text-white transition-all ${
+                            showLabelColorPicker ||
+                            (activeTier?.labelColor &&
+                              !(LABEL_COLORS.some(
+                                (c) => c.value === activeTier.labelColor,
+                              )))
+                              ? "scale-110 ring-2 ring-(--theme-accent-primary) ring-offset-1 ring-offset-(--theme-border)"
+                              : "hover:scale-110"
+                          }`}
+                          style={{
+                            background:
+                              "conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)",
+                          }}
+                          title="Любой цвет текста"
+                          aria-label="Любой цвет текста"
+                        >
+                          <Pipette size={12} />
+                        </button>
                       </div>
+                      {showLabelColorPicker && (
+                        <ColorPickerPopover
+                          currentColor={activeTier?.labelColor ?? "#ffffff"}
+                          allowGradient={false}
+                          onChangeColor={(color) =>
+                            handleLabelColorChange(color)
+                          }
+                          onClose={() => setLabelColorPickerTierId(null)}
+                          anchorRef={labelColorRef}
+                        />
+                      )}
                     </div>
                   </div>
                 )}

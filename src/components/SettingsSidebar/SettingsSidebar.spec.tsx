@@ -98,4 +98,33 @@ describe("SettingsSidebar", () => {
     fireEvent.click(screen.getByRole("button", { name: "700" }));
     expect(onUpdateTier).toHaveBeenCalledWith("tier-s", { labelWeight: "bold" });
   });
+
+  it("открывает палитру любого цвета текста и применяет выбранный цвет в labelColor", () => {
+    const onUpdateTier = vi.fn();
+
+    render(
+      <SettingsSidebar
+        activeTier={activeTier}
+        onUpdateTier={onUpdateTier}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /стиль заголовка полки/i }),
+    );
+
+    const customBtn = screen.getByRole("button", {
+      name: /любой цвет текста/i,
+    });
+    fireEvent.click(customBtn);
+
+    // Та же палитра, что и у цвета полки (HEX + колесо), без градиента
+    expect(screen.getByLabelText("HEX код цвета")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Режим градиента")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText("Выбрать цвет: #1E90FF"));
+    expect(onUpdateTier).toHaveBeenCalledWith("tier-s", {
+      labelColor: "#1E90FF",
+    });
+  });
 });

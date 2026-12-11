@@ -12,6 +12,8 @@ interface ColorPickerPopoverProps {
   onChangeColor: (color: string) => void;
   onClose: () => void;
   anchorRef?: React.RefObject<HTMLElement | null>;
+  /** Показывать ли режим градиента (для цвета текста градиент не нужен) */
+  allowGradient?: boolean;
 }
 
 /** Базовые цвета для быстрого выбора */
@@ -63,11 +65,14 @@ export function ColorPickerPopover({
   onChangeColor,
   onClose,
   anchorRef,
+  allowGradient = true,
 }: ColorPickerPopoverProps) {
   // Градиент в currentColor: колесо и HEX работают с основным (первым) стопом
   const initialStops = parseGradientStops(currentColor).slice(0, MAX_STOPS);
   const [stops, setStops] = useState<string[]>(initialStops);
-  const [isGradient, setIsGradient] = useState(initialStops.length >= MIN_STOPS);
+  const [isGradient, setIsGradient] = useState(
+    allowGradient && initialStops.length >= MIN_STOPS,
+  );
   const [activeStopIndex, setActiveStopIndex] = useState(0);
   const [color, setColor] = useState(() =>
     getPrimaryTierColor(currentColor, currentColor),
@@ -308,6 +313,7 @@ export function ColorPickerPopover({
   return createPortal(
     <div
       ref={popoverRef}
+      data-testid="color-picker-popover"
       className="nb-heavy-border fixed z-100 bg-white p-3 shadow-[4px_4px_0_0_#000000] text-gray-900 rounded-sm"
       style={{
         width: "220px",
@@ -347,6 +353,7 @@ export function ColorPickerPopover({
       </div>
 
       {/* Режим градиента: 2–3 стопа, колесо и HEX правят выбранный стоп */}
+      {allowGradient && (
       <div className="mb-2">
         <button
           type="button"
@@ -413,6 +420,7 @@ export function ColorPickerPopover({
           </div>
         )}
       </div>
+      )}
 
       {/* Разделитель */}
       <div className="mb-2 border-t border-gray-200" />
