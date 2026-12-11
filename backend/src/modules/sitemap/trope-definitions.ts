@@ -1,0 +1,49 @@
+// Определения тропов для сайтмапа: жанр → троп → slug'и книг каталога.
+// Источник зеркалится в src/data/trope-routes.json (для пререндера) и в
+// src/data/topic-content.ts (для фронта): при изменении тропов обновлять
+// все три места. Порог страницы тропа — ≥6 книг (как на фронте и в пререндере).
+
+export const MIN_TROPE_BOOKS = 6;
+
+export const TROPE_DEFINITIONS: Record<string, Record<string, string[]>> = {
+  romance: {
+    "enemies-to-lovers": [
+      "na-krylyah-krovi-brayar-boleyn",
+      "nepreodolimoe-zhelanie-vlyubitsya-v-svoego-vraga-bridzhitt-naytli",
+      "grozovoy-pereval-emily-bronte",
+    ],
+    "fake-dating": [
+      "gipoteza-lyubvi-eli-kheizelvud",
+      "zabavnaya-istoriya-emili-genri",
+      "lyubov-po-dogovorennosti-loren-asher",
+    ],
+    "second-chance": ["napominaniya-o-nem-kollin-guver"],
+    "slow-burn": [
+      "unesennye-vetrom-margaret-mitchell",
+      "chuzhestranka-diana-gabaldon",
+    ],
+    "forbidden-love": [
+      "grozovoy-pereval-emily-bronte",
+      "roza-v-tsepyah-dzhuli-soto",
+    ],
+    romantasy: [
+      "na-krylyah-krovi-brayar-boleyn",
+      "oniksovyy-shtorm-rebekka-yarros",
+      "pevchaya-ptitsa-i-kamennoe-serdtse-karissa-brodben",
+      "rytsar-i-motylek-reychel-gillig",
+      "shit-vorobyev-devni-perri",
+      "alhimizirovannye-senlinyu",
+    ],
+    "through-ages": [
+      "unesennye-vetrom-margaret-mitchell",
+      "chuzhestranka-diana-gabaldon",
+      "sem-muzhej-evelin-hyugo-taylor-jenkins-reid",
+    ],
+    regency: [
+      "gercog-i-ya-julia-quinn",
+      "vikont-kotoryj-menya-lyubil-julia-quinn",
+      "dyavol-zimoy-lisa-kleypas",
+      "povelitel-negodyaev-loretta-chase",
+    ],
+  },
+};

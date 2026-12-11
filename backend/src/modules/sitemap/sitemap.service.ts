@@ -6,6 +6,7 @@ import {
   isTierListIndexable,
   type PlacedBookSeoItem,
 } from "../tier-lists/tierListSeoFilter.js";
+import { TROPE_DEFINITIONS, MIN_TROPE_BOOKS } from "./trope-definitions.js";
 
 const SITE_URL = config.CLIENT_URL;
 
@@ -276,8 +277,43 @@ export async function generateSitemap(): Promise<string> {
     ),
   );
 
+  // Страницы тропов /topics/:genre/:trope — только при ≥6 книг тропа в жанре
+  const tropeUrls: string[] = [];
+  for (const genreId of topicCategoryIds) {
+    const tropesById = TROPE_DEFINITIONS[genreId];
+    if (!tropesById) continue;
+    try {
+      const rows = await prisma.book.findMany({
+        where: {
+          status: "published",
+          userId: null,
+          slug: { not: null },
+          collectionBooks: {
+            some: { collection: { categoryId: genreId, isPublished: true } },
+          },
+        },
+        select: { slug: true },
+      });
+      const genreSlugs = new Set(rows.map((r) => r.slug as string));
+      for (const [tropeId, slugs] of Object.entries(tropesById)) {
+        const matched = slugs.filter((s) => genreSlugs.has(s)).length;
+        if (matched >= MIN_TROPE_BOOKS) {
+          tropeUrls.push(
+            xmlTag(
+              `${SITE_URL}/topics/${encodeURIComponent(genreId)}/${encodeURIComponent(tropeId)}`,
+              "0.5",
+              "weekly",
+            ),
+          );
+        }
+      }
+    } catch {
+      // жанр без связей с книгами — пропускаем тропы
+    }
+  }
+
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${[...staticPages.map((p) => xmlTag(p.url, p.priority, p.changefreq)), ...newsUrls, ...tierListUrls, ...collectionUrls, ...celebrityUrls, ...authorUrls, ...seriesUrls, ...bookUrls, ...topicUrls].join("\n")}
+${[...staticPages.map((p) => xmlTag(p.url, p.priority, p.changefreq)), ...newsUrls, ...tierListUrls, ...collectionUrls, ...celebrityUrls, ...authorUrls, ...seriesUrls, ...bookUrls, ...topicUrls, ...tropeUrls].join("\n")}
 </urlset>`;
 }

@@ -275,3 +275,39 @@ describe("generateSitemap — тир-листы", () => {
     expect(xml).toContain("/tier-lists/real-books-list");
   });
 });
+
+describe("generateSitemap — страницы тропов /topics/:genre/:trope", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.prisma.newsArticle.findMany.mockResolvedValue([]);
+    mocks.prisma.tierList.findMany.mockResolvedValue([]);
+    mocks.prisma.celebrity.findMany.mockResolvedValue([]);
+    mocks.prisma.author.findMany.mockResolvedValue([]);
+    // collection.findMany: сначала список коллекций (пусто), затем distinct категорий
+    mocks.prisma.collection.findMany.mockImplementation(async (args: any) => {
+      if (args?.where?.categoryId) return [{ categoryId: "romance" }];
+      return [];
+    });
+    // book.findMany: основной список книг — пусто; запрос тропов — slug'и романа
+    mocks.prisma.book.findMany.mockImplementation(async (args: any) => {
+      if (args?.where?.collectionBooks) {
+        return [
+          { slug: "na-krylyah-krovi-brayar-boleyn" },
+          { slug: "oniksovyy-shtorm-rebekka-yarros" },
+          { slug: "pevchaya-ptitsa-i-kamennoe-serdtse-karissa-brodben" },
+          { slug: "rytsar-i-motylek-reychel-gillig" },
+          { slug: "shit-vorobyev-devni-perri" },
+          { slug: "alhimizirovannye-senlinyu" },
+          { slug: "napominaniya-o-nem-kollin-guver" },
+        ];
+      }
+      return [];
+    });
+  });
+
+  it("троп с ≥6 книгами (romantasy) включён, троп с <6 (second-chance) — нет", async () => {
+    const xml = await generateSitemap();
+    expect(xml).toContain("<loc>https://bookstrata.ru/topics/romance/romantasy</loc>");
+    expect(xml).not.toContain("/topics/romance/second-chance</loc>");
+  });
+});
