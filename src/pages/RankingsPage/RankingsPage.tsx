@@ -45,7 +45,7 @@ export default function RankingsPage() {
 
         <div className="max-w-7xl mx-auto px-4 md:px-16 pt-1 pb-8 min-h-[260px]">
           {trendingLoading ? (
-            <div>
+            <div data-loading>
               <h2 className="font-display text-xl md:text-2xl font-bold text-on-surface mb-6 text-glow-subtle">
                 Тренды недели
               </h2>
@@ -74,7 +74,7 @@ export default function RankingsPage() {
             Переверни карточку — увидишь верх рейтинга. Понравилась книга — сразу на полку.
           </p>
           {collLoading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 grid-flow-dense gap-6 w-full">
+            <div data-loading className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 grid-flow-dense gap-6 w-full">
               {[1, 2, 3, 4, 5, 6].map((i) => (
                 <div key={i} className="animate-pulse h-[280px] rounded-xl bg-white/5" />
               ))}

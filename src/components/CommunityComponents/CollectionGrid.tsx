@@ -41,6 +41,7 @@ export const CollectionGrid = memo(({ activeCategory }: CollectionGridProps) => 
         id={`panel-${activeCategory}`}
         aria-labelledby={`tab-${activeCategory}`}
         aria-busy="true"
+        data-loading
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-8"
       >
         {Array.from({ length: 4 }).map((_, i) => (

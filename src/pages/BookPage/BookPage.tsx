@@ -71,7 +71,7 @@ export default function BookPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#101418]">
+      <div className="min-h-screen flex items-center justify-center bg-[#101418]" data-loading>
         <Spinner size="lg" />
       </div>
     );

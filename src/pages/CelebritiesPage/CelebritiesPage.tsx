@@ -335,6 +335,7 @@ function CelebrityGridSkeleton() {
   return (
     <div
       className="celebrities-grid"
+      data-loading
       aria-busy="true"
       aria-label="Загрузка списка знаменитостей"
     >

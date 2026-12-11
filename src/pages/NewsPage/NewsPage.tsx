@@ -55,7 +55,7 @@ export default function NewsPage() {
         bgVariant="dark"
       >
         <div className="max-w-4xl mx-auto px-6 py-12">
-          <div className="animate-pulse">
+          <div className="animate-pulse" data-loading>
             <div className="h-4 bg-(--bg-1) rounded w-20 mb-4" />
             <div className="h-10 bg-(--bg-1) rounded w-3/4 mb-6" />
             <div className="h-4 bg-(--bg-1) rounded w-40 mb-8" />

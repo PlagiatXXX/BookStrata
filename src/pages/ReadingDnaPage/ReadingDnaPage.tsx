@@ -785,7 +785,7 @@ export default function ReadingDnaPage() {
 
   if (isAuthLoading) {
     return (
-      <div className="min-h-screen bg-[#0d0907] flex items-center justify-center text-amber-200/60">
+      <div className="min-h-screen bg-[#0d0907] flex items-center justify-center text-amber-200/60" data-loading>
         <Loader2 className="animate-spin" size={28} />
       </div>
     );

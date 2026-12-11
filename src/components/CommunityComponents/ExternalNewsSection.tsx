@@ -141,7 +141,7 @@ export const ExternalNewsSection = memo(() => {
             </div>
           </div>
           <div className="community-rule mb-6" />
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
+          <div data-loading className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
             {[1, 2, 3].map((i) => (
               <div key={i} className="brutal-card brutal-border overflow-hidden animate-pulse">
                 <div className="aspect-[16/9] bg-(--bg-0)" />

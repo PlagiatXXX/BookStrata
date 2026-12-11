@@ -12,6 +12,7 @@ export const TemplateCardsSkeletonGrid = memo(function TemplateCardsSkeletonGrid
     <div
       className="tpl-card-grid"
       data-testid="tpl-skeleton-grid"
+      data-loading
       aria-busy="true"
       aria-label="Загрузка тир-листов"
     >

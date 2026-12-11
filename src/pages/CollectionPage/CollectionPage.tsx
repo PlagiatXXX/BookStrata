@@ -103,7 +103,7 @@ export default function CollectionPage() {
         <DashboardLayout showSearch={false} bgVariant="collection">
           {/* min-h-svh: футер ниже экрана на время загрузки, иначе загруженный
               контент выталкивает его из вьюпорта и даёт CLS ≈ 0,47 */}
-          <div className="max-w-4xl mx-auto px-6 py-12 min-h-svh" data-testid="collection-loading-skeleton">
+          <div className="max-w-4xl mx-auto px-6 py-12 min-h-svh" data-testid="collection-loading-skeleton" data-loading>
             <div className="animate-pulse">
               <div className="h-4 bg-(--bg-1) rounded w-20 mb-4" />
               <div className="h-10 bg-(--bg-1) rounded w-3/4 mb-6" />

@@ -31,7 +31,7 @@ export default function AuthorPage() {
 
   if (isLoading) {
     return (
-      <div className="author-page flex min-h-screen items-center justify-center bg-(--ap-bg)">
+      <div className="author-page flex min-h-screen items-center justify-center bg-(--ap-bg)" data-loading>
         <Spinner size="xl" />
       </div>
     );
