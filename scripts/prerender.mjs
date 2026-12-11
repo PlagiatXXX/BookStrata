@@ -1054,6 +1054,12 @@ async function processRoute(browser, route) {
     // и может отключить несущественные при пререндере запросы
     await page.addInitScript(() => {
       window.__PRERENDER__ = true;
+      // P6: init-скрипт выполняется в каждом новом документе ДО скриптов
+      // страницы. Раньше обработчик вешали через page.evaluate до goto —
+      // он ставился на about:blank и терялся при навигации.
+      window.addEventListener('unhandledrejection', (event) => {
+        console.error('UNHANDLED PROMISE REJECTION:', event.reason?.message || event.reason);
+      });
     });
 
     // ── Playwright API-прокси с правильным приоритетом маршрутов ──
@@ -1246,13 +1252,6 @@ async function processRoute(browser, route) {
       } catch {
         // Игнорируем — страница/контекст могли быть уже закрыты
       }
-    });
-
-    // Ловим unhandled promise rejections в браузере
-    await page.evaluate(() => {
-      window.addEventListener('unhandledrejection', (event) => {
-        console.error('UNHANDLED PROMISE REJECTION:', event.reason?.message || event.reason);
-      });
     });
 
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20000 });
