@@ -130,15 +130,21 @@ export const CollectionCard = memo(({ collection, className = '', priority = fal
             style={{ background: accentColor }}
           />
 
-          {/* Описание */}
+          {/* Описание: реальный текст — один раз, в нижнем блоке выше.
+              Здесь только декоративная CSS-копия (aria-hidden), иначе
+              excerpt дублируется в DOM и в HTML пререндера. */}
           {collection.excerpt ? (
-            <p className="text-sm text-(--ink-1) leading-snug line-clamp-6">
-              {collection.excerpt}
-            </p>
+            <p
+              aria-hidden="true"
+              data-excerpt={collection.excerpt}
+              className="text-sm text-(--ink-1) leading-snug line-clamp-6 before:content-[attr(data-excerpt)]"
+            />
           ) : (
-            <p className="text-sm text-(--ink-2) italic leading-snug">
-              Подборка книг от редакции BookStrata
-            </p>
+            <p
+              aria-hidden="true"
+              data-excerpt="Подборка книг от редакции BookStrata"
+              className="text-sm text-(--ink-2) italic leading-snug before:content-[attr(data-excerpt)]"
+            />
           )}
 
           {/* Нижняя часть: счётчик + кнопка */}
@@ -146,10 +152,11 @@ export const CollectionCard = memo(({ collection, className = '', priority = fal
             {booksCount > 0 && (
               <div className="flex items-center gap-1.5 text-[11px] text-(--ink-2)/70">
                 <BookOpen size={11} />
-                <span>
-                  {booksCount}{' '}
-                  {pluralize(booksCount, ['книга', 'книги', 'книг'])}
-                </span>
+                <span
+                  aria-hidden="true"
+                  data-count={`${booksCount} ${pluralize(booksCount, ['книга', 'книги', 'книг'])}`}
+                  className="before:content-[attr(data-count)]"
+                />
               </div>
             )}
 

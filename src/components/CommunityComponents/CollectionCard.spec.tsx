@@ -38,6 +38,28 @@ describe("CollectionCard", () => {
     expect(card.querySelectorAll("button, a")).toHaveLength(0);
   });
 
+  it("excerpt и счётчик книг — один раз в DOM (вторая копия в панели только через CSS attr)", () => {
+    const excerpt = "Уникальный текст описания подборки про ужасы";
+    const books = Object.fromEntries(
+      Array.from({ length: 7 }, (_, i) => [`b-${i}`, { title: `Книга ${i}` }]),
+    );
+    render(
+      <CollectionCard
+        collection={{ ...mockCollection, excerpt, books } as never}
+      />,
+    );
+
+    const card = screen.getByLabelText("Подборка: Ужасы и мистика");
+    expect(screen.getAllByText(excerpt)).toHaveLength(1);
+    expect(screen.getAllByText("7 книг")).toHaveLength(1);
+    // Панель: декоративная копия через data-атрибут, скрыта от скринридеров
+    const panelCopy = card.querySelector("[data-excerpt]");
+    expect(panelCopy).not.toBeNull();
+    expect(panelCopy).toHaveAttribute("data-excerpt", excerpt);
+    expect(panelCopy?.getAttribute("aria-hidden")).toBe("true");
+    expect(panelCopy?.textContent).toBe("");
+  });
+
   it("CTA «Смотреть» остаётся видимым как часть ссылки", () => {
     render(<CollectionCard collection={mockCollection} />);
 
