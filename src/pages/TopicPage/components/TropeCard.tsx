@@ -83,7 +83,7 @@ export const TropeCard = memo(function TropeCard({ trope, books, href }: TropeCa
         <div
           data-side="front"
           aria-hidden={isFlipped || undefined}
-          className={`absolute inset-0 brutal-card brutal-border rounded-xl p-4 flex flex-col backface-hidden [transform:translateZ(0)] ${
+          className={`absolute inset-0 brutal-card brutal-border rounded-xl p-4 flex flex-col backface-hidden transform-[translateZ(0)] ${
             isFlipped ? "pointer-events-none" : ""
           }`}
         >
@@ -113,7 +113,7 @@ export const TropeCard = memo(function TropeCard({ trope, books, href }: TropeCa
         <div
           data-side="back"
           aria-hidden={!isFlipped || undefined}
-          className={`absolute inset-0 brutal-card brutal-border rounded-xl p-4 flex flex-col [backface-visibility:hidden] [transform:rotateX(180deg)_translateZ(0)] ${
+          className={`absolute inset-0 brutal-card brutal-border rounded-xl p-4 flex flex-col backface-hidden transform-[rotateX(180deg)_translateZ(0)] ${
             !isFlipped ? "pointer-events-none" : ""
           }`}
         >
@@ -126,7 +126,7 @@ export const TropeCard = memo(function TropeCard({ trope, books, href }: TropeCa
                   book={book}
                   width={160}
                   tabIndex={isFlipped ? 0 : -1}
-                  className="w-11 h-16 rounded-[4px] shadow-sm"
+                  className="w-11 h-16 rounded-sm shadow-sm"
                 />
               ))}
               {rest > 0 && (
