@@ -121,24 +121,35 @@ export function proxyImageUrl(
   const isLocal = url.startsWith("/");
   const finalWidth = width ? clampWidth(width) : undefined;
 
-  // Уже наш домен — отдаём как есть
-  if (url.startsWith(MEDIA_PREFIX)) {
-    return url;
+  // Свои медиа (наш домен /img/, старые S3/CDN URL, относительный img/…):
+  // ключ объекта в бакете — после префикса.
+  const mediaKey = url.startsWith(MEDIA_PREFIX)
+    ? url.slice(MEDIA_PREFIX.length)
+    : url.startsWith(S3_PREFIX)
+      ? url.slice(S3_PREFIX.length)
+      : url.startsWith(CDN_PREFIX)
+        ? url.slice(CDN_PREFIX.length)
+        : url.startsWith("img/")
+          ? url.slice("img/".length)
+          : url.startsWith("/img/")
+            ? url.slice("/img/".length)
+            : null;
+
+  if (mediaKey !== null) {
+    // Без ширины или на сервере (пререндер) — прямой URL собственного домена:
+    // файлы уже WebP, а round-trip к прокси добавляет latency к LCP.
+    if (!finalWidth || isServerSide()) {
+      return `${MEDIA_BASE}/${mediaKey}`;
+    }
+    // С шириной — ресайз через прокси с кэшем вариантов в S3
+    // (s3.twcstorage.ru в ALLOWED_HOSTS бэкенда).
+    const sourceUrl = `${S3_PREFIX}${mediaKey}`;
+    return `/api/images/proxy?url=${encodeURIComponent(sourceUrl)}&width=${finalWidth}&quality=80`;
   }
 
   // Локальные URL — не трогаем (будут нарезаны статически)
   if (isLocal) {
     return url;
-  }
-
-  // Старые S3/CDN-URL загруженных файлов → собственный домен (прямой URL без
-  // прокси: файлы уже WebP, а round-trip к прокси добавляет latency к LCP).
-  if (url.startsWith(S3_PREFIX)) {
-    return MEDIA_BASE + "/" + url.slice(S3_PREFIX.length);
-  }
-
-  if (url.startsWith(CDN_PREFIX)) {
-    return MEDIA_BASE + "/" + url.slice(CDN_PREFIX.length);
   }
 
   // Внешние URL — через WebP-прокси (только на клиенте)

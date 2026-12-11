@@ -23,6 +23,27 @@ describe("proxyImageUrl", () => {
     ).toBe("https://bookstrata.ru/img/tiermaker-pro/x.webp");
   });
 
+  it("своё медиа с width → прокси-вариант с S3-оригиналом (ресайз и кэш)", () => {
+    const proxied = proxyImageUrl(
+      "https://bookstrata.ru/img/tiermaker-pro/book-covers/x.webp",
+      400,
+    );
+    expect(proxied).toMatch(/^\/api\/images\/proxy\?url=/);
+    expect(proxied).toContain(
+      encodeURIComponent("https://s3.twcstorage.ru/bookstrata/tiermaker-pro/book-covers/x.webp"),
+    );
+    expect(proxied).toContain("width=400");
+  });
+
+  it("старый S3-URL с width → тоже прокси-вариант", () => {
+    const proxied = proxyImageUrl(
+      "https://s3.twcstorage.ru/bookstrata/tiermaker-pro/x.webp",
+      300,
+    );
+    expect(proxied).toContain("/api/images/proxy?url=");
+    expect(proxied).toContain("width=300");
+  });
+
   it("локальный путь со слэшем не меняется", () => {
     expect(proxyImageUrl("/images/templates/detectiv.webp")).toBe(
       "/images/templates/detectiv.webp",

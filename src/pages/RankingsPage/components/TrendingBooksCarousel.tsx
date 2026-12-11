@@ -106,7 +106,7 @@ function TrendingCard({ book, rank }: { book: TrendingBook; rank: number }) {
   const cover = (
     <div ref={coverRef} className={`rk-trend-cover ${isTop ? "is-top" : ""}`}>
       <RetryableImage
-        src={proxyImageUrl(book.coverImageUrl)}
+        src={proxyImageUrl(book.coverImageUrl, 400)}
         alt=""
         aria-hidden="true"
         className="w-full h-full object-cover"
