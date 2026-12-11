@@ -1,6 +1,7 @@
 // src/components/AuthorInput/AuthorInput.tsx
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { searchAuthors, type AuthorResult } from '@/lib/authorsApi'
+import { pluralize } from '@/lib/plural'
 
 interface AuthorInputProps {
   value: string
@@ -152,7 +153,7 @@ export default function AuthorInput({
             >
               <span className="font-medium">{author.name}</span>
               <span className="ml-2 text-[10px] text-gray-400">
-                {author.bookCount} {author.bookCount === 1 ? 'книга' : author.bookCount < 5 ? 'книги' : 'книг'} на сайте
+                {author.bookCount} {pluralize(author.bookCount, ['книга', 'книги', 'книг'])} на сайте
               </span>
             </button>
           ))}

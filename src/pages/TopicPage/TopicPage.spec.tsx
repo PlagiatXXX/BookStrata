@@ -123,6 +123,17 @@ describe("TopicPage — состояния запроса: ошибка ≠ «п
     expect(seoProps.noindex).toBe(true);
   });
 
+  it("счётчик подборок склоняется правильно: 2 → «2 подборки»", async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: [collection(1, "a", "Подборка А"), collection(2, "b", "Подборка Б")],
+      meta: { totalItems: 2 },
+    });
+    const { container } = renderPage();
+    await screen.findByRole("navigation", { name: "Хлебные крошки" });
+    expect(container.textContent).toContain("2 подборки");
+    expect(container.textContent).not.toContain("2 подборок");
+  });
+
   it("пока запрос идёт — скелетон помечен data-loading", () => {
     vi.mocked(api.get).mockReturnValue(new Promise(() => {}));
     const { container } = renderPage();

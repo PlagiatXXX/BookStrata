@@ -46,6 +46,18 @@ describe("CollectionFlipCard", () => {
     expect(card.textContent).toContain("Смотреть");
   });
 
+  it("склонение счётчика книг: 21 → «21 книга» (не «21 книг»)", () => {
+    const books = Object.fromEntries(
+      Array.from({ length: 21 }, (_, i) => [`book-${i}`, { title: `Книга ${i}` }]),
+    );
+    render(<CollectionFlipCard collection={{ ...mockCollection, books } as never} />);
+
+    const card = screen.getByLabelText("Подборка: Топ фэнтези");
+    expect(card.textContent).toContain("21 книга");
+    // «21 книг» без продолжения до «книга» — признак старого тернарника
+    expect(card.textContent).not.toMatch(/21 книг(?!а)/);
+  });
+
   it("ссылка отправляет аналитику через data-analytics", () => {
     render(<CollectionFlipCard collection={mockCollection} />);
 

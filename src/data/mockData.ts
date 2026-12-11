@@ -3,6 +3,7 @@
 import {
   BookOpen,
   Book as BookIcon,
+  Heart,
   History,
   Landmark,
   Rocket,
@@ -51,7 +52,7 @@ const CATEGORY_ICONS: Record<string, typeof TrendingUp> = {
   historical: Landmark,
   horror: BookOpen,
   cyberpunk: Rocket,
-  romance: BookIcon,
+  romance: Heart,
   "slavic-fantasy": BookOpen,
   adventure: BookIcon,
   thriller: SearchCheck,

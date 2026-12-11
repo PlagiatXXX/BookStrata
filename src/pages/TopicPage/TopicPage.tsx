@@ -9,6 +9,7 @@ import { DashboardLayout } from "@/layouts/DashboardLayout/DashboardLayout";
 import { CollectionCard } from "@/components/CommunityComponents/CollectionCard";
 import { RetryableImage } from "@/ui/RetryableImage";
 import { CATEGORIES } from "@/data/mockData";
+import { pluralize } from "@/lib/plural";
 import { CATEGORY_SEO } from "@/data/category-seo";
 import type { CollectionItem } from "@/types/collection";
 import NotFoundPage from "@/pages/NotFoundPage/NotFoundPage";
@@ -188,7 +189,7 @@ export default function TopicPage() {
           <div className="flex items-center gap-4 mb-8 text-sm text-(--ink-2)">
             <div className="flex items-center gap-1.5">
               <BookOpen size={16} />
-              <span>{data.meta.totalItems} {data.meta.totalItems === 1 ? "подборка" : "подборок"}</span>
+              <span>{data.meta.totalItems} {pluralize(data.meta.totalItems, ["подборка", "подборки", "подборок"])}</span>
             </div>
           </div>
 

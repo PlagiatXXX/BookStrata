@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { BookOpen, ArrowRight } from 'lucide-react';
 import type { CollectionItem } from '@/types/collection';
 import { proxyImageUrl } from '@/utils/imageProxy';
+import { pluralize } from '@/lib/plural';
 import { RetryableImage } from '@/ui/RetryableImage';
 
 interface CollectionCardProps {
@@ -107,8 +108,7 @@ export const CollectionCard = memo(({ collection, className = '', priority = fal
               <BookOpen size={11} />
               <span>
                 {booksCount}{' '}
-                {booksCount === 1 ? 'книга' :
-                 booksCount < 5 ? 'книги' : 'книг'}
+                {pluralize(booksCount, ['книга', 'книги', 'книг'])}
               </span>
             </div>
           )}
@@ -148,8 +148,7 @@ export const CollectionCard = memo(({ collection, className = '', priority = fal
                 <BookOpen size={11} />
                 <span>
                   {booksCount}{' '}
-                  {booksCount === 1 ? 'книга' :
-                   booksCount < 5 ? 'книги' : 'книг'}
+                  {pluralize(booksCount, ['книга', 'книги', 'книг'])}
                 </span>
               </div>
             )}
