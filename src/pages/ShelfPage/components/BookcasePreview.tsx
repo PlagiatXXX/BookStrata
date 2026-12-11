@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import type { Book } from "@/types";
 import type { ShelfStatus } from "@/lib/shelfApi";
-import { pluralize } from "@/utils/pluralize";
+import { pluralize } from "@/lib/plural";
 import {
   createBookcaseSoundPlayer,
   type BookcaseSound,
@@ -174,7 +174,7 @@ export function BookcasePreview({
             <div className="bookcase-preview__display-footer">
               <p className="bookcase-preview__count">
                 {visibleBooks.length}{" "}
-                {pluralize(visibleBooks.length, "книга", "книги", "книг")}{" "}
+                {pluralize(visibleBooks.length, ["книга", "книги", "книг"])}{" "}
                 {visibleBooks.length === 1 ? "на полке" : "на полках"}
               </p>
             </div>

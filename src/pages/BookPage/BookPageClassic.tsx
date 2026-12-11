@@ -19,7 +19,7 @@ import { BookSignUpCta } from "./BookSignUpCta";
 import { ShelfStatusControl } from "@/components/ShelfStatusControl/ShelfStatusControl";
 import { getAffiliateLinks } from "@/lib/affiliateLinks";
 import { rememberBookReturnScroll } from "@/utils/bookNavigation";
-import { pluralize } from "@/utils/pluralize";
+import { pluralize } from "@/lib/plural";
 import type { BookPageViewProps } from "./BookPageTypes";
 import "./BookPage.css";
 
@@ -432,7 +432,7 @@ export function BookPageClassic({
                       <Icon name="comment" className="text-primary text-base" />
                       <span className="text-xs text-white/90 font-medium group-hover:text-primary transition-colors">
                         {comments.total > 0
-                          ? `${comments.total} ${pluralize(comments.total, "мысль", "мысли", "мыслей")}`
+                          ? `${comments.total} ${pluralize(comments.total, ["мысль", "мысли", "мыслей"])}`
                           : "Обсуждение книги"}
                       </span>
                     </div>

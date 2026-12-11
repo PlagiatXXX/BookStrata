@@ -11,7 +11,7 @@ import { useBookshelf } from "@/hooks/useBookshelf";
 import { useAuth } from "@/hooks/useAuthContext";
 import { useShelfReading } from "@/hooks/useShelfReading";
 import { sileo } from "sileo";
-import { pluralize } from "@/utils/pluralize";
+import { pluralize } from "@/lib/plural";
 import { createLogger } from "@/lib/logger";
 import {
   fetchShelfBooks,
@@ -848,7 +848,7 @@ function ShelfPageContent({
         title="Очистить историю чтения?"
         description={
           selectedEntry
-            ? `Будут удалены все записи чтения этой книги (${selectedEntry.readingSessions.length} ${pluralize(selectedEntry.readingSessions.length, "запись", "записи", "записей")}). Текущий прогресс, даты и оценки сбросятся. Действие нельзя отменить.`
+            ? `Будут удалены все записи чтения этой книги (${selectedEntry.readingSessions.length} ${pluralize(selectedEntry.readingSessions.length, ["запись", "записи", "записей"])}). Текущий прогресс, даты и оценки сбросятся. Действие нельзя отменить.`
             : ""
         }
         confirmText="Очистить историю"

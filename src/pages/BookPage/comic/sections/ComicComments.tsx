@@ -12,7 +12,7 @@ import {
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import type { BookComment as BookCommentType } from "@/lib/bookApi";
 import { formatRelativeTime } from "@/utils/timeFormat";
-import { pluralize } from "@/utils/pluralize";
+import { pluralize } from "@/lib/plural";
 import {
   ComicButton,
   ComicPanel,
@@ -359,7 +359,7 @@ export function ComicComments({
   const badgeLabel =
     total === 0
       ? "0 писем · будь первым!"
-      : `${total} ${pluralize(total, "мысль", "мысли", "мыслей")}`;
+      : `${total} ${pluralize(total, ["мысль", "мысли", "мыслей"])}`;
 
   return (
     <section

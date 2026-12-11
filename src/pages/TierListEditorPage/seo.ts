@@ -6,7 +6,7 @@
  * добавляется автор: никнейм уникален в системе и заодно даёт E-E-A-T-сигнал.
  */
 
-import { pluralize } from "@/utils/pluralize";
+import { pluralize } from "@/lib/plural";
 
 const DEFAULT_TITLE = "Книжный тир-лист";
 const DEFAULT_DESCRIPTION = "Книжный тир-лист на BookStrata — рейтинг книг по уровням";
@@ -137,7 +137,7 @@ export function buildTierListSeoTitle(
   const authorPart = safeAuthor ? ` от ${safeAuthor}` : "";
   const booksPart =
     booksCount && booksCount > 0
-      ? ` из ${booksCount} ${pluralize(booksCount, "книга", "книги", "книг")}`
+      ? ` из ${booksCount} ${pluralize(booksCount, ["книга", "книги", "книг"])}`
       : "";
   return `${title} — книжный тир-лист${booksPart}${authorPart}`;
 }
@@ -154,7 +154,7 @@ export function buildTierListSeoDescription(
   const authorPart = safeAuthor ? ` от пользователя ${safeAuthor}` : "";
   const booksPart =
     booksCount && booksCount > 0
-      ? `: ${booksCount} ${pluralize(booksCount, "книга", "книги", "книг")}`
+      ? `: ${booksCount} ${pluralize(booksCount, ["книга", "книги", "книг"])}`
       : "";
   const topPart =
     topBooks && topBooks.length > 0

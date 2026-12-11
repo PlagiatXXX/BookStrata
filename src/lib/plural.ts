@@ -1,5 +1,5 @@
 export function pluralize(n: number, forms: [string, string, string]): string {
-  const abs = Math.abs(n)
+  const abs = Math.abs(Math.trunc(n))
   const lastDigit = abs % 10
   const lastTwoDigits = abs % 100
 

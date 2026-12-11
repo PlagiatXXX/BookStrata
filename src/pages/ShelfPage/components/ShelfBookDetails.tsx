@@ -3,7 +3,7 @@ import { BookOpen, Check, Flame, Heart, LoaderCircle, Save, Trash2 } from "lucid
 import { sileo } from "sileo";
 import { Link } from "react-router-dom";
 import { proxyImageUrl } from "@/utils/imageProxy";
-import { pluralize } from "@/utils/pluralize";
+import { pluralize } from "@/lib/plural";
 import type {
   ShelfBookEntry,
   ShelfReadingSession,
@@ -251,7 +251,7 @@ export function ShelfBookDetails({
           {entry.book.pageCount && (
             <p>
               {entry.book.pageCount}{" "}
-              {pluralize(entry.book.pageCount, "страница", "страницы", "страниц")}
+              {pluralize(entry.book.pageCount, ["страница", "страницы", "страниц"])}
             </p>
           )}
           {entry.book.series && (

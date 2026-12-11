@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import type { Book, TierListData } from "@/types";
-import { pluralize } from "@/utils/pluralize";
+import { pluralize } from "@/lib/plural";
 import { isMeaningfulBookForSeo, sanitizePublicAuthorName } from "../seo";
 
 const MIN_MEANINGFUL_BOOKS_FOR_BREAKDOWN = 3;
@@ -30,8 +30,8 @@ function buildSummarySentence(
     totalPlaced % 10 === 1 && totalPlaced % 100 !== 11
       ? "распределена"
       : "распределено";
-  const booksPart = `${verb} ${totalPlaced} ${pluralize(totalPlaced, "книга", "книги", "книг")}`;
-  const levelsPart = `по ${groups.length} ${pluralize(groups.length, "уровню", "уровням", "уровням")}`;
+  const booksPart = `${verb} ${totalPlaced} ${pluralize(totalPlaced, ["книга", "книги", "книг"])}`;
+  const levelsPart = `по ${groups.length} ${pluralize(groups.length, ["уровню", "уровням", "уровням"])}`;
 
   const topGroup = groups[0];
   if (!topGroup || topGroup.books.length === 0) {
@@ -47,7 +47,7 @@ function buildSummarySentence(
   const restCount = topGroup.books.length - 3;
   const restSuffix =
     restCount > 0
-      ? ` и ещё ${restCount} ${pluralize(restCount, "книга", "книги", "книг")}`
+      ? ` и ещё ${restCount} ${pluralize(restCount, ["книга", "книги", "книг"])}`
       : "";
 
   return `В рейтинге «${title}»${authorPart} ${booksPart} ${levelsPart}. В уровень «${topGroup.title}» вошли: ${topPreview}${restSuffix}.`;
@@ -123,7 +123,7 @@ export function TierListTextBreakdown({
               </div>
               <span className="shrink-0 text-xs text-(--theme-text-muted)">
                 {group.books.length}{" "}
-                {pluralize(group.books.length, "книга", "книги", "книг")}
+                {pluralize(group.books.length, ["книга", "книги", "книг"])}
               </span>
             </div>
 

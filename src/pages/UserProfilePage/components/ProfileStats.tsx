@@ -1,5 +1,5 @@
 import type { PublicUserStats, UserStats } from "@/lib/userApi"
-import { pluralize } from "@/utils/pluralize"
+import { pluralize } from "@/lib/plural"
 
 interface ProfileStatsProps {
   mode: "owner"
@@ -35,7 +35,7 @@ export function ProfileStats(props: ProfileStatsAllProps) {
   const commentsCount = stats.commentsCount ?? 0
 
   const tierListsCard: StatCard = {
-    label: pluralize(tierListsCount, "Тир-лист", "Тир-листа", "Тир-листов"),
+    label: pluralize(tierListsCount, ["Тир-лист", "Тир-листа", "Тир-листов"]),
     value: tierListsCount,
     onClick: onOpenTierLists,
   }
@@ -43,15 +43,15 @@ export function ProfileStats(props: ProfileStatsAllProps) {
   const cards: StatCard[] = [
     tierListsCard,
     {
-      label: pluralize(booksCount, "Книга в тир-листах", "Книги в тир-листах", "Книг в тир-листах"),
+      label: pluralize(booksCount, ["Книга в тир-листах", "Книги в тир-листах", "Книг в тир-листах"]),
       value: booksCount,
     },
     {
-      label: pluralize(likesCount, "Лайк на тир-листах", "Лайка на тир-листах", "Лайков на тир-листах"),
+      label: pluralize(likesCount, ["Лайк на тир-листах", "Лайка на тир-листах", "Лайков на тир-листах"]),
       value: likesCount,
     },
     {
-      label: pluralize(commentsCount, "Комментарий", "Комментария", "Комментариев"),
+      label: pluralize(commentsCount, ["Комментарий", "Комментария", "Комментариев"]),
       value: commentsCount,
     },
   ]

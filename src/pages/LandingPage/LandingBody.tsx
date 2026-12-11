@@ -7,7 +7,7 @@ import type { PublicReadingTicketData } from "@/lib/readingDnaApi";
 import type { CollectionItem } from "@/types/collection";
 import { TEMPLATES, type TemplateItem } from "@/data/mockData";
 import { proxyImageUrl } from "@/utils/imageProxy";
-import { pluralize } from "@/utils/pluralize";
+import { pluralize } from "@/lib/plural";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
 import { BookCover } from "./BookCover";
@@ -192,7 +192,7 @@ function WallCard({ entry, hidden }: { entry: WallItem; hidden: boolean }) {
         <div className="lp-wcard__meta">
           <span>@{author}</span>
           <span>
-            {item.booksCount ? `${item.booksCount} ${pluralize(item.booksCount, "книга", "книги", "книг")}` : null}
+            {item.booksCount ? `${item.booksCount} ${pluralize(item.booksCount, ["книга", "книги", "книг"])}` : null}
             {item.booksCount && item.likesCount ? " · " : null}
             {item.likesCount ? <span className="lp-wcard__likes">♥ {item.likesCount}</span> : null}
           </span>
@@ -561,7 +561,7 @@ function CollectionCard({ collection }: { collection: CollectionItem }) {
       <div className="lp-coll__body">
         {count > 0 && (
           <span className="lp-coll__count">
-            {count} {pluralize(count, "книга", "книги", "книг")}
+            {count} {pluralize(count, ["книга", "книги", "книг"])}
           </span>
         )}
         <h3>{collection.title}</h3>

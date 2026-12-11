@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Breadcrumbs } from "@/components/SEO/Breadcrumbs";
 import { Icon } from "@/components/Icon";
 import { BookMatchBadge } from "@/features/book-match/components";
-import { pluralize } from "@/utils/pluralize";
+import { pluralize } from "@/lib/plural";
 import type { BookPageViewProps } from "../../BookPageTypes";
 import { ComicButton } from "../ui/ComicPrimitives";
 import { ShelfStatusControl } from "@/components/ShelfStatusControl/ShelfStatusControl";
@@ -326,7 +326,7 @@ export function ComicHero({
               >
                 <Icon name="comment" className="text-sm" />
                 {comments.total > 0
-                  ? `${comments.total} ${pluralize(comments.total, "мысль", "мысли", "мыслей")}`
+                  ? `${comments.total} ${pluralize(comments.total, ["мысль", "мысли", "мыслей"])}`
                   : "Обсуждение"}
               </a>
               {characters.length > 0 && (

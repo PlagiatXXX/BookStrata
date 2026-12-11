@@ -7,7 +7,7 @@ import {
   useRateBook,
 } from "@/hooks/useBookRating";
 import { Icon } from "@/components/Icon";
-import { pluralize } from "@/utils/pluralize";
+import { pluralize } from "@/lib/plural";
 import { ComicButton, ComicPanel } from "../ui/ComicPrimitives";
 
 interface ComicRatingPanelProps {
@@ -86,7 +86,7 @@ export function ComicRatingPanel({
             <ComicStars rating={displayRating} />
             {average !== null && votes > 0 && (
               <span className="block text-[11px] text-(--bpc-faint) mt-0.5">
-                {votes} {pluralize(votes, "голос", "голоса", "голосов")}
+                {votes} {pluralize(votes, ["голос", "голоса", "голосов"])}
               </span>
             )}
           </div>

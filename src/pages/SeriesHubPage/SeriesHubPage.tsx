@@ -7,7 +7,7 @@ import { Header } from "@/ui/Header";
 import { Footer } from "@/ui/Footer";
 import { MobileBottomNav } from "@/ui/MobileBottomNav";
 import { Spinner } from "@/components/Spinner";
-import { pluralize } from "@/utils/pluralize";
+import { pluralize } from "@/lib/plural";
 import type { PublicSeriesSort, PublicSeriesSummary } from "@/lib/seriesApi";
 import { resolveGenreTopicHref } from "@/pages/SeriesPage/seriesInsights";
 import { useSeriesHub } from "./hooks/useSeriesHub";
@@ -171,7 +171,7 @@ export default function SeriesHubPage() {
             {data && (
               <p className="mt-4 text-xs text-white/55">
                 В каталоге {total}{" "}
-                {pluralize(total, "цикл", "цикла", "циклов")}
+                {pluralize(total, ["цикл", "цикла", "циклов"])}
               </p>
             )}
           </header>
@@ -345,7 +345,7 @@ export default function SeriesHubPage() {
                         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-white/65">
                           <span className="text-amber-300/90 font-medium">
                             {item.booksCount}{" "}
-                            {pluralize(item.booksCount, "книга", "книги", "книг")}
+                            {pluralize(item.booksCount, ["книга", "книги", "книг"])}
                           </span>
                           {item.yearRange && (
                             <span>

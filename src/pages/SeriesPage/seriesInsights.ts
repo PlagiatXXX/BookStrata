@@ -4,7 +4,7 @@ import type {
   SeriesBookReadingMeta,
   SeriesDetail,
 } from "@/lib/seriesApi";
-import { pluralize } from "@/utils/pluralize";
+import { pluralize } from "@/lib/plural";
 import { CATEGORY_IDS } from "@/data/categories";
 import { parseBookGenre } from "@/data/genre-taxonomy";
 import { TAG_TO_CATEGORY } from "@/data/tag-to-category";
@@ -115,16 +115,16 @@ export function buildSeriesAutoSummary(series: SeriesDetail): string {
     return `Цикл «${series.name}»${authorPart} на BookStrata: хронология книг и порядок чтения.`;
   }
 
-  const booksWord = pluralize(stats.totalBooks, "книгу", "книги", "книг");
+  const booksWord = pluralize(stats.totalBooks, ["книгу", "книги", "книг"]);
   const sideParts: string[] = [];
   if (stats.prequelsCount > 0) {
     sideParts.push(
-      `${stats.prequelsCount} ${pluralize(stats.prequelsCount, "приквел", "приквела", "приквелов")}`,
+      `${stats.prequelsCount} ${pluralize(stats.prequelsCount, ["приквел", "приквела", "приквелов"])}`,
     );
   }
   if (stats.spinOffsCount > 0) {
     sideParts.push(
-      `${stats.spinOffsCount} ${pluralize(stats.spinOffsCount, "спин-офф", "спин-оффа", "спин-оффов")}`,
+      `${stats.spinOffsCount} ${pluralize(stats.spinOffsCount, ["спин-офф", "спин-оффа", "спин-оффов"])}`,
     );
   }
   const prequelPart =
@@ -282,7 +282,7 @@ export function buildSeriesFaq(series: SeriesDetail): SeriesFaqItem[] {
   const firstMain =
     mainBooks.find((b) => b.seriesOrder === 1) ?? mainBooks[0] ?? series.books[0]!;
 
-  const totalWord = pluralize(stats.totalBooks, "книга", "книги", "книг");
+  const totalWord = pluralize(stats.totalBooks, ["книга", "книги", "книг"]);
   const yearsText = stats.yearRange
     ? stats.yearRange.from === stats.yearRange.to
       ? ` Книги вышли в ${stats.yearRange.from} году.`
@@ -291,17 +291,17 @@ export function buildSeriesFaq(series: SeriesDetail): SeriesFaqItem[] {
   const detailParts: string[] = [];
   if (prequels.length > 0 || spinOffs.length > 0) {
     detailParts.push(
-      `${stats.mainBooksCount} ${pluralize(stats.mainBooksCount, "основная книга", "основные книги", "основных книг")}`,
+      `${stats.mainBooksCount} ${pluralize(stats.mainBooksCount, ["основная книга", "основные книги", "основных книг"])}`,
     );
   }
   if (prequels.length > 0) {
     detailParts.push(
-      `${prequels.length} ${pluralize(prequels.length, "приквел", "приквела", "приквелов")}`,
+      `${prequels.length} ${pluralize(prequels.length, ["приквел", "приквела", "приквелов"])}`,
     );
   }
   if (spinOffs.length > 0) {
     detailParts.push(
-      `${spinOffs.length} ${pluralize(spinOffs.length, "спин-офф", "спин-оффа", "спин-оффов")}`,
+      `${spinOffs.length} ${pluralize(spinOffs.length, ["спин-офф", "спин-оффа", "спин-оффов"])}`,
     );
   }
   const prequelsDetail =

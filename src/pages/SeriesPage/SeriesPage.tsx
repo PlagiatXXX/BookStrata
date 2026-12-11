@@ -16,7 +16,7 @@ import { Spinner } from "@/components/Spinner";
 import { Icon } from "@/components/Icon";
 import NotFoundPage from "@/pages/NotFoundPage/NotFoundPage";
 import { getSeries, type SeriesBookDnaAxes } from "@/lib/seriesApi";
-import { pluralize } from "@/utils/pluralize";
+import { pluralize } from "@/lib/plural";
 import { AXIS_LABELS } from "@/features/book-match/domain/types";
 import {
   buildSeriesFaqJsonLd,
@@ -106,7 +106,7 @@ export default function SeriesPage() {
     series.description?.trim() ||
     `В каком порядке читать цикл (серию книг) «${series.name}»${
       series.author ? ` (${series.author.name})` : ""
-    }: ${booksCount > 0 ? `${booksCount} ${pluralize(booksCount, "книга", "книги", "книг")}, разбор Reading DNA и хронология на BookStrata.` : "полный список книг по порядку на BookStrata."}`;
+    }: ${booksCount > 0 ? `${booksCount} ${pluralize(booksCount, ["книга", "книги", "книг"])}, разбор Reading DNA и хронология на BookStrata.` : "полный список книг по порядку на BookStrata."}`;
 
   const jsonLd = buildSeriesJsonLd(series, heroCover);
   const faqJsonLd = buildSeriesFaqJsonLd(faqItems);
@@ -199,37 +199,22 @@ export default function SeriesPage() {
                 )}
                 {series.author && <span className="text-white/30">·</span>}
                 <span>
-                  {booksCount} {pluralize(booksCount, "книга", "книги", "книг")}
+                  {booksCount} {pluralize(booksCount, ["книга", "книги", "книг"])}
                   {(stats.prequelsCount > 0 || stats.spinOffsCount > 0) && (
                     <span className="text-white/55">
                       {" "}
                       ({stats.mainBooksCount}{" "}
-                      {pluralize(
-                        stats.mainBooksCount,
-                        "основная",
-                        "основные",
-                        "основных",
-                      )}
+                      {pluralize(stats.mainBooksCount, ["основная", "основные", "основных"])}
                       {stats.prequelsCount > 0 && (
                         <>
                           , {stats.prequelsCount}{" "}
-                          {pluralize(
-                            stats.prequelsCount,
-                            "приквел",
-                            "приквела",
-                            "приквелов",
-                          )}
+                          {pluralize(stats.prequelsCount, ["приквел", "приквела", "приквелов"])}
                         </>
                       )}
                       {stats.spinOffsCount > 0 && (
                         <>
                           , {stats.spinOffsCount}{" "}
-                          {pluralize(
-                            stats.spinOffsCount,
-                            "спин-офф",
-                            "спин-оффа",
-                            "спин-оффов",
-                          )}
+                          {pluralize(stats.spinOffsCount, ["спин-офф", "спин-оффа", "спин-оффов"])}
                         </>
                       )}
                       )
@@ -320,12 +305,7 @@ export default function SeriesPage() {
                   </h2>
                   <p className="text-xs text-white/55 mt-0.5">
                     Усреднённый профиль Reading DNA по {dnaProfile.booksAnalyzed}{" "}
-                    {pluralize(
-                      dnaProfile.booksAnalyzed,
-                      "книге",
-                      "книгам",
-                      "книгам",
-                    )}
+                    {pluralize(dnaProfile.booksAnalyzed, ["книге", "книгам", "книгам"])}
                   </p>
                 </div>
                 <Link
