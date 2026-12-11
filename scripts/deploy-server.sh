@@ -210,6 +210,14 @@ if [ "$SKIP_BUILD" = false ] && [ "$SKIP_PRERENDER" = false ]; then
   info "Экспорт маршрутов коллекций из БД..."
   cd "$PROJECT_DIR/backend"
 
+  # Экспортные скрипты бегут на Хосте через tsx и используют хостовый
+  # Prisma Client. Если клиент не перегенерировали после изменения схемы,
+  # валидация падает на новых полях (Unknown arg `shelfIsPublic` ...).
+  # Регенерируем перед экспортами; ошибка — предупреждение, не стопор деплоя.
+  if ! npx prisma generate >/dev/null 2>&1; then
+    warn "prisma generate не удался — экспорт маршрутов может упасть на полях, добавленных в схему после генерации клиента"
+  fi
+
   DB_USER="${POSTGRES_USER:-bookstrata}"
   DB_PASS="${POSTGRES_PASSWORD:-}"
   if [ -z "$DB_PASS" ] && [ -f .env ]; then
