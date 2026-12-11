@@ -274,6 +274,36 @@ it("с withTierPreview: добавляет topTiers и slug в лёгкие кн
     expect(result.data[0].bookCovers).toEqual(["https://cdn/fresh-ono.webp", "https://cdn/redkost.webp"]);
   });
 
+  it("с withTierPreview: ключ вида curated_… без slug матчится с каталогом по title+author", async () => {
+    const mockedFindMany = vi.mocked(prisma.collection.findMany);
+    const mockedCount = vi.mocked(prisma.collection.count);
+    const mockedBookFindMany = vi.mocked(prisma.book.findMany);
+
+    mockedFindMany.mockResolvedValueOnce([
+      {
+        id: 1, slug: "fantastic", title: "Фантастика", bookCovers: [],
+        tierOrder: ["tier_s"],
+        tiers: { tier_s: { id: "tier_s", title: "S", color: "#ff3b5c", bookIds: ["curated_3_1785486263037"] } },
+        books: {
+          // Снимок: ключ не числовой, slug нет — только название и автор
+          "curated_3_1785486263037": { title: "Карл - сценарий судного дня", author: "Мэтт Динниман", slug: null, coverImageUrl: "https://bookstrata.ru/img/image-cache/dead.webp" },
+        },
+      } as never,
+    ]);
+    mockedCount.mockResolvedValueOnce(1);
+    mockedBookFindMany.mockResolvedValueOnce([
+      { id: 77, slug: "karl-scenariy-sudnogo-dnya-mett-dinniman", title: "Карл — сценарий судного дня", author: "Мэтт Динниман", coverImageUrl: "https://cdn/fresh-karl.webp", userId: null },
+    ] as never);
+
+    const result = await getCollections({ summary: true, isFeatured: true, withTierPreview: true });
+
+    expect(result.data[0].topTiers[0].books[0]).toMatchObject({
+      slug: "karl-scenariy-sudnogo-dnya-mett-dinniman",
+      coverImageUrl: "https://cdn/fresh-karl.webp",
+    });
+    expect(result.data[0].bookCovers).toEqual(["https://cdn/fresh-karl.webp"]);
+  });
+
   it("без summary возвращает полные данные без select", async () => {
     const mockedFindMany = vi.mocked(prisma.collection.findMany);
     const mockedCount = vi.mocked(prisma.collection.count);

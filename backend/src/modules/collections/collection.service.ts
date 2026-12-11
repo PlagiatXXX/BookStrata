@@ -263,8 +263,20 @@ export async function getCollections(options?: {
   // Только для withTierPreview — витринные списки без превью не утяжеляем.
   const freshByCollection = new Map<number, Map<string, FreshBookData>>();
   if (options?.summary && options.withTierPreview) {
+    // Снимок книги в коллекции: ключ — id (число), curated_…/sf10 (не число)
+    // или slug; slug в снимке может отсутствовать. Матчим с каталогом
+    // последовательно: id → slug → название+автор (нормализованные).
+    const normalizeTitle = (s: string) =>
+      s
+        .toLowerCase()
+        .replace(/ё/g, "е")
+        .replace(/[«»"'.,:;!?—–\-()]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
     const ids = new Set<number>();
     const slugs = new Set<string>();
+    const titles = new Set<string>();
     for (const c of rawCollections) {
       const books =
         c.books && typeof c.books === "object" && !Array.isArray(c.books)
@@ -273,20 +285,36 @@ export async function getCollections(options?: {
       for (const [key, book] of Object.entries(books)) {
         if (/^\d+$/.test(key)) ids.add(Number(key));
         if (book?.slug) slugs.add(book.slug);
+        if (book?.title) titles.add(book.title);
       }
     }
     const or: Prisma.BookWhereInput[] = [];
     if (ids.size > 0) or.push({ id: { in: [...ids] } });
     if (slugs.size > 0) or.push({ slug: { in: [...slugs] } });
+    if (titles.size > 0) or.push({ title: { in: [...titles] } });
     if (or.length > 0) {
       const rows = (await prisma.book.findMany({
-        where: { userId: null, OR: or },
-        select: { id: true, slug: true, title: true, author: true, coverImageUrl: true },
+        where: { OR: or },
+        select: { id: true, slug: true, title: true, author: true, coverImageUrl: true, userId: true },
       })) ?? [];
-      const byId = new Map(rows.map((r) => [r.id, r]));
-      const bySlug = new Map(
-        rows.filter((r) => r.slug).map((r) => [r.slug as string, r]),
-      );
+      // Каталожные книги (userId null) предпочтительнее личных копий
+      const preferred = [...rows].sort((a, b) => {
+        const rank = (r: (typeof rows)[number]) => (r.userId == null ? 0 : 1);
+        return rank(a) - rank(b) || a.id - b.id;
+      });
+      const byId = new Map(preferred.map((r) => [r.id, r]));
+      const bySlug = new Map<string, (typeof rows)[number]>();
+      const byTitleAuthor = new Map<string, (typeof rows)[number]>();
+      const byTitle = new Map<string, (typeof rows)[number][]>();
+      for (const r of preferred) {
+        if (r.slug && !bySlug.has(r.slug)) bySlug.set(r.slug, r);
+        const nt = normalizeTitle(r.title);
+        const keyTA = `${nt}|${normalizeTitle(r.author ?? "")}`;
+        if (!byTitleAuthor.has(keyTA)) byTitleAuthor.set(keyTA, r);
+        const list = byTitle.get(nt) ?? [];
+        list.push(r);
+        byTitle.set(nt, list);
+      }
       for (const c of rawCollections) {
         const books =
           c.books && typeof c.books === "object" && !Array.isArray(c.books)
@@ -294,9 +322,16 @@ export async function getCollections(options?: {
             : {};
         const fresh = new Map<string, FreshBookData>();
         for (const [key, book] of Object.entries(books)) {
+          const titleMatches = book?.title ? (byTitle.get(normalizeTitle(book.title)) ?? []) : [];
           const row =
             (/^\d+$/.test(key) ? byId.get(Number(key)) : undefined) ??
-            (book?.slug ? bySlug.get(book.slug) : undefined);
+            (book?.slug ? bySlug.get(book.slug) : undefined) ??
+            (book?.title
+              ? byTitleAuthor.get(
+                  `${normalizeTitle(book.title)}|${normalizeTitle(book.author ?? "")}`,
+                )
+              : undefined) ??
+            (titleMatches.length === 1 ? titleMatches[0] : undefined);
           if (row) {
             fresh.set(key, {
               coverImageUrl: row.coverImageUrl,
