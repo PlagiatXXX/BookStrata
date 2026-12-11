@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   S3Client,
   HeadObjectCommand,
+  GetObjectCommand,
   PutObjectCommand,
   S3ServiceException,
 } from "@aws-sdk/client-s3";
@@ -188,9 +189,44 @@ async function uploadToS3(
 }
 
 /**
+ * Ключ объекта в НАШЕМ бакете, если url указывает на него (S3-хост/CDN-хост).
+ * Такие объекты читаем напрямую через S3-клиент: публичный fetch за своим
+ * же бакетом зависит от DNS (внутри DC может резолвиться в private IP и
+ * блокироваться SSRF-защитой), а прямой GetObject надёжен и быстрее.
+ */
+function ownBucketKey(url: string): { bucket: string; key: string } | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  const ownHosts = [config.S3_PUBLIC_HOST, "s3.twcstorage.ru", config.CDN_PUBLIC_HOST].filter(Boolean);
+  if (!ownHosts.includes(parsed.hostname)) return null;
+
+  const segments = parsed.pathname.split("/").filter(Boolean).map((s) => {
+    try {
+      return decodeURIComponent(s);
+    } catch {
+      return s;
+    }
+  });
+  if (parsed.hostname === config.CDN_PUBLIC_HOST) {
+    return segments.length > 0 ? { bucket: S3_BUCKET ?? "", key: segments.join("/") } : null;
+  }
+  // S3-хост: первый сегмент — бакет
+  if (segments.length < 2) return null;
+  const [bucket, ...keyParts] = segments;
+  if (!bucket) return null;
+  if (S3_BUCKET && bucket !== S3_BUCKET) return null;
+  return { bucket, key: keyParts.join("/") };
+}
+
+/**
  * Скачивает изображение по URL, конвертирует в WebP.
  * SSRF-защита: DNS-resolve против private IP + запрет редиректов +
  * лимит размера тела — через единый safeFetchToBuffer (lib/safe-fetch).
+ * Свой бакет читаем напрямую через S3 (см. ownBucketKey).
  */
 async function convertToWebP(
   url: string,
@@ -198,6 +234,22 @@ async function convertToWebP(
   quality: number,
 ): Promise<Buffer> {
   logger.info(`Fetching: ${url}`);
+
+  const own = ownBucketKey(url);
+  if (own) {
+    const obj = await s3Client.send(
+      new GetObjectCommand({ Bucket: own.bucket, Key: own.key }),
+    );
+    const bytes = await obj.Body!.transformToByteArray();
+    const inputBuffer = Buffer.from(bytes);
+    logger.info(
+      `Own bucket ${own.key}: ${(inputBuffer.length / 1024).toFixed(0)} KB → WebP (${width}px, q${quality})`,
+    );
+    return sharp(inputBuffer)
+      .resize(width, undefined, { fit: "inside", withoutEnlargement: true })
+      .webp({ quality })
+      .toBuffer();
+  }
 
   const { buffer: inputBuffer, contentType } = await safeFetchToBuffer(url, {
     allowHttp: true, // часть внешних CDN (litres и др.) отдаёт http

@@ -3,14 +3,23 @@
 // Content-Type (литрес и другие CDN отдают картинки без заголовка).
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
+const s3Send = vi.hoisted(() => vi.fn());
+
 vi.mock("@aws-sdk/client-s3", () => ({
   S3Client: class {
-    send() {
-      throw new Error("s3 не вызывается в этих тестах");
+    send(...args: unknown[]) {
+      return s3Send(...args);
     }
   },
-  HeadObjectCommand: class {},
-  PutObjectCommand: class {},
+  HeadObjectCommand: class {
+    constructor(public input: unknown) {}
+  },
+  GetObjectCommand: class {
+    constructor(public input: unknown) {}
+  },
+  PutObjectCommand: class {
+    constructor(public input: unknown) {}
+  },
   S3ServiceException: class extends Error {},
 }));
 
@@ -91,6 +100,8 @@ describe("ImageProxy getWebP", () => {
   beforeEach(() => {
     fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
+    s3Send.mockReset();
+    s3Send.mockRejectedValue(new Error("s3 unavailable in tests"));
   });
 
   afterEach(() => {
@@ -145,6 +156,39 @@ describe("ImageProxy getWebP", () => {
     await expect(
       getWebP("https://example.com/blocked"),
     ).rejects.toThrow("Non-image content type: text/html; charset=utf-8");
+  });
+
+  it("своя S3-обложка читается напрямую из бакета (GetObject), без HTTP-fetch", async () => {
+    s3Send.mockImplementation(async (cmd: { constructor: { name: string } }) => {
+      if (cmd.constructor.name === "GetObjectCommand") {
+        return {
+          Body: { transformToByteArray: async () => new Uint8Array(PNG_1PX) },
+          ContentType: "image/webp",
+        };
+      }
+      if (cmd.constructor.name === "HeadObjectCommand") {
+        const err = new Error("not found") as Error & { $metadata?: unknown };
+        err.$metadata = { httpStatusCode: 404 };
+        throw err;
+      }
+      return {};
+    });
+
+    const { buffer } = await getWebP(
+      "https://s3.twcstorage.ru/bookstrata/tiermaker-pro/book-covers/x.webp",
+      400,
+      80,
+    );
+
+    expect(buffer.subarray(0, 4).toString("ascii")).toBe("RIFF");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(s3Send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({
+          Key: "tiermaker-pro/book-covers/x.webp",
+        }),
+      }),
+    );
   });
 
   it("не-200 от origin → ошибка", async () => {
