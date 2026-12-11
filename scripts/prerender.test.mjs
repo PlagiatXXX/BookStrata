@@ -314,3 +314,16 @@ describe("resolvePrerenderSecret (P7: секрет пререндера)", () =>
     expect(resolvePrerenderSecret(undefined, "http://localhost.evil.com:8080")).toBe("");
   });
 });
+
+describe("parseStrictArg (CLI --strict)", () => {
+  it("без флага → false", async () => {
+    const { parseStrictArg } = await import("./prerender.mjs");
+    expect(parseStrictArg(["node", "prerender.mjs"])).toBe(false);
+  });
+
+  it("с флагом → true", async () => {
+    const { parseStrictArg } = await import("./prerender.mjs");
+    expect(parseStrictArg(["node", "prerender.mjs", "--strict"])).toBe(true);
+    expect(parseStrictArg(["node", "prerender.mjs", "--only", "/rankings", "--strict"])).toBe(true);
+  });
+});

@@ -158,6 +158,12 @@ export function parseCoreOnlyArg(argv) {
   return argv.includes("--core-only") || argv.includes("--core");
 }
 
+/** --strict: падать (exit 1), если noindex-guard снял хоть один маршрут
+ *  или динамический маршрут сохранился через fallback-шаблон. */
+export function parseStrictArg(argv) {
+  return argv.includes("--strict");
+}
+
 /**
  * CLI-фильтр роутов для флага --only (повторяемый).
  * onlyPaths пуст/не передан → все роуты; иначе — точное совпадение route.path.
@@ -892,6 +898,9 @@ let backendAvailable = false;
 /** Маршруты, снятые noindex-guard'ом за прогон (для итогового отчёта) */
 const noindexGuardHits = [];
 
+/** Динамические маршруты, сохранившиеся через fallback-шаблон (для --strict) */
+const fallbackDynamicHits = [];
+
 /**
  * Кэш успешных GET-ответов API во время всего прогона пререндера.
  * Позволяет выполнять одинаковые запросы (например, /api/authors?sort=popular&limit=7
@@ -1520,6 +1529,10 @@ async function processRoute(browser, route) {
       if (rootReplaced) {
         finalTitle = fallbackTitle;
         log(`  ⚡ Fallback: "${fallbackTitle}"`);
+        const isDynamicRoute =
+          isTierList || isCollection || isCelebrity || isTopic || isNews || isSeries ||
+          route.path.startsWith("/books/") || route.path.startsWith("/authors/");
+        if (isDynamicRoute) fallbackDynamicHits.push(route.path);
       } else {
         finalTitle = await page.title();
         log(`  ⚠️ Содержимое есть, шаблонные SEO-теги не применяем (title: "${finalTitle}")`);
@@ -1605,6 +1618,7 @@ async function prerender() {
   const onlyPaths = parseOnlyArgs(process.argv);
   // CLI-флаг --core-only: рендерим только ключевые разделы сайта без каталогов
   const coreOnly = parseCoreOnlyArg(process.argv);
+  const strict = parseStrictArg(process.argv);
   // Проверяем, что dist уже существует (сборка уже выполнена)
   if (!existsSync(DIST)) {
     throw new Error("dist/ not found. Run 'npm run build' first, or run this script via the build command.");
@@ -1753,6 +1767,13 @@ async function prerender() {
   }
   if (noindexGuardHits.length > 0) {
     log(`  🧭 noindex-guard: ${noindexGuardHits.length} маршрутов не сохранено: ${noindexGuardHits.join(", ")}`);
+  }
+  if (fallbackDynamicHits.length > 0) {
+    log(`  🧭 fallback на динамических маршрутах: ${fallbackDynamicHits.length}: ${fallbackDynamicHits.join(", ")}`);
+  }
+  if (strict && (noindexGuardHits.length > 0 || fallbackDynamicHits.length > 0)) {
+    log("❌ --strict: есть noindex-guard/fallback на динамических маршрутах — exit 1");
+    process.exitCode = 1;
   }
   log("═══════════════════════════════════");
 }
