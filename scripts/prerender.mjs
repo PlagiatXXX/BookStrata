@@ -995,12 +995,10 @@ async function pageHasContent(page, routePath) {
 
     const title = document.title || '';
 
-    // Временно: animate-pulse — запасной признак скелетона, пока data-loading
-    // не расставлен на контейнерах загрузки всех страниц.
-    // data-decoration-pulse (футер) — декоративная анимация, НЕ скелетон.
-    const hasAnimatePulse = rootHtml.includes("animate-pulse");
-
-    // Готовность — только по явному маркеру загрузки данных (без поиска текста «Загрузка»).
+    // Готовность — только по явному маркеру загрузки данных на контейнерах
+    // скелетонов/спиннеров страниц (data-loading). Поиск по тексту и по
+    // классам (animate-pulse/data-decoration-pulse) убран: декоративные
+    // пульсации футера и бейджей давали ложные «не загрузилось».
     const hasLoading = !!root.querySelector("[data-loading]");
 
     // Title считается валидным, если он не дефолтный и содержит больше 5 символов
@@ -1014,7 +1012,6 @@ async function pageHasContent(page, routePath) {
     return {
       rootLen,
       rootPreview: rootText.slice(0, 300),
-      hasAnimatePulse,
       hasLoading,
       isTitleValid,
       canonicalHref,
@@ -1027,7 +1024,7 @@ async function pageHasContent(page, routePath) {
   if (!pageHasContent._counter) pageHasContent._counter = 0;
   pageHasContent._counter++;
   if (pageHasContent._counter % 4 === 1) {
-    log(`  🔍 Content check [${routePath}]: len=${diag.rootLen}, pulse=${diag.hasAnimatePulse}, loading=${diag.hasLoading}, canonical="${diag.canonicalHref?.slice(0, 60)}", title="${diag.title?.slice(0, 60)}"`);
+    log(`  🔍 Content check [${routePath}]: len=${diag.rootLen}, loading=${diag.hasLoading}, canonical="${diag.canonicalHref?.slice(0, 60)}", title="${diag.title?.slice(0, 60)}"`);
     if (diag.rootPreview) {
       log(`  🔍  root preview: ${diag.rootPreview.slice(0, 200).replace(/\n/g, ' ')}`);
     }
@@ -1046,13 +1043,13 @@ async function pageHasContent(page, routePath) {
   // 2. canonical и title оба валидны, нет скелетонов — полная SEO-готовность.
   //    Важно для страниц с малым контентом, где Helmet успел раньше.
   // Если страница уже содержит огромный объём контента (>15KB), валидный заголовок
-  // и канонический URL, и нет текста "Загрузка..." — она гарантированно загружена
-  // (даже если какой-то второстепенный бейдж или скелетон имеет класс animate-pulse).
+  // и канонический URL, и нет маркера загрузки — она гарантированно загружена
+  // (даже если какой-то второстепенный декоративный элемент пульсирует).
   if (diag.rootLen > 15000 && diag.isTitleValid && diag.isCanonicalValid && !diag.hasLoading) {
     return true;
   }
 
-  const noSkeletons = !diag.hasAnimatePulse && !diag.hasLoading;
+  const noSkeletons = !diag.hasLoading;
   const hasMinSeo = diag.isTitleValid || diag.isCanonicalValid;
 
   if (noSkeletons && diag.rootLen > 3000 && hasMinSeo) {
