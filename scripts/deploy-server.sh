@@ -295,8 +295,21 @@ if [ "$SKIP_BUILD" = false ] && [ "$SKIP_PRERENDER" = false ]; then
     info "Полный prerender всех маршрутов (--full-prerender)..."
   fi
 
-  if node "$PROJECT_DIR/scripts/prerender.mjs" "${PRERENDER_ARGS[@]}"; then
+  # --strict: exit 1 при noindex/skeleton-guard или fallback на динамических
+  # маршрутах. Baseline на проде чист (проверено 2026-12-11), поэтому хиты
+  # трактуем как реальную деградацию пререндера и останавливаем деплой.
+  PRERENDER_ARGS+=("--strict")
+
+  set +e
+  node "$PROJECT_DIR/scripts/prerender.mjs" "${PRERENDER_ARGS[@]}" 2>&1 | tee /tmp/prerender-deploy.log
+  PRERENDER_EXIT=${PIPESTATUS[0]}
+  set -e
+  if [ "$PRERENDER_EXIT" -eq 0 ]; then
     ok "Prerender завершён"
+  elif grep -q "❌ --strict" /tmp/prerender-deploy.log; then
+    err "Строгий пререндер: есть noindex/skeleton-guard или fallback-хиты (см. лог выше)."
+    err "Сайт уже работает на новой сборке; пререндер частичный (guard пропускает битые маршруты, их отдаёт SPA). Разберись с причинами и перегенерируй: bash scripts/reprerender.sh"
+    exit 1
   else
     warn "Prerender пропущен (опционально) — сайт работает как SPA"
   fi
