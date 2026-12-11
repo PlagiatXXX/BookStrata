@@ -6,15 +6,19 @@
 import {
   Backpack,
   BookOpen,
+  Bot,
   Brain,
+  Building2,
   Castle,
   Coffee,
   Compass,
+  Cpu,
   Crown,
   Eye,
   Feather,
   Flame,
   FlaskConical,
+  Flower2,
   Footprints,
   Gamepad2,
   Ghost,
@@ -1432,6 +1436,329 @@ export const TOPIC_CONTENT: Record<string, TopicContent> = {
       {
         q: "Что почитать, если ребёнок любит животных?",
         a: "Истории про зверей и дружбу: «Паутинка Шарлотты», «Дикий робот», «Винни-Пух». Они собраны в тропе «Звери и друзья» на этой странице.",
+      },
+      {
+        q: "Как формируется рейтинг книг на BookStrata?",
+        a: "Рейтинг складывается из оценок читателей и оценки редакции. Не согласны — отметьте прочитанное, составьте свою версию подборки и поделитесь ей.",
+      },
+    ],
+  },
+  japanese: {
+    lead: "От «Повести о Гэндзи» до Мураками и современной прозы — японская литература во всём её многообразии.",
+    seoTitle: "Японская литература — лучшие книги и рейтинг читателей",
+    seoDescription: "Лучшие книги японской литературы по рейтингу читателей BookStrata: классика Японии, современная проза, женщины в японской прозе, тёмные истории и фантастика.",
+    tropes: [
+      {
+        id: "women-prose",
+        title: "Женщины в японской прозе",
+        hint: "Взгляд изнутри",
+        description: "Женские голоса японской литературы: от классиков до современниц.",
+        icon: Flower2,
+        bookSlugs: [
+          "maski-fumiko-enti",
+          "melkiy-sneg-dzyunitiro-tanidzaki",
+          "krugi-na-vode-antologiya-sovremennoj-zhenskoj-prozy-yaponii-sbornik-kollektiv-avtorov",
+          "sverstniki-povesti-higuti-itiyo",
+          "portret-damy-s-zhemchugami-kan-kikuti",
+          "shest-rasskazov-fumiko-hayasi",
+        ],
+      },
+      {
+        id: "classic-japan",
+        title: "Классика Японии",
+        hint: "От Гэндзи до Кавабаты",
+        description: "Книги, с которых началась и которыми продолжается японская классическая проза.",
+        icon: BookOpen,
+        bookSlugs: [
+          "povest-o-gendzi-murasaki-sikibu",
+          "kokoro-natsume-soseki",
+          "sansiro-zatem-vrata-natsume-soseki",
+          "novelly-ixara-sajkaku",
+          "rasskazy-na-ladoni-yasunari-kavabata",
+          "tysyachekrylyy-zhuravl-snezhnaya-strana-yasunari-kavabata",
+        ],
+      },
+      {
+        id: "modern-japan",
+        title: "Современная Япония",
+        hint: "Города, одиночество, тишина",
+        description: "Современная японская проза: мегаполисы, память и люди, которые ищут своё место.",
+        icon: Building2,
+        bookSlugs: [
+          "norvezhskiy-les-haruki-murakami",
+          "politsiya-pamyati-yoko-ogava",
+          "chelovek-kombini-sayaka-murata",
+          "parazity-ryu-murakami",
+        ],
+      },
+      {
+        id: "dark-japan",
+        title: "Тёмная Япония",
+        hint: "Преступления и тьма",
+        description: "Мрачная сторона японской прозы: триллеры, исповеди и книги о вере в огне.",
+        icon: Moon,
+        bookSlugs: [
+          "aut-natsuo-kirino",
+          "ispoved-nepolnotsennogo-cheloveka-osamu-dadzai",
+          "molchanie-syusaku-endo",
+          "dogra-magra-kyusaku-yumeno",
+        ],
+      },
+      {
+        id: "scifi-japan",
+        title: "Фантастика и антиутопии",
+        hint: "Гибель драконов и пустые зоны",
+        description: "Японская фантастика: катастрофы, антиутопии и миры на грани.",
+        icon: Rocket,
+        bookSlugs: [
+          "gibel-drakona-sakyo-komatsu",
+          "gordiev-uzel-takayuki-tatsumi",
+          "politsiya-pamyati-yoko-ogava",
+          "zona-pustoty-hirosi-noma",
+        ],
+      },
+    ],
+    startRoutes: [
+      {
+        id: "classic-start",
+        title: "Японская классика",
+        hint: "Три книги для первого знакомства",
+        bookSlugs: [
+          "povest-o-gendzi-murasaki-sikibu",
+          "kokoro-natsume-soseki",
+          "melkiy-sneg-dzyunitiro-tanidzaki",
+        ],
+      },
+      {
+        id: "modern-start",
+        title: "Современная Япония",
+        hint: "Книги, которые сейчас читает мир",
+        bookSlugs: [
+          "norvezhskiy-les-haruki-murakami",
+          "politsiya-pamyati-yoko-ogava",
+          "chelovek-kombini-sayaka-murata",
+        ],
+      },
+      {
+        id: "dark-start",
+        title: "Тёмная сторона",
+        hint: "Сильные и мрачные истории",
+        bookSlugs: [
+          "aut-natsuo-kirino",
+          "ispoved-nepolnotsennogo-cheloveka-osamu-dadzai",
+          "molchanie-syusaku-endo",
+        ],
+      },
+    ],
+    editorial: {
+      title: "Какая она — японская проза",
+      paragraphs: [
+        "Японская литература — от первого в мире романа «Повесть о Гэндзи» до современных авторов, которых читает весь мир. В ней уживаются сдержанная классика Нацумэ Сосэки и Кавабаты, острая современная проза, тёмные триллеры Кирино и Мураками, фантастика и антиутопии — и особый взгляд на одиночество, память и тишину.",
+        "Читатели приходят за разным: за классикой, которую изучают в университетах, за современной прозой, за мрачными историями или за тихими книгами о повседневности. Поэтому на этой странице книги собраны по темам, а рейтинг подскажет, с какой начать.",
+      ],
+    },
+    faq: [
+      {
+        q: "С какой японской книги начать?",
+        a: "С «Норвежского леса» Мураками, если хочется современной прозы, или с «Кокоро» Нацумэ Сосэки для классики. В блоке «С чего начать» выше — три маршрута под разные вкусы.",
+      },
+      {
+        q: "«Повесть о Гэндзи» правда первый роман в истории?",
+        a: "Её автор Мурасаки Сикибу написала произведение около XI века при дворе японских императоров — за столетия до европейского романа. Текст плотный и неспешный, но именно с него принято отсчитывать историю прозы.",
+      },
+      {
+        q: "Чем современная японская проза отличается от классики?",
+        a: "Классика Сосэки и Кавабаты ценит недосказанность и внимание к деталям. Современные авторы — Мураками, Огава, Мурата — добавляют урбанистику, сюрреализм и острые социальные темы, но сохраняют фирменную сдержанность тона.",
+      },
+      {
+        q: "Как формируется рейтинг книг на BookStrata?",
+        a: "Рейтинг складывается из оценок читателей и оценки редакции. Не согласны — отметьте прочитанное, составьте свою версию подборки и поделитесь ей.",
+      },
+    ],
+  },
+  fiction: {
+    lead: "Зимние и рождественские истории: уют, праздники и немного волшебства — выбирайте по тропу или по рейтингу читателей.",
+    seoTitle: "Художественная проза — уютные зимние и рождественские книги",
+    seoDescription: "Уютная художественная проза по рейтингу читателей BookStrata: рождественские романы, зимние сказки, тёплые истории у ёлки и классика Диккенса.",
+    tropes: [
+      {
+        id: "christmas-romance",
+        title: "Рождественские романы",
+        hint: "Любовь под снегопадом",
+        description: "Современные рождественские ромкомы: книжные магазины, снежные города и случайные встречи.",
+        icon: Sparkles,
+        bookSlugs: [
+          "duh-rozhdestva-bk-borison",
+          "motiv-omely-hloya-lieze",
+          "rozhdestvenskiy-knizhnyy-magazin-dzhenni-kolgan",
+          "rozhdestvenskiy-obmen-meggi-noks",
+          "polnoch-v-rozhdestvenskom-knizhnom-magazine-dzhenni-kolgan",
+          "novyy-god-s-asey-lavrinovich",
+        ],
+      },
+      {
+        id: "winter-classics",
+        title: "Зима и Рождество",
+        hint: "Классика зимних вечеров",
+        description: "Диккенс и истории о зиме: от «Рождественской песни» до снежных сказок.",
+        icon: BookOpen,
+        bookSlugs: [
+          "rozhdestvenskaya-pesn-v-proze-charlz-dikkens",
+          "zagrobnaya-zhizn-holli-cheyz-sintiya-hend",
+          "pust-idet-sneg-dzhon-grin-morin-dzhonson-loren-mirakl",
+          "snezhnaya-devochka-eovin-ayvi",
+        ],
+      },
+      {
+        id: "cozy-winter",
+        title: "Уют у ёлки",
+        hint: "Тёплые истории на вечер",
+        description: "Спокойные зимние романы для чтения под пледом и с какао.",
+        icon: Coffee,
+        bookSlugs: [
+          "ferma-lavlayt-b-k-borison",
+          "odin-den-v-dekabre-dzhozi-silver",
+          "v-prazdnichnom-vostorge-kristina-loren",
+          "spasti-rozhdestvo-lyusi-skour",
+        ],
+      },
+    ],
+    startRoutes: [
+      {
+        id: "christmas-marathon",
+        title: "Рождественский марафон",
+        hint: "Классика и современность за три вечера",
+        bookSlugs: [
+          "rozhdestvenskaya-pesn-v-proze-charlz-dikkens",
+          "duh-rozhdestva-bk-borison",
+          "odin-den-v-dekabre-dzhozi-silver",
+        ],
+      },
+      {
+        id: "cozy-start",
+        title: "Уютная зима",
+        hint: "Спокойное чтение без суеты",
+        bookSlugs: [
+          "ferma-lavlayt-b-k-borison",
+          "medved-i-solovey-ketrin-arden",
+          "snezhnaya-devochka-eovin-ayvi",
+        ],
+      },
+    ],
+    editorial: {
+      title: "Какая проза собрана в этой подборке",
+      paragraphs: [
+        "В этой подборке — художественная проза для тёмных вечеров: рождественские романы, зимние сказки и уютные истории о любви, чудесах и втором шансе под бой курантов. Диккенс с «Рождественской песнью», современные ромкомы про книжные магазины и снежные города — все они про одно: праздник как повод начать сначала.",
+        "Читатели возвращаются к этим книгам каждый декабрь — и именно поэтому рейтинг здесь особенно честный: книги, которые перечитывают каждое Рождество, поднимаются выше случайных. Выбирайте по тропу или по списку «С чего начать» ниже.",
+      ],
+    },
+    faq: [
+      {
+        q: "Почему в «Художественной прозе» зимние книги?",
+        a: "Подборка собрана вокруг зимних и рождественских историй — самого читаемого сезона художественной прозы. Здесь и классика Диккенса, и современные уютные романы: если хочется именно зимнего настроения, это сюда.",
+      },
+      {
+        q: "С какой книги начать рождественское чтение?",
+        a: "С «Рождественской песни в прозе» Диккенса — короткой классики жанра. Или с современного ромкома из тропы «Рождественские романы» — там книги полегче и послаще.",
+      },
+      {
+        q: "Эти книги только про Рождество?",
+        a: "Не только: здесь есть и зимняя сказка «Снежная девочка», и фэнтези Арден про снежный лес, и истории про Новый год. Общее у них — зима, уют и надежда на чудо.",
+      },
+      {
+        q: "Как формируется рейтинг книг на BookStrata?",
+        a: "Рейтинг складывается из оценок читателей и оценки редакции. Не согласны — отметьте прочитанное, составьте свою версию подборки и поделитесь ей.",
+      },
+    ],
+  },
+  cyberpunk: {
+    lead: "Нейромант, виртуальные миры и города будущего — классика киберпанка и истории о разуме и машинах.",
+    seoTitle: "Киберпанк — лучшие книги жанра и рейтинг читателей",
+    seoDescription: "Лучшие книги киберпанка по рейтингу читателей BookStrata: классика жанра, виртуальные миры, города будущего, хакеры и постчеловечество.",
+    tropes: [
+      {
+        id: "classics-cyberpunk",
+        title: "Классика киберпанка",
+        hint: "С чего всё началось",
+        description: "Основатели жанра: Гибсон, Стивенсон, Стерлинг и Варли — книги, задавшие канон.",
+        icon: Cpu,
+        bookSlugs: [
+          "nejromant-uilyam-gibson",
+          "lavina-nil-stivenson",
+          "almaznyy-vek-nil-stivenson",
+          "kriptonomikon-nil-stivenson",
+          "raspad-bryus-sterling",
+          "blyuz-ayrontauna-dzhon-varli",
+        ],
+      },
+      {
+        id: "virtual-worlds",
+        title: "Виртуальные миры",
+        hint: "Игры, симуляции, другая жизнь",
+        description: "Истории о виртуальных реальностях, где граница с настоящей жизнью стирается.",
+        icon: Bot,
+        bookSlugs: [
+          "virus-reamde-nil-stivenson",
+          "padenie-ili-dodzh-v-adu-nil-stivenson",
+          "schaste-tm-zhan-bare",
+          "vzlomannye-nebesa-el-robertson",
+        ],
+      },
+      {
+        id: "future-cities",
+        title: "Города будущего",
+        hint: "Мегаполисы и корпорации",
+        description: "Города грядущего: перенаселение, корпорации и технологии, меняющие человека.",
+        icon: Building2,
+        bookSlugs: [
+          "lavina-nil-stivenson",
+          "almaznyy-vek-nil-stivenson",
+          "chernaya-tetralogiya-vsem-stoyat-na-zanzibar-dzhon-branner",
+          "kogda-gravitatsiya-slabeet-dzhordzh-alek-effindzher",
+        ],
+      },
+    ],
+    startRoutes: [
+      {
+        id: "classics-start",
+        title: "Классика с нуля",
+        hint: "Три романа, с которых начался жанр",
+        bookSlugs: [
+          "nejromant-uilyam-gibson",
+          "lavina-nil-stivenson",
+          "almaznyy-vek-nil-stivenson",
+        ],
+      },
+      {
+        id: "virtual-start",
+        title: "Виртуальные миры",
+        hint: "Игры и симуляции, в которых живут по-настоящему",
+        bookSlugs: [
+          "virus-reamde-nil-stivenson",
+          "padenie-ili-dodzh-v-adu-nil-stivenson",
+          "schaste-tm-zhan-bare",
+        ],
+      },
+    ],
+    editorial: {
+      title: "Чем живёт киберпанк",
+      paragraphs: [
+        "Киберпанк родился из страха и очарования технологиями: нейроинтерфейсы, виртуальные реальности, мегаполисы корпораций и люди, которые торгуют памятью и телом. «Нейромант» Гибсона придумал матрицу раньше фильмов, «Лавина» Стивенсона — метавселенную, а «Алмазный век» — нанотех будущего, которое уже почти наступило.",
+        "Читатели приходят в жанр за атмосферой: неоновые улицы, хакеры против корпораций, вопросы о том, где заканчивается человек и начинается машина. Поэтому на этой странице книги собраны по тропам, а рейтинг подскажет, с какой начать.",
+      ],
+    },
+    faq: [
+      {
+        q: "С какой книги начать киберпанк?",
+        a: "С «Нейроманта» Уильяма Гибсона — книги, с которой жанр начался. Она плотная и непростая; если хочется полегче — с «Лавины» Нила Стивенсона. В блоке «С чего начать» ниже — оба маршрута.",
+      },
+      {
+        q: "Чем киберпанк отличается от обычной научной фантастики?",
+        a: "Фокусом: киберпанк смотрит в будущее через технологии и корпорации — хакеры, виртуальные миры, импланты и неравенство. Космические оперы больше про звёзды и цивилизации, киберпанк — про улицы, сети и цену прогресса для человека.",
+      },
+      {
+        q: "Нужно ли читать книги по порядку?",
+        a: "У Гибсона и Стивенсона романы в основном самостоятельные, кроме циклов внутри. «Нейромант», «Лавина» и «Алмазный век» можно читать в любом порядке — миры разные, темы общие.",
       },
       {
         q: "Как формируется рейтинг книг на BookStrata?",

@@ -368,5 +368,85 @@
       "vremya-vsegda-horoshee-andrej-zhvalevskij-evgeniya-pasternak",
       "priklyucheniya-neznajki-i-ego-druzej-nikolaj-nosov"
     ]
+  },
+  "japanese": {
+    "women-prose": [
+      "maski-fumiko-enti",
+      "melkiy-sneg-dzyunitiro-tanidzaki",
+      "krugi-na-vode-antologiya-sovremennoj-zhenskoj-prozy-yaponii-sbornik-kollektiv-avtorov",
+      "sverstniki-povesti-higuti-itiyo",
+      "portret-damy-s-zhemchugami-kan-kikuti",
+      "shest-rasskazov-fumiko-hayasi"
+    ],
+    "classic-japan": [
+      "povest-o-gendzi-murasaki-sikibu",
+      "kokoro-natsume-soseki",
+      "sansiro-zatem-vrata-natsume-soseki",
+      "novelly-ixara-sajkaku",
+      "rasskazy-na-ladoni-yasunari-kavabata",
+      "tysyachekrylyy-zhuravl-snezhnaya-strana-yasunari-kavabata"
+    ],
+    "modern-japan": [
+      "norvezhskiy-les-haruki-murakami",
+      "politsiya-pamyati-yoko-ogava",
+      "chelovek-kombini-sayaka-murata",
+      "parazity-ryu-murakami"
+    ],
+    "dark-japan": [
+      "aut-natsuo-kirino",
+      "ispoved-nepolnotsennogo-cheloveka-osamu-dadzai",
+      "molchanie-syusaku-endo",
+      "dogra-magra-kyusaku-yumeno"
+    ],
+    "scifi-japan": [
+      "gibel-drakona-sakyo-komatsu",
+      "gordiev-uzel-takayuki-tatsumi",
+      "politsiya-pamyati-yoko-ogava",
+      "zona-pustoty-hirosi-noma"
+    ]
+  },
+  "fiction": {
+    "christmas-romance": [
+      "duh-rozhdestva-bk-borison",
+      "motiv-omely-hloya-lieze",
+      "rozhdestvenskiy-knizhnyy-magazin-dzhenni-kolgan",
+      "rozhdestvenskiy-obmen-meggi-noks",
+      "polnoch-v-rozhdestvenskom-knizhnom-magazine-dzhenni-kolgan",
+      "novyy-god-s-asey-lavrinovich"
+    ],
+    "winter-classics": [
+      "rozhdestvenskaya-pesn-v-proze-charlz-dikkens",
+      "zagrobnaya-zhizn-holli-cheyz-sintiya-hend",
+      "pust-idet-sneg-dzhon-grin-morin-dzhonson-loren-mirakl",
+      "snezhnaya-devochka-eovin-ayvi"
+    ],
+    "cozy-winter": [
+      "ferma-lavlayt-b-k-borison",
+      "odin-den-v-dekabre-dzhozi-silver",
+      "v-prazdnichnom-vostorge-kristina-loren",
+      "spasti-rozhdestvo-lyusi-skour"
+    ]
+  },
+  "cyberpunk": {
+    "classics-cyberpunk": [
+      "nejromant-uilyam-gibson",
+      "lavina-nil-stivenson",
+      "almaznyy-vek-nil-stivenson",
+      "kriptonomikon-nil-stivenson",
+      "raspad-bryus-sterling",
+      "blyuz-ayrontauna-dzhon-varli"
+    ],
+    "virtual-worlds": [
+      "virus-reamde-nil-stivenson",
+      "padenie-ili-dodzh-v-adu-nil-stivenson",
+      "schaste-tm-zhan-bare",
+      "vzlomannye-nebesa-el-robertson"
+    ],
+    "future-cities": [
+      "lavina-nil-stivenson",
+      "almaznyy-vek-nil-stivenson",
+      "chernaya-tetralogiya-vsem-stoyat-na-zanzibar-dzhon-branner",
+      "kogda-gravitatsiya-slabeet-dzhordzh-alek-effindzher"
+    ]
   }
 }
