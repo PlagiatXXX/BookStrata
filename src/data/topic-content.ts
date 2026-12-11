@@ -4,6 +4,7 @@
 // (лид из CATEGORY_SEO), а блоки на данных (топ, авторы, карта) —
 // появляются автоматически по мере накопления данных в БД.
 import {
+  Backpack,
   BookOpen,
   Brain,
   Castle,
@@ -11,9 +12,11 @@ import {
   Compass,
   Crown,
   Eye,
+  Feather,
   Flame,
   FlaskConical,
   Footprints,
+  Gamepad2,
   Ghost,
   Globe,
   GraduationCap,
@@ -22,10 +25,14 @@ import {
   Home,
   Hourglass,
   Landmark,
+  Laugh,
   Lock,
+  Map,
   Moon,
   Mountain,
   PiggyBank,
+  Rabbit,
+  Rocket,
   RotateCcw,
   SearchCheck,
   Sparkles,
@@ -968,6 +975,463 @@ export const TOPIC_CONTENT: Record<string, TopicContent> = {
       {
         q: "Правда ли, что нон-фикшн помогает в жизни?",
         a: "Не автоматически, но даёт инструменты: Канеман учит замечать когнитивные искажения, Клир — строить привычки, Хауэл о психологии денег — спокойнее относиться к финансам. Дальше работает практика.",
+      },
+      {
+        q: "Как формируется рейтинг книг на BookStrata?",
+        a: "Рейтинг складывается из оценок читателей и оценки редакции. Не согласны — отметьте прочитанное, составьте свою версию подборки и поделитесь ей.",
+      },
+    ],
+  },
+  "sci-fi": {
+    lead: "Космические оперы, путешествия во времени и игры в подземельях — фантастика о будущем и не только.",
+    seoTitle: "Научная фантастика — лучшие книги жанра и рейтинг читателей",
+    seoDescription: "Лучшие книги научной фантастики по рейтингу читателей BookStrata: космические оперы, путешествия во времени, антиутопии и приключения в виртуальных мирах.",
+    tropes: [
+      {
+        id: "space-opera",
+        title: "Космос и звёзды",
+        hint: "Войны, планеты и выживание",
+        description: "Космические оперы и истории о людях среди звёзд — от восстания на Марсе до одиночного подвига.",
+        icon: Rocket,
+        bookSlugs: [
+          "aloe-vosstanie-pirs-braun",
+          "zolotoy-syn-pirs-braun",
+          "marsianin-endi-veyer",
+        ],
+      },
+      {
+        id: "time",
+        title: "Время и параллельные миры",
+        hint: "Что, если всё могло быть иначе",
+        description: "Путешествия во времени и альтернативные реальности, где один выбор меняет всё.",
+        icon: Hourglass,
+        bookSlugs: [
+          "ministerstvo-vremeni-kaliane-bredli",
+          "temnaya-materiya-bleyk-krauch",
+          "ne-otpuskay-menya-kadzuo-isiguro",
+        ],
+      },
+      {
+        id: "litrpg",
+        title: "Игры и подземелья",
+        hint: "Уровни, квесты, прокачка",
+        description: "ЛитRPG: герой в игровой реальности, где каждое подземелье — всерьёз.",
+        icon: Gamepad2,
+        bookSlugs: [
+          "karl-obhodchik-podzemeliy-mett-dinniman",
+          "karl-scenariy-sudnogo-dnya-mett-dinniman",
+          "operatsiya-batutnyy-dom-mett-dinniman",
+        ],
+      },
+      {
+        id: "dystopia",
+        title: "Антиутопии",
+        hint: "Будущее, в котором неуютно",
+        description: "Истории о мирах, где система сломала человека, — Исигуро и Арпман.",
+        icon: Eye,
+        bookSlugs: [
+          "ya-nikogda-ne-znavshaya-muzhchin-zhaklin-arpman",
+          "ne-otpuskay-menya-kadzuo-isiguro",
+        ],
+      },
+    ],
+    startRoutes: [
+      {
+        id: "space-start",
+        title: "Большой космос",
+        hint: "Эпические циклы и выживание",
+        bookSlugs: [
+          "aloe-vosstanie-pirs-braun",
+          "zolotoy-syn-pirs-braun",
+          "marsianin-endi-veyer",
+        ],
+      },
+      {
+        id: "time-start",
+        title: "Время и альтернативы",
+        hint: "Камерные истории о выборе",
+        bookSlugs: [
+          "temnaya-materiya-bleyk-krauch",
+          "ministerstvo-vremeni-kaliane-bredli",
+          "ne-otpuskay-menya-kadzuo-isiguro",
+        ],
+      },
+    ],
+    editorial: {
+      title: "Каким бывает научная фантастика",
+      paragraphs: [
+        "Научная фантастика — книги о том, что будет с людьми, когда технологии изменят мир: космические империи и выживание на других планетах, путешествия во времени и параллельные миры, игры, в которых герои застревают всерьёз, и антиутопии, где будущее уже наступило и в нём неуютно.",
+        "Читатели приходят в жанр за идеями и темпом: за большой космической оперой на выходные, за камерной историей о времени и памяти или за литRPG-приключением, где герой качается от уровня к уровню. Поэтому на этой странице книги собраны по тропам, а рейтинг подскажет, с чего начать.",
+      ],
+    },
+    faq: [
+      {
+        q: "С какой книги начать научную фантастику?",
+        a: "С «Марсианина» Энди Вейера — это жёсткий научный триллер про выживание на Марсе, который читается как приключение. Если хочется размаха — с «Восстания» Пирса Брауна, первой книги цикла «Красное восстание».",
+      },
+      {
+        q: "Что такое литRPG?",
+        a: "Жанр, где герой живёт в игровой реальности с уровнями, характеристиками и квестами. В подборке это серия Мэтта Диннимана про Карла: попавший в подземелье игрок качается от тома к тому.",
+      },
+      {
+        q: "Чем научная фантастика отличается от фэнтези?",
+        a: "Фэнтези работает с магией и мифом, научная фантастика — с технологиями и наукой, даже если они вымышлены. Граница условная: «Министерство времени» и «Тёмная материя» скорее про физику и последствия выбора, чем про заклинания.",
+      },
+      {
+        q: "Как формируется рейтинг книг на BookStrata?",
+        a: "Рейтинг складывается из оценок читателей и оценки редакции. Не согласны — отметьте прочитанное, составьте свою версию подборки и поделитесь ей.",
+      },
+    ],
+  },
+  "young-adult": {
+    lead: "Ведьмы, призраки, академии и тёмные тайны — книги для тех, кто вырос, но вкус к волшебству не потерял.",
+    seoTitle: "Young Adult — лучшие книги для подростков и рейтинг читателей",
+    seoDescription: "Лучшие книги Young Adult по рейтингу читателей BookStrata: ведьмы и магия, призраки и тайны, тёмные академии и истории взросления.",
+    tropes: [
+      {
+        id: "witches-ya",
+        title: "Ведьмы",
+        hint: "Магия и первые испытания",
+        description: "Юные ведьмы и магические школы: сила, за которую приходится отвечать.",
+        icon: Sparkles,
+        bookSlugs: [
+          "takaya-vedma-sara-henning",
+          "svyazannye-kornyami-margaret-ouen",
+          "utopit-vedmu-lindsi-olsson",
+          "ugli-magii-ketrin-beykvell",
+        ],
+      },
+      {
+        id: "ghosts-mysteries",
+        title: "Призраки и тайны",
+        hint: "Не всё можно объяснить",
+        description: "Призраки, пропавшие люди и дома с секретами — мистика рядом с обычной жизнью.",
+        icon: Ghost,
+        bookSlugs: [
+          "vse-ee-prizraki-sintiya-prit",
+          "kak-ne-otremontirovat-dom-s-privideniyami-dzhenni-hou",
+          "evi-i-ee-nochnye-koshmary-francheska-zappia",
+          "kuda-uhodyat-propavshie-devushki-kodi-keplinger",
+        ],
+      },
+      {
+        id: "dark-ya",
+        title: "Тёмный YA",
+        hint: "Месть, яд и цена силы",
+        description: "Мрачные истории взросления: опасные сделки, яды и выбор без безопасного выхода.",
+        icon: Moon,
+        bookSlugs: [
+          "plata-za-ad-lora-bet-dzhonson",
+          "yad-i-mest-mikayla-bridzh",
+          "bessmertnyj-dzhuliya-kagava",
+          "bronya-dlya-lzhetsov-grouv",
+        ],
+      },
+    ],
+    startRoutes: [
+      {
+        id: "witches-start",
+        title: "Ведьмы и магия",
+        hint: "Три книги о юных ведьмах",
+        bookSlugs: [
+          "takaya-vedma-sara-henning",
+          "svyazannye-kornyami-margaret-ouen",
+          "utopit-vedmu-lindsi-olsson",
+        ],
+      },
+      {
+        id: "ghosts-start",
+        title: "Тайны и призраки",
+        hint: "Мистика ближе, чем кажется",
+        bookSlugs: [
+          "vse-ee-prizraki-sintiya-prit",
+          "evi-i-ee-nochnye-koshmary-francheska-zappia",
+          "kuda-uhodyat-propavshie-devushki-kodi-keplinger",
+        ],
+      },
+    ],
+    editorial: {
+      title: "Что такое Young Adult",
+      paragraphs: [
+        "Young Adult — литература о взрослении: первые решения, первая любовь, собственный голос против правил взрослых. Магия, призраки и академии в этих книгах — не декорации, а язык, на котором подростки говорят о страхах, дружбе и о том, кто они есть на самом деле.",
+        "Читатели приходят за историями, где герои примерно их ровесники и проблемы настоящие, даже если вокруг летают метлы и живут призраки. Поэтому на этой странице книги собраны по тропам, а рейтинг подскажет, с какой начать.",
+      ],
+    },
+    faq: [
+      {
+        q: "Young Adult — это только для подростков?",
+        a: "Нет. Жанр назван по героям, а не по читателям: взрослым тоже заходят истории взросления, магии и тайн. Сильные YA-книги читаются в любом возрасте — там честные эмоции и плотные сюжеты.",
+      },
+      {
+        q: "С чего начать знакомство с жанром?",
+        a: "С троп «Ведьмы» или «Призраки и тайны» на этой странице: там книги с самой понятной завязкой. В блоке «С чего начать» — короткие маршруты на вечер-два.",
+      },
+      {
+        q: "Чем YA отличается от детского фэнтези?",
+        a: "Темы взрослее: вместо борьбы добра и зла — поиск себя, одиночество, ответственность и последствия выбора. Магии и волшебства хватает, но герои расплачиваются за поступки по-взрослому.",
+      },
+      {
+        q: "Как формируется рейтинг книг на BookStrata?",
+        a: "Рейтинг складывается из оценок читателей и оценки редакции. Не согласны — отметьте прочитанное, составьте свою версию подборки и поделитесь ей.",
+      },
+    ],
+  },
+  "russian-classics": {
+    lead: "От Пушкина и Гоголя до Булгакова и Шаламова — русская классика, с которой стоит познакомиться каждому.",
+    seoTitle: "Русская классика — лучшие книги и рейтинг читателей",
+    seoDescription: "Лучшие книги русской классики по рейтингу читателей BookStrata: Пушкин, Толстой и Достоевский, Булгаков, Чехов, сатира и проза о войне.",
+    tropes: [
+      {
+        id: "pushkin",
+        title: "Пушкин",
+        hint: "Сказки, повести и Онегин",
+        description: "Александр Сергеевич: от «Евгения Онегина» до сказок, которые читают с детства.",
+        icon: Feather,
+        bookSlugs: [
+          "baryshnya-krestyanka-aleksandr-pushkin",
+          "evgeniy-onegin-roman-v-stikhakh-aleksandr-pushkin",
+          "povesti-belkina-aleksandr-pushkin",
+          "skazka-o-rybake-i-rybke-aleksandr-pushkin",
+        ],
+      },
+      {
+        id: "dostoevsky",
+        title: "Достоевский",
+        hint: "Виновны все — или никто",
+        description: "Главный спор русской мысли: вина, вера и свобода человека.",
+        icon: Brain,
+        bookSlugs: [
+          "besy-fyodor-dostoevskiy",
+          "bratya-karamazovy-fedor-dostoevskiy",
+          "igrok-fyodor-dostoevskiy",
+          "idiot-fedor-dostoevskiy",
+          "prestuplenie-i-nakazanie-fedor-dostoevskiy",
+          "unizhennye-i-oskorblennye-fyodor-dostoevskiy",
+        ],
+      },
+      {
+        id: "tolstoy",
+        title: "Толстой",
+        hint: "Любовь, война и поиск истины",
+        description: "Эпопеи и поздняя проза Льва Толстого — от «Войны и мира» до «Смерти Ивана Ильича».",
+        icon: BookOpen,
+        bookSlugs: [
+          "anna-karenina-lev-tolstoy",
+          "voskresenie-lev-tolstoy",
+          "smert-ivana-ilyicha-lev-tolstoy",
+        ],
+      },
+      {
+        id: "bulgakov",
+        title: "Булгаков",
+        hint: "Москва, мистика и совесть",
+        description: "Мастер и Маргарита, Собачье сердце и записки юного врача — Булгаков во всех ипостасях.",
+        icon: Moon,
+        bookSlugs: [
+          "master-i-margarita-mikhail-bulgakov",
+          "sobache-serdtse-mikhail-bulgakov",
+          "morfij-mikhail-bulgakov",
+          "zapiski-yunogo-vracha-sbornik-mikhail-bulgakov",
+        ],
+      },
+      {
+        id: "war-prose",
+        title: "Война в русской прозе",
+        hint: "Фронт, тыл и память",
+        description: "Книги о войне, которые невозможно забыть: от Васильева до Шаламова.",
+        icon: Swords,
+        bookSlugs: [
+          "a-zori-zdes-tikhie-boris-vasilev",
+          "zhivye-i-mertvye-konstantin-simonov",
+          "sudba-cheloveka-mikhail-sholokhov",
+          "povest-o-nastoyashchem-cheloveke-boris-polevoy",
+          "babiy-yar-anatoliy-kuznetsov",
+        ],
+      },
+      {
+        id: "satire",
+        title: "Сатира и юмор",
+        hint: "Смех сквозь слёзы",
+        description: "Ильф и Петров, Салтыков-Щедрин и другие: русская сатира, которая бьёт точно до сих пор.",
+        icon: Laugh,
+        bookSlugs: [
+          "dvenadtsat-stulev-ilya-ilf-evgeniy-petrov",
+          "zolotoy-telyonok-ilya-ilf-evgeniy-petrov",
+          "odnoetazhnaya-amerika-ilya-ilf-evgeniy-petrov",
+          "gospoda-golovlevy-mikhail-saltykov-shchedrin",
+        ],
+      },
+    ],
+    startRoutes: [
+      {
+        id: "russian-start",
+        title: "Русская классика с нуля",
+        hint: "Три книги — и вы внутри разговора",
+        bookSlugs: [
+          "prestuplenie-i-nakazanie-fedor-dostoevskiy",
+          "evgeniy-onegin-roman-v-stikhakh-aleksandr-pushkin",
+          "master-i-margarita-mikhail-bulgakov",
+        ],
+      },
+      {
+        id: "war-start",
+        title: "Война и люди",
+        hint: "Проза, которую нельзя забыть",
+        bookSlugs: [
+          "a-zori-zdes-tikhie-boris-vasilev",
+          "sudba-cheloveka-mikhail-sholokhov",
+          "zhivye-i-mertvye-konstantin-simonov",
+        ],
+      },
+      {
+        id: "bulgakov-start",
+        title: "Весь Булгаков за три книги",
+        hint: "Романы и повести мастера",
+        bookSlugs: [
+          "master-i-margarita-mikhail-bulgakov",
+          "sobache-serdtse-mikhail-bulgakov",
+          "morfij-mikhail-bulgakov",
+        ],
+      },
+    ],
+    editorial: {
+      title: "Почему русская классика жива спустя сто лет",
+      paragraphs: [
+        "Русская классика XIX века задала вопросы, на которые до сих пор нет ответов: что делать с совестью, верой, властью и любовью. Толстой и Достоевский спорят до сих пор — и каждый читатель оказывается судьёй в этом споре. А проза XX века добавила свой голос: Булгаков о Москве и совести, Шаламов о лагере, рассказы о войне, которые нельзя забыть.",
+        "Читатели возвращаются к русской классике из школы, из интереса к истории страны и просто потому, что эти книги не отпускают. Поэтому на этой странице они собраны по авторам и темам, а рейтинг подскажет, с какой начать именно вам.",
+      ],
+    },
+    faq: [
+      {
+        q: "С какой книги начать русскую классику?",
+        a: "С короткой и сильной: «Преступление и наказание» читается как детектив о совести, «Евгений Онегин» — лёгкий вход в стихах, «Собачье сердце» Булгакова — короткий и смешной текст. В блоке «С чего начать» — маршруты под разные цели.",
+      },
+      {
+        q: "Что читать после школьной программы?",
+        a: "То, что в школе проходили мимо: «Мастера и Маргариту» Булгакова целиком (в школе часто сокращают), «Идиота» Достоевского и рассказы Чехова. Они рядом в тропах этой страницы.",
+      },
+      {
+        q: "Чем русская классика отличается от мировой?",
+        a: "Глубиной психологического и философского спора: герои русской классики постоянно ищут смысл жизни, Бога и справедливость — и не находят простых ответов. Поэтому эти книги перечитывают в разные годы жизни и понимают по-разному.",
+      },
+      {
+        q: "Как формируется рейтинг книг на BookStrata?",
+        a: "Рейтинг складывается из оценок читателей и оценки редакции. Не согласны — отметьте прочитанное, составьте свою версию подборки и поделитесь ей.",
+      },
+    ],
+  },
+  myths: {
+    lead: "Сказки, волшебные миры и истории про друзей — книги, с которых начинается читательская жизнь.",
+    seoTitle: "Сказки и мифы — лучшие детские книги и рейтинг читателей",
+    seoDescription: "Лучшие сказки и волшебные истории по рейтингу читателей BookStrata: классические сказки, волшебные миры, истории про зверей и друзей для детей и взрослых.",
+    tropes: [
+      {
+        id: "fairy-tales",
+        title: "Сказки",
+        hint: "Добро, чудеса и волшебные предметы",
+        description: "Классические сказки: Буратино, Изумрудный город и другие истории, знакомые с детства.",
+        icon: Sparkles,
+        bookSlugs: [
+          "zolotoj-klyuchik-ili-priklyucheniya-buratino-aleksej-tolstoj",
+          "volshebnik-izumrudnogo-goroda-aleksandr-volkov",
+          "starik-khottabych-lazar-lagin",
+          "korolevstvo-krivyh-zerkal-vitalij-gubarev",
+        ],
+      },
+      {
+        id: "magical-worlds",
+        title: "Волшебные миры",
+        hint: "Дороги в Страну чудес",
+        description: "Большие волшебные миры, в которые проваливаются через шкафы, норы кроликов и карты сокровищ.",
+        icon: Map,
+        bookSlugs: [
+          "alisa-v-strane-chudes-lyuis-kerroll",
+          "hobbit-ili-tuda-i-obratno-dzhon-r-r-tolkin",
+          "hroniki-narnii-klajv-stejplz-lyuis",
+          "chasodei-natalya-shcherba",
+          "severnoe-siyanie-filip-pulman",
+        ],
+      },
+      {
+        id: "animal-friends",
+        title: "Звери и друзья",
+        hint: "Дружба и тёплые истории",
+        description: "Истории про зверей, друзей и тех, кто умеет ждать и помогать.",
+        icon: Rabbit,
+        bookSlugs: [
+          "vinni-puh-alan-miln",
+          "pautinka-sharlotty-elvin-bruks-uajt",
+          "dikij-robot-piter-braun",
+          "udivitelnoe-puteshestvie-krolika-edvarda-kejt-dikamillo",
+          "mumi-seriya-tuve-yansson",
+        ],
+      },
+      {
+        id: "school-kids",
+        title: "Школьники и будни",
+        hint: "Обычная жизнь, которая не бывает скучной",
+        description: "Рассказы про детей и их будни: школа, друзья и маленькие подвиги каждый день.",
+        icon: Backpack,
+        bookSlugs: [
+          "deniskiny-rasskazy-viktor-dragunskij",
+          "manyunya-narine-abgaryan",
+          "vse-vse-vse-o-vite-asya-petrova",
+          "vremya-vsegda-horoshee-andrej-zhvalevskij-evgeniya-pasternak",
+          "priklyucheniya-neznajki-i-ego-druzej-nikolaj-nosov",
+        ],
+      },
+    ],
+    startRoutes: [
+      {
+        id: "tales-start",
+        title: "Сказки на все времена",
+        hint: "Три книги для первого чтения",
+        bookSlugs: [
+          "zolotoj-klyuchik-ili-priklyucheniya-buratino-aleksej-tolstoj",
+          "volshebnik-izumrudnogo-goroda-aleksandr-volkov",
+          "malenkij-princ-antuan-de-sent-ekzyuperi",
+        ],
+      },
+      {
+        id: "worlds-start",
+        title: "Волшебные миры",
+        hint: "Приключения, в которые проваливаешься",
+        bookSlugs: [
+          "alisa-v-strane-chudes-lyuis-kerroll",
+          "hobbit-ili-tuda-i-obratno-dzhon-r-r-tolkin",
+          "hroniki-narnii-klajv-stejplz-lyuis",
+        ],
+      },
+      {
+        id: "friends-start",
+        title: "Тёплые истории про друзей",
+        hint: "Для чтения на ночь и не только",
+        bookSlugs: [
+          "vinni-puh-alan-miln",
+          "malysh-i-karlson-kotoryj-zhivyot-na-kryshe-astrid-lindgren",
+          "mumi-seriya-tuve-yansson",
+        ],
+      },
+    ],
+    editorial: {
+      title: "Зачем взрослым и детям сказки",
+      paragraphs: [
+        "Сказки — первый жанр в жизни каждого читателя: здесь добро побеждает почти всегда, чудеса случаются по правилам, а герои находят друзей и дорогу домой. «Алиса в Стране чудес», «Хоббит», «Хроники Нарнии» и «Маленький принц» читают в детстве, а потом перечитывают взрослыми — и находят новые смыслы.",
+        "Читатели ищут здесь разное: короткие сказки на вечер, большие волшебные миры для чтения вслух по главам и тёплые истории про зверей и друзей. Поэтому на этой странице книги собраны по тропам, а рейтинг подскажет, с какой начать.",
+      ],
+    },
+    faq: [
+      {
+        q: "С какой сказки начать читать ребёнку?",
+        a: "С короткой и доброй: «Винни-Пух», «Муми-серия» или «Маленький принц» для вечернего чтения. В блоке «С чего начать» ниже — маршруты под возраст и настроение.",
+      },
+      {
+        q: "«Хроники Нарнии» и «Властелин колец» — это детский жанр?",
+        a: "Обе серии Толкина и Льюиса читают и дети, и взрослые: за приключениями там спрятаны философия, мифология и поколенческий разговор. «Хоббит» — вход для младших, «Властелин колец» — уже серьёзное чтение.",
+      },
+      {
+        q: "Что почитать, если ребёнок любит животных?",
+        a: "Истории про зверей и дружбу: «Паутинка Шарлотты», «Дикий робот», «Винни-Пух». Они собраны в тропе «Звери и друзья» на этой странице.",
       },
       {
         q: "Как формируется рейтинг книг на BookStrata?",

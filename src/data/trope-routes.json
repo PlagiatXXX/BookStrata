@@ -258,5 +258,115 @@
       "chelovek-v-poiskakh-smysla-viktor-frankl",
       "energiya-i-tsivilizatsiya-vatslav-smil"
     ]
+  },
+  "sci-fi": {
+    "space-opera": [
+      "aloe-vosstanie-pirs-braun",
+      "zolotoy-syn-pirs-braun",
+      "marsianin-endi-veyer"
+    ],
+    "time": [
+      "ministerstvo-vremeni-kaliane-bredli",
+      "temnaya-materiya-bleyk-krauch",
+      "ne-otpuskay-menya-kadzuo-isiguro"
+    ],
+    "litrpg": [
+      "karl-obhodchik-podzemeliy-mett-dinniman",
+      "karl-scenariy-sudnogo-dnya-mett-dinniman",
+      "operatsiya-batutnyy-dom-mett-dinniman"
+    ],
+    "dystopia": [
+      "ya-nikogda-ne-znavshaya-muzhchin-zhaklin-arpman",
+      "ne-otpuskay-menya-kadzuo-isiguro"
+    ]
+  },
+  "young-adult": {
+    "witches-ya": [
+      "takaya-vedma-sara-henning",
+      "svyazannye-kornyami-margaret-ouen",
+      "utopit-vedmu-lindsi-olsson",
+      "ugli-magii-ketrin-beykvell"
+    ],
+    "ghosts-mysteries": [
+      "vse-ee-prizraki-sintiya-prit",
+      "kak-ne-otremontirovat-dom-s-privideniyami-dzhenni-hou",
+      "evi-i-ee-nochnye-koshmary-francheska-zappia",
+      "kuda-uhodyat-propavshie-devushki-kodi-keplinger"
+    ],
+    "dark-ya": [
+      "plata-za-ad-lora-bet-dzhonson",
+      "yad-i-mest-mikayla-bridzh",
+      "bessmertnyj-dzhuliya-kagava",
+      "bronya-dlya-lzhetsov-grouv"
+    ]
+  },
+  "russian-classics": {
+    "pushkin": [
+      "baryshnya-krestyanka-aleksandr-pushkin",
+      "evgeniy-onegin-roman-v-stikhakh-aleksandr-pushkin",
+      "povesti-belkina-aleksandr-pushkin",
+      "skazka-o-rybake-i-rybke-aleksandr-pushkin"
+    ],
+    "dostoevsky": [
+      "besy-fyodor-dostoevskiy",
+      "bratya-karamazovy-fedor-dostoevskiy",
+      "igrok-fyodor-dostoevskiy",
+      "idiot-fedor-dostoevskiy",
+      "prestuplenie-i-nakazanie-fedor-dostoevskiy",
+      "unizhennye-i-oskorblennye-fyodor-dostoevskiy"
+    ],
+    "tolstoy": [
+      "anna-karenina-lev-tolstoy",
+      "voskresenie-lev-tolstoy",
+      "smert-ivana-ilyicha-lev-tolstoy"
+    ],
+    "bulgakov": [
+      "master-i-margarita-mikhail-bulgakov",
+      "sobache-serdtse-mikhail-bulgakov",
+      "morfij-mikhail-bulgakov",
+      "zapiski-yunogo-vracha-sbornik-mikhail-bulgakov"
+    ],
+    "war-prose": [
+      "a-zori-zdes-tikhie-boris-vasilev",
+      "zhivye-i-mertvye-konstantin-simonov",
+      "sudba-cheloveka-mikhail-sholokhov",
+      "povest-o-nastoyashchem-cheloveke-boris-polevoy",
+      "babiy-yar-anatoliy-kuznetsov"
+    ],
+    "satire": [
+      "dvenadtsat-stulev-ilya-ilf-evgeniy-petrov",
+      "zolotoy-telyonok-ilya-ilf-evgeniy-petrov",
+      "odnoetazhnaya-amerika-ilya-ilf-evgeniy-petrov",
+      "gospoda-golovlevy-mikhail-saltykov-shchedrin"
+    ]
+  },
+  "myths": {
+    "fairy-tales": [
+      "zolotoj-klyuchik-ili-priklyucheniya-buratino-aleksej-tolstoj",
+      "volshebnik-izumrudnogo-goroda-aleksandr-volkov",
+      "starik-khottabych-lazar-lagin",
+      "korolevstvo-krivyh-zerkal-vitalij-gubarev"
+    ],
+    "magical-worlds": [
+      "alisa-v-strane-chudes-lyuis-kerroll",
+      "hobbit-ili-tuda-i-obratno-dzhon-r-r-tolkin",
+      "hroniki-narnii-klajv-stejplz-lyuis",
+      "chasodei-natalya-shcherba",
+      "severnoe-siyanie-filip-pulman"
+    ],
+    "animal-friends": [
+      "vinni-puh-alan-miln",
+      "pautinka-sharlotty-elvin-bruks-uajt",
+      "dikij-robot-piter-braun",
+      "udivitelnoe-puteshestvie-krolika-edvarda-kejt-dikamillo",
+      "mumi-seriya-tuve-yansson"
+    ],
+    "school-kids": [
+      "deniskiny-rasskazy-viktor-dragunskij",
+      "manyunya-narine-abgaryan",
+      "vse-vse-vse-o-vite-asya-petrova",
+      "vremya-vsegda-horoshee-andrej-zhvalevskij-evgeniya-pasternak",
+      "priklyucheniya-neznajki-i-ego-druzej-nikolaj-nosov"
+    ]
   }
 }
