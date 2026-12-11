@@ -24,6 +24,9 @@ describe("GET /api/books/trending", () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    // Свежий модуль trending.service на каждый тест — иначе in-memory
+    // кэш трендов протечёт между кейсами
+    vi.resetModules();
     app = await createApp();
   });
   afterEach(async () => {

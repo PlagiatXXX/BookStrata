@@ -11,7 +11,25 @@ vi.mock("../../lib/prisma.js", () => ({
 }));
 
 describe("getTrendingBooks", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+  });
+
+  it("повторный вызов в пределах TTL отдаёт кэш без запросов в БД", async () => {
+    mockFindMany.mockResolvedValueOnce([
+      { id: 1, slug: "manual-book", title: "Ручная книга", author: "Автор", coverImageUrl: "/c/manual.jpg" },
+    ]);
+    mockQueryRaw.mockResolvedValue([]);
+
+    const { getTrendingBooks } = await import("./trending.service.js");
+    const first = await getTrendingBooks();
+    const callsAfterFirst = mockFindMany.mock.calls.length;
+    const second = await getTrendingBooks();
+
+    expect(second).toEqual(first);
+    expect(mockFindMany.mock.calls.length).toBe(callsAfterFirst);
+  });
 
   it("сначала возвращает книги с isTrending, потом по просмотрам", async () => {
     // Ручные книги (isTrending: true)

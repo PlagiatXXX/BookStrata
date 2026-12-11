@@ -17,7 +17,20 @@ const BOOK_SELECT = {
  * Уникальные просмотры = COUNT(DISTINCT COALESCE(userId::text, ip))
  * для событий page_view с url, содержащим /books/.
  */
+const TRENDING_CACHE_TTL_MS = 5 * 60 * 1000;
+let trendingCache: { at: number; limit: number; books: Awaited<ReturnType<typeof fetchTrendingBooks>> } | null = null;
+
 export async function getTrendingBooks(limit = 8) {
+  const now = Date.now();
+  if (trendingCache && trendingCache.limit === limit && now - trendingCache.at < TRENDING_CACHE_TTL_MS) {
+    return trendingCache.books;
+  }
+  const books = await fetchTrendingBooks(limit);
+  trendingCache = { at: now, limit, books };
+  return books;
+}
+
+async function fetchTrendingBooks(limit = 8) {
   // 1. Ручные книги (isTrending: true)
   const manualBooks = await prisma.book.findMany({
     where: {
@@ -36,24 +49,30 @@ export async function getTrendingBooks(limit = 8) {
   // 2. Книги по уникальным просмотрам (исключая уже выбранные)
   const manualIds = manualBooks.map((b) => b.id);
 
-  // Подсчёт уникальных просмотров по slug
+  // Подсчёт уникальных просмотров по slug.
+  // Slug извлекаем из url один раз на событие (substring), джойн с Book —
+  // по равенству slug. Старый вариант с position(slug IN url) делал
+  // подстроковый поиск по каждой паре «событие × книга» и деградировал
+  // по мере роста analytics_events (одиночный запрос — секунды).
   const viewRows = await prisma.$queryRaw<
     Array<{ slug: string; unique_views: bigint }>
   >`
-    SELECT
-      b.slug,
-      COUNT(DISTINCT COALESCE(ae."userId"::text, ae.ip)) AS unique_views
-    FROM "analytics_events" ae
-    JOIN "Book" b ON position('/books/' || b.slug IN ae.url) > 0
-                    OR position('/books/' || b.slug || '/' IN ae.url) > 0
-                    OR ae.url = '/books/' || b.slug
-                    OR ae.url = 'https://bookstrata.ru/books/' || b.slug
-    WHERE ae.event = 'page_view'
-      ${manualIds.length > 0 ? Prisma.sql`AND b.id NOT IN (${Prisma.join(manualIds)})` : Prisma.empty}
-      AND b.status = 'published'
+    WITH extracted AS (
+      SELECT
+        substring(ae.url from '/books/([^/?#]+)') AS slug,
+        COUNT(DISTINCT COALESCE(ae."userId"::text, ae.ip)) AS unique_views
+      FROM "analytics_events" ae
+      WHERE ae.event = 'page_view'
+        AND ae.url LIKE '%/books/%'
+      GROUP BY slug
+    )
+    SELECT e.slug, e.unique_views
+    FROM extracted e
+    JOIN "Book" b ON b.slug = e.slug
+    WHERE b.status = 'published'
       AND b.cover_image_url != ''
-    GROUP BY b.slug
-    ORDER BY unique_views DESC
+      ${manualIds.length > 0 ? Prisma.sql`AND b.id NOT IN (${Prisma.join(manualIds)})` : Prisma.empty}
+    ORDER BY e.unique_views DESC
     LIMIT ${remaining}
   `;
 
