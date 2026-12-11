@@ -98,3 +98,34 @@ describe("TopicPage — хлебные крошки на хаб /collections", (
     expect(await screen.findByRole("heading", { name: "Страница не найдена" })).toBeInTheDocument();
   });
 });
+
+describe("TopicPage — состояния запроса: ошибка ≠ «подборок нет»", () => {
+  const httpError = (status: number) =>
+    Object.assign(new Error(`HTTP ${status}`), { status });
+
+  it("500 от API → экран ошибки с «Повторить», без noindex, с data-loading", async () => {
+    vi.mocked(api.get).mockRejectedValue(httpError(500));
+    const { container } = renderPage();
+    // Экран ошибки появляется только после исчерпания ретраев (backoff ~3 с)
+    expect(
+      await screen.findByRole("button", { name: "Повторить" }, { timeout: 8000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Не удалось открыть жанр/)).toBeInTheDocument();
+    expect(screen.queryByText(/пока нет подборок/i)).not.toBeInTheDocument();
+    expect(seoProps.noindex).toBeFalsy();
+    expect(container.querySelector("[data-loading]")).not.toBeNull();
+  });
+
+  it("404 от API → «подборок нет» и noindex (как раньше)", async () => {
+    vi.mocked(api.get).mockRejectedValue(httpError(404));
+    renderPage();
+    expect(await screen.findByText(/пока нет подборок/i)).toBeInTheDocument();
+    expect(seoProps.noindex).toBe(true);
+  });
+
+  it("пока запрос идёт — скелетон помечен data-loading", () => {
+    vi.mocked(api.get).mockReturnValue(new Promise(() => {}));
+    const { container } = renderPage();
+    expect(container.querySelector("[data-loading]")).not.toBeNull();
+  });
+});

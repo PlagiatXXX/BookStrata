@@ -22,6 +22,14 @@ interface TopicCollectionData {
 
 const FALLBACK_ICON = BookOpen;
 
+function isNotFoundError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { status?: unknown }).status === 404
+  );
+}
+
 export default function TopicPage() {
   const { slug } = useParams<{ slug: string }>();
 
@@ -33,11 +41,11 @@ export default function TopicPage() {
 
   const isValidCategory = !!category && category.id !== "all";
 
-  const { data, isLoading } = useQuery<TopicCollectionData>({
+  const { data, isLoading, isError, error, refetch } = useQuery<TopicCollectionData>({
     queryKey: ["topic", slug],
     queryFn: () => api.get(`/topics/${slug}`),
     enabled: !!slug && isValidCategory,
-    retry: 1,
+    retry: (count, err) => !isNotFoundError(err) && count < 2,
   });
 
   if (!isValidCategory || !category) {
@@ -61,7 +69,7 @@ export default function TopicPage() {
   if (isLoading) {
     return (
       <DashboardLayout showSearch={false}>
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12" data-loading>
           <div className="animate-pulse space-y-6">
             <div className="h-4 bg-(--bg-1) rounded w-20" />
             <div className="h-10 bg-(--bg-1) rounded w-1/2" />
@@ -72,6 +80,34 @@ export default function TopicPage() {
               ))}
             </div>
           </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  if (isError && !isNotFoundError(error)) {
+    return (
+      <DashboardLayout showSearch={false}>
+        <SEOHead
+          title={`Жанр «${categoryLabel}» — не удалось загрузить`}
+          description={`Не удалось загрузить подборки жанра «${categoryLabel}». Попробуйте обновить страницу.`}
+          url={`/topics/${slug}`}
+          breadcrumbs={[{ name: "Главная", url: "/" }, { name: "Подборки книг", url: "/collections" }, { name: categoryLabel, url: `/topics/${slug}` }]}
+        />
+        <div
+          className="max-w-6xl mx-auto px-4 sm:px-6 py-20 text-center"
+          data-loading
+        >
+          <h1 className="text-2xl font-bold text-(--ink-2) mb-4">
+            Не удалось открыть жанр. Попробуйте обновить страницу
+          </h1>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="inline-flex items-center gap-2 text-(--accent-main) hover:underline font-semibold"
+          >
+            Повторить
+          </button>
         </div>
       </DashboardLayout>
     );
