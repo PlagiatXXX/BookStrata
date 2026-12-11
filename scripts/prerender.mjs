@@ -443,6 +443,26 @@ export function isNoindexGuardHit(path, html) {
     || /<meta[^>]+content=["'][^"']*noindex[^"']*["'][^>]+name=["']robots["']/i.test(html);
 }
 
+/** Прозрачный GIF 1×1: отдаём вместо настоящих картинок при пререндере (P5) */
+export const TRANSPARENT_GIF = Buffer.from(
+  "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+  "base64",
+);
+
+/**
+ * P5: что делать с ресурсом на пререндере.
+ * Картинки НЕ абортим: аборт → RetryableImage ретраит и подставляет
+ * placeholder.svg, и в статическом HTML всех страниц оказываются заглушки
+ * вместо обложек. GIF 1×1 → onLoad срабатывает, в DOM остаются настоящие
+ * src/srcset. Шрифты/медиа — abort (тяжёлые, для снимка не нужны),
+ * остальное — fallback к обработчикам API/моков ниже по цепочке.
+ */
+export function prerenderResourceAction(resourceType) {
+  if (resourceType === "image") return "gif";
+  if (resourceType === "font" || resourceType === "media") return "abort";
+  return "fallback";
+}
+
 async function checkBackend() {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 5000);
@@ -1156,9 +1176,20 @@ async function processRoute(browser, route) {
     await page.route("**/sitemap.xml", (route) => route.abort());
     await page.route("**/sentry.io/**", (route) => route.abort());
 
-    // Блокируем загрузку тяжелых медиа-ресурсов (изображения, шрифты, видео),
-    // так как для генерации поисковой SEO-разметки (HTML, meta, schema.org) они не нужны
-    await page.route(/\.(png|jpe?g|webp|gif|svg|woff2?|ttf|eot|mp4|webm)(\?.*)?$/i, (route) => route.abort());
+    // P5: медиа не абортим по расширению (ломало RetryableImage → placeholder
+    // в статике и обходило прокси-картинки без расширения). Регистрируем
+    // ПОСЛЕДНИМ — Playwright зовёт обработчики в обратном порядке, этот сработает
+    // первым; не-картинки уходят через route.fallback() к API-прокси и мокам выше.
+    await page.route("**/*", async (route) => {
+      const action = prerenderResourceAction(route.request().resourceType());
+      if (action === "gif") {
+        await route.fulfill({ status: 200, contentType: "image/gif", body: TRANSPARENT_GIF });
+      } else if (action === "abort") {
+        await route.abort();
+      } else {
+        await route.fallback();
+      }
+    });
 
     // Логи браузера для диагностики (фильтруем шум от намеренно отменённых медиа)
     page.on("console", (msg) => {

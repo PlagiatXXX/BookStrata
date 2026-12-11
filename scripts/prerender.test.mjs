@@ -267,3 +267,30 @@ describe("isNoindexGuardHit (страховка от noindex-снимка)", () 
     expect(isNoindexGuardHit("/", '<meta name="robots" content="noindex">')).toBe(false);
   });
 });
+
+describe("prerenderResourceAction (P5: картинки не абортим, а отдаём GIF)", () => {
+  it("изображения → gif (onLoad срабатывает, в DOM остаются настоящие src)", async () => {
+    const { prerenderResourceAction } = await import("./prerender.mjs");
+    expect(prerenderResourceAction("image")).toBe("gif");
+  });
+
+  it("шрифты и медиа → abort", async () => {
+    const { prerenderResourceAction } = await import("./prerender.mjs");
+    expect(prerenderResourceAction("font")).toBe("abort");
+    expect(prerenderResourceAction("media")).toBe("abort");
+  });
+
+  it("всё остальное (api, скрипты, стили, документы) → fallback к следующим хэндлерам", async () => {
+    const { prerenderResourceAction } = await import("./prerender.mjs");
+    for (const t of ["fetch", "xhr", "script", "stylesheet", "document", "other"]) {
+      expect(prerenderResourceAction(t)).toBe("fallback");
+    }
+  });
+
+  it("прозрачный GIF — валидный 1x1 буфер", async () => {
+    const { TRANSPARENT_GIF } = await import("./prerender.mjs");
+    expect(Buffer.isBuffer(TRANSPARENT_GIF)).toBe(true);
+    expect(TRANSPARENT_GIF.subarray(0, 3).toString("ascii")).toBe("GIF");
+    expect(TRANSPARENT_GIF.length).toBeGreaterThan(20);
+  });
+});
