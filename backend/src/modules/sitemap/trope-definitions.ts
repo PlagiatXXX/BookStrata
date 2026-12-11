@@ -46,4 +46,48 @@ export const TROPE_DEFINITIONS: Record<string, Record<string, string[]>> = {
       "povelitel-negodyaev-loretta-chase",
     ],
   },
+  fantasy: {
+    dragons: [
+      "chetvertoe-krylo-rebekka-yarros",
+      "zheleznoe-plamya-rebekka-yarros",
+      "oniksovyy-shtorm-rebekka-yarros",
+      "ballada-o-padayushchih-drakonah-sara-parker",
+      "avantyuristka-v-akademii-drakonov-aleks-najt",
+      "shit-vorobyev-devni-perri",
+    ],
+    romantasy: [
+      "korolevstvo-shipov-i-roz-sara-maas",
+      "korolevstvo-gneva-i-tumana-sara-maas",
+      "korolevstvo-krylev-i-ruin-sara-maas",
+      "alhimizirovannye-senlinyu",
+      "sera-kelli-hart",
+      "rtut-kalli-hart",
+    ],
+    "time-travel": [
+      "zhena-puteshestvennika-vo-vremeni-odri-niffenegger",
+      "vremya-i-snova-vremya-ben-elton",
+      "patrul-vremeni-pol-anderson",
+      "rubinovaya-kniga-kerstin-gir",
+      "poka-ne-ostyl-kofe-tosikadzu-kavaguti",
+      "chuzhestranka-diana-gabaldon",
+    ],
+    "epic-cycles": [
+      "rozhdennyj-tumanom-poslednyaya-imperiya-brendon-sanderson",
+      "volya-mnogih-dzheyms-aylington",
+      "sudba-gneva-i-plameni-k-a-taker",
+      "chuzhestranka-diana-gabaldon",
+    ],
+    cozy: [
+      "dom-v-lazurnom-more-ti-dzhey-klun",
+      "poka-ne-ostyl-kofe-tosikadzu-kavaguti",
+      "czirczya-madlen-miller",
+      "piranezi-syuzanna-klark",
+    ],
+    "dark-academia": [
+      "katabasis-rebekka-kuang",
+      "alhimizirovannye-senlinyu",
+      "avantyuristka-v-akademii-drakonov-aleks-najt",
+      "chetvertoe-krylo-rebekka-yarros",
+    ],
+  },
 };
