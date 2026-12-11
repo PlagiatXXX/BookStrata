@@ -129,8 +129,11 @@ if [ "$SKIP_BUILD" = false ] && [ -d "$PROJECT_DIR/dist" ]; then
   if [ -d "$PROJECT_DIR/dist/assets" ]; then
     cp -rn "$PROJECT_DIR/dist/assets/." "$PROJECT_DIR/dist.tmp/assets/" 2>/dev/null || true
   fi
-  # Переносим сгенерированные каталоги HTML
-  for dir in books authors series collections tier-lists topics celebrities blog news; do
+  # Переносим сгенерированные каталоги HTML.
+  # topics НЕ переносим: хабы жанров дёшевы в пререндере и перегенерируются
+  # на шаге 12 каждый деплой, а перенос старых файлов оставлял после себя
+  # снимки пустых жанров с noindex (пререндер такие больше не создаёт).
+  for dir in books authors series collections tier-lists celebrities blog news; do
     if [ -d "$PROJECT_DIR/dist/$dir" ]; then
       cp -r "$PROJECT_DIR/dist/$dir" "$PROJECT_DIR/dist.tmp/"
     fi
