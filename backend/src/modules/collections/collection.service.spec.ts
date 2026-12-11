@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("../../lib/prisma.js", () => ({
   prisma: {
     author: { findFirst: vi.fn() },
-    book: { findUnique: vi.fn() },
+    book: { findUnique: vi.fn(), findMany: vi.fn() },
     collection: { findMany: vi.fn(), count: vi.fn() },
   },
 }));
@@ -235,6 +235,44 @@ it("с withTierPreview: добавляет topTiers и slug в лёгкие кн
   expect(result.data[0].books).toEqual({ "book-1": { id: "book-1", slug: "ono" } });
   expect(result.data[0]).not.toHaveProperty("tiers");
 });
+
+  it("с withTierPreview: битая обложка из снимка коллекции перекрывается свежей из каталога Book", async () => {
+    const mockedFindMany = vi.mocked(prisma.collection.findMany);
+    const mockedCount = vi.mocked(prisma.collection.count);
+    const mockedBookFindMany = vi.mocked(prisma.book.findMany);
+
+    mockedFindMany.mockResolvedValueOnce([
+      {
+        id: 1, slug: "horror", title: "Ужасы", bookCovers: [],
+        tierOrder: ["tier_s"],
+        tiers: { tier_s: { id: "tier_s", title: "S", color: "#ff3b5c", bookIds: ["42", "book-x"] } },
+        books: {
+          // Снимок: старая image-cache обложка, которой нет в бакете (403)
+          "42": { title: "Оно", author: "Кинг", slug: "ono", coverImageUrl: "https://bookstrata.ru/img/image-cache/dead.webp" },
+          // Книги нет в каталоге — остаётся снимок (фолбэк)
+          "book-x": { title: "Редкость", author: "Автор", slug: "redkost", coverImageUrl: "https://cdn/redkost.webp" },
+        },
+      } as never,
+    ]);
+    mockedCount.mockResolvedValueOnce(1);
+    mockedBookFindMany.mockResolvedValueOnce([
+      { id: 42, slug: "ono", title: "Оно", author: "Кинг", coverImageUrl: "https://cdn/fresh-ono.webp" },
+    ] as never);
+
+    const result = await getCollections({ summary: true, isFeatured: true, withTierPreview: true });
+
+    expect(result.data[0].topTiers).toEqual([
+      {
+        id: "tier_s", title: "S", color: "#ff3b5c", total: 2,
+        books: [
+          { key: "42", slug: "ono", title: "Оно", author: "Кинг", coverImageUrl: "https://cdn/fresh-ono.webp" },
+          { key: "book-x", slug: "redkost", title: "Редкость", author: "Автор", coverImageUrl: "https://cdn/redkost.webp" },
+        ],
+      },
+    ]);
+    // Витринный веер (bookCovers) — тоже свежая обложка, не битая из снимка
+    expect(result.data[0].bookCovers).toEqual(["https://cdn/fresh-ono.webp", "https://cdn/redkost.webp"]);
+  });
 
   it("без summary возвращает полные данные без select", async () => {
     const mockedFindMany = vi.mocked(prisma.collection.findMany);

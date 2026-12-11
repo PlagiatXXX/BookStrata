@@ -28,6 +28,7 @@ import {
   buildLightBooks,
   type TierLike,
   type BookLike,
+  type FreshBookData,
 } from "./tierPreview.js";
 
 const authorService = createAuthorService(prisma);
@@ -168,12 +169,15 @@ export const COLLECTION_SUMMARY_SELECT = {
  * Заданные вручную bookCovers не перезаписываем. Если tiers нет (литературная подборка) —
  * берём первые книги с обложками из books по порядку.
  */
-function topTierBookCovers(c: {
-  bookCovers?: unknown;
-  tiers?: unknown;
-  tierOrder?: unknown;
-  books?: unknown;
-}): string[] {
+function topTierBookCovers(
+  c: {
+    bookCovers?: unknown;
+    tiers?: unknown;
+    tierOrder?: unknown;
+    books?: unknown;
+  },
+  freshBooks?: Map<string, FreshBookData>,
+): string[] {
   if (Array.isArray(c.bookCovers) && c.bookCovers.length > 0) {
     return c.bookCovers.filter((u): u is string => typeof u === "string" && u.length > 0);
   }
@@ -195,7 +199,7 @@ function topTierBookCovers(c: {
   const pushCover = (id: string) => {
     if (seen.has(id)) return;
     seen.add(id);
-    const url = books[id]?.coverImageUrl;
+    const url = freshBooks?.get(id)?.coverImageUrl || books[id]?.coverImageUrl;
     if (typeof url === "string" && url.length > 0 && out.length < 3) out.push(url);
   };
 
@@ -254,6 +258,59 @@ export async function getCollections(options?: {
     prisma.collection.count({ where }),
   ]);
 
+  // Свежие данные книг из каталога для превью: снимок books в Collection
+  // устаревает (обложки image-cache, которых уже нет в бакете → 403 на /rankings).
+  // Только для withTierPreview — витринные списки без превью не утяжеляем.
+  const freshByCollection = new Map<number, Map<string, FreshBookData>>();
+  if (options?.summary && options.withTierPreview) {
+    const ids = new Set<number>();
+    const slugs = new Set<string>();
+    for (const c of rawCollections) {
+      const books =
+        c.books && typeof c.books === "object" && !Array.isArray(c.books)
+          ? (c.books as Record<string, BookLike>)
+          : {};
+      for (const [key, book] of Object.entries(books)) {
+        if (/^\d+$/.test(key)) ids.add(Number(key));
+        if (book?.slug) slugs.add(book.slug);
+      }
+    }
+    const or: Prisma.BookWhereInput[] = [];
+    if (ids.size > 0) or.push({ id: { in: [...ids] } });
+    if (slugs.size > 0) or.push({ slug: { in: [...slugs] } });
+    if (or.length > 0) {
+      const rows = (await prisma.book.findMany({
+        where: { userId: null, OR: or },
+        select: { id: true, slug: true, title: true, author: true, coverImageUrl: true },
+      })) ?? [];
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      const bySlug = new Map(
+        rows.filter((r) => r.slug).map((r) => [r.slug as string, r]),
+      );
+      for (const c of rawCollections) {
+        const books =
+          c.books && typeof c.books === "object" && !Array.isArray(c.books)
+            ? (c.books as Record<string, BookLike>)
+            : {};
+        const fresh = new Map<string, FreshBookData>();
+        for (const [key, book] of Object.entries(books)) {
+          const row =
+            (/^\d+$/.test(key) ? byId.get(Number(key)) : undefined) ??
+            (book?.slug ? bySlug.get(book.slug) : undefined);
+          if (row) {
+            fresh.set(key, {
+              coverImageUrl: row.coverImageUrl,
+              slug: row.slug,
+              title: row.title,
+              author: row.author,
+            });
+          }
+        }
+        freshByCollection.set(c.id, fresh);
+      }
+    }
+  }
+
   const data = options?.summary
     ? rawCollections.map((c) => {
         let lightBooks = c.books;
@@ -269,13 +326,14 @@ export async function getCollections(options?: {
           ...c,
           books: lightBooks,
           // Витрина (лендинг, списки): если свои обложки не заданы — первые 3 сверху тир-листа
-          bookCovers: topTierBookCovers(c),
+          bookCovers: topTierBookCovers(c, freshByCollection.get(c.id)),
           ...(options.withTierPreview
             ? {
                 topTiers: buildTierPreview(
                   c.tiers as Record<string, TierLike> | null,
                   c.tierOrder as string[] | null,
                   c.books as Record<string, BookLike> | null,
+                  { freshBooks: freshByCollection.get(c.id) },
                 ),
               }
             : {}),

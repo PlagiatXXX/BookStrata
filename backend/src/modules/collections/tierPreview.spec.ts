@@ -24,6 +24,50 @@ describe("buildTierPreview", () => {
     expect(preview[1].books.map((b) => b.key)).toEqual(["b-4"]);
   });
 
+  it("названия тиров в превью — только S и A, реальные длинные названия не отдаём", () => {
+    const longNamed = {
+      t1: { title: "🎄 S «Легенды Рождества»", color: "#bb2528", bookIds: ["b-1"] },
+      t2: { title: "Идеи уровня «перепрошивка мышления»", color: "#8b5cf6", bookIds: ["b-2"] },
+    };
+    const preview = buildTierPreview(longNamed, ["t1", "t2"], books);
+    expect(preview.map((t) => t.title)).toEqual(["S", "A"]);
+    // Цвет конкретного тира сохраняем — плашка S/A красится в цвет своего тира
+    expect(preview.map((t) => t.color)).toEqual(["#bb2528", "#8b5cf6"]);
+  });
+
+  it("freshBooks перекрывает снимок: битая обложка из JSON заменяется свежей из каталога", () => {
+    const stale = {
+      "42": { title: "Устаревшее название", author: "Автор", slug: "old-slug", coverImageUrl: "https://bookstrata.ru/img/image-cache/dead.webp" },
+    };
+    const fresh = new Map([
+      ["42", { coverImageUrl: "https://cdn/fresh.webp", slug: "new-slug", title: "Актуальное название", author: "Автор" }],
+    ]);
+    const preview = buildTierPreview(
+      { t: { bookIds: ["42"] } },
+      ["t"],
+      stale,
+      { freshBooks: fresh },
+    );
+    expect(preview[0].books[0]).toMatchObject({
+      coverImageUrl: "https://cdn/fresh.webp",
+      slug: "new-slug",
+      title: "Актуальное название",
+    });
+  });
+
+  it("книга без обложки в снимке, но со свежей в каталоге, попадает в превью", () => {
+    const noCover = { "7": { title: "Книга", slug: "kniga", coverImageUrl: "" } };
+    const fresh = new Map([["7", { coverImageUrl: "https://cdn/fresh7.webp" }]]);
+    const preview = buildTierPreview(
+      { t: { bookIds: ["7"] } },
+      ["t"],
+      noCover,
+      { freshBooks: fresh },
+    );
+    expect(preview).toHaveLength(1);
+    expect(preview[0].books[0].coverImageUrl).toBe("https://cdn/fresh7.webp");
+  });
+
   it("тир без единого coverImageUrl пропускается целиком", () => {
     const tiers = {
       tier_s: { title: "S", color: "#f00", bookIds: ["b-3"] },

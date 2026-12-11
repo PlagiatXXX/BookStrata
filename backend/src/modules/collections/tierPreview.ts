@@ -24,6 +24,9 @@ export interface TierPreviewBook {
 
 export interface TierPreview {
   id: string;
+  /** Метка позиции тира в превью: «S», «A», … Реальные названия тиров
+   *  («Идеи уровня „перепрошивка мышления“») в превью не отдаём — они
+   *  не влезают в плашку карточки на /rankings. */
   title: string;
   color: string;
   /** Сколько всего книг в тире (для «+N» на карточке) */
@@ -47,7 +50,22 @@ export type BookLike = {
   coverImageUrl?: string | null;
 };
 
+/** Свежие данные книги из каталога (таблица Book) — перекрывают снимок коллекции */
+export interface FreshBookData {
+  coverImageUrl?: string | null;
+  slug?: string | null;
+  title?: string;
+  author?: string | null;
+}
+
 export interface TierPreviewOptions {
+  /**
+   * Свежие данные книг из каталога по ключу книги в коллекции.
+   * Снимок books в Collection устаревает (обложки image-cache, которых
+   * уже нет в бакете → 403), поэтому каталог — источник правды,
+   * снимок — только фолбэк для книг, которых в каталоге нет.
+   */
+  freshBooks?: Map<string, FreshBookData>;
   /** Сколько тиров показывать (по умолчанию 2: S и A) */
   maxTiers?: number;
   /** Сколько обложек отдавать на тир (по умолчанию 8: обычная карточка показывает 5, широкая сезонная — 8) */
@@ -62,6 +80,9 @@ export interface TierPreviewOptions {
 
 const defaultGetTierBookIds = (tier: TierLike): string[] =>
   Array.isArray(tier.bookIds) ? tier.bookIds : [];
+
+/** Позиционные метки тиров в превью (по индексу в порядке показа) */
+const PREVIEW_TIER_LABELS = ["S", "A", "B", "C", "D", "E", "F"];
 
 export function buildTierPreview(
   tiers: Record<string, TierLike> | null | undefined,
@@ -90,23 +111,30 @@ export function buildTierPreview(
     if (!tier) continue;
 
     const keys = getIds(tier, tierId).filter((key) => Boolean(books[key]));
-    const withCovers = keys.filter((key) => Boolean(books[key]?.coverImageUrl));
+    // Обложка: свежая из каталога приоритетнее снимка (снимок может вести
+    // на отсутствующий в бакете image-cache объект → 403)
+    const mergedCover = (key: string) =>
+      options.freshBooks?.get(key)?.coverImageUrl || books[key]?.coverImageUrl || "";
+    const withCovers = keys.filter((key) => Boolean(mergedCover(key)));
     // Пустые тиры и тиры без обложек пропускаем — показываем следующий
     if (withCovers.length === 0) continue;
 
     result.push({
       id: tierId,
-      title: tier.title ?? "",
+      // Только позиционные метки S/A/B… — реальные названия тиров длинные
+      // и вылазят за плашку карточки. Цвет берём у родного тира.
+      title: PREVIEW_TIER_LABELS[order.indexOf(tierId)] ?? tier.title ?? "",
       color: tier.color ?? "#64748b",
       total: keys.length,
       books: withCovers.slice(0, maxBooks).map((key) => {
         const book = books[key]!;
+        const fresh = options.freshBooks?.get(key);
         return {
           key,
-          slug: book.slug ?? null,
-          title: book.title ?? "",
-          author: book.author ?? null,
-          coverImageUrl: book.coverImageUrl ?? "",
+          slug: fresh?.slug ?? book.slug ?? null,
+          title: fresh?.title ?? book.title ?? "",
+          author: fresh?.author ?? book.author ?? null,
+          coverImageUrl: mergedCover(key),
         };
       }),
     });
