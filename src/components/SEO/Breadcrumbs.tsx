@@ -35,7 +35,7 @@ export function Breadcrumbs({ items, theme = "dark", className = "mb-6" }: Bread
             {item.href ? (
               <Link
                 to={item.href}
-                className="transition-colors hover:!text-orange-600"
+                className="transition-colors hover:text-orange-600!"
                 style={{ color: isLight ? "#64748b" : "var(--ink-2)" }}
               >
                 {item.label}

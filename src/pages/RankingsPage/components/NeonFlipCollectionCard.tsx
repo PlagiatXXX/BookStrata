@@ -116,7 +116,7 @@ export function NeonFlipCollectionCard({
   return (
     <article
       ref={wrapRef}
-      className={`rk-card-wrap relative h-[280px] [perspective:1200px] ${featured ? "sm:col-span-2" : ""} ${className}`}
+      className={`rk-card-wrap relative h-70 perspective-distant ${featured ? "sm:col-span-2" : ""} ${className}`}
       style={wrapStyle}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
@@ -124,14 +124,14 @@ export function NeonFlipCollectionCard({
       data-index={index}
     >
       <div
-        className={`rk-flipper absolute inset-0 [transform-style:preserve-3d] ${
-          isFlipped ? "[transform:rotateX(180deg)]" : ""
+        className={`rk-flipper absolute inset-0 transform-3d ${
+          isFlipped ? "transform-[rotateX(180deg)]" : ""
         }`}
       >
         {/* ───────────── Лицевая сторона ───────────── */}
         <div
           data-side="front"
-          className={`rk-card absolute inset-0 rounded-xl overflow-hidden [backface-visibility:hidden] [transform:translateZ(0)] bg-surface-container ${
+          className={`rk-card absolute inset-0 rounded-xl overflow-hidden backface-hidden transform-[translateZ(0)] bg-surface-container ${
             isFlipped ? "pointer-events-none" : ""
           }`}
           aria-hidden={isFlipped || undefined}
@@ -151,7 +151,7 @@ export function NeonFlipCollectionCard({
               <span className="text-[6rem] font-black text-white/20 select-none">{title.charAt(0)}</span>
             </div>
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
+          <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/35 to-transparent" />
 
           {/* Бейджи: не больше двух, чтобы не шуметь */}
           <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 pointer-events-none">
@@ -188,7 +188,7 @@ export function NeonFlipCollectionCard({
               {tiers.length > 0 && (
                 <span className="flex gap-0.5" aria-hidden="true">
                   {tiers.map((tier) => (
-                    <i key={tier.id} className="block w-2 h-2 rounded-[2px]" style={{ backgroundColor: tier.color }} />
+                    <i key={tier.id} className="block w-2 h-2 rounded-xs" style={{ backgroundColor: tier.color }} />
                   ))}
                 </span>
               )}
@@ -204,7 +204,7 @@ export function NeonFlipCollectionCard({
           {/* Ссылка поверх всей лицевой стороны */}
           <Link
             to={href}
-            className="rk-card-link absolute inset-0 z-[1] rounded-xl"
+            className="rk-card-link absolute inset-0 z-1 rounded-xl"
             aria-label={`Подборка: ${fullTitle}`}
             tabIndex={isFlipped ? -1 : 0}
           />
@@ -213,7 +213,7 @@ export function NeonFlipCollectionCard({
         {/* ───────────── Обратная сторона ───────────── */}
         <div
           data-side="back"
-          className={`rk-card rk-card-back absolute inset-0 rounded-xl overflow-hidden [backface-visibility:hidden] [transform:rotateX(180deg)_translateZ(0)] glass-card ${
+          className={`rk-card rk-card-back absolute inset-0 rounded-xl overflow-hidden backface-hidden transform-[rotateX(180deg)_translateZ(0)] glass-card ${
             isFlipped ? "" : "pointer-events-none"
           }`}
           aria-hidden={!isFlipped || undefined}
@@ -226,7 +226,7 @@ export function NeonFlipCollectionCard({
             tabIndex={isFlipped ? 0 : -1}
           />
 
-          <div className="relative z-[1] h-full p-5 flex flex-col pointer-events-none">
+          <div className="relative z-1 h-full p-5 flex flex-col pointer-events-none">
             <h3 className="font-display text-[15px] font-bold text-white leading-snug line-clamp-2">{fullTitle}</h3>
 
             {tiers.length > 0 ? (
@@ -319,7 +319,7 @@ function TierRow({
   return (
     <li className="rk-tier-row flex items-center gap-2" style={rowStyle}>
       <span
-        className="flex-none flex h-[57px] w-7 items-center justify-center rounded font-display text-[15px] font-black shadow-[inset_0_0_0_1px_rgba(255,255,255,0.15)]"
+        className="flex-none flex h-14.25 w-7 items-center justify-center rounded font-display text-[15px] font-black shadow-[inset_0_0_0_1px_rgba(255,255,255,0.15)]"
         style={{ backgroundColor: tier.color, color: readableTextOn(tier.color) }}
         aria-label={`Тир ${tier.title}`}
       >
@@ -349,7 +349,7 @@ function MiniCover({
 
   return (
     <div className="rk-mini-cover relative shrink-0" style={style}>
-      <div ref={coverRef} className="w-[38px] h-[57px] rounded-[4px] overflow-hidden bg-white/5 ring-1 ring-white/10">
+      <div ref={coverRef} className="w-9.5 h-14.25 rounded-sm overflow-hidden bg-white/5 ring-1 ring-white/10">
         <RetryableImage
           src={proxyImageUrl(book.coverImageUrl)}
           alt={book.title}

@@ -49,7 +49,7 @@ export const CollectionCard = memo(({ collection, className = '', priority = fal
   return (
     <Link
       to={`/collections/${collection.slug}`}
-      className={`group relative block overflow-hidden rounded-sm transition-all duration-300 cursor-pointer min-h-[200px] ${className}`}
+      className={`group relative block overflow-hidden rounded-sm transition-all duration-300 cursor-pointer min-h-50 ${className}`}
       aria-label={`Подборка: ${collection.title}`}
     >
       {/* ===== Фон: обложка или градиент ===== */}
@@ -79,14 +79,14 @@ export const CollectionCard = memo(({ collection, className = '', priority = fal
 
       {/* ===== Затемнение снизу для читаемости текста ===== */}
       {coverImage && (
-        <div className="absolute inset-0 bg-linear-to-t from-black/60 via-black/10 to-transparent pointer-events-none z-[1]" />
+        <div className="absolute inset-0 bg-linear-to-t from-black/60 via-black/10 to-transparent pointer-events-none z-1" />
       )}
 
       {/* ===== Название + мета — всегда видимо, внизу слева ===== */}
       <div className="absolute bottom-3 left-3 right-3 z-10 pointer-events-none">
         {/* Акцентная полоска — всегда видна */}
         <div
-          className="w-8 h-[2px] rounded-full mb-1.5 shrink-0"
+          className="w-8 h-0.5 rounded-full mb-1.5 shrink-0"
           style={{ background: accentColor }}
         />
 
@@ -116,7 +116,7 @@ export const CollectionCard = memo(({ collection, className = '', priority = fal
       </div>
 
       {/* ===== Боковая панель — выезжает слева при наведении ===== */}
-      <div className="absolute inset-y-0 left-0 z-20 w-3/4 max-w-[220px]
+      <div className="absolute inset-y-0 left-0 z-20 w-3/4 max-w-55
                       -translate-x-full group-hover:translate-x-0
                       transition-all duration-300 ease-out pointer-events-none">
         {/* Затемнённый фон панели */}
@@ -126,7 +126,7 @@ export const CollectionCard = memo(({ collection, className = '', priority = fal
         <div className="relative h-full p-3 flex flex-col justify-center gap-2 pointer-events-auto">
           {/* Акцентная полоска сверху */}
           <div
-            className="w-8 h-[2px] rounded-full shrink-0"
+            className="w-8 h-0.5 rounded-full shrink-0"
             style={{ background: accentColor }}
           />
 

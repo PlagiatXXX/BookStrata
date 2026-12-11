@@ -62,19 +62,19 @@ export const CollectionFlipCard = memo(({ collection, className = '', priority =
   return (
     <Link
       to={`/collections/${collection.slug}`}
-      className={`relative block min-h-[260px] [perspective:1000px] cursor-pointer ${className}`}
+      className={`relative block min-h-65 perspective-[1000px] cursor-pointer ${className}`}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       aria-label={`Подборка: ${collection.title}`}
       data-analytics="cta.landing.open_collection"
     >
       <div
-        className={`absolute inset-0 duration-500 [transform-style:preserve-3d] will-change-transform ${
-          isFlipped ? '[transform:rotateX(180deg)]' : ''
+        className={`absolute inset-0 duration-500 transform-3d will-change-transform ${
+          isFlipped ? 'transform-[rotateX(180deg)]' : ''
         }`}
       >
         {/* ===== Лицевая сторона ===== */}
-        <div className="absolute inset-0 rounded-sm overflow-hidden [backface-visibility:hidden] [transform:translateZ(0)]">
+        <div className="absolute inset-0 rounded-sm overflow-hidden backface-hidden transform-[translateZ(0)]">
           {coverImage ? (
             <RetryableImage
               alt={`Подборка: ${collection.title}`}
@@ -107,7 +107,7 @@ export const CollectionFlipCard = memo(({ collection, className = '', priority =
 
         {/* ===== Обратная сторона ===== */}
         <div
-          className="absolute inset-0 rounded-sm overflow-hidden [backface-visibility:hidden] [transform:rotateX(180deg)_translateZ(0)]
+          className="absolute inset-0 rounded-sm overflow-hidden backface-hidden transform-[rotateX(180deg)_translateZ(0)]
                      flex flex-col justify-between"
           style={{ background: `linear-gradient(135deg, ${accentColor}, ${accentColor}cc)` }}
         >
