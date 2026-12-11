@@ -422,18 +422,77 @@ async function addPublicTierListRoutes() {
 const CATEGORY_IDS_PATH = resolve(__dirname, "..", "src", "data", "category-ids.json");
 const TOPIC_CATEGORIES = JSON.parse(readFileSync(CATEGORY_IDS_PATH, "utf-8"));
 
+export function selectTopicRoutes(stats, categories) {
+  if (!Array.isArray(stats) || !Array.isArray(categories)) return [];
+  const labelById = new Map(categories.map((c) => [c.id, c.label]));
+  const out = [];
+  for (const s of stats) {
+    if (!s || typeof s.count !== "number" || s.count <= 0) continue;
+    const label = labelById.get(s.categoryId);
+    if (!label) continue;
+    out.push({ path: `/topics/${s.categoryId}`, name: label });
+  }
+  return out;
+}
+
+const INDEXED_PREFIXES = ["/topics/", "/collections/", "/books/", "/authors/", "/series/", "/celebrities/"];
+
+export function isNoindexGuardHit(path, html) {
+  if (!INDEXED_PREFIXES.some((p) => path.startsWith(p))) return false;
+  return /<meta[^>]+name=["']robots["'][^>]*content=["'][^"']*noindex/i.test(html)
+    || /<meta[^>]+content=["'][^"']*noindex[^"']*["'][^>]+name=["']robots["']/i.test(html);
+}
+
+async function checkBackend() {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/health`, {
+      headers: { "x-prerender-secret": PRERENDER_SECRET },
+      signal: controller.signal,
+    });
+    backendAvailable = res.ok;
+    log(res.ok
+      ? `✅ Backend available (${BACKEND_URL})`
+      : `⚠️  Backend health check returned ${res.status} — API-dependent routes skipped`);
+  } catch (err) {
+    backendAvailable = false;
+    log(`⚠️  Backend недоступен (${BACKEND_URL}): ${err.message} — API-зависимые маршруты пропущены`);
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 /**
  * Добавляет страницы категорий в ROUTES для prerender'а.
- * Бэкенд не требуется — список статический.
+ * P1: без бэкенда топики НЕ добавляем — иначе каждый хаб сохранится
+ * с noindex («подборок нет» при аборте API-запроса). С бэкендом —
+ * только категории с опубликованными подборками (count > 0): у пустых
+ * noindex выставляется в рантайме, статика не нужна.
  */
 async function addTopicRoutes() {
-  log(`📡 Adding topic pages for ${TOPIC_CATEGORIES.length} categories…`);
-  for (const cat of TOPIC_CATEGORIES) {
-    const path = `/topics/${cat.id}`;
-    ROUTES.push({ path, name: cat.label });
-    log(`  → ${path} (${cat.label})`);
+  if (!backendAvailable) {
+    log("⚠️  Пропускаю /topics/*: бэкенд недоступен (иначе хабы сохранятся с noindex)");
+    return;
   }
-  log(`✅ Added ${TOPIC_CATEGORIES.length} topic pages to prerender`);
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/topics`, {
+      headers: { "x-prerender-secret": PRERENDER_SECRET },
+    });
+    if (!res.ok) {
+      log(`⚠️  GET /api/topics ответил ${res.status} — /topics/* пропущены`);
+      return;
+    }
+    const body = await res.json();
+    const routes = selectTopicRoutes(body.data, TOPIC_CATEGORIES);
+    for (const r of routes) {
+      ROUTES.push(r);
+      log(`  → ${r.path} (${r.name})`);
+    }
+    log(`✅ Added ${routes.length} topic pages (только жанры с подборками)`);
+  } catch (err) {
+    log(`⚠️  Не удалось получить список жанров: ${err.message} — /topics/* пропущены`);
+  }
 }
 
 /**
@@ -797,6 +856,9 @@ function deduplicateHeadTags(html) {
 /** Будет установлен в true, если бэкенд доступен во время сборки */
 let backendAvailable = false;
 
+/** Маршруты, снятые noindex-guard'ом за прогон (для итогового отчёта) */
+const noindexGuardHits = [];
+
 /**
  * Кэш успешных GET-ответов API во время всего прогона пререндера.
  * Позволяет выполнять одинаковые запросы (например, /api/authors?sort=popular&limit=7
@@ -844,11 +906,13 @@ async function pageHasContent(page, routePath) {
 
     const title = document.title || '';
 
-    // Проверяем animate-pulse по всему root, чтобы ловить скелетоны
-    // (Footer использует data-decoration-pulse вместо animate-pulse).
-    const hasAnimatePulse = rootHtml.includes("animate-pulse") || rootHtml.includes("data-decoration-pulse");
+    // Временно: animate-pulse — запасной признак скелетона, пока data-loading
+    // не расставлен на контейнерах загрузки всех страниц.
+    // data-decoration-pulse (футер) — декоративная анимация, НЕ скелетон.
+    const hasAnimatePulse = rootHtml.includes("animate-pulse");
 
-    const hasLoading = rootHtml.includes("Загрузка...") || rootHtml.includes("Загрузка");
+    // Готовность — только по явному маркеру загрузки данных (без поиска текста «Загрузка»).
+    const hasLoading = !!root.querySelector("[data-loading]");
 
     // Title считается валидным, если он не дефолтный и содержит больше 5 символов
     const isTitleValid = title && !defaultTitles.includes(title) && title.length > 5;
@@ -1366,44 +1430,57 @@ async function processRoute(browser, route) {
 </main>`;
       }
 
-      finalTitle = fallbackTitle;
-
-      await page.evaluate(({ t, d, cp, bodyHtml }) => {
-        // 1. Устанавливаем <title> — и через document.title, и через DOM-элемент
-        document.title = t;
-        let titleEl = document.querySelector('title');
-        if (!titleEl) {
-          titleEl = document.createElement('title');
-          document.head.appendChild(titleEl);
-        }
-        titleEl.textContent = t;
-
-        // 2. Мета-теги
-        const setMeta = (selector, attr, value) => {
-          const el = document.querySelector(selector);
-          if (el) el.setAttribute(attr, value);
-        };
-        setMeta('meta[property="og:title"]', "content", t);
-        setMeta('meta[name="description"]', "content", d);
-        setMeta('meta[property="og:description"]', "content", d);
-        setMeta('meta[name="twitter:description"]', "content", d);
-        const canonical = document.querySelector('link[rel="canonical"]');
-        if (canonical && cp) {
-          canonical.setAttribute("href", `https://bookstrata.ru${cp}`);
-        }
-
-        // 3. Заменяем root на статический контент только если страница пуста
+      const rootReplaced = await page.evaluate(({ t, d, cp, bodyHtml }) => {
+        // 0. Сначала решаем, заменяется ли #root (страница фактически пуста)
         const root = document.getElementById("root");
-        if (root && (root.innerHTML.length < 2000 || (root.innerHTML.length < 5000 && root.innerHTML.includes("animate-pulse")))) {
+        const replaceRoot = !!root
+          && (root.innerHTML.length < 2000
+            || (root.innerHTML.length < 5000 && root.innerHTML.includes("animate-pulse")));
+
+        // P3: шаблонные title/meta/canonical ставим ТОЛЬКО если root заменяется.
+        // Если контент есть, но проверка готовности не пройдена — настоящие
+        // теги страницы не затираем шаблоном.
+        if (replaceRoot) {
+          // 1. Устанавливаем <title> — и через document.title, и через DOM-элемент
+          document.title = t;
+          let titleEl = document.querySelector('title');
+          if (!titleEl) {
+            titleEl = document.createElement('title');
+            document.head.appendChild(titleEl);
+          }
+          titleEl.textContent = t;
+
+          // 2. Мета-теги
+          const setMeta = (selector, attr, value) => {
+            const el = document.querySelector(selector);
+            if (el) el.setAttribute(attr, value);
+          };
+          setMeta('meta[property="og:title"]', "content", t);
+          setMeta('meta[name="description"]', "content", d);
+          setMeta('meta[property="og:description"]', "content", d);
+          setMeta('meta[name="twitter:description"]', "content", d);
+          const canonical = document.querySelector('link[rel="canonical"]');
+          if (canonical && cp) {
+            canonical.setAttribute("href", `https://bookstrata.ru${cp}`);
+          }
+
+          // 3. Заменяем root на статический контент
           root.innerHTML = bodyHtml;
         }
 
         // 4. Скрипты НЕ удаляем — React должен иметь возможность
         //    гидратироваться и взять управление на себя, если это SPA-страница.
         //    Раньше мы удаляли скрипты, но это ломало сайт при любом fallback.
+        return replaceRoot;
       }, { t: fallbackTitle, d: fallbackDesc, cp: canonicalPath, bodyHtml: fallbackBodyHtml });
 
-      log(`  ⚡ Fallback: "${fallbackTitle}"`);
+      if (rootReplaced) {
+        finalTitle = fallbackTitle;
+        log(`  ⚡ Fallback: "${fallbackTitle}"`);
+      } else {
+        finalTitle = await page.title();
+        log(`  ⚠️ Содержимое есть, шаблонные SEO-теги не применяем (title: "${finalTitle}")`);
+      }
     }
 
     log(`    title: ${finalTitle}`);
@@ -1448,6 +1525,15 @@ async function processRoute(browser, route) {
       route.path === "/"
         ? resolve(DIST, "index.html")
         : resolve(DIST, route.path.slice(1), "index.html");
+
+    // Noindex-guard: на ожидаемо индексируемых маршрутах снимок с noindex не
+    // сохраняем (иначе временная ошибка API уводит страницу из индекса).
+    // Только отчёт — exit-код пока не трогаем (strict включим после baseline).
+    if (isNoindexGuardHit(route.path, html)) {
+      noindexGuardHits.push(route.path);
+      log(`    ❌ noindex-guard: ${route.path} — снимок с noindex не сохранён`);
+      return { path: route.path, error: "noindex-guard", saved: false };
+    }
 
     mkdirSync(dirname(savePath), { recursive: true });
     writeFileSync(savePath, html, "utf-8");
@@ -1563,6 +1649,8 @@ async function prerender() {
 
     // Получаем публичные тир-листы, коллекции, знаменитостей, темы,
     // статьи блога и новости для prerender'а (если бэкенд доступен)
+    await checkBackend();
+
     if (coreOnly) {
       log("⚡ Режим --core-only: динамические каталоги книг, авторов и тир-листов пропущены");
     } else {
@@ -1612,6 +1700,9 @@ async function prerender() {
   for (const r of results) {
     const icon = r.saved ? "✅" : "❌";
     log(`  ${icon} ${r.path} ${r.title ? `— "${r.title}"` : ""}`);
+  }
+  if (noindexGuardHits.length > 0) {
+    log(`  🧭 noindex-guard: ${noindexGuardHits.length} маршрутов не сохранено: ${noindexGuardHits.join(", ")}`);
   }
   log("═══════════════════════════════════");
 }

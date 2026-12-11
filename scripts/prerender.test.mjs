@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 // escapeHtml экспортируется из prerender.mjs для тестирования
 // (импорт файла не запускает prerender: main() вызывается только напрямую)
-import { escapeHtml, filterRoutes, parseOnlyArgs, parseCoreOnlyArg, stripToastMarkup, stripDynamicModulepreloads, tuneBookFontPreloads, stripPreviewOrigin } from "./prerender.mjs";
+import { escapeHtml, filterRoutes, parseOnlyArgs, parseCoreOnlyArg, stripToastMarkup, stripDynamicModulepreloads, tuneBookFontPreloads, stripPreviewOrigin, selectTopicRoutes } from "./prerender.mjs";
 
 describe("escapeHtml (prerender fallback XSS-гвард)", () => {
   it("экранирует HTML-инъекцию в заголовке тир-листа", () => {
@@ -223,5 +223,47 @@ describe("stripPreviewOrigin (абсолютные URL превью-хоста �
     expect(stripPreviewOrigin("")).toBe("");
     expect(stripPreviewOrigin(undefined)).toBe(undefined);
     expect(stripPreviewOrigin(null)).toBe(null);
+  });
+});
+
+describe("selectTopicRoutes (P1: топики только с подборками)", () => {
+  const cats = [
+    { id: "romance", label: "Любовные романы" },
+    { id: "horror", label: "Хоррор и мистика" },
+  ];
+
+  it("берёт только категории с count > 0, label — из статического списка", () => {
+    expect(selectTopicRoutes([{ categoryId: "romance", count: 3 }, { categoryId: "horror", count: 0 }], cats))
+      .toEqual([{ path: "/topics/romance", name: "Любовные романы" }]);
+  });
+
+  it("неизвестный categoryId из API не добавляет маршрут", () => {
+    expect(selectTopicRoutes([{ categoryId: "ghost", count: 5 }], cats)).toEqual([]);
+  });
+
+  it("пустой/мусорный stats → пустой результат, без падений", () => {
+    expect(selectTopicRoutes([], cats)).toEqual([]);
+    expect(selectTopicRoutes(undefined, cats)).toEqual([]);
+    expect(selectTopicRoutes(null, null)).toEqual([]);
+  });
+});
+
+describe("isNoindexGuardHit (страховка от noindex-снимка)", () => {
+  it("индексируемый путь + meta robots noindex → hit", async () => {
+    const { isNoindexGuardHit } = await import("./prerender.mjs");
+    expect(isNoindexGuardHit("/topics/romance", '<meta name="robots" content="noindex, follow">')).toBe(true);
+    expect(isNoindexGuardHit("/books/foo", '<meta content="noindex" name="robots">')).toBe(true);
+  });
+
+  it("индексируемый путь без noindex → не hit", async () => {
+    const { isNoindexGuardHit } = await import("./prerender.mjs");
+    expect(isNoindexGuardHit("/topics/romance", '<meta name="robots" content="index, follow">')).toBe(false);
+    expect(isNoindexGuardHit("/topics/romance", "<html><head></head>")).toBe(false);
+  });
+
+  it("неиндексируемые пути (логин, служебные) guard не трогает", async () => {
+    const { isNoindexGuardHit } = await import("./prerender.mjs");
+    expect(isNoindexGuardHit("/login", '<meta name="robots" content="noindex">')).toBe(false);
+    expect(isNoindexGuardHit("/", '<meta name="robots" content="noindex">')).toBe(false);
   });
 });
