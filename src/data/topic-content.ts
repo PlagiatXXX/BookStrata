@@ -4,10 +4,13 @@
 // (лид из CATEGORY_SEO), а блоки на данных (топ, авторы, карта) —
 // появляются автоматически по мере накопления данных в БД.
 import {
+  Coffee,
   Crown,
   Flame,
+  GraduationCap,
   Hourglass,
   Lock,
+  Mountain,
   RotateCcw,
   Sparkles,
   Swords,
@@ -210,6 +213,162 @@ export const TOPIC_CONTENT: Record<string, TopicContent> = {
       {
         q: "С чего начать, если раньше не читал любовные романы?",
         a: "С ромкома — например, «Гипотезы любви» Али Хейзелвуд или «Забавной истории» Эмили Генри: они лёгкие, смешные и короткие. Если ближе классика — «Унесённые ветром».",
+      },
+      {
+        q: "Как формируется рейтинг книг на BookStrata?",
+        a: "Рейтинг складывается из оценок читателей и оценки редакции. Не согласны — отметьте прочитанное, составьте свою версию подборки и поделитесь ей.",
+      },
+    ],
+  },
+
+  fantasy: {
+    lead: "Драконы, большие циклы, ромфант и тёмные академии — выбирайте по тропу или по рейтингу читателей.",
+    seoTitle: "Фэнтези — лучшие книги, драконы, магия и рейтинг читателей",
+    seoDescription:
+      "Лучшие книги в жанре фэнтези по рейтингу читателей BookStrata: драконы, эпические циклы, ромфант, тёмные академии и путешествия во времени.",
+    tropes: [
+      {
+        id: "dragons",
+        title: "Драконы",
+        hint: "Огонь, полёты и связь с драконом",
+        description:
+          "Книги, где драконы — не декорация, а часть мира: всадники, академии и войны за власть.",
+        icon: Flame,
+        bookSlugs: [
+          "chetvertoe-krylo-rebekka-yarros",
+          "zheleznoe-plamya-rebekka-yarros",
+          "oniksovyy-shtorm-rebekka-yarros",
+          "ballada-o-padayushchih-drakonah-sara-parker",
+          "avantyuristka-v-akademii-drakonov-aleks-najt",
+          "shit-vorobyev-devni-perri",
+        ],
+      },
+      {
+        id: "romantasy",
+        title: "Ромфант",
+        hint: "Любовь в магическом мире",
+        description:
+          "Фэнтези, где любовная линия — главный сюжет: магия, дворцы и опасные герои.",
+        icon: Sparkles,
+        bookSlugs: [
+          "korolevstvo-shipov-i-roz-sara-maas",
+          "korolevstvo-gneva-i-tumana-sara-maas",
+          "korolevstvo-krylev-i-ruin-sara-maas",
+          "alhimizirovannye-senlinyu",
+          "sera-kelli-hart",
+          "rtut-kalli-hart",
+        ],
+      },
+      {
+        id: "time-travel",
+        title: "Путешествия во времени",
+        hint: "Встречи сквозь годы",
+        description:
+          "Герои перемещаются между эпохами — и каждая встреча меняет их настоящее.",
+        icon: Hourglass,
+        bookSlugs: [
+          "zhena-puteshestvennika-vo-vremeni-odri-niffenegger",
+          "vremya-i-snova-vremya-ben-elton",
+          "patrul-vremeni-pol-anderson",
+          "rubinovaya-kniga-kerstin-gir",
+          "poka-ne-ostyl-kofe-tosikadzu-kavaguti",
+          "chuzhestranka-diana-gabaldon",
+        ],
+      },
+      {
+        id: "epic-cycles",
+        title: "Большие циклы и саги",
+        hint: "Тысячи страниц приключений",
+        description:
+          "Эпические серии с продуманными мирами, где история разворачивается годами.",
+        icon: Mountain,
+        bookSlugs: [
+          "rozhdennyj-tumanom-poslednyaya-imperiya-brendon-sanderson",
+          "volya-mnogih-dzheyms-aylington",
+          "sudba-gneva-i-plameni-k-a-taker",
+          "chuzhestranka-diana-gabaldon",
+        ],
+      },
+      {
+        id: "cozy",
+        title: "Тёплое фэнтези",
+        hint: "Уют, книги и спокойная магия",
+        description:
+          "Светлые истории без жести: уютные миры, добрые герои и тёплый финал.",
+        icon: Coffee,
+        bookSlugs: [
+          "dom-v-lazurnom-more-ti-dzhey-klun",
+          "poka-ne-ostyl-kofe-tosikadzu-kavaguti",
+          "czirczya-madlen-miller",
+          "piranezi-syuzanna-klark",
+        ],
+      },
+      {
+        id: "dark-academia",
+        title: "Тёмные академии",
+        hint: "Школы магии с тёмной стороной",
+        description:
+          "Учёба, от которой не сбежать: академии, испытания и скрытая цена знаний.",
+        icon: GraduationCap,
+        bookSlugs: [
+          "katabasis-rebekka-kuang",
+          "alhimizirovannye-senlinyu",
+          "avantyuristka-v-akademii-drakonov-aleks-najt",
+          "chetvertoe-krylo-rebekka-yarros",
+        ],
+      },
+    ],
+    startRoutes: [
+      {
+        id: "dragons-trilogy",
+        title: "Драконы: трилогия с нуля",
+        hint: "От первой книги цикла к третьей",
+        bookSlugs: [
+          "chetvertoe-krylo-rebekka-yarros",
+          "zheleznoe-plamya-rebekka-yarros",
+          "oniksovyy-shtorm-rebekka-yarros",
+        ],
+      },
+      {
+        id: "first-of-series",
+        title: "Первые книги больших серий",
+        hint: "С них удобно заходить в жанр надолго",
+        bookSlugs: [
+          "rozhdennyj-tumanom-poslednyaya-imperiya-brendon-sanderson",
+          "korolevstvo-shipov-i-roz-sara-maas",
+          "volya-mnogih-dzheyms-aylington",
+        ],
+      },
+      {
+        id: "cozy-start",
+        title: "Тёплый старт",
+        hint: "Спокойные книги без жести",
+        bookSlugs: [
+          "dom-v-lazurnom-more-ti-dzhey-klun",
+          "poka-ne-ostyl-kofe-tosikadzu-kavaguti",
+          "piranezi-syuzanna-klark",
+        ],
+      },
+    ],
+    editorial: {
+      title: "Каким бывает фэнтези",
+      paragraphs: [
+        "Фэнтези — жанр о мирах, где магия работает по своим правилам: драконы и академии, древние боги и космические империи, путешествия во времени и любовь, которой приходится выживать в магическом мире. Внутри жанра уживаются эпические циклы на тысячи страниц, лёгкие уютные истории и тёмные книги о цене власти и знаний.",
+        "Читатели всё чаще выбирают книги не только по автору, но и по настроению: хочется драконов, тёплой истории перед сном или тёмной академии с испытаниями. Поэтому на этой странице книги собраны и по тропам, и по рейтингу читателей BookStrata.",
+      ],
+    },
+    faq: [
+      {
+        q: "Чем эпическое фэнтези отличается от ромфанта?",
+        a: "В эпическом фэнтези центром истории обычно становится мир, война или путь героя, а романтические линии — часть сюжета. В ромфанте главный сюжет — отношения героев: без любовной истории книга не работает, даже если вокруг магия и драконы.",
+      },
+      {
+        q: "Что читать после «Четвёртого крыла»?",
+        a: "Логичное продолжение — вторая и третья книги цикла Ребекки Яррос: «Железное пламя» и «Ониксовый шторм». Если хочется похожего настроения, но другой истории — обратите внимание на книги о драконах и академиях в тропе «Драконы» на этой странице.",
+      },
+      {
+        q: "С чего начать новичку в фэнтези?",
+        a: "С standalone-книги или первой книги цикла — её легко бросить, если не зайдёт. Например, «Дом в лазурном море» для тёплой истории или «Рождённый туманом» для большого мира с продуманной магией. Маршруты в блоке «С чего начать» выше собраны именно для первого знакомства с жанром.",
       },
       {
         q: "Как формируется рейтинг книг на BookStrata?",
