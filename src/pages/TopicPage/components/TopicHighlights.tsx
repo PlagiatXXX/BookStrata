@@ -7,6 +7,7 @@ import { BookX, Flame, Gem, type LucideIcon } from "lucide-react";
 import type { TopicBook, TopicInsights } from "@/types/topic";
 import { pluralize } from "@/lib/plural";
 import { BookCover } from "./BookCover";
+import { TOPIC_CARD_STYLE } from "../lib/cardSurface";
 
 interface TopicHighlightsProps {
   books: TopicBook[];
@@ -28,7 +29,10 @@ function HighlightCard({
   children: ReactNode;
 }) {
   return (
-    <div className="brutal-card brutal-border rounded-xl p-5 flex gap-4">
+    <div
+      style={TOPIC_CARD_STYLE}
+      className="rounded-xl border shadow-[0_10px_36px_rgba(0,0,0,0.35)] p-5 flex gap-4"
+    >
       <BookCover book={book} width={200} className="w-20 h-30 rounded-[4px]" />
       <div className="min-w-0">
         <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-(--accent-main)">

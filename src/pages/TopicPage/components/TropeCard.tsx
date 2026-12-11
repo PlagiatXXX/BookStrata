@@ -3,11 +3,12 @@
 // визуал — токены TopicPage (brutal-card), без неона рейтингов.
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { RotateCw } from "lucide-react";
+import { Pointer } from "lucide-react";
 import type { TopicBook } from "@/types/topic";
 import type { TopicTrope } from "@/data/topic-content";
 import { pluralize } from "@/lib/plural";
 import { BookCover } from "./BookCover";
+import { TOPIC_CARD_STYLE } from "../lib/cardSurface";
 
 const FLIP_IN_DELAY = 140;
 const FLIP_OUT_DELAY = 120;
@@ -70,7 +71,7 @@ export const TropeCard = memo(function TropeCard({ trope, books, href }: TropeCa
   return (
     <article
       ref={wrapRef}
-      className="relative h-52 perspective-distant"
+      className="relative h-52 perspective-distant cursor-pointer"
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
@@ -83,11 +84,14 @@ export const TropeCard = memo(function TropeCard({ trope, books, href }: TropeCa
         <div
           data-side="front"
           aria-hidden={isFlipped || undefined}
-          className={`absolute inset-0 brutal-card brutal-border rounded-xl p-4 flex flex-col backface-hidden transform-[translateZ(0)] ${
+          style={TOPIC_CARD_STYLE}
+          className={`absolute inset-0 rounded-xl border shadow-[0_10px_36px_rgba(0,0,0,0.45)] p-4 flex flex-col backface-hidden transform-[translateZ(0)] transition-colors hover:border-(--accent-main)/60 ${
             isFlipped ? "pointer-events-none" : ""
           }`}
         >
-          <Icon size={26} className="text-(--accent-main)" aria-hidden />
+          <span className="inline-flex w-fit rounded-lg border border-white/10 bg-white/6 p-2">
+            <Icon size={22} className="text-(--accent-main)" aria-hidden />
+          </span>
           <h3 className="text-lg font-bold text-(--ink-0) mt-2 leading-snug">
             {href ? (
               <Link
@@ -113,7 +117,8 @@ export const TropeCard = memo(function TropeCard({ trope, books, href }: TropeCa
         <div
           data-side="back"
           aria-hidden={!isFlipped || undefined}
-          className={`absolute inset-0 brutal-card brutal-border rounded-xl p-4 flex flex-col backface-hidden transform-[rotateX(180deg)_translateZ(0)] ${
+          style={TOPIC_CARD_STYLE}
+          className={`absolute inset-0 rounded-xl border shadow-[0_10px_36px_rgba(0,0,0,0.45)] p-4 flex flex-col backface-hidden transform-[rotateX(180deg)_translateZ(0)] ${
             !isFlipped ? "pointer-events-none" : ""
           }`}
         >
@@ -148,9 +153,10 @@ export const TropeCard = memo(function TropeCard({ trope, books, href }: TropeCa
           clearTimers();
           setIsFlipped((v) => !v);
         }}
-        className="absolute top-3 right-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-(--line-soft) bg-(--bg-1) text-(--ink-2) hover:text-(--accent-main) transition-colors"
+        className="absolute top-3 right-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-black/40 backdrop-blur-sm text-white/80 hover:text-white hover:border-(--accent-main)/70 transition-colors"
+        title={isFlipped ? "Скрыть книги" : "Показать книги"}
       >
-        <RotateCw size={15} aria-hidden />
+        <Pointer size={16} aria-hidden />
       </button>
     </article>
   );

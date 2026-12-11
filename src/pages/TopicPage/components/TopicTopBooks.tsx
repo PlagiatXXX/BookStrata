@@ -5,6 +5,7 @@ import { Star } from "lucide-react";
 import type { TopicBook } from "@/types/topic";
 import { pluralize } from "@/lib/plural";
 import { BookCover } from "./BookCover";
+import { TOPIC_CARD_STYLE } from "../lib/cardSurface";
 
 interface TopicTopBooksProps {
   top: TopicBook[];
@@ -23,7 +24,10 @@ export function TopicTopBooks({ top, label }: TopicTopBooksProps) {
         Оценки читателей BookStrata вместе с оценкой редакции — так же, как на
         странице книги.
       </p>
-      <ol className="brutal-card brutal-border rounded-xl divide-y divide-(--line-soft) overflow-hidden">
+      <ol
+        style={TOPIC_CARD_STYLE}
+        className="rounded-xl border shadow-[0_10px_36px_rgba(0,0,0,0.35)] divide-y divide-white/8 overflow-hidden"
+      >
         {top.map((book, i) => (
           <li key={book.id} className="flex items-center gap-4 p-3">
             <span className="w-6 text-right font-black text-(--accent-main)">

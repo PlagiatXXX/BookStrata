@@ -6,6 +6,7 @@ import { Dna } from "lucide-react";
 import type { TopicBook } from "@/types/topic";
 import { useDnaPoint } from "../hooks/useDnaPoint";
 import { BookCover } from "./BookCover";
+import { TOPIC_CARD_STYLE } from "../lib/cardSurface";
 
 const MIN_MOOD_BOOKS = 8;
 
@@ -42,7 +43,10 @@ export function TopicMoodMap({ books, label }: TopicMoodMapProps) {
         Где книги жанра на плоскости «мрачно — легко» × «разобьёт сердце —
         уютно». Наведите на обложку, чтобы увидеть название.
       </p>
-      <div className="brutal-card brutal-border rounded-xl p-4 sm:p-6">
+      <div
+        style={TOPIC_CARD_STYLE}
+        className="rounded-xl border shadow-[0_10px_36px_rgba(0,0,0,0.35)] p-4 sm:p-6"
+      >
         <div
           role="group"
           aria-label={`Карта настроения: ${label}`}

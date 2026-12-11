@@ -15,6 +15,7 @@ import type { TopicResponse } from "@/types/topic";
 import NotFoundPage from "@/pages/NotFoundPage/NotFoundPage";
 import { buildSlugIndex, matchTropeBooks } from "./lib/matchTropeBooks";
 import { BookCover } from "./components/BookCover";
+import { TOPIC_CARD_STYLE } from "./lib/cardSurface";
 
 const MIN_BOOKS = 6;
 const SITE_URL = import.meta.env.VITE_SITE_URL || "https://bookstrata.ru";
@@ -158,7 +159,11 @@ export default function TopicTropePage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {books.map((book) => (
-              <div key={book.id} className="brutal-card brutal-border rounded-xl p-4 flex gap-4">
+              <div
+                key={book.id}
+                style={TOPIC_CARD_STYLE}
+                className="rounded-xl border shadow-[0_10px_36px_rgba(0,0,0,0.35)] p-4 flex gap-4"
+              >
                 <BookCover book={book} width={200} className="w-20 h-30 rounded-[4px]" />
                 <div className="min-w-0">
                   <h2 className="font-bold text-(--ink-0) leading-snug">

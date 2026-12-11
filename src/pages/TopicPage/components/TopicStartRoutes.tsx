@@ -7,6 +7,7 @@ import type { TopicBook } from "@/types/topic";
 import type { TopicStartRoute } from "@/data/topic-content";
 import { buildSlugIndex, matchTropeBooks } from "../lib/matchTropeBooks";
 import { BookCover } from "./BookCover";
+import { TOPIC_CARD_STYLE } from "../lib/cardSurface";
 
 interface TopicStartRoutesProps {
   routes?: TopicStartRoute[];
@@ -37,7 +38,11 @@ export function TopicStartRoutes({ routes, books }: TopicStartRoutesProps) {
       </p>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {matched.map(({ route, books: routeBooks }) => (
-          <div key={route.id} className="brutal-card brutal-border rounded-xl p-4">
+          <div
+            key={route.id}
+            style={TOPIC_CARD_STYLE}
+            className="rounded-xl border shadow-[0_10px_36px_rgba(0,0,0,0.35)] p-4"
+          >
             <h3 className="font-bold text-(--ink-0) leading-snug">{route.title}</h3>
             {route.hint && (
               <p className="text-sm text-(--ink-2) mt-1 mb-3">{route.hint}</p>
