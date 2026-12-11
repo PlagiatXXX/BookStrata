@@ -23,6 +23,12 @@ import {
 } from "../../lib/external-covers.js";
 import { validateRemoteImageDimensions } from "../../lib/validators.js";
 import { deleteIfOrphaned } from "../../lib/storage/file-cleanup.js";
+import {
+  buildTierPreview,
+  buildLightBooks,
+  type TierLike,
+  type BookLike,
+} from "./tierPreview.js";
 
 const authorService = createAuthorService(prisma);
 
@@ -217,6 +223,7 @@ export async function getCollections(options?: {
   page?: number;
   pageSize?: number;
   summary?: boolean;
+  withTierPreview?: boolean;
 }) {
   const page = options?.page || 1;
   const pageSize = options?.pageSize || 50;
@@ -251,16 +258,27 @@ export async function getCollections(options?: {
     ? rawCollections.map((c) => {
         let lightBooks = c.books;
         if (c.books && typeof c.books === "object") {
-          lightBooks = Object.keys(c.books).reduce<Record<string, { id: string }>>((acc, key) => {
-            acc[key] = { id: key };
-            return acc;
-          }, {});
+          lightBooks = options.withTierPreview
+            ? (buildLightBooks(c.books as Record<string, BookLike> | null) as typeof c.books)
+            : Object.keys(c.books).reduce<Record<string, { id: string }>>((acc, key) => {
+                acc[key] = { id: key };
+                return acc;
+              }, {});
         }
         const summary = {
           ...c,
           books: lightBooks,
           // Витрина (лендинг, списки): если свои обложки не заданы — первые 3 сверху тир-листа
           bookCovers: topTierBookCovers(c),
+          ...(options.withTierPreview
+            ? {
+                topTiers: buildTierPreview(
+                  c.tiers as Record<string, TierLike> | null,
+                  c.tierOrder as string[] | null,
+                  c.books as Record<string, BookLike> | null,
+                ),
+              }
+            : {}),
         } as Record<string, unknown>;
         // tiers нужен только для вычисления обложек — в лёгкую проекцию он не попадает
         delete summary.tiers;

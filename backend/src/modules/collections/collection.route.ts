@@ -35,7 +35,7 @@ export async function collectionRoutes(fastify: FastifyInstance) {
   // GET / — получить все опубликованные коллекции
   fastify.get("/", async (request, reply) => {
     reply.header("Cache-Control", "public, max-age=60, s-maxage=300");
-    const query = request.query as { type?: string; categoryId?: string; isFeatured?: string; tag?: string; page?: string; pageSize?: string };
+    const query = request.query as { type?: string; categoryId?: string; isFeatured?: string; tag?: string; page?: string; pageSize?: string; tierPreview?: string };
     const result = await service.getCollections({
       type: query.type,
       categoryId: query.categoryId,
@@ -45,6 +45,7 @@ export async function collectionRoutes(fastify: FastifyInstance) {
       page: query.page ? Number(query.page) : 1,
       pageSize: query.pageSize ? Number(query.pageSize) : 50,
       summary: true,
+      withTierPreview: query.tierPreview === "true",
     });
     return reply.code(200).send(result);
   });

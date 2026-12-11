@@ -191,6 +191,51 @@ describe("getCollections (легковесная проекция для пуб�
     expect(result.data[0]).not.toHaveProperty("tiers");
   });
 
+it("без withTierPreview: tiers не попадает в ответ, books — только { id }", async () => {
+  const mockedFindMany = vi.mocked(prisma.collection.findMany);
+  const mockedCount = vi.mocked(prisma.collection.count);
+  mockedFindMany.mockResolvedValueOnce([
+    {
+      id: 1, slug: "horror", title: "Ужасы", bookCovers: [],
+      tierOrder: ["tier_s"],
+      tiers: { tier_s: { id: "tier_s", bookIds: ["book-1"] } },
+      books: { "book-1": { title: "Оно", slug: "ono", coverImageUrl: "https://cdn/ono.webp" } },
+    } as never,
+  ]);
+  mockedCount.mockResolvedValueOnce(1);
+
+  const result = await getCollections({ summary: true, isFeatured: true });
+
+  expect(result.data[0]).not.toHaveProperty("topTiers");
+  expect(result.data[0]).not.toHaveProperty("tiers");
+  expect(result.data[0].books).toEqual({ "book-1": { id: "book-1" } });
+});
+
+it("с withTierPreview: добавляет topTiers и slug в лёгкие книги", async () => {
+  const mockedFindMany = vi.mocked(prisma.collection.findMany);
+  const mockedCount = vi.mocked(prisma.collection.count);
+  mockedFindMany.mockResolvedValueOnce([
+    {
+      id: 1, slug: "horror", title: "Ужасы", bookCovers: [],
+      tierOrder: ["tier_s"],
+      tiers: { tier_s: { id: "tier_s", title: "S", color: "#ff3b5c", bookIds: ["book-1"] } },
+      books: { "book-1": { title: "Оно", author: "Кинг", slug: "ono", coverImageUrl: "https://cdn/ono.webp" } },
+    } as never,
+  ]);
+  mockedCount.mockResolvedValueOnce(1);
+
+  const result = await getCollections({ summary: true, isFeatured: true, withTierPreview: true });
+
+  expect(result.data[0].topTiers).toEqual([
+    {
+      id: "tier_s", title: "S", color: "#ff3b5c", total: 1,
+      books: [{ key: "book-1", slug: "ono", title: "Оно", author: "Кинг", coverImageUrl: "https://cdn/ono.webp" }],
+    },
+  ]);
+  expect(result.data[0].books).toEqual({ "book-1": { id: "book-1", slug: "ono" } });
+  expect(result.data[0]).not.toHaveProperty("tiers");
+});
+
   it("без summary возвращает полные данные без select", async () => {
     const mockedFindMany = vi.mocked(prisma.collection.findMany);
     const mockedCount = vi.mocked(prisma.collection.count);
