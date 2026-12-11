@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, ArrowUpRight } from "lucide-react";
+import { BookOpen, ArrowUpRight, Library, Star } from "lucide-react";
 import { api } from "@/lib/api-client";
 import { SEOHead } from "@/components/SEO/SEOHead";
 import { Breadcrumbs } from "@/components/SEO/Breadcrumbs";
@@ -9,17 +9,25 @@ import { DashboardLayout } from "@/layouts/DashboardLayout/DashboardLayout";
 import { CollectionCard } from "@/components/CommunityComponents/CollectionCard";
 import { RetryableImage } from "@/ui/RetryableImage";
 import { CATEGORIES } from "@/data/mockData";
+import { TOPIC_CONTENT } from "@/data/topic-content";
 import { pluralize } from "@/lib/plural";
 import { CATEGORY_SEO } from "@/data/category-seo";
-import type { CollectionItem } from "@/types/collection";
+import type { TopicResponse } from "@/types/topic";
+import { TopicTopBooks } from "./components/TopicTopBooks";
+import { TopicTropes } from "./components/TopicTropes";
+import { TopicHighlights } from "./components/TopicHighlights";
+import { TopicMoodMap } from "./components/TopicMoodMap";
+import { TopicAuthors } from "./components/TopicAuthors";
+import { TopicEditorial } from "./components/TopicEditorial";
+import { TopicFaq } from "./components/TopicFaq";
+import {
+  buildFaqJsonLd,
+  buildTopBooksJsonLd,
+  selectTopBooks,
+} from "./lib/topicJsonLd";
 import NotFoundPage from "@/pages/NotFoundPage/NotFoundPage";
 
-interface TopicCollectionData {
-  data: CollectionItem[];
-  meta: {
-    totalItems: number;
-  };
-}
+const SITE_URL = import.meta.env.VITE_SITE_URL || "https://bookstrata.ru";
 
 const FALLBACK_ICON = BookOpen;
 
@@ -42,7 +50,7 @@ export default function TopicPage() {
 
   const isValidCategory = !!category && category.id !== "all";
 
-  const { data, isLoading, isError, error, refetch } = useQuery<TopicCollectionData>({
+  const { data, isLoading, isError, error, refetch } = useQuery<TopicResponse>({
     queryKey: ["topic", slug],
     queryFn: () => api.get(`/topics/${slug}`),
     enabled: !!slug && isValidCategory,
@@ -60,9 +68,15 @@ export default function TopicPage() {
     ? CATEGORY_SEO[slug]
     : `Подборки книг в жанре «${categoryLabel}» — рейтинг читателей, отзывы и рекомендации на BookStrata.`;
 
-  const description = data?.data?.length
-    ? `Подборки книг в жанре «${categoryLabel}» — ${data.data.slice(0, 3).map((c) => c.title).join(", ")} и другие. ${mainSeoText}`
-    : mainSeoText;
+  const content = slug ? TOPIC_CONTENT[slug] : undefined;
+  const books = data?.books ?? [];
+  const topBooks = selectTopBooks(books, data?.insights);
+  const lead = content?.lead ?? mainSeoText;
+  const description =
+    content?.seoDescription ??
+    (data?.data?.length
+      ? `Подборки книг в жанре «${categoryLabel}» — ${data.data.slice(0, 3).map((c) => c.title).join(", ")} и другие. ${mainSeoText}`
+      : mainSeoText);
 
   // Если всего одна коллекция — показываем её контент
   const singleCollection = data?.data?.length === 1 ? data.data[0] : null;
@@ -139,26 +153,23 @@ export default function TopicPage() {
     );
   }
 
-  // Собираем редакционные заметки для SEO-текста
-  const excerpt = (() => {
-    if (!data.data.length) return null;
-    const notes = data.data
-      .map((c) => c.editorialNote)
-      .filter((n): n is string => !!n && n.length > 30);
-    const unique = [...new Set(notes)];
-    if (unique.length > 0) return unique.join(" ");
-    return `Подборки книг в жанре «${categoryLabel}» — лучшие книги, рейтинг читателей и рекомендации. Выберите подборку, отмечайте прочитанные книги и составляйте свой топ.`;
-  })();
-
   const CategoryIcon = category?.icon || FALLBACK_ICON;
+
+  const jsonLd = [
+    ...(content?.faq?.length ? [buildFaqJsonLd(content.faq)] : []),
+    ...(topBooks.length >= 3
+      ? [buildTopBooksJsonLd(topBooks, categoryLabel, SITE_URL)]
+      : []),
+  ];
 
   return (
     <>
       <SEOHead
-        title={`${categoryLabel} — подборки книг и рейтинг`}
+        title={content?.seoTitle ?? `${categoryLabel} — подборки книг и рейтинг`}
         description={description}
         url={`/topics/${slug}`}
         breadcrumbs={[{ name: "Главная", url: "/" }, { name: "Подборки книг", url: "/collections" }, { name: categoryLabel, url: `/topics/${slug}` }]}
+        jsonLd={jsonLd}
       />
 
       <DashboardLayout showSearch={false}>
@@ -181,24 +192,35 @@ export default function TopicPage() {
               {categoryLabel}
             </h1>
             <p className="text-(--ink-1) text-base leading-relaxed max-w-3xl">
-              {mainSeoText}
+              {lead}
             </p>
           </div>
 
-          {/* Stats bar */}
-          <div className="flex items-center gap-4 mb-8 text-sm text-(--ink-2)">
-            <div className="flex items-center gap-1.5">
-              <BookOpen size={16} />
-              <span>{data.meta.totalItems} {pluralize(data.meta.totalItems, ["подборка", "подборки", "подборок"])}</span>
-            </div>
+          {/* Stats bar: пункт показываем, только если значение > 0 */}
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mb-8 text-sm text-(--ink-2)">
+            {books.length > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <BookOpen size={16} aria-hidden />
+                {books.length}{" "}
+                {pluralize(books.length, ["книга", "книги", "книг"])}
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1.5">
+              <Library size={16} aria-hidden />
+              {data.meta.totalItems}{" "}
+              {pluralize(data.meta.totalItems, ["подборка", "подборки", "подборок"])}
+            </span>
+            {(data.insights?.totalVotes ?? 0) > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <Star size={16} aria-hidden />
+                {data.insights?.totalVotes}{" "}
+                {pluralize(data.insights?.totalVotes ?? 0, ["оценка", "оценки", "оценок"])}{" "}
+                читателей
+              </span>
+            )}
           </div>
 
-          {/* SEO text */}
-          {excerpt && data.data.length > 1 && (
-            <div className="brutal-card brutal-border p-6 mb-8">
-              <p className="text-base text-(--ink-1) leading-relaxed">{excerpt}</p>
-            </div>
-          )}
+          <TopicTropes tropes={content?.tropes} books={books} />
 
           {/* Single collection — показываем её содержимое */}
           {singleCollection && (
@@ -257,6 +279,13 @@ export default function TopicPage() {
               </div>
             </section>
           )}
+
+          <TopicTopBooks top={topBooks} label={categoryLabel} />
+          <TopicHighlights books={books} insights={data.insights} />
+          <TopicMoodMap books={books} label={categoryLabel} />
+          <TopicAuthors authors={data.insights?.authors ?? []} label={categoryLabel} />
+          <TopicEditorial editorial={content?.editorial} />
+          <TopicFaq items={content?.faq} />
 
           {/* Остальные категории — быстрая навигация */}
           <footer className="mt-12 pt-8 border-t border-(--line-soft)">

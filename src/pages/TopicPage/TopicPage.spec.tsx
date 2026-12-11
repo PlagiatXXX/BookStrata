@@ -22,6 +22,12 @@ vi.mock("@/components/CommunityComponents/CollectionCard", () => ({
     <div>{collection.title}</div>
   ),
 }));
+// TopicMoodMap тянет Книжное ДНК через useMyReadingDna (нужен AuthProvider) —
+// в тестах хаба ДНК не проходили
+vi.mock("@/hooks/useMyReadingDna", () => ({
+  useMyReadingDna: () => ({ dna: null, isLoading: false, isError: false, error: null, refetch: vi.fn() }),
+  READING_DNA_ME_QUERY_KEY: ["reading-dna", "me"],
+}));
 
 import { api } from "@/lib/api-client";
 import type { CollectionItem } from "@/types/collection";

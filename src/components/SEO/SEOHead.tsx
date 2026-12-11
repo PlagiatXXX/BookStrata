@@ -48,6 +48,8 @@ interface SEOHeadProps {
   preloadImageType?: string;
   /** Показывать RSS-фид в <head> (по умолчанию true только для контентных страниц: /blog, /news, /community) */
   hasRssFeed?: boolean;
+  /** Произвольная JSON-LD разметка страницы (FAQPage, ItemList и т.п.) */
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
 }
 
 const organizationJsonLd = {
@@ -115,7 +117,13 @@ export function SEOHead({
   preloadImage,
   preloadImageType = "image/webp",
   hasRssFeed,
+  jsonLd,
 }: SEOHeadProps) {
+  const extraJsonLd = jsonLd
+    ? Array.isArray(jsonLd)
+      ? jsonLd
+      : [jsonLd]
+    : [];
   const showRss =
     hasRssFeed ?? (url ? /^\/(blog|news|community)($|\/)/.test(url) : false);
 
@@ -320,6 +328,11 @@ export function SEOHead({
           {JSON.stringify(personJsonLd)}
         </script>
       )}
+      {extraJsonLd.map((item, i) => (
+        <script key={`extra-ld-${i}`} type="application/ld+json">
+          {JSON.stringify(item)}
+        </script>
+      ))}
       <script type="application/ld+json">
         {JSON.stringify(webpageJsonLd)}
       </script>
