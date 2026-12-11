@@ -129,6 +129,16 @@ describe("TopicPage — состояния запроса: ошибка ≠ «п
     expect(seoProps.noindex).toBe(true);
   });
 
+  it("кнопка «Назад» есть; без истории переходов ведёт на /collections", async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: [collection(1, "a", "Подборка А"), collection(2, "b", "Подборка Б")],
+      meta: { totalItems: 2 },
+    });
+    renderPage();
+    const back = await screen.findByRole("link", { name: /Назад/ });
+    expect(back).toHaveProperty("href", expect.stringContaining("/collections"));
+  });
+
   it("счётчик подборок склоняется правильно: 2 → «2 подборки»", async () => {
     vi.mocked(api.get).mockResolvedValue({
       data: [collection(1, "a", "Подборка А"), collection(2, "b", "Подборка Б")],

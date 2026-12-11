@@ -1,7 +1,7 @@
 import { useMemo } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, ArrowUpRight, Library, Star } from "lucide-react";
+import { BookOpen, ArrowUpRight, ArrowLeft, Library, Star } from "lucide-react";
 import { api } from "@/lib/api-client";
 import { SEOHead } from "@/components/SEO/SEOHead";
 import { Breadcrumbs } from "@/components/SEO/Breadcrumbs";
@@ -41,6 +41,12 @@ function isNotFoundError(error: unknown): boolean {
 
 export default function TopicPage() {
   const { slug } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
+  // Куда пришли с другой страницы — ведём назад по истории; прямой заход
+  // (idx === 0) — на список подборок, чтобы было куда выйти с хаба.
+  const canGoBack =
+    typeof window !== "undefined" &&
+    (((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0);
 
   // Находим категорию в статическом списке
   const category = useMemo(() => {
@@ -174,6 +180,22 @@ export default function TopicPage() {
 
       <DashboardLayout showSearch={false}>
         <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-12">
+          {canGoBack ? (
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--ink-2) hover:text-(--accent-main) transition-colors"
+            >
+              <ArrowLeft size={15} aria-hidden /> Назад
+            </button>
+          ) : (
+            <Link
+              to="/collections"
+              className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--ink-2) hover:text-(--accent-main) transition-colors"
+            >
+              <ArrowLeft size={15} aria-hidden /> Назад
+            </Link>
+          )}
           {/* Breadcrumbs */}
           <Breadcrumbs
             items={[{ label: "Главная", href: "/" }, { label: "Подборки книг", href: "/collections" }, { label: categoryLabel }]}
