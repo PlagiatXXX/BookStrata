@@ -327,3 +327,25 @@ describe("parseStrictArg (CLI --strict)", () => {
     expect(parseStrictArg(["node", "prerender.mjs", "--only", "/rankings", "--strict"])).toBe(true);
   });
 });
+
+describe("selectTropeRoutes (страницы тропов при ≥6 книгах)", () => {
+  it("берёт только тропы с ≥6 книгами из slug-набора жанра", async () => {
+    const { selectTropeRoutes } = await import("./prerender.mjs");
+    const bookSlugs = new Set(["a", "b", "c", "d", "e", "f", "g"]);
+    const tropes = {
+      romantasy: ["a", "b", "c", "d", "e", "f"],
+      "fake-dating": ["a", "b", "x"],
+      "slow-burn": ["a", "b", "c", "d", "e", "zz"],
+    };
+    expect(selectTropeRoutes("romance", tropes, bookSlugs)).toEqual([
+      "/topics/romance/romantasy",
+    ]);
+  });
+
+  it("жанра нет в карте тропов или набор пуст → пусто", async () => {
+    const { selectTropeRoutes } = await import("./prerender.mjs");
+    expect(selectTropeRoutes("horror", undefined, new Set(["a"]))).toEqual([]);
+    expect(selectTropeRoutes("romance", { romantasy: ["a"] }, new Set())).toEqual([]);
+    expect(selectTropeRoutes("romance", null, null)).toEqual([]);
+  });
+});

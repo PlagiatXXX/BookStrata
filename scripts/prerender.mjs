@@ -482,6 +482,29 @@ export function prerenderResourceAction(resourceType) {
   return "fallback";
 }
 
+const TROPE_ROUTES_PATH = resolve(__dirname, "..", "src", "data", "trope-routes.json");
+const TROPE_ROUTES = (() => {
+  try {
+    return JSON.parse(readFileSync(TROPE_ROUTES_PATH, "utf-8"));
+  } catch {
+    return {};
+  }
+})();
+
+const MIN_TROPE_BOOKS = 6;
+
+/** Страницы тропов жанра: троп есть в конфиге и у него ≥6 книг в жанре (по slug) */
+export function selectTropeRoutes(genreId, tropesById, bookSlugs) {
+  if (!tropesById || typeof tropesById !== "object" || !(bookSlugs instanceof Set)) return [];
+  const out = [];
+  for (const [tropeId, slugs] of Object.entries(tropesById)) {
+    if (!Array.isArray(slugs)) continue;
+    const matched = slugs.filter((s) => bookSlugs.has(s)).length;
+    if (matched >= MIN_TROPE_BOOKS) out.push(`/topics/${genreId}/${tropeId}`);
+  }
+  return out;
+}
+
 async function checkBackend() {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 5000);
@@ -529,6 +552,30 @@ async function addTopicRoutes() {
       log(`  → ${r.path} (${r.name})`);
     }
     log(`✅ Added ${routes.length} topic pages (только жанры с подборками)`);
+
+    // Страницы тропов: для жанров с конфигом тропов проверяем книги жанра
+    // и добавляем тропы с ≥6 книгами (порог — чтобы не плодить тонкие страницы)
+    for (const r of routes) {
+      const genreId = r.path.split("/").pop();
+      const tropesById = TROPE_ROUTES[genreId];
+      if (!tropesById) continue;
+      try {
+        const topicRes = await fetch(`${BACKEND_URL}/api/topics/${genreId}`, {
+          headers: { "x-prerender-secret": PRERENDER_SECRET },
+        });
+        if (!topicRes.ok) continue;
+        const topicBody = await topicRes.json();
+        const slugs = new Set(
+          (topicBody.books ?? []).map((b) => b.slug).filter(Boolean),
+        );
+        for (const tropePath of selectTropeRoutes(genreId, tropesById, slugs)) {
+          ROUTES.push({ path: tropePath, name: `Троп: ${tropePath}` });
+          log(`  → ${tropePath}`);
+        }
+      } catch (err) {
+        log(`⚠️  Тропы жанра ${genreId}: ${err.message} — пропущены`);
+      }
+    }
   } catch (err) {
     log(`⚠️  Не удалось получить список жанров: ${err.message} — /topics/* пропущены`);
   }
