@@ -51,6 +51,7 @@ const RankingsPage = lazy(() => import("@/pages/RankingsPage/RankingsPage"));
 const SearchPage = lazy(() => import("@/pages/SearchPage"));
 const WhatToReadPage = lazy(() => import("@/pages/WhatToReadPage/WhatToReadPage"));
 const TopicPage = lazy(() => import("@/pages/TopicPage"));
+const TopicTropePage = lazy(() => import("@/pages/TopicPage/TopicTropePage"));
 const BlogPage = lazy(() => import("@/pages/BlogPage/BlogPage"));
 const BlogArticlePage = lazy(() => import("@/pages/BlogPage/BlogArticlePage"));
 const CelebritiesPage = lazy(() => import("@/pages/CelebritiesPage/CelebritiesPage"));
@@ -93,6 +94,7 @@ export const router = createBrowserRouter([
       { path: "/blog", element: <BlogPage /> },
       { path: "/blog/:slug", element: <BlogArticlePage /> },
       { path: "/topics/:slug", element: <TopicPage /> },
+      { path: "/topics/:slug/:trope", element: <TopicTropePage /> },
       { path: "/collections", element: <CollectionsPage /> },
       { path: "/collections/:slug", element: <CollectionPage /> },
       { path: "/books/:slug", element: <BookPage /> },

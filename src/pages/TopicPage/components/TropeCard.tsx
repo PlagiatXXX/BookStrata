@@ -2,6 +2,7 @@
 // (hover с задержкой, кнопка для тача/клавиатуры, перенос фокуса),
 // визуал — токены TopicPage (brutal-card), без неона рейтингов.
 import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { RotateCw } from "lucide-react";
 import type { TopicBook } from "@/types/topic";
 import type { TopicTrope } from "@/data/topic-content";
@@ -15,9 +16,11 @@ interface TropeCardProps {
   trope: TopicTrope;
   /** уже сопоставленные книги тропа (matchTropeBooks) */
   books: TopicBook[];
+  /** ссылка на страницу тропа (есть, когда книг ≥ 6 — порог страницы) */
+  href?: string;
 }
 
-export const TropeCard = memo(function TropeCard({ trope, books }: TropeCardProps) {
+export const TropeCard = memo(function TropeCard({ trope, books, href }: TropeCardProps) {
   const [isFlipped, setIsFlipped] = useState(false);
   const wrapRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -67,25 +70,37 @@ export const TropeCard = memo(function TropeCard({ trope, books }: TropeCardProp
   return (
     <article
       ref={wrapRef}
-      className="relative h-52 [perspective:1200px]"
+      className="relative h-52 perspective-distant"
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
       <div
-        className={`absolute inset-0 transition-transform duration-500 [transform-style:preserve-3d] ${
-          isFlipped ? "[transform:rotateX(180deg)]" : ""
+        className={`absolute inset-0 transition-transform duration-500 transform-3d ${
+          isFlipped ? "transform-[rotateX(180deg)]" : ""
         }`}
       >
         {/* Лицевая сторона */}
         <div
           data-side="front"
           aria-hidden={isFlipped || undefined}
-          className={`absolute inset-0 brutal-card brutal-border rounded-xl p-4 flex flex-col [backface-visibility:hidden] [transform:translateZ(0)] ${
+          className={`absolute inset-0 brutal-card brutal-border rounded-xl p-4 flex flex-col backface-hidden [transform:translateZ(0)] ${
             isFlipped ? "pointer-events-none" : ""
           }`}
         >
           <Icon size={26} className="text-(--accent-main)" aria-hidden />
-          <h3 className="text-lg font-bold text-(--ink-0) mt-2 leading-snug">{trope.title}</h3>
+          <h3 className="text-lg font-bold text-(--ink-0) mt-2 leading-snug">
+            {href ? (
+              <Link
+                to={href}
+                tabIndex={isFlipped ? -1 : undefined}
+                className="hover:text-(--accent-main) transition-colors"
+              >
+                {trope.title}
+              </Link>
+            ) : (
+              trope.title
+            )}
+          </h3>
           <p className="text-sm text-(--ink-2) mt-1">{trope.hint}</p>
           {books.length > 0 && (
             <p className="text-xs text-(--ink-2) mt-auto">

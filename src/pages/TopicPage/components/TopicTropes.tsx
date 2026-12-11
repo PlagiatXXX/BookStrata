@@ -9,9 +9,11 @@ import { TropeCard } from "./TropeCard";
 interface TopicTropesProps {
   tropes?: TopicTrope[];
   books: TopicBook[];
+  /** slug жанра — для ссылок на страницы тропов (при ≥6 книгах) */
+  genreSlug?: string;
 }
 
-export function TopicTropes({ tropes, books }: TopicTropesProps) {
+export function TopicTropes({ tropes, books, genreSlug }: TopicTropesProps) {
   const matched = useMemo(() => {
     if (!tropes || tropes.length === 0 || books.length === 0) return [];
     const index = buildSlugIndex(books);
@@ -30,7 +32,16 @@ export function TopicTropes({ tropes, books }: TopicTropesProps) {
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {matched.map(({ trope, books: tropeBooks }) => (
-          <TropeCard key={trope.id} trope={trope} books={tropeBooks} />
+          <TropeCard
+            key={trope.id}
+            trope={trope}
+            books={tropeBooks}
+            href={
+              genreSlug && tropeBooks.length >= 6
+                ? `/topics/${genreSlug}/${trope.id}`
+                : undefined
+            }
+          />
         ))}
       </div>
     </section>

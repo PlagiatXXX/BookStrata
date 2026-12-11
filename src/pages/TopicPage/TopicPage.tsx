@@ -242,7 +242,7 @@ export default function TopicPage() {
             )}
           </div>
 
-          <TopicTropes tropes={content?.tropes} books={books} />
+          <TopicTropes tropes={content?.tropes} books={books} genreSlug={slug} />
 
           {/* Single collection — показываем её содержимое */}
           {singleCollection && (
