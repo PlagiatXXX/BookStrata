@@ -28,6 +28,14 @@ export interface TopicTrope {
   bookSlugs: string[];
 }
 
+export interface TopicStartRoute {
+  id: string;
+  title: string;
+  hint?: string;
+  /** slug'и книг маршрута (обычно 3) — отбирает редактор */
+  bookSlugs: string[];
+}
+
 export interface TopicContent {
   /** одна строка под H1 (≤ 140 символов) */
   lead: string;
@@ -35,6 +43,8 @@ export interface TopicContent {
   /** 140–160 символов */
   seoDescription: string;
   tropes?: TopicTrope[];
+  /** «С чего начать»: именованные маршруты чтения для новичков в жанре */
+  startRoutes?: TopicStartRoute[];
   editorial?: { title: string; paragraphs: string[] };
   faq?: { q: string; a: string }[];
 }
@@ -146,6 +156,38 @@ export const TOPIC_CONTENT: Record<string, TopicContent> = {
           "vikont-kotoryj-menya-lyubil-julia-quinn",
           "dyavol-zimoy-lisa-kleypas",
           "povelitel-negodyaev-loretta-chase",
+        ],
+      },
+    ],
+    startRoutes: [
+      {
+        id: "first-romance",
+        title: "Впервые читаете романтику?",
+        hint: "Лёгкий вход: короткие и понятные книги",
+        bookSlugs: [
+          "gipoteza-lyubvi-eli-kheizelvud",
+          "zabavnaya-istoriya-emili-genri",
+          "napominaniya-o-nem-kollin-guver",
+        ],
+      },
+      {
+        id: "classics-and-sagas",
+        title: "Классика и большие саги",
+        hint: "Книги, с которых начиналась любовь в литературе",
+        bookSlugs: [
+          "unesennye-vetrom-margaret-mitchell",
+          "chuzhestranka-diana-gabaldon",
+          "grozovoy-pereval-emily-bronte",
+        ],
+      },
+      {
+        id: "romantasy-start",
+        title: "Ромфант: с чего начать",
+        hint: "Магия, драконы и сильные героини",
+        bookSlugs: [
+          "na-krylyah-krovi-brayar-boleyn",
+          "pevchaya-ptitsa-i-kamennoe-serdtse-karissa-brodben",
+          "rytsar-i-motylek-reychel-gillig",
         ],
       },
     ],

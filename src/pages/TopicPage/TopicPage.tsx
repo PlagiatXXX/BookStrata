@@ -13,6 +13,7 @@ import { TOPIC_CONTENT } from "@/data/topic-content";
 import { pluralize } from "@/lib/plural";
 import { CATEGORY_SEO } from "@/data/category-seo";
 import type { TopicResponse } from "@/types/topic";
+import { TopicStartRoutes } from "./components/TopicStartRoutes";
 import { TopicTopBooks } from "./components/TopicTopBooks";
 import { TopicTropes } from "./components/TopicTropes";
 import { TopicHighlights } from "./components/TopicHighlights";
@@ -243,6 +244,7 @@ export default function TopicPage() {
           </div>
 
           <TopicTropes tropes={content?.tropes} books={books} genreSlug={slug} />
+          <TopicStartRoutes routes={content?.startRoutes} books={books} />
 
           {/* Single collection — показываем её содержимое */}
           {singleCollection && (
