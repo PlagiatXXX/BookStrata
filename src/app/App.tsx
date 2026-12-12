@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect } from "react";
 import { Outlet, ScrollRestoration, useLocation } from "react-router-dom";
 import { Toaster } from "sileo";
-import { Spinner } from "@/components/Spinner";
+import { RouteLoadingFallback } from "./RouteLoadingFallback";
 import { AchievementNotification } from "@/components/AchievementNotification/AchievementNotification";
 import { useAchievementNotifications } from "@/hooks/useAchievementNotifications";
 import { useAnalyticsTracker } from "@/hooks/useAnalyticsTracker";
@@ -27,16 +27,7 @@ function AppShellInner() {
 
   return (
     <>
-      <Suspense
-        fallback={
-          <div className="min-h-screen flex items-center justify-center">
-            <div className="text-center">
-              <Spinner size="lg" />
-              <p className="mt-4 text-gray-400">Загрузка...</p>
-            </div>
-          </div>
-        }
-      >
+      <Suspense fallback={<RouteLoadingFallback />}>
         <main>
           <Outlet />
         </main>
