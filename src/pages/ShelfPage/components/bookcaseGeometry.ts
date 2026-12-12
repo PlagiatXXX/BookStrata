@@ -9,17 +9,20 @@ export const OPEN_GAP = 16;
 /** Ширина обложки / высота книги. 390×590 ≈ 0.66 */
 export const COVER_RATIO = 0.66;
 
-/** Настройки ряда для диапазона ширины КОНТЕЙНЕРА (не окна) */
+/**
+ * Настройки ряда для диапазона ширины КОНТЕЙНЕРА (не окна).
+ * Числа книг в ряд здесь нет: ряд заполняется по ширине целиком
+ * (минус запас под открытие, см. openReserve) — иначе полка пустеет.
+ */
 export interface Breakpoint {
   minWidth: number;
-  perRow: number;
   height: number;
 }
 
 export const DEFAULT_BREAKPOINTS: Breakpoint[] = [
-  { minWidth: 0, perRow: 6, height: 240 },
-  { minWidth: 640, perRow: 10, height: 280 },
-  { minWidth: 1024, perRow: 14, height: 300 },
+  { minWidth: 0, height: 240 },
+  { minWidth: 640, height: 280 },
+  { minWidth: 1024, height: 300 },
 ];
 
 export function pickBreakpoint(
@@ -31,18 +34,28 @@ export function pickBreakpoint(
   return picked;
 }
 
-/** Жадно раскладывает книги по рядам: не больше perRow и не шире maxWidth */
+/**
+ * Запас ширины ряда под открытие книги, px. Худший случай — самая тонкая
+ * книга в середине ряда: её корешок (minThickness) разворачивается в обложку
+ * (coverWidth), а зазоры с обеих сторон растут с GAP до OPEN_GAP.
+ * Если ряд заполнен до (rowWidth − openReserve), открытие любой книги
+ * не выталкивает последнюю за края ряда.
+ */
+export function openReserve(coverWidth: number, minThickness: number): number {
+  return Math.max(0, coverWidth - minThickness + 2 * (OPEN_GAP - GAP));
+}
+
+/** Жадно раскладывает книги по рядам: ряд заполняется до maxWidth целиком */
 export function chunkRows<T extends { thickness: number }>(
   items: readonly T[],
   maxWidth: number,
-  perRow: number,
 ): T[][] {
   const rows: T[][] = [];
   let row: T[] = [];
   let width = 0;
   for (const item of items) {
     const add = (row.length ? GAP : 0) + item.thickness;
-    if (row.length && (row.length >= perRow || width + add > maxWidth)) {
+    if (row.length && width + add > maxWidth) {
       rows.push(row);
       row = [];
       width = 0;
