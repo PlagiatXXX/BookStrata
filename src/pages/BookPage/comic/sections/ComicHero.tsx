@@ -1,4 +1,4 @@
-import { useState, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import { Breadcrumbs } from "@/components/SEO/Breadcrumbs";
 import { Icon } from "@/components/Icon";
@@ -40,6 +40,8 @@ export function ComicHero({
   onCreateAndAdd,
 }: ComicHeroProps) {
   const [descExpanded, setDescExpanded] = useState(false);
+  // Обложка в рамке — источник полёта книги на полку при добавлении (flyOnAdd ниже)
+  const coverRef = useRef<HTMLDivElement>(null);
 
   const { book, author, series, comments, characters = [] } = data;
   const rating = book.rating;
@@ -75,6 +77,7 @@ export function ComicHero({
           {/* 1. Обложка в комикс-рамке со стикерами и поддержкой живого видео (на мобильных сверху, на lg+ слева) */}
           <div className="w-full max-w-65 sm:max-w-75 lg:max-w-none mx-auto lg:col-start-1 lg:row-start-1">
             <ComicLiveCover
+              ref={coverRef}
               coverImageUrl={book.coverImageUrl}
               liveVideoUrl={book.animatedCoverUrl}
               title={book.title}
@@ -212,6 +215,8 @@ export function ComicHero({
                 bookData={shelfBookData}
                 onStatusChange={onShelfStatusChange}
                 addOnly
+                flyOnAdd
+                flySourceRef={coverRef}
                 buttonClassName="flex-1 sm:flex-none"
               />
 

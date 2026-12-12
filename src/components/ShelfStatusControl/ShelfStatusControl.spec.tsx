@@ -1,8 +1,10 @@
-import { describe, it, expect, vi } from "vitest";
+import { createRef } from "react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { ShelfStatusControl } from "./ShelfStatusControl";
+import { flyToShelf } from "@/lib/flyToShelf";
 
 const toggleStatusMock = vi.fn();
 let shelfState: Record<string, string> = {};
@@ -11,7 +13,15 @@ vi.mock("@/hooks/useBookshelf", () => ({
   useBookshelf: () => ({ shelf: shelfState, toggleStatus: toggleStatusMock }),
 }));
 
+// Реальный flyToShelf в happy-dom не анимирует (нет animate) — мокаем только
+// границу анимации, чтобы проверить источник полёта; статус/логика клика — настоящие.
+vi.mock("@/lib/flyToShelf", () => ({ flyToShelf: vi.fn() }));
+
 describe("ShelfStatusControl", () => {
+  beforeEach(() => {
+    vi.mocked(flyToShelf).mockClear();
+  });
+
   it("ставит активный статус и снимает его повторным кликом", async () => {
     shelfState = { "42": "reading" };
     toggleStatusMock.mockClear();
@@ -101,5 +111,93 @@ describe("ShelfStatusControl", () => {
     expect(shelfButton).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(shelfButton);
     expect(toggleStatusMock).not.toHaveBeenCalled();
+  });
+
+  it("flyOnAdd + flySourceRef: при добавлении обложка летит с элемента обложки", async () => {
+    shelfState = {};
+    toggleStatusMock.mockClear();
+    const coverRef = createRef<HTMLDivElement>();
+    render(
+      <MemoryRouter>
+        <div ref={coverRef} data-testid="book-cover" />
+        <ShelfStatusControl
+          bookId="42"
+          bookData={{ title: "Дюна" }}
+          variant="glass"
+          addOnly
+          flyOnAdd
+          flySourceRef={coverRef}
+        />
+      </MemoryRouter>,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: /на полку/i }));
+
+    expect(coverRef.current).not.toBeNull();
+    expect(flyToShelf).toHaveBeenCalledWith(coverRef.current);
+    expect(toggleStatusMock).toHaveBeenCalledWith(
+      "42",
+      "want_to_read",
+      expect.objectContaining({ title: "Дюна" }),
+      { pulse: true },
+    );
+  });
+
+  it("flyOnAdd без ref: источник полёта — сама нажатая кнопка", async () => {
+    shelfState = {};
+    toggleStatusMock.mockClear();
+    render(
+      <MemoryRouter>
+        <ShelfStatusControl bookId="42" bookData={{ title: "Дюна" }} variant="glass" addOnly flyOnAdd />
+      </MemoryRouter>,
+    );
+    const button = screen.getByRole("button", { name: /на полку/i });
+
+    await userEvent.click(button);
+
+    expect(flyToShelf).toHaveBeenCalledWith(button);
+  });
+
+  it("снятие отметки с flyOnAdd полёт не запускает", async () => {
+    shelfState = { "42": "reading" };
+    toggleStatusMock.mockClear();
+    const coverRef = createRef<HTMLDivElement>();
+    render(
+      <MemoryRouter>
+        <div ref={coverRef} data-testid="book-cover" />
+        <ShelfStatusControl
+          bookId="42"
+          bookData={{ title: "Дюна" }}
+          variant="glass"
+          flyOnAdd
+          flySourceRef={coverRef}
+        />
+      </MemoryRouter>,
+    );
+
+    // На странице книги glass-группа: «Читаю» активна, клик снимает статус
+    await userEvent.click(screen.getByRole("button", { name: /читаю на полке/i }));
+
+    expect(toggleStatusMock).toHaveBeenCalledWith(
+      "42",
+      "reading",
+      expect.objectContaining({ title: "Дюна" }),
+      undefined,
+    );
+    expect(flyToShelf).not.toHaveBeenCalled();
+  });
+
+  it("без flyOnAdd полёта нет (прежнее поведение остальных мест)", async () => {
+    shelfState = {};
+    toggleStatusMock.mockClear();
+    render(
+      <MemoryRouter>
+        <ShelfStatusControl bookId="42" bookData={{ title: "Дюна" }} variant="glass" addOnly />
+      </MemoryRouter>,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: /на полку/i }));
+
+    expect(flyToShelf).not.toHaveBeenCalled();
   });
 });

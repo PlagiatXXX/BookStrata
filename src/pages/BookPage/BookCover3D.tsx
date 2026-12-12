@@ -4,7 +4,7 @@
 // - Мобильные: аккуратная кнопка «Оживить обложку» под книгой (1 цикл и гарантированная остановка).
 // - Базовый слой: четкий статичный постер (retina) для мгновенного LCP.
 // - prefers-reduced-motion: только статика без анимаций.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { Sparkles } from "lucide-react";
 import { parseAnimatedCoverUrl } from "@/utils/animatedCover";
 
@@ -14,6 +14,8 @@ interface BookCover3DProps {
   className?: string;
   liveVideoUrl?: string;
   ageRating?: string | null;
+  /** Внешний ref на контейнер обложки (React 19: ref как prop) — источник полёта на полку */
+  ref?: Ref<HTMLDivElement>;
 }
 
 export function BookCover3D({
@@ -22,8 +24,18 @@ export function BookCover3D({
   className = "",
   liveVideoUrl,
   ageRating,
+  ref,
 }: BookCover3DProps) {
   const coverContainerRef = useRef<HTMLDivElement>(null);
+  // Внутренний ref нужен 3D-параллаксу; внешний — родителю (полёт на полку)
+  const setCoverRef = (node: HTMLDivElement | null) => {
+    coverContainerRef.current = node;
+    if (typeof ref === "function") {
+      ref(node);
+    } else if (ref) {
+      (ref as { current: HTMLDivElement | null }).current = node;
+    }
+  };
   const innerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -182,7 +194,7 @@ export function BookCover3D({
 
       {/* Зона обложки: mouseenter / mouseleave привязаны только к ней */}
       <div
-        ref={coverContainerRef}
+        ref={setCoverRef}
         className="relative cursor-pointer"
       >
         <div

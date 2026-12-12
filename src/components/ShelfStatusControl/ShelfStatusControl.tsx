@@ -1,8 +1,9 @@
 import { Check, ChevronDown, type LucideIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 import { sileo } from "sileo";
 import { useBookshelf } from "@/hooks/useBookshelf";
+import { flyToShelf } from "@/lib/flyToShelf";
 import type { ShelfBookData, ShelfStatus } from "@/lib/shelfApi";
 import { SHELF_STATUS_ICONS } from "@/lib/shelfStatusMeta";
 import "./ShelfStatusControl.css";
@@ -22,6 +23,14 @@ interface ShelfStatusControlProps {
    * добавляет в «Хочу прочитать», на полке — ведёт на /shelf менять статус.
    */
   addOnly?: boolean;
+  /**
+   * Полёт обложки на полку при добавлении (как на рейтингах/топиках):
+   * копия обложки летит в кнопку «Полка» в шапке. Только при постановке
+   * статуса, снятие отметки полёт не запускает. Без prop — прежнее поведение.
+   */
+  flyOnAdd?: boolean;
+  /** Элемент обложки — источник полёта; без него (или если размонтирован) летит сама кнопка */
+  flySourceRef?: RefObject<HTMLElement | null>;
   className?: string;
   buttonClassName?: string;
 }
@@ -115,6 +124,8 @@ export function ShelfStatusControl({
   variant = "themed",
   onStatusChange,
   addOnly = false,
+  flyOnAdd = false,
+  flySourceRef,
   className = "",
   buttonClassName = "",
 }: ShelfStatusControlProps) {
@@ -125,8 +136,12 @@ export function ShelfStatusControl({
   const analyticsValue =
     variant === "glass" ? "A" : variant === "comic" ? "B" : undefined;
 
-  const handleClick = (status: ShelfStatus) => {
+  const handleClick = (status: ShelfStatus, sourceEl?: HTMLElement | null) => {
     const removing = current === status;
+    // Полёт обложки — только при добавлении и только где явно включён (страница книги)
+    if (flyOnAdd && !removing) {
+      flyToShelf(flySourceRef?.current ?? sourceEl ?? null);
+    }
     // Пульс кнопки «Полка» в шапке — только при добавлении со страницы книги (addOnly)
     toggleStatus(bookId, status, bookData, addOnly ? { pulse: true } : undefined);
     if (onStatusChange) {
@@ -173,11 +188,11 @@ export function ShelfStatusControl({
           aria-pressed={current !== null}
           title={current ? "Открыть мою полку" : "Добавить на полку"}
           className={buttonClass}
-          onClick={() => {
+          onClick={(event) => {
             if (current) {
               navigate("/shelf");
             } else {
-              handleClick("want_to_read");
+              handleClick("want_to_read", event.currentTarget);
             }
           }}
           data-analytics={
@@ -249,8 +264,8 @@ export function ShelfStatusControl({
                     role="menuitemradio"
                     aria-checked={active}
                     className={`shelf-status-menu__item${active ? " is-active" : ""}`}
-                    onClick={() => {
-                      handleClick(status);
+                    onClick={(event) => {
+                      handleClick(status, event.currentTarget);
                       setMenuOpen(false);
                     }}
                   >
@@ -265,8 +280,8 @@ export function ShelfStatusControl({
                   type="button"
                   role="menuitem"
                   className="shelf-status-menu__item shelf-status-menu__remove"
-                  onClick={() => {
-                    handleClick(current);
+                  onClick={(event) => {
+                    handleClick(current, event.currentTarget);
                     setMenuOpen(false);
                   }}
                 >
@@ -302,7 +317,7 @@ export function ShelfStatusControl({
             data-status={status}
             aria-pressed={active}
             className={buttonClass}
-            onClick={() => handleClick(status)}
+            onClick={(event) => handleClick(status, event.currentTarget)}
             data-analytics={analyticsValue ? analyticsKey : undefined}
             data-analytics-value={analyticsValue}
           >

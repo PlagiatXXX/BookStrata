@@ -328,6 +328,7 @@ export function ComicStickyCta({
         bookData={shelfBookData}
         onStatusChange={onShelfStatusChange}
         addOnly
+        flyOnAdd
         buttonClassName="!py-2 !px-4 !text-xs"
       />
       <ComicButton

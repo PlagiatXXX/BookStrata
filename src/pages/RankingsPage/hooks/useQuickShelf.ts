@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { useBookshelf } from "@/hooks/useBookshelf";
 import type { ShelfBookData, ShelfStatus } from "@/lib/shelfApi";
-import { flyToShelf } from "../lib/flyToShelf";
+import { flyToShelf } from "@/lib/flyToShelf";
 
 /**
  * Быстрые действия с полкой для страницы рейтингов.

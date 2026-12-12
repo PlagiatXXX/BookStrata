@@ -1,6 +1,6 @@
 // src/pages/BookPage/BookPageClassic.tsx
 // Вариант A (контроль): «Nocturne Editorial» лонгрид.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "motion/react";
 import { Breadcrumbs } from "@/components/SEO/Breadcrumbs";
@@ -49,6 +49,8 @@ export function BookPageClassic({
   onCreateAndAdd,
 }: BookPageViewProps) {
   const [descExpanded, setDescExpanded] = useState(false);
+  // Обложка — источник полёта книги на полку при добавлении (flyOnAdd ниже)
+  const coverRef = useRef<HTMLDivElement>(null);
 
   const {
     book,
@@ -115,6 +117,7 @@ export function BookPageClassic({
               {/* Левая колонка: 3D-обложка */}
               <div className="md:col-span-4 flex justify-center md:justify-end">
                 <BookCover3D
+                  ref={coverRef}
                   coverImageUrl={book.coverImageUrl}
                   title={book.title}
                   liveVideoUrl={book.animatedCoverUrl || undefined}
@@ -269,6 +272,8 @@ export function BookPageClassic({
                     bookData={shelfBookData}
                     onStatusChange={onShelfStatusChange}
                     addOnly
+                    flyOnAdd
+                    flySourceRef={coverRef}
                   />
 
                   {/* «В тир-лист» — выпадающий список листов */}

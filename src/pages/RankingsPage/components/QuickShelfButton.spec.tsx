@@ -10,7 +10,7 @@ let shelfState: Record<string, string> = {};
 vi.mock("@/hooks/useBookshelf", () => ({
   useBookshelf: () => ({ shelf: shelfState, slugShelf: {}, toggleStatus: toggleStatusMock }),
 }));
-vi.mock("../lib/flyToShelf", () => ({ flyToShelf: vi.fn() }));
+vi.mock("@/lib/flyToShelf", () => ({ flyToShelf: vi.fn() }));
 
 function renderBtn() {
   return render(

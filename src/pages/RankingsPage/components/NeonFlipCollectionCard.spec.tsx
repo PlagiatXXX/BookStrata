@@ -8,7 +8,7 @@ import type { CollectionItem } from "@/types/collection";
 vi.mock("@/hooks/useBookshelf", () => ({
   useBookshelf: () => ({ shelf: {}, slugShelf: {}, toggleStatus: vi.fn() }),
 }));
-vi.mock("../lib/flyToShelf", () => ({ flyToShelf: vi.fn() }));
+vi.mock("@/lib/flyToShelf", () => ({ flyToShelf: vi.fn() }));
 
 function render(ui: Parameters<typeof rtlRender>[0]) {
   return rtlRender(<MemoryRouter>{ui}</MemoryRouter>);

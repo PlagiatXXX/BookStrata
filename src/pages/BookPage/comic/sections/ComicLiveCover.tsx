@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { Sparkles } from "lucide-react";
 import { parseAnimatedCoverUrl } from "@/utils/animatedCover";
 import { ComicButton, ComicSticker } from "../ui/ComicPrimitives";
@@ -12,6 +12,8 @@ interface ComicLiveCoverProps {
   publishedYear?: number | null;
   seriesOrder?: number | null;
   hasSeries?: boolean;
+  /** Внешний ref на рамку обложки (React 19: ref как prop) — источник полёта на полку */
+  ref?: Ref<HTMLDivElement>;
 }
 
 export function ComicLiveCover({
@@ -23,6 +25,7 @@ export function ComicLiveCover({
   publishedYear,
   seriesOrder,
   hasSeries,
+  ref,
 }: ComicLiveCoverProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const mobileTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -127,6 +130,7 @@ export function ComicLiveCover({
   return (
     <div>
       <div
+        ref={ref}
         className={`bpc-cover-frame ${hasLiveVideo ? "cursor-pointer" : ""}`}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}

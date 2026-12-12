@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useQuickShelf } from "./useQuickShelf";
-import { flyToShelf } from "../lib/flyToShelf";
+import { flyToShelf } from "@/lib/flyToShelf";
 
 const toggleStatusMock = vi.fn();
 let shelfState: Record<string, string> = {};
@@ -10,7 +10,7 @@ let slugState: Record<string, string> = {};
 vi.mock("@/hooks/useBookshelf", () => ({
   useBookshelf: () => ({ shelf: shelfState, slugShelf: slugState, toggleStatus: toggleStatusMock }),
 }));
-vi.mock("../lib/flyToShelf", () => ({ flyToShelf: vi.fn() }));
+vi.mock("@/lib/flyToShelf", () => ({ flyToShelf: vi.fn() }));
 
 describe("useQuickShelf", () => {
   it("книга не на полке: flyToShelf + toggleStatus(want_to_read, {pulse:true}), возвращает true", () => {

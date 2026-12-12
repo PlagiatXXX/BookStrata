@@ -9,7 +9,7 @@ import type { TrendingBook } from "@/lib/bookApi";
 vi.mock("@/hooks/useBookshelf", () => ({
   useBookshelf: () => ({ shelf: {}, slugShelf: {}, toggleStatus: vi.fn() }),
 }));
-vi.mock("../lib/flyToShelf", () => ({ flyToShelf: vi.fn() }));
+vi.mock("@/lib/flyToShelf", () => ({ flyToShelf: vi.fn() }));
 
 // happy-dom не считает scrollWidth/clientWidth — ставим метрики вручную.
 // Стабы на прототипе переживают тест, поэтому чистим их в afterEach,
