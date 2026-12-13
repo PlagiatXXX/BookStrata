@@ -115,7 +115,8 @@ describe("IntentSurveyCard", () => {
     expect(window.ym).not.toHaveBeenCalled();
     const button = screen.getByRole("button", { name: "Хочу прочитать" });
     fireEvent.click(button);
-    fireEvent.click(button);
+    // Кнопка заменяется подтверждением — повторно сохранить из карточки нельзя.
+    expect(screen.queryByRole("button", { name: "Хочу прочитать" })).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("В планах на этом устройстве");
     expect(JSON.parse(localStorage.getItem("bs-shelf")!)).toEqual({ 5: "want_to_read" });
     expect(JSON.parse(localStorage.getItem("bs-shelf-meta")!)).toEqual({ 5: book });
