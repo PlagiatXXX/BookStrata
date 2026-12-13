@@ -37,6 +37,22 @@ async function loginAndSaveState(
   const context = await browser.newContext({ baseURL: FRONTEND_URL });
   const page = await context.newPage();
 
+  // Диагностика входа: без неё падение редиректа не отличить от отказа API.
+  page.on("response", async (res) => {
+    if (!res.url().includes("/api/auth/")) return;
+    let body = "";
+    try {
+      body = (await res.text()).slice(0, 300);
+    } catch {
+      body = "<no body>";
+    }
+    console.log(`[Setup] ${res.request().method()} ${res.url()} -> ${res.status()} ${body}`);
+  });
+  page.on("console", (msg) => {
+    if (msg.type() === "error") console.log(`[Setup][console] ${msg.text()}`);
+  });
+  page.on("pageerror", (err) => console.log(`[Setup][pageerror] ${err.message}`));
+
   await page.goto("/auth", { waitUntil: "networkidle" });
   await page.waitForTimeout(1000);
   await page.waitForSelector("input[name=\"username\"]", { timeout: 10000 });
@@ -46,7 +62,14 @@ async function loginAndSaveState(
   await page.click("button[type=\"submit\"]");
 
   // Ждём редирект на dashboard
-  await page.waitForURL("**/dashboard", { timeout: 10000 });
+  try {
+    await page.waitForURL("**/dashboard", { timeout: 10000 });
+  } catch (error) {
+    console.log(`[Setup] No dashboard redirect. URL: ${page.url()}`);
+    const body = await page.textContent("body").catch(() => null);
+    console.log(`[Setup] Visible text: ${body?.replace(/\s+/g, " ").slice(0, 500)}`);
+    throw error;
+  }
 
   // Даём время сохранить токен в localStorage
   await page.waitForTimeout(1000);
