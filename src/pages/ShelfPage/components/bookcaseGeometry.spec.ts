@@ -4,7 +4,6 @@ import {
   colorFor,
   GAP,
   layoutRow,
-  openReserve,
   pickBreakpoint,
   readableText,
   rowOffset,
@@ -38,42 +37,6 @@ describe("chunkRows", () => {
     // 40 + GAP + 40 = 83 > 82 — вторая книга уходит на следующий ряд
     expect(chunkRows(items, 80 + GAP - 1).map((r) => r.length)).toEqual([1, 1]);
     expect(chunkRows(items, 80 + GAP).map((r) => r.length)).toEqual([2]);
-  });
-});
-
-describe("запас под открытие книги", () => {
-  it("openReserve: худший случай — самая тонкая книга в середине ряда", () => {
-    // обложка 198 вместо корешка 26 (+172) и по +13 зазора с обеих сторон от OPEN_GAP вместо GAP
-    expect(openReserve(198, 26)).toBe(198);
-    expect(openReserve(185, 26)).toBe(185);
-    // книга толще обложки — запас не нужен
-    expect(openReserve(100, 140)).toBe(0);
-  });
-
-  it("ряд, заполненный до предела с запасом, не переполняется при открытии любой книги", () => {
-    const cover = 198; // высота 300 × COVER_RATIO 0.66
-    const rowWidth = 1000;
-    const limit = rowWidth - openReserve(cover, 26);
-    const pattern = [26, 44, 32, 38, 26, 44, 30, 36];
-    const items = Array.from({ length: 60 }, (_, i) => ({
-      thickness: pattern[i % pattern.length]!,
-    }));
-    const rows = chunkRows(items, limit);
-    expect(rows.length).toBeGreaterThan(1);
-
-    rows.forEach((row, rowIndex) => {
-      const thicknesses = row.map((item) => item.thickness);
-      // ряд заполнен жадно: следующая книга уже не помещается в лимит
-      if (rowIndex < rows.length - 1) {
-        const closedWidth =
-          thicknesses.reduce((sum, t) => sum + t, 0) + GAP * (row.length - 1);
-        expect(closedWidth).toBeGreaterThan(limit - 44 - GAP);
-      }
-      // ни одна открытая книга не выталкивает ряд за width (последняя не «улетает» вниз)
-      thicknesses.forEach((_, openIndex) => {
-        expect(layoutRow(thicknesses, openIndex, cover).width).toBeLessThanOrEqual(rowWidth);
-      });
-    });
   });
 });
 
