@@ -1,4 +1,5 @@
-/** Строковые идентификаторы условий action для reachGoal счётчика 109755750.
+/** Строковые идентификаторы условий action для reachGoal.
+ * Счётчик берётся из VITE_YM_COUNTER_ID (см. getYmCounterId).
  * Числовые ID целей нужны только для Management/Reporting API.
  */
 
