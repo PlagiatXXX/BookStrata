@@ -11,8 +11,9 @@ export const COVER_RATIO = 0.66;
 
 /**
  * Настройки ряда для диапазона ширины КОНТЕЙНЕРА (не окна).
- * Числа книг в ряд здесь нет: ряд заполняется по ширине целиком
- * (минус запас под открытие, см. openReserve) — иначе полка пустеет.
+ * Числа книг в ряд здесь нет: ряд заполняется по ширине целиком —
+ * иначе полка пустеет (запас под открытие на мобильной ширине
+ * съедал больше половины ряда).
  */
 export interface Breakpoint {
   minWidth: number;
@@ -32,17 +33,6 @@ export function pickBreakpoint(
   let picked = list[0]!;
   for (const bp of list) if (width >= bp.minWidth) picked = bp;
   return picked;
-}
-
-/**
- * Запас ширины ряда под открытие книги, px. Худший случай — самая тонкая
- * книга в середине ряда: её корешок (minThickness) разворачивается в обложку
- * (coverWidth), а зазоры с обеих сторон растут с GAP до OPEN_GAP.
- * Если ряд заполнен до (rowWidth − openReserve), открытие любой книги
- * не выталкивает последнюю за края ряда.
- */
-export function openReserve(coverWidth: number, minThickness: number): number {
-  return Math.max(0, coverWidth - minThickness + 2 * (OPEN_GAP - GAP));
 }
 
 /** Жадно раскладывает книги по рядам: ряд заполняется до maxWidth целиком */
