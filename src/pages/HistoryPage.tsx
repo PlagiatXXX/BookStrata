@@ -6,6 +6,7 @@ import { SEOHead } from "@/components/SEO/SEOHead"
 import { Highlighter } from "@/components/ui/highlighter"
 import { HanddrawnSmiley } from "@/components/ui/handdrawn-smiley"
 import { Pointer } from "@/components/ui/pointer"
+import { COMMUNITY_LINKS } from "@/lib/communityLinks"
 
 export default function HistoryPage() {
   const navigate = useNavigate()
@@ -182,11 +183,11 @@ export default function HistoryPage() {
 
               <p>
                 Подписывайтесь на наши группы в{' '}
-                <a href="https://vk.ru/club237287277" target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-3 decoration-2" style={{ color: "#fb923c", textDecorationColor: "rgba(251, 146, 60, 0.7)" }}>
+                <a href={COMMUNITY_LINKS.vk} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-3 decoration-2" style={{ color: "#fb923c", textDecorationColor: "rgba(251, 146, 60, 0.7)" }}>
                   ВК
                 </a>
                 {' '}или{' '}
-                <a href="https://t.me/bookstrata" target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-3 decoration-2" style={{ color: "#fb923c", textDecorationColor: "rgba(251, 146, 60, 0.7)" }}>
+                <a href={COMMUNITY_LINKS.telegram} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-3 decoration-2" style={{ color: "#fb923c", textDecorationColor: "rgba(251, 146, 60, 0.7)" }}>
                   Telegram
                 </a>
                 , чтобы не упустить важные новости и обновления!
@@ -231,7 +232,7 @@ export default function HistoryPage() {
               Вернуться
             </button>
             <a
-              href="https://t.me/bookstrata"
+              href={COMMUNITY_LINKS.telegram}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-semibold transition-colors"

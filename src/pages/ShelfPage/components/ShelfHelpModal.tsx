@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Modal } from "@/ui/Modal";
 import { Highlighter } from "@/components/ui/highlighter";
 import { sendFeedback } from "@/lib/feedbackApi";
+import { COMMUNITY_LINKS } from "@/lib/communityLinks";
 
 interface ShelfHelpModalProps {
   isOpen: boolean;
@@ -184,7 +185,7 @@ export function ShelfHelpModal({ isOpen, onClose }: ShelfHelpModalProps) {
               </button>{" "}
               или{" "}
               <a
-                href="https://t.me/bookstrata"
+                href={COMMUNITY_LINKS.telegram}
                 target="_blank"
                 rel="noreferrer"
                 className={LINK_CLASS}

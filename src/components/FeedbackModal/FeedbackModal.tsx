@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { X, ArrowLeft, Send, CheckCircle2, MessageCircle, ExternalLink } from "lucide-react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { apiTrackEvent } from "@/lib/analyticsApi";
+import { COMMUNITY_LINKS } from "@/lib/communityLinks";
 
 export interface FeedbackModalProps {
   isOpen: boolean;
@@ -12,9 +13,6 @@ export interface FeedbackModalProps {
 
 type Step = "rating" | "details" | "success";
 type RatingValue = number;
-
-const TELEGRAM_URL = "https://t.me/bookstrata";
-const VK_URL = "https://vk.ru/club237287277";
 
 const RATING_LABELS: { emoji: string; text: string }[] = [
   { emoji: "⭐", text: "Оцените" },
@@ -209,7 +207,7 @@ export function FeedbackModal({ isOpen, onDismiss, onSubmit }: FeedbackModalProp
                   </p>
                   <div className="flex items-center gap-2">
                     <a
-                      href={TELEGRAM_URL}
+                      href={COMMUNITY_LINKS.telegram}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex-1 flex items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/5 py-1.5 px-3 text-xs font-medium text-slate-200 transition-colors hover:border-[#06bcf9]/40 hover:bg-[#06bcf9]/10 hover:text-[#06bcf9]"
@@ -218,7 +216,7 @@ export function FeedbackModal({ isOpen, onDismiss, onSubmit }: FeedbackModalProp
                       <ExternalLink size={12} className="opacity-60" />
                     </a>
                     <a
-                      href={VK_URL}
+                      href={COMMUNITY_LINKS.vk}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex-1 flex items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/5 py-1.5 px-3 text-xs font-medium text-slate-200 transition-colors hover:border-[#4c75a3]/40 hover:bg-[#4c75a3]/10 hover:text-[#7ba2cc]"
@@ -317,7 +315,7 @@ export function FeedbackModal({ isOpen, onDismiss, onSubmit }: FeedbackModalProp
                   </p>
                   <div className="grid grid-cols-2 gap-2">
                     <a
-                      href={TELEGRAM_URL}
+                      href={COMMUNITY_LINKS.telegram}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/5 py-2 px-3 text-xs font-medium text-slate-200 transition-colors hover:border-[#06bcf9]/40 hover:bg-[#06bcf9]/10 hover:text-[#06bcf9]"
@@ -326,7 +324,7 @@ export function FeedbackModal({ isOpen, onDismiss, onSubmit }: FeedbackModalProp
                       <ExternalLink size={12} className="opacity-60" />
                     </a>
                     <a
-                      href={VK_URL}
+                      href={COMMUNITY_LINKS.vk}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/5 py-2 px-3 text-xs font-medium text-slate-200 transition-colors hover:border-[#4c75a3]/40 hover:bg-[#4c75a3]/10 hover:text-[#7ba2cc]"

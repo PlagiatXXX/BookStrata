@@ -4,6 +4,7 @@ import { Breadcrumbs } from "@/components/SEO/Breadcrumbs";
 import { Icon } from "@/components/Icon";
 import { BookMatchBadge } from "@/features/book-match/components";
 import { pluralize } from "@/lib/plural";
+import { COMMUNITY_LINKS } from "@/lib/communityLinks";
 import type { BookPageViewProps } from "../../BookPageTypes";
 import { ComicButton } from "../ui/ComicPrimitives";
 import { ShelfStatusControl } from "@/components/ShelfStatusControl/ShelfStatusControl";
@@ -350,7 +351,7 @@ export function ComicHero({
                 </a>
               )}
               <a
-                href="https://t.me/BookStrata"
+                href={COMMUNITY_LINKS.telegram}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="bpc-btn bpc-font-comic bpc-btn--mini no-underline"
