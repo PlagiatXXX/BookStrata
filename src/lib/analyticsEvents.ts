@@ -35,6 +35,7 @@ export const KNOWN_EVENT_LABELS: Record<string, string> = {
   ab_book_exposure: 'A/B тест книги: показ варианта',
   book_page_dwell: 'Время на странице книги',
   'cta.book.want_to_read': 'Книга: Хочу прочитать',
+  'nav.book.open_shelf': 'Книга: открыть свою полку',
   'cta.book.add_tierlist': 'Книга: В тир-лист',
   'cta.book.similar_click': 'Книга: переход на похожую',
 

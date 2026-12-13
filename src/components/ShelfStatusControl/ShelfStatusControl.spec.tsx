@@ -85,7 +85,9 @@ describe("ShelfStatusControl", () => {
       </MemoryRouter>,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: /на полку/i }));
+    const addButton = screen.getByRole("button", { name: /на полку/i });
+    expect(addButton).toHaveAttribute("data-analytics", "cta.book.want_to_read");
+    await userEvent.click(addButton);
     expect(toggleStatusMock).toHaveBeenCalledWith(
       "42",
       "want_to_read",
@@ -109,6 +111,7 @@ describe("ShelfStatusControl", () => {
     );
     const shelfButton = screen.getByRole("button", { name: /прочитано/i });
     expect(shelfButton).toHaveAttribute("aria-pressed", "true");
+    expect(shelfButton).toHaveAttribute("data-analytics", "nav.book.open_shelf");
     await userEvent.click(shelfButton);
     expect(toggleStatusMock).not.toHaveBeenCalled();
   });

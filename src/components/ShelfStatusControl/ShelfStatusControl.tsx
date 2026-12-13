@@ -195,11 +195,7 @@ export function ShelfStatusControl({
               handleClick("want_to_read", event.currentTarget);
             }
           }}
-          data-analytics={
-            current
-              ? OPTIONS.find((option) => option.status === current)?.analyticsKey
-              : "cta.book.want_to_read"
-          }
+          data-analytics={current ? "nav.book.open_shelf" : "cta.book.want_to_read"}
           data-analytics-value={analyticsValue}
         >
           {current && ActiveIcon ? (
