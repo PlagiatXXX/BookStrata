@@ -45,6 +45,11 @@ export interface BookshelfContextType {
     bookData?: Partial<ShelfBookData>,
     opts?: { pulse?: boolean },
   ) => void;
+  /** Только для гостя: добавить отсутствующую книгу с проверкой записи. */
+  saveGuestPlan?: (
+    bookId: string,
+    bookData: ShelfBookData,
+  ) => "saved" | "stale" | "failed";
   /** Установить статус без toggle-логики */
   setStatus: (
     bookId: string,

@@ -49,6 +49,44 @@ const shelfQueryKey = ["shelf"] as const;
 /** Данные книг гостевой полки (для find-or-create при импорте после входа) */
 type ShelfMeta = Record<string, ShelfBookData>;
 
+// Обычный эффект персиста допускает ошибки. Здесь нужно подтвердить оба
+// ключа до обновления UI и не затереть изменения из другой вкладки.
+function persistGuestPlan(
+  shelf: ShelfState,
+  meta: ShelfMeta,
+  key: string,
+  book: ShelfBookData,
+): "saved" | "stale" | "failed" {
+  try {
+    const oldShelf = localStorage.getItem(STORAGE_KEY);
+    const oldMeta = localStorage.getItem(SHELF_META_KEY);
+    if (
+      (oldShelf ?? "{}") !== JSON.stringify(shelf) ||
+      (oldMeta ?? "{}") !== JSON.stringify(meta)
+    ) return "stale";
+
+    const nextMeta = JSON.stringify({ ...meta, [key]: book });
+    const nextShelf = JSON.stringify({ ...shelf, [key]: "want_to_read" });
+    // setItem атомарен только для одного ключа. Статус пишем последним.
+    localStorage.setItem(SHELF_META_KEY, nextMeta);
+    try {
+      localStorage.setItem(STORAGE_KEY, nextShelf);
+    } catch {
+      if (localStorage.getItem(SHELF_META_KEY) === nextMeta) {
+        if (oldMeta === null) localStorage.removeItem(SHELF_META_KEY);
+        else localStorage.setItem(SHELF_META_KEY, oldMeta);
+      }
+      return "failed";
+    }
+    return localStorage.getItem(STORAGE_KEY) === nextShelf &&
+      localStorage.getItem(SHELF_META_KEY) === nextMeta
+      ? "saved"
+      : "stale";
+  } catch {
+    return "failed";
+  }
+}
+
 function loadLocalShelfMeta(): ShelfMeta {
   try {
     const stored = localStorage.getItem(SHELF_META_KEY);
@@ -664,6 +702,21 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
     [isAuthenticated, localShelf, setStatusMutation, announceShelfAddition],
   );
 
+  const saveGuestPlan = useCallback(
+    (key: string, data: ShelfBookData) => {
+      const book = toShelfBookData(data);
+      if (isAuthenticated || !book) return "failed";
+      if (localShelf[key] || (book.slug && slugShelf[book.slug])) return "stale";
+      const result = persistGuestPlan(localShelf, localShelfMeta, key, book);
+      if (result === "saved") {
+        setStatus(key, "want_to_read", book, { pulse: true });
+        reachYmGoal(YM_GOALS.SHELF_ADD);
+      }
+      return result;
+    },
+    [isAuthenticated, localShelf, localShelfMeta, slugShelf, setStatus],
+  );
+
   const updateGuestReadingSession = useCallback(
     (
       bookId: string,
@@ -939,6 +992,7 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
     readingCount: counts.readingCount,
     anholCount: counts.anholCount,
     toggleStatus,
+    saveGuestPlan: isAuthenticated ? undefined : saveGuestPlan,
     setStatus,
     updateGuestReadingSession,
     createGuestReadingSession,
