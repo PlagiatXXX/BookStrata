@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -15,6 +15,8 @@ import { Highlighter } from "@/components/ui/highlighter";
 import { HanddrawnSmiley } from "@/components/ui/handdrawn-smiley";
 import { Icon } from "@/components/Icon";
 import { usePromptOrchestrator } from "@/prompts/PromptProvider";
+import type { ShelfBookData } from "@/lib/shelfApi";
+import { ReadingIntentAction } from "./ReadingIntentAction";
 
 const INTENTS = [
   { id: "download", label: "Скачать книгу", Icon: Download },
@@ -28,14 +30,12 @@ const INTENTS = [
 
 type IntentId = (typeof INTENTS)[number]["id"];
 
-const ANSWERS: Record<IntentId, { text: string; action: string }> = {
+const ANSWERS = {
   download: {
-    text: "Понимаю: хочется сразу получить текст. BookStrata не хранит и не раздаёт файлы книг и не помогает скачивать нелегальные копии. Зато здесь можно получить эксклюзивную информацию о книге, околокнижные факты, характеры ключевых героев, мнения пользователей и похожие подборки. Добавлять книги, составлять книжные тир-листы и делиться ими с друзьями без ограничений и полностью бесплатно. Сохранить эту книгу, и расставить по своему вкусу. Ещё можно посмотреть, в какие тир-листы её включили другие читатели.",
-    action: "Создать свой тир-лист",
+    text: "BookStrata не хранит файлы книг. Скачать книгу здесь нельзя.",
   },
   read_online: {
-    text: "Полного текста и онлайн-читалки у нас нет. Но можно превратить интерес к книге в свою подборку: бесплатно создавать тир-листы без ограничения по количеству и складывать туда книги, которые хочется прочитать, сравнить или оценить. А на этой странице — узнать о книге и авторе, посмотреть цикл и порядок чтения.",
-    action: "Создать свой тир-лист",
+    text: "В BookStrata нет полного текста и онлайн-читалки.",
   },
   listen: {
     text: "Аудиокниги на BookStrata не воспроизводятся. Зато здесь можно получить информацию по книге с неожиданных сторон с помощью лонгрида. Пройти тест 'какой я читатель', получить читательский билет и сравнивать книги со своей совместимостью! Собрать бесплатный тир-лист без ограничения по числу книг: отметить, что хочется прочитать или послушать, сравнить истории и расставить их по настроению. Основная задача сайта - помочь читателю разобраться в книге и авторе, сохранять свои прочитанные книги и составлять красивые тир-листы.",
@@ -60,10 +60,12 @@ const ANSWERS: Record<IntentId, { text: string; action: string }> = {
 };
 
 export function IntentSurveyCard({
-  bookTitle,
+  bookId,
+  bookData,
   onCreateTierList,
 }: {
-  bookTitle: string;
+  bookId: string;
+  bookData: ShelfBookData;
   onCreateTierList: () => void;
 }) {
   const { answerActive, dismissActive } = usePromptOrchestrator();
@@ -83,6 +85,12 @@ export function IntentSurveyCard({
   };
 
   const handleDismiss = () => dismissActive();
+  const readingIntent = selectedIntent === "download" || selectedIntent === "read_online";
+  const answerHeading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (readingIntent) answerHeading.current?.focus();
+  }, [readingIntent]);
 
   return (
     <div
@@ -125,21 +133,34 @@ export function IntentSurveyCard({
                 <ArrowLeft aria-hidden="true" size={14} />К вариантам
               </button>
               <h2
+                ref={answerHeading}
+                tabIndex={-1}
                 id="book-intent-title"
-                className="mb-3 max-w-136 text-[1.6rem] font-bold leading-tight text-[#192a32] sm:text-[1.9rem]"
+                className="mb-3 max-w-136 [overflow-wrap:anywhere] text-[1.6rem] font-bold leading-tight text-[#192a32] sm:text-[1.9rem]"
                 style={{ fontFamily: '"Caveat", "Segoe Script", cursive' }}
               >
                 {selectedIntent === "buy"
                   ? "Купить? Не, не слышали..."
                   : selectedIntent === "opinions"
                     ? "Сравним читательские мнения?"
-                    : `Вы искали «${bookTitle}»`}
+                    : `Вы искали «${bookData.title}»`}
               </h2>
               <div className="mb-5 h-1 w-20 -rotate-1 rounded-full bg-[#c97d60]/90" />
               <p className="max-w-152 text-sm leading-6 text-[#3d5053] sm:text-[15px] sm:leading-7">
                 {ANSWERS[selectedIntent].text}
               </p>
-              <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div
+                className={readingIntent
+                  ? "mt-4 grid gap-3"
+                  : "mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2"}
+              >
+                {readingIntent && (
+                  <ReadingIntentAction
+                    intent={selectedIntent}
+                    bookId={bookId}
+                    bookData={bookData}
+                  />
+                )}
                 <button
                   type="button"
                   onClick={handleDismiss}
@@ -148,14 +169,16 @@ export function IntentSurveyCard({
                   К книге
                   <ArrowRight aria-hidden="true" size={16} />
                 </button>
-                <button
-                  type="button"
-                  onClick={onCreateTierList}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 border border-[#b74e32] bg-[#bd5639] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#a9472d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#192a32] active:translate-y-px"
-                >
-                  {ANSWERS[selectedIntent].action}
-                  <ArrowRight aria-hidden="true" size={16} />
-                </button>
+                {!readingIntent && (
+                  <button
+                    type="button"
+                    onClick={onCreateTierList}
+                    className="inline-flex min-h-11 items-center justify-center gap-2 border border-[#b74e32] bg-[#bd5639] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#a9472d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#192a32] active:translate-y-px"
+                  >
+                    {ANSWERS[selectedIntent].action}
+                    <ArrowRight aria-hidden="true" size={16} />
+                  </button>
+                )}
               </div>
             </div>
           ) : (

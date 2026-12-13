@@ -276,7 +276,9 @@ export default function BookPage() {
 
       <PromptInlineSlot id="intent_survey">
         <IntentSurveyCard
-          bookTitle={book.title}
+          key={book.id}
+          bookId={String(book.id)}
+          bookData={shelfBookData}
           onCreateTierList={handleOpenTierListDropdown}
         />
       </PromptInlineSlot>
