@@ -14,7 +14,6 @@ import {
   colorFor,
   COVER_RATIO,
   layoutRow,
-  openReserve,
   pickBreakpoint,
   readableText,
   rowOffset,
@@ -80,17 +79,13 @@ export function BookcaseShelf({ books, openBookId, onSelect, onHover }: Bookcase
       })),
     [books],
   );
-  // Запас под открытую книгу см. openReserve в bookcaseGeometry: ряды
-  // заполняются до (rowWidth − запас) целиком, поэтому полка плотная,
-  // а открытие любой книги не выталкивает последнюю за края ряда.
-  const reserve = useMemo(() => {
-    if (items.length === 0) return 0;
-    const minThickness = Math.min(...items.map((item) => item.thickness));
-    return openReserve(coverWidth, minThickness);
-  }, [items, coverWidth]);
+  // Ряд заполняется на полную ширину. Запас под открытие не держим:
+  // на мобильной ширине он съедал больше половины ряда (2–3 книги вместо 5).
+  // Переполнение при открытии разруливает rowOffset — сдвигает ряд
+  // и центрирует открытую книгу в видимой зоне.
   const rows = useMemo(
-    () => chunkRows(items, Math.max(0, rowWidth - reserve)),
-    [items, rowWidth, reserve],
+    () => chunkRows(items, Math.max(0, rowWidth)),
+    [items, rowWidth],
   );
 
   const selectBook = (
