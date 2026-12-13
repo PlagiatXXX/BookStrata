@@ -124,20 +124,24 @@ describe("getYmCounterId & reachYmGoal", () => {
     window.ym = ymSpy;
     (COUNTER_ID_ENV as Record<string, unknown>).VITE_YM_COUNTER_ID = "55544433";
 
-    reachYmGoal(123456);
+    reachYmGoal(YM_GOALS.REGISTER);
 
-    expect(ymSpy).toHaveBeenCalledWith(55544433, "reachGoal", 123456);
+    expect(ymSpy).toHaveBeenCalledWith(55544433, "reachGoal", "register");
   });
 
   it("не бросает ошибку если window.ym не определен", () => {
     delete window.ym;
-    expect(() => reachYmGoal(123456)).not.toThrow();
+    expect(() => reachYmGoal(YM_GOALS.REGISTER)).not.toThrow();
   });
 });
 
 describe("YM_GOALS (цели счётчика 109755750)", () => {
-  it("содержит цели ДНК и полки с ID из кабинета Метрики", () => {
-    expect(YM_GOALS.DNA_COMPLETE).toBe(726908194);
-    expect(YM_GOALS.SHELF_ADD).toBe(726908718);
+  it("передаёт ключи action, а не ID из Management API", () => {
+    expect(YM_GOALS).toEqual({
+      TIERLIST_CREATE: "tierlist_create", LOGIN: "login", REGISTER: "register",
+      LIKE: "like", BOOK_SEARCH: "book_search", EXPORT_PNG: "export_png",
+      AI_LIBRARIAN: "ai_librarian", AI_AVATAR: "ai_avatar", DONATE_COPY: "donate_copy",
+      DNA_COMPLETE: "dna_complete", SHELF_ADD: "shelf_add",
+    });
   });
 });
