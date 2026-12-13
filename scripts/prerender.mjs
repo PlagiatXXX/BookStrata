@@ -98,12 +98,18 @@ export function stripDynamicModulepreloads(html) {
 }
 
 /**
- * Подстраивает preload шрифтов для /books/*: общий index.html предзагружает
- * hero-шрифт лендинга (space-grotesk), который на страницах книг не используется,
- * а основной шрифт тела книги (Manrope) — нет. Меняем только для книг.
+ * На главной первый экран использует Space Grotesk и Manrope (включая S и D).
+ * На страницах книг из них нужен только кириллический Manrope.
  */
 export function tuneBookFontPreloads(html, routePath) {
   if (!html) return "";
+  if (routePath === "/") {
+    const preloads = ["manrope-cyrillic", "manrope-latin"]
+      .filter((font) => !html.includes(`href="/fonts/${font}.woff2"`))
+      .map((font) => `<link rel="preload" as="font" type="font/woff2" href="/fonts/${font}.woff2" crossorigin>`);
+    if (!preloads.length) return html;
+    return html.replace(/<link\b[^>]*rel="(?:preload|stylesheet)"[^>]*>|<\/head>/i, `${preloads.join("\n    ")}\n    $&`);
+  }
   if (typeof routePath !== "string" || !routePath.startsWith("/books/")) {
     return html;
   }
@@ -1621,8 +1627,7 @@ async function processRoute(browser, route) {
     // Очищаем тоасты (sileo), дублирующиеся теги в <head> и служебные
     // modulepreload-ссылки, добавленные Vite во время исполнения страницы.
     html = stripPreviewOrigin(stripDynamicModulepreloads(stripToastMarkup(deduplicateHeadTags(html))));
-    // На страницах книг меняем preload шрифтов: убираем неиспользуемый
-    // лендинговый space-grotesk, добавляем Manrope (шрифт тела книги).
+    // Предзагрузка шрифтов первого экрана для главной и страниц книг.
     html = tuneBookFontPreloads(html, route.path);
 
     // Не инлайним весь CSS — внешние таблицы кэшируются браузером на год

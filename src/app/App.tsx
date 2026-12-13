@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { Outlet, ScrollRestoration, useLocation } from "react-router-dom";
 import { Toaster } from "sileo";
 import { RouteLoadingFallback } from "./RouteLoadingFallback";
@@ -20,18 +20,22 @@ import "../styles/sileo-custom.css";
 function AppShellInner() {
   const { user, isLoading: isAuthLoading } = useAuth();
   const { pathname } = useLocation();
+  // Без ближайшего Suspense React оставит готовый HTML в #root до первого
+  // commit. При восстановлении сессии не задерживаем запуск AuthProvider.
+  const [hasLandingSnapshot] = useState(() =>
+    pathname === "/" && !isAuthLoading && !!document.querySelector("#root > main > .lp-root")
+  );
   const { newAchievement, clearNotification } = useAchievementNotifications();
   const { openNow } = usePromptOrchestrator();
   useAnalyticsTracker();
   usePresence({ pathname, userId: user?.userId, isAuthLoading });
 
+  const page = <main><Outlet /></main>;
   return (
     <>
-      <Suspense fallback={<RouteLoadingFallback />}>
-        <main>
-          <Outlet />
-        </main>
-      </Suspense>
+      {hasLandingSnapshot && pathname === "/" ? page : (
+        <Suspense fallback={<RouteLoadingFallback />}>{page}</Suspense>
+      )}
       <ScrollRestoration />
       <Toaster position="top-center" theme="system" />
       <DustOverlay />

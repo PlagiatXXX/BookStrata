@@ -176,9 +176,17 @@ describe("tuneBookFontPreloads (шрифты на страницах книг)",
     expect(result.indexOf("manrope-cyrillic.woff2")).toBeLessThan(result.indexOf("</head>"));
   });
 
+  it("на главной заранее загружает обе части Manrope для первого экрана и сохраняет Space Grotesk", () => {
+    const result = tuneBookFontPreloads(page, "/");
+    for (const font of ["manrope-cyrillic", "manrope-latin", "space-grotesk-latin"]) {
+      const link = `<link rel="preload" as="font" type="font/woff2" href="/fonts/${font}.woff2" crossorigin>`;
+      expect(result.split('<link rel="stylesheet"')[0]).toContain(link);
+    }
+    expect(tuneBookFontPreloads(result, "/")).toBe(result);
+  });
+
   it("для остальных маршрутов ничего не меняет", () => {
     expect(tuneBookFontPreloads(page, "/collections/horror")).toBe(page);
-    expect(tuneBookFontPreloads(page, "/")).toBe(page);
   });
 
   it("не дублирует Manrope, если он уже предзагружен", () => {
