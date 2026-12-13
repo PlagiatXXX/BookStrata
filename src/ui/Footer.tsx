@@ -1,3 +1,4 @@
+import { COMMUNITY_LINKS } from "@/lib/communityLinks";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -43,8 +44,6 @@ const marqueeStyle = `
 
 const glassCard = "backdrop-blur-xl rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.04] to-transparent p-6 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.18)]";
 
-const TELEGRAM_URL = "https://t.me/PasFedor";
-const VK_URL = "https://vk.ru/club237287277";
 
 function scrollToSection(id: string) {
   const el = document.getElementById(id)
@@ -367,8 +366,7 @@ export const Footer = ({ variant }: { variant?: "default" | "landing" }) => {
                 </h3>
                 <SocialIcons
                   links={{
-                    telegram: TELEGRAM_URL,
-                    vk: VK_URL,
+                    ...COMMUNITY_LINKS,
                     github: "https://github.com/PlagiatXXX",
                     mail: "mailto:bookstrata@mail.ru",
                     youtube: "https://www.youtube.com/@bookstrata",

@@ -1,3 +1,4 @@
+import { COMMUNITY_LINKS } from "@/lib/communityLinks";
 import { useEffect } from "react";
 import { Helmet } from "react-helmet-async";
 
@@ -60,10 +61,7 @@ const organizationJsonLd = {
   url: SITE_URL,
   logo: `${SITE_URL}/logo.svg`,
   description: DEFAULT_DESC,
-  sameAs: [
-    "https://t.me/PasFedor",
-    "https://vk.ru/club237287277",
-  ],
+  sameAs: [COMMUNITY_LINKS.telegram, COMMUNITY_LINKS.vk],
 };
 
 // Без SearchAction: /search осознанно noindex и закрыт в robots —
