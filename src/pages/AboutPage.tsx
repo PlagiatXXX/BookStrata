@@ -18,6 +18,7 @@ import {
 } from "lucide-react"
 import { Helmet } from "react-helmet-async"
 import { SEOHead } from "@/components/SEO/SEOHead"
+import { COMMUNITY_LINKS } from "@/lib/communityLinks"
 
 /* ---------- Fade-in on scroll wrapper ---------- */
 function FadeIn({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) {
@@ -195,7 +196,7 @@ export default function AboutPage() {
               Вернуться на сайт
             </button>
             <a
-              href="https://t.me/bookstrata"
+              href={COMMUNITY_LINKS.telegram}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-6 py-3 bg-white/10 backdrop-blur-sm text-white rounded-xl font-semibold hover:bg-white/20 transition-colors border border-white/10"
@@ -357,7 +358,7 @@ export default function AboutPage() {
             className="flex flex-wrap items-center justify-center gap-4"
           >
             <a
-              href="https://t.me/bookstrata"
+              href={COMMUNITY_LINKS.telegram}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-6 py-3 bg-white text-slate-900 rounded-xl font-semibold hover:bg-slate-100 transition-colors shadow-xl"

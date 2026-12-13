@@ -21,6 +21,15 @@ function getArticleJsonLd(): JsonLdObject | undefined {
 }
 
 describe("SEOHead", () => {
+  it("Organization ссылается на сообщества, а не на личный профиль", () => {
+    render(<SEOHead title="Тест" url="/test" />);
+    const org = getJsonLdScripts().find((s) => s["@type"] === "Organization");
+    expect(org?.sameAs).toEqual(expect.arrayContaining([
+      "https://t.me/bookstrata", "https://vk.ru/club237287277",
+    ]));
+    expect(org?.sameAs).not.toContain("https://t.me/PasFedor");
+  });
+
   it("SiteNavigationElement содержит раздел «Все авторы» (/authors) и «Циклы книг» (/series)", () => {
     render(<SEOHead title="Тест" url="/test" />);
     const nav = getJsonLdScripts().find(

@@ -61,6 +61,13 @@ afterEach(() => {
 })
 
 describe("Footer", () => {
+  it("ведёт читателя в сообщества BookStrata", () => {
+    mockedGetCollections.mockResolvedValue([]);
+    renderFooter();
+    expect(screen.getByRole("link", { name: "Telegram" })).toHaveAttribute("href", "https://t.me/bookstrata");
+    expect(screen.getByRole("link", { name: "ВКонтакте" })).toHaveAttribute("href", "https://vk.ru/club237287277");
+  });
+
   it("содержит ссылку на /pricing (страница не должна быть сиротой для поисковиков)", () => {
     mockedGetDonors.mockResolvedValue([])
     mockedGetCollections.mockResolvedValue([])

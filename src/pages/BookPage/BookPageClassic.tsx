@@ -20,6 +20,7 @@ import { ShelfStatusControl } from "@/components/ShelfStatusControl/ShelfStatusC
 import { getAffiliateLinks } from "@/lib/affiliateLinks";
 import { rememberBookReturnScroll } from "@/utils/bookNavigation";
 import { pluralize } from "@/lib/plural";
+import { COMMUNITY_LINKS } from "@/lib/communityLinks";
 import type { BookPageViewProps } from "./BookPageTypes";
 import "./BookPage.css";
 
@@ -503,7 +504,7 @@ export function BookPageClassic({
 
                   {/* Telegram — видео о возможностях сервиса */}
                   <a
-                    href="https://t.me/BookStrata"
+                    href={COMMUNITY_LINKS.telegram}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="mt-4 bp-glass-panel p-3 rounded-lg flex items-center gap-3 hover:bg-white/10 border border-white/10 transition-all hover:shadow-lg group"
