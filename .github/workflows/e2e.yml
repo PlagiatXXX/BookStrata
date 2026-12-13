@@ -76,7 +76,7 @@ jobs:
           echo "NODE_ENV=test" >> .env
           echo "DISABLE_EMAIL_VERIFICATION=true" >> .env
           echo "RATE_LIMIT_REGISTER_MAX=1000" >> .env
-          nohup node dist/server.js > /tmp/backend.log 2>&1 &
+          nohup node dist/src/server.js > /tmp/backend.log 2>&1 &
         env:
           DATABASE_URL: "postgresql://bookstrata:bookstrata_pass@localhost:5432/bookstrata_test"
 
@@ -88,6 +88,13 @@ jobs:
       - name: Wait for backend
         run: npx wait-on http://localhost:8080/health --timeout 30000
 
+      - name: Show server logs on failure
+        if: failure()
+        run: |
+          echo "=== backend ==="
+          tail -100 /tmp/backend.log || true
+          echo "=== frontend ==="
+          tail -50 /tmp/frontend.log || true
       - name: Run E2E tests
         run: npx playwright test
 
