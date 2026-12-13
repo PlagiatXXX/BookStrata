@@ -12,6 +12,18 @@ import sri from "./scripts/sri-plugin.mjs";
  */
 const devProxyTarget = process.env.VITE_DEV_PROXY_TARGET || "http://localhost:8080";
 
+/** Общие прокси для dev и preview: `vite preview` не читает server.proxy. */
+const proxy = {
+  "/api": {
+    target: devProxyTarget,
+    changeOrigin: true,
+  },
+  "/uploads": {
+    target: devProxyTarget,
+    changeOrigin: true,
+  },
+};
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
@@ -32,17 +44,11 @@ export default defineConfig({
       "@": path.resolve(__dirname, "src"),
     },
   },
-    server: {
-    proxy: {
-      "/api": {
-        target: devProxyTarget,
-        changeOrigin: true,
-      },
-      "/uploads": {
-        target: devProxyTarget,
-        changeOrigin: true,
-      },
-    },
+  server: {
+    proxy,
+  },
+  preview: {
+    proxy,
   },
   build: {
     sourcemap: false,
