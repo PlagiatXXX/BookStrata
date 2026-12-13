@@ -8,6 +8,7 @@ import { initYandexMetrika } from "../lib/ym";
 import { AppErrorBoundary } from "../components/ErrorBoundary/AppErrorBoundary";
 import { removeCacheBustParam } from "../lib/lazy";
 import { initWebVitals } from "../lib/webVitals";
+import { scheduleSentryInit } from "../lib/sentry";
 
 // Бесшовная очистка служебного параметра ?__bust=... из адресной строки после перезагрузки
 if (typeof window !== "undefined" && window.location.search.includes("__bust")) {
@@ -17,25 +18,10 @@ if (typeof window !== "undefined" && window.location.search.includes("__bust")) 
   }
 }
 
-// Sentry — инициализируется после полной загрузки страницы в idle-период,
-// чтобы не конкурировать с FCP/LCP и шрифтами на медленных мобильных сетях
+// Sentry — инициализируется после первого взаимодействия пользователя
+// (или через 15 секунд), чтобы бандл ~440 КБ не конкурировал с LCP.
 if (typeof window !== "undefined") {
-  const scheduleSentry = () => {
-    const load = () => {
-      import("../lib/sentry").then(({ initSentry }) => initSentry());
-    };
-    if ("requestIdleCallback" in window) {
-      requestIdleCallback(load, { timeout: 6000 });
-    } else {
-      setTimeout(load, 3000);
-    }
-  };
-
-  if (document.readyState === "complete") {
-    scheduleSentry();
-  } else {
-    window.addEventListener("load", scheduleSentry, { once: true });
-  }
+  scheduleSentryInit();
 }
 
 // Яндекс.Метрика — lazy init (внедряет скрипт асинхронно)

@@ -1,3 +1,5 @@
+import { whenSentryReady } from "@/lib/sentry";
+
 interface FallbackErrorPageProps {
   error: Error | unknown;
   componentStack: string | null;
@@ -18,8 +20,7 @@ export function FallbackErrorPage({
   const errorStack = error instanceof Error ? error.stack : undefined;
 
   const handleReport = () => {
-    // Sentry загружается лениво — не в основном бандле
-    import("@sentry/browser").then((Sentry) => {
+    whenSentryReady((Sentry) => {
       Sentry.showReportDialog({
         eventId: Sentry.lastEventId(),
         title: "Что-то пошло не так",

@@ -8,6 +8,7 @@
  */
 
 import { API_BASE_URL } from './config';
+import { whenSentryReady } from './sentry';
 import type { Logger, LoggerConfig, LogLevel, LoggerContext, LogPayload } from '@/types/logger';
 
 // Глобальное состояние для управления логированием
@@ -200,7 +201,7 @@ export function createLogger(name: string, config: LoggerConfig = {}): Logger {
       if (!isPrerender) {
         try {
           const sentryError = error instanceof Error ? error : new Error(errorData.message);
-          import("@sentry/browser").then((Sentry) => {
+          whenSentryReady((Sentry) => {
             Sentry.captureException(sentryError, {
               tags: { loggerName: name },
               extra: { ...context },

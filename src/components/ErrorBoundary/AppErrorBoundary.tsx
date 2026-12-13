@@ -1,5 +1,6 @@
 import { Component, type ReactNode, type ErrorInfo } from "react";
 import { FallbackErrorPage } from "./FallbackErrorPage";
+import { whenSentryReady } from "@/lib/sentry";
 import {
   isChunkLoadError,
   getReloadCount,
@@ -54,8 +55,7 @@ export class AppErrorBoundary extends Component<Props, State> {
       return;
     }
 
-    // Отправляем в Sentry (ленивая загрузка — ~450 KB)
-    import("@sentry/browser").then((Sentry) => {
+    whenSentryReady((Sentry) => {
       Sentry.withScope((scope) => {
         scope.setExtras({ componentStack: errorInfo.componentStack ?? "" });
         const eventId = Sentry.captureException(error);
