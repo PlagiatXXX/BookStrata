@@ -1,3 +1,5 @@
+import type { YmGoalId } from "./ym-goals";
+
 /**
  * Инициализация Яндекс.Метрики.
  *
@@ -37,7 +39,7 @@ export function getYmCounterId(): number {
   return counterId ? Number(counterId) : DEFAULT_YM_COUNTER_ID;
 }
 
-export function reachYmGoal(goalId: number): void {
+export function reachYmGoal(goalId: YmGoalId): void {
   try {
     if (typeof window !== "undefined" && typeof window.ym === "function") {
       window.ym(getYmCounterId(), "reachGoal", goalId);

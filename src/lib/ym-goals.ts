@@ -1,46 +1,41 @@
-/**
- * Маппинг ID целей Яндекс.Метрики.
- *
- * reachGoal принимает либо строковое имя, либо числовой ID.
- * Используем ID — они стабильны и не зависят от переименования
- * целей в интерфейсе Метрики.
- *
- * Чтобы обновить: см. Management API → /management/v1/counter/{id}/goals
+/** Строковые идентификаторы условий action для reachGoal.
+ * Счётчик берётся из VITE_YM_COUNTER_ID (см. getYmCounterId).
+ * Числовые ID целей нужны только для Management/Reporting API.
  */
 
 export const YM_GOALS = {
   /** Создание тир-листа (action) */
-  TIERLIST_CREATE: 593381662,
+  TIERLIST_CREATE: "tierlist_create",
 
   /** Вход (action) */
-  LOGIN: 567555195,
+  LOGIN: "login",
 
   /** Регистрация (action) */
-  REGISTER: 567555266,
+  REGISTER: "register",
 
   /** Лайк (action) */
-  LIKE: 567555383,
+  LIKE: "like",
 
   /** Поиск книги (action) */
-  BOOK_SEARCH: 567555439,
+  BOOK_SEARCH: "book_search",
 
   /** Экспорт PNG (action) */
-  EXPORT_PNG: 567555565,
+  EXPORT_PNG: "export_png",
 
   /** Обращение к ИИ-библиотекарю (action) */
-  AI_LIBRARIAN: 567555942,
+  AI_LIBRARIAN: "ai_librarian",
 
   /** Генерация аватара (action) */
-  AI_AVATAR: 567555996,
+  AI_AVATAR: "ai_avatar",
 
   /** Копирование карты доната (action) */
-  DONATE_COPY: 567554592,
+  DONATE_COPY: "donate_copy",
 
   /** Завершение теста «Книжный ДНК» (action, идентификатор dna_complete) */
-  DNA_COMPLETE: 726908194,
+  DNA_COMPLETE: "dna_complete",
 
   /** Добавление книги на полку (action, идентификатор shelf_add) */
-  SHELF_ADD: 726908718,
+  SHELF_ADD: "shelf_add",
 } as const;
 
 export type YmGoalId = (typeof YM_GOALS)[keyof typeof YM_GOALS];

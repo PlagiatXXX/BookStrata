@@ -467,7 +467,7 @@ describe("ReadingDnaPage", () => {
         await user.click(sealBtn);
 
         await waitFor(() => {
-          expect(ymSpy).toHaveBeenCalledWith(109755750, "reachGoal", 726908194);
+          expect(ymSpy).toHaveBeenCalledWith(109755750, "reachGoal", "dna_complete");
         });
       } finally {
         delete window.ym;
