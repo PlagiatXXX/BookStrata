@@ -41,6 +41,21 @@ export const LANDING_BOOKS: Record<string, LandingBook> = {
   sh: { id: "sh", title: "Шантарам", author: "Робертс", cover: img("shantaram"), hue: 15 },
 };
 
+// Одинаковые книги на доске и в шаблонах должны использовать один URL из кеша.
+const thumbnailSources = new Set([
+  ...Object.values(LANDING_BOOKS).map((book) => book.cover),
+  img("bratya-karamazovy"),
+  img("ubit-peresmeshnika"),
+  img("shadow-wind"),
+  img("zhizn-pi"),
+  img("circus"),
+  img("khroniki-narnii-lev-koldunya-i-platyanoy"),
+]);
+
+export function landingCoverSrc(src: string): string {
+  return thumbnailSources.has(src) ? src.replace(/\.webp$/, "-200.webp") : src;
+}
+
 /** Стартовая раскладка доски на первом экране */
 export const HERO_START: TierLayout = {
   S: ["mm", "sl"],

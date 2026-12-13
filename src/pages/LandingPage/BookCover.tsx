@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from "react";
+import { landingCoverSrc } from "./landingContent";
 
 interface BookCoverProps {
   title: string;
@@ -25,7 +26,7 @@ export function BookCover({ title, author, src, hue = 20, width = 52, eager = fa
     <span className={`lp-cover ${className}`} style={style}>
       {src && !failed && (
         <img
-          src={src}
+          src={landingCoverSrc(src)}
           alt={title}
           width={width}
           height={Math.round(width * 1.5)}

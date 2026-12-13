@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import LandingPage from "./LandingPage";
+import { BookCover } from "./BookCover";
 import { getFeaturedCollections } from "@/lib/collectionsApi";
 
 vi.mock("@/hooks/useAuthContext", () => ({
@@ -104,6 +105,94 @@ describe("LandingPage Hero", () => {
     // Кириллические названия книг с обложками на доске
     expect(screen.getByAltText("Мастер и Маргарита")).toBeInTheDocument();
     expect(screen.getByAltText("Сто лет одиночества")).toBeInTheDocument();
+  });
+
+  it("видео-превью не тянут mp4 до появления в зоне видимости", async () => {
+    const visibility = new Map<Element, (visible: boolean) => void>();
+    class Observer extends IntersectionObserver {
+      constructor(callback: IntersectionObserverCallback) {
+        super(callback);
+        this.observe = (target) => {
+          visibility.set(target, (isIntersecting) => {
+            callback([{ target, isIntersecting } as IntersectionObserverEntry], this);
+          });
+        };
+      }
+    }
+    vi.stubGlobal("IntersectionObserver", Observer);
+    try {
+      const { container } = renderLanding();
+      await screen.findByText(/все экраны bookstrata — вживую/i);
+      const videos = container.querySelectorAll("video");
+      expect(videos).toHaveLength(3);
+      videos.forEach((video) => {
+        expect(video).not.toHaveAttribute("src");
+        expect(video).toHaveAttribute("preload", "none");
+        expect(video.getAttribute("poster")).toMatch(/\/screenshots\/.+-poster\.webp$/);
+      });
+
+      const video = videos[0];
+      const play = vi.spyOn(video, "play").mockResolvedValue();
+      const pause = vi.spyOn(video, "pause").mockImplementation(() => {});
+      const setVisible = visibility.get(video)!;
+      setVisible(true);
+      expect(video.getAttribute("src")).toMatch(/editor-compressed\.mp4\?v=/);
+      expect(play).toHaveBeenCalledOnce();
+      setVisible(false);
+      expect(pause).toHaveBeenCalledOnce();
+      expect(videos[1]).not.toHaveAttribute("src");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("загружает миниатюры для всех обложек на доске", () => {
+    const { container } = renderLanding();
+    const covers = container.querySelectorAll(".lp-board img");
+
+    expect(covers).toHaveLength(10);
+    covers.forEach((cover) => {
+      expect(cover).toHaveAttribute("src", expect.stringMatching(/^\/images\/books\/.+-200\.webp$/));
+    });
+  });
+
+  it("использует те же миниатюры на стене и на доске, включая книги только из шаблонов", async () => {
+    const { container } = renderLanding();
+    await screen.findByText("Что собирают читатели");
+    const wall = container.querySelectorAll<HTMLImageElement>(".lp-wcard__covers img");
+    const sources = new Set(Array.from(wall, (image) => image.getAttribute("src")));
+    expect(sources).toContain("/images/books/shadow-wind-200.webp");
+    expect(sources).toContain("/images/books/ubit-peresmeshnika-200.webp");
+    expect(sources).toContain("/images/books/bratya-karamazovy-200.webp");
+    expect(sources).toContain(container.querySelector('.lp-board img[alt="Шантарам"]')?.getAttribute("src"));
+    for (const src of sources) expect(src).toMatch(/^\/images\/books\/.+-200\.webp$/);
+  });
+
+  it.each(["/images/books/unknown.webp", "https://example.org/images/books/shantaram.webp", "/uploads/book.webp"])(
+    "сохраняет URL обложки без известной миниатюры %s",
+    (src) => {
+      render(<BookCover title="Книга" src={src} />);
+      expect(screen.getByAltText("Книга")).toHaveAttribute("src", src);
+    },
+  );
+
+  it("предлагает уменьшенные изображения для карточки Книжного ДНК", async () => {
+    const { container } = renderLanding();
+    await screen.findByRole("slider", { name: "Градус снобизма" });
+
+    const dna = container.querySelector("img.lp-door__shot");
+    expect(dna).toHaveAttribute("srcset", expect.stringMatching(/dna-400\.webp(?:\?\S+)? 400w/));
+    expect(dna).toHaveAttribute("sizes");
+  });
+
+  it("резервирует место для большого снимка Книжного ДНК и предлагает адаптивные размеры", async () => {
+    renderLanding();
+    const image = await screen.findByAltText("Книжный ДНК: читательский архетип и билет");
+    expect(image).toHaveAttribute("width", "1600");
+    expect(image).toHaveAttribute("height", "767");
+    expect(image).toHaveAttribute("srcset", expect.stringMatching(/dna-640\.webp(?:\?\S+)? 640w/));
+    expect(image).toHaveAttribute("sizes", expect.stringContaining("520px"));
   });
 
   it("тема по умолчанию — новогодняя, если пользователь ничего не выбирал", () => {

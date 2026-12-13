@@ -78,7 +78,15 @@ function DoorsSection({ theme }: { theme: LandingTheme }) {
 
           <Reveal className="lp-door">
             <div className="lp-door__art" aria-hidden="true">
-              <img className="lp-door__shot" src={DNA_IMAGE} alt="" loading="lazy" decoding="async" />
+              <img
+                className="lp-door__shot"
+                src={DNA_IMAGE}
+                srcSet={shotSrcSet(DNA_IMAGE)}
+                sizes="auto, (max-width: 640px) calc(100vw - 88px), (max-width: 1024px) calc(50vw - 90px), 310px"
+                alt=""
+                loading="lazy"
+                decoding="async"
+              />
             </div>
             <span className="lp-door__num">02 · книжный ДНК</span>
             <h3>Узнайте, какой вы читатель</h3>
@@ -343,6 +351,11 @@ function StepsSection() {
    (данные: screenshots из ./landingData)
    ========================================================= */
 
+/** Постер — первый кадр видео, чтобы не тянуть mp4 до зоны видимости */
+function posterFor(src: string): string {
+  return src.replace(/\.mp4(\?.*)?$/, "-poster.webp");
+}
+
 /** Видео играет только в зоне видимости — не тормозит страницу */
 function LazyVideo({ src, label }: { src: string; label: string }) {
   const ref = useRef<HTMLVideoElement>(null);
@@ -355,6 +368,7 @@ function LazyVideo({ src, label }: { src: string; label: string }) {
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting && !reduce) {
+            if (!video.hasAttribute("src")) video.src = src;
             video.play().catch(() => {
               /* автоплей заблокирован — ок */
             });
@@ -367,9 +381,20 @@ function LazyVideo({ src, label }: { src: string; label: string }) {
     );
     io.observe(video);
     return () => io.disconnect();
-  }, []);
+  }, [src]);
 
-  return <video ref={ref} src={src} muted loop playsInline preload="metadata" aria-label={label} />;
+  return (
+    <video
+      ref={ref}
+      key={src}
+      poster={posterFor(src)}
+      muted
+      loop
+      playsInline
+      preload="none"
+      aria-label={label}
+    />
+  );
 }
 
 function ShotLightbox({ shot, onClose }: { shot: ScreenshotItem; onClose: () => void }) {
@@ -405,7 +430,7 @@ function shotSrcSet(src: string): string {
     `${src.replace(".webp", "-400.webp")} 400w`,
     `${src.replace(".webp", "-640.webp")} 640w`,
     `${src.replace(".webp", "-800.webp")} 800w`,
-    `${src} 1200w`,
+    `${src} ${src === DNA_IMAGE ? 1600 : 1200}w`,
   ].join(", ");
 }
 
@@ -525,7 +550,16 @@ function DnaSection() {
 
         <Reveal>
           <Link to="/reading-dna" className="lp-dna-shot" data-analytics="cta.landing.dna_image">
-            <img src={DNA_IMAGE} alt="Книжный ДНК: читательский архетип и билет" loading="lazy" decoding="async" />
+            <img
+              src={DNA_IMAGE}
+              srcSet={shotSrcSet(DNA_IMAGE)}
+              sizes="auto, (max-width: 552px) calc(100vw - 32px), 520px"
+              width={1600}
+              height={767}
+              alt="Книжный ДНК: читательский архетип и билет"
+              loading="lazy"
+              decoding="async"
+            />
           </Link>
           <p className="lp-dna-shot__cap">Так выглядит ваш Книжный ДНК — нажмите, чтобы пройти тест</p>
         </Reveal>
