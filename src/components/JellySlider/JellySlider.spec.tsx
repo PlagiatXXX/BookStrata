@@ -3,6 +3,14 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { JellySlider } from "./JellySlider";
 
 describe("JellySlider", () => {
+  it("сохраняет значение после первого кадра до измерения ширины шкалы", async () => {
+    render(<JellySlider value={40} onChange={vi.fn()} ariaLabel="Сюжет" />);
+    await new Promise(requestAnimationFrame);
+
+    const slider = screen.getByRole("slider", { name: "Сюжет" });
+    expect(slider).toHaveAttribute("aria-valuenow", "40");
+  });
+
   it("рендерит слайдер с корректными ARIA-атрибутами", () => {
     render(<JellySlider value={40} onChange={vi.fn()} ariaLabel="Тестовый слайдер" />);
 

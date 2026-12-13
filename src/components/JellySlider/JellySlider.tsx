@@ -201,7 +201,8 @@ export function JellySlider({
 
       // Отрисовка
       const x = s.X.x;
-      const v = Math.round(toV(x, s.width));
+      // До первого измерения позиция пружины ещё не отражает значение шкалы.
+      const v = s.width > 0 ? Math.round(toV(x, s.width)) : s.value;
       s.value = v;
 
       if (v !== s.lastReportedValue && s.dragging) {
