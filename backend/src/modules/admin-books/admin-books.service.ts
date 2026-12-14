@@ -833,9 +833,14 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
 }
 
 /**
- * Чужие draft-дубли канона (единый каталог, 19.08):
- * 1) (source, externalId); 2) (нормализованные title + authorId).
- * Только чужие (userId не null), только draft, не сам канон.
+ * Draft-дубли канона, которые надо поглотить при публикации (единый каталог, 19.08):
+ * 1) (source, externalId) — любой draft, включая каталоговый (userId IS NULL):
+ *    иначе шаг «userId = null» падает на books_catalog_ext_key (P2002), потому что
+ *    каталоговый черновик с тем же внешним ID не виден ни этому поиску, ни
+ *    findCatalogPublished (тот смотрит только published);
+ * 2) (нормализованные title + authorId) — только чужие личные draft (userId не NULL):
+ *    каталоговые черновики по названию не склеиваем, это делает collectDuplicateGroups.
+ * Только draft, не сам канон.
  */
 async function findDraftDuplicates(
   db: PrismaClient | Prisma.TransactionClient,
@@ -863,7 +868,6 @@ async function findDraftDuplicates(
         source: canon.source as never,
         externalId: canon.externalId,
         status: "draft",
-        userId: { not: null },
         id: { not: canon.id },
       },
       select: { id: true, title: true, authorId: true },

@@ -1260,6 +1260,81 @@ describe("Admin Books Routes", () => {
       expect(mocks.publishBook).toHaveBeenCalledWith(10);
     });
 
+    it("каталоговый draft-дубль с тем же externalId → поглощается до снятия userId (P2002 books_catalog_ext_key)", async () => {
+      // Реальный кейс #3440 «Все закончится на нас»: в каталоге лежал draft
+      // с user_id NULL и тем же (source, externalId). Шаг 1 видит только
+      // published, шаг 2 — только личные книги, поэтому шаг 3 (userId = null)
+      // падал на books_catalog_ext_key. Каталоговый черновик обязан попадать
+      // в группу склейки, иначе публикация невозможна.
+      mocks.prisma.book.findUnique.mockResolvedValueOnce({
+        ...canonForPublish,
+        source: "google_books",
+        externalId: "8y_nDwAAQBAJ",
+        userId: 7,
+      });
+      mocks.prisma.book.findFirst.mockResolvedValueOnce(null); // published-дубля нет
+
+      const catalogDraft = {
+        id: 90,
+        title: "Анна Каренина",
+        authorId: 1,
+        userId: null,
+        source: "google_books",
+        externalId: "8y_nDwAAQBAJ",
+        status: "draft",
+      };
+      // Эмуляция фильтров Prisma: старый код отсекал строку по userId: { not: null }
+      mocks.prisma.book.findMany.mockImplementation(({ where }: any) => {
+        const rows = [catalogDraft].filter((b) => {
+          if (where.id?.not != null && b.id === where.id.not) return false;
+          if (where.status && b.status !== where.status) return false;
+          if (where.source && b.source !== where.source) return false;
+          if (where.externalId && b.externalId !== where.externalId) return false;
+          if (where.userId?.not === null && b.userId === null) return false;
+          if (where.authorId != null && b.authorId !== where.authorId) return false;
+          return true;
+        });
+        return Promise.resolve(rows);
+      });
+
+      const dedupeBook = (id: number, status: string) => ({
+        id,
+        title: "Анна Каренина",
+        authorId: 1,
+        slug: null,
+        coverImageUrl: "/cover.jpg",
+        description: "Описание",
+        publishedAt: null,
+        status,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        _count: { placements: 0, ratings: 0, statuses: 0, collectionBooks: 0, celebrityBooks: 0, comments: 0, likes: 0 },
+      });
+      mocks.prisma.book.findUniqueOrThrow
+        .mockResolvedValueOnce(dedupeBook(10, "draft"))
+        .mockResolvedValueOnce(dedupeBook(90, "draft"));
+      mocks.prisma.book.update.mockResolvedValueOnce({ id: 10, userId: null });
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/admin/books/10/publish",
+        headers: { authorization: "Bearer admin-token" },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(mocks.mergeGroup).toHaveBeenCalledWith(
+        expect.objectContaining({
+          key: "publish:10",
+          books: expect.arrayContaining([
+            expect.objectContaining({ id: 10 }),
+            expect.objectContaining({ id: 90 }),
+          ]),
+        }),
+        expect.objectContaining({ forceCanonId: 10 }),
+      );
+      expect(mocks.publishBook).toHaveBeenCalledWith(10);
+    });
+
     it("каталог уже содержит published с тем же externalId → книга вливается в канон, publishBook не вызывается", async () => {
       // Личный draft пользователя с (source, externalId), которые уже есть
       // в каталоге (published #30). Раньше публикация падала на P2002
