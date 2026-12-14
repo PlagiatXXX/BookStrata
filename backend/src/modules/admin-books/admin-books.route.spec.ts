@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
       findUniqueOrThrow: vi.fn(),
       findFirst: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
       create: vi.fn(),
     },
     bookSlugHistory: {
@@ -60,7 +61,7 @@ vi.mock("../../lib/storage/file-cleanup.js", () => ({
   deleteIfOrphaned: mocks.deleteIfOrphaned,
 }));
 vi.mock("../books/bookPublish.service.js", () => ({
-  publishBook: mocks.publishBook,
+  publishBookTx: (_tx: unknown, id: number) => mocks.publishBook(id),
   unpublishBook: mocks.unpublishBook,
   PUBLISH_REQUIRED_FIELDS: [
     "title",
@@ -120,6 +121,7 @@ vi.mock("../../middleware/requireRole.js", () => ({
 }));
 
 import { adminBooksRoutes } from "./admin-books.route.js";
+import { createBookAdmin, getBookAdmin } from "./admin-books.service.js";
 
 const bookRow = {
   id: 10,
@@ -161,6 +163,7 @@ describe("Admin Books Routes", () => {
     mocks.prisma.book.findUnique.mockReset();
     mocks.prisma.book.findUniqueOrThrow.mockReset();
     mocks.prisma.book.findFirst.mockReset();
+    mocks.prisma.book.updateMany.mockReset().mockResolvedValue({ count: 1 });
     mocks.prisma.book.findMany.mockReset();
     mocks.prisma.book.update.mockReset();
     mocks.prisma.book.create.mockReset();
@@ -257,12 +260,14 @@ describe("Admin Books Routes", () => {
       // Prisma.Sql: { strings, values } — восстанавливаем текст запроса
       expect(countSql).toContain("SELECT COUNT(*)::int AS count");
       expect(countSql).toContain("b.status::text = $");
+      expect(countSql).toContain('b."mergedIntoId" IS NULL');
       const itemsCall = calls[1][0] as { strings: string[] };
       const sql = itemsCall.strings.join("$");
       // колонки с @map (snake_case) — иначе Postgres: column does not exist
       expect(sql).toContain('b."updated_at"');
       expect(sql).not.toContain('b."updatedAt"');
       expect(sql).toContain("b.cover_image_url");
+      expect(sql).toContain('b."mergedIntoId" IS NULL');
       expect(mocks.prisma.book.findMany).not.toHaveBeenCalled();
       // count считается тем же raw-запросом (без replace Prisma contains
       // не находит «Четвёртое крыло» по «четвертое» — total разошёлся бы)
@@ -381,6 +386,19 @@ describe("Admin Books Routes", () => {
       );
     });
 
+    it("поиск duplicatesOnly=true учитывает только архив в выдаче и счётчике", async () => {
+      mocks.prisma.$queryRaw.mockResolvedValue([]);
+      const res = await app.inject({
+        method: "GET", url: "/api/admin/books?q=роман&duplicatesOnly=true",
+        headers: { authorization: "Bearer admin-token" },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(mocks.prisma.$queryRaw).toHaveBeenCalledTimes(2);
+      for (const [query] of mocks.prisma.$queryRaw.mock.calls) {
+        expect(query.strings.join("$")).toContain('b."mergedIntoId" IS NOT NULL');
+      }
+    });
+
     it("duplicatesOnly=true → только поглощённые книги", async () => {
       mocks.prisma.book.findMany.mockResolvedValue([]);
       mocks.prisma.book.count.mockResolvedValue(0);
@@ -409,6 +427,7 @@ describe("Admin Books Routes", () => {
       expect(mocks.prisma.book.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
+            mergedIntoId: null,
             OR: [
               { userId: { not: null } },
               { placements: { some: {} } },
@@ -430,7 +449,7 @@ describe("Admin Books Routes", () => {
 
       expect(mocks.prisma.book.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { placements: { none: {} }, userId: null },
+          where: { placements: { none: {} }, userId: null, mergedIntoId: null },
         }),
       );
     });
@@ -446,7 +465,7 @@ describe("Admin Books Routes", () => {
       });
 
       expect(mocks.prisma.book.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: {} }),
+        expect.objectContaining({ where: { mergedIntoId: null } }),
       );
     });
 
@@ -461,10 +480,10 @@ describe("Admin Books Routes", () => {
       });
 
       expect(mocks.prisma.book.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { authorId: 7 } }),
+        expect.objectContaining({ where: { authorId: 7, mergedIntoId: null } }),
       );
       expect(mocks.prisma.book.count).toHaveBeenCalledWith({
-        where: { authorId: 7 },
+        where: { authorId: 7, mergedIntoId: null },
       });
     });
 
@@ -479,7 +498,7 @@ describe("Admin Books Routes", () => {
       });
 
       expect(mocks.prisma.book.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: {} }),
+        expect.objectContaining({ where: { mergedIntoId: null } }),
       );
     });
 
@@ -495,7 +514,7 @@ describe("Admin Books Routes", () => {
 
       expect(res.statusCode).toBe(200);
       expect(mocks.prisma.book.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: {} }),
+        expect.objectContaining({ where: { mergedIntoId: null } }),
       );
     });
 
@@ -1142,6 +1161,21 @@ describe("Admin Books Routes", () => {
     });
   });
 
+  it("в деталях админа возвращает реальный createdById, неизвестного создателя не подменяет владельцем", async () => {
+    mocks.prisma.book.findUnique.mockResolvedValueOnce({ ...bookRow, userId: 7, createdById: null });
+    expect(await getBookAdmin(10)).toMatchObject({ createdById: null });
+    expect(mocks.prisma.book.findUnique).toHaveBeenCalledWith(expect.objectContaining({
+      select: expect.objectContaining({ createdById: true }),
+    }));
+  });
+
+  it("при создании из админки принимает ID создателя отдельным аргументом", async () => {
+    mocks.prisma.book.findUnique.mockResolvedValue(null);
+    mocks.prisma.book.create.mockResolvedValue({ id: 52 });
+    await createBookAdmin({ title: "Книга" }, 11);
+    expect(mocks.prisma.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ createdById: 11 }) });
+  });
+
   describe("публикация", () => {
     // Канон для publishBookById (единый каталог, 19.08): полный срез —
     // dry-run полноты полей выполняется ДО мутаций (фикс 19.08)
@@ -1162,10 +1196,66 @@ describe("Admin Books Routes", () => {
       status: "draft",
     };
 
-    it("POST /:id/publish → вызывает publishBook()", async () => {
+    it("архив нельзя опубликовать повторно даже при наличии всех полей", async () => {
+      mocks.prisma.book.findUnique.mockResolvedValueOnce({ ...canonForPublish, mergedIntoId: 20 });
+      const res = await app.inject({
+        method: "POST", url: "/api/admin/books/10/publish",
+        headers: { authorization: "Bearer admin-token" },
+      });
+      expect(res.statusCode).toBe(409);
+      expect(mocks.prisma.book.findUnique).toHaveBeenCalledWith(expect.objectContaining({
+        select: expect.objectContaining({ mergedIntoId: true }),
+      }));
+      expect(mocks.prisma.book.findMany).not.toHaveBeenCalled();
+      expect(mocks.publishBook).not.toHaveBeenCalled();
+    });
+
+    it("отменяет публикацию, если после поиска дублей книгу уже архивировали", async () => {
       mocks.prisma.book.findUnique.mockResolvedValueOnce(canonForPublish);
-      mocks.prisma.book.findFirst.mockResolvedValueOnce(null); // каталог без published-дубля
-      mocks.prisma.book.findMany.mockResolvedValueOnce([]); // дублей нет
+      mocks.prisma.book.findMany.mockResolvedValue([]);
+      mocks.prisma.book.updateMany.mockResolvedValueOnce({ count: 0 });
+      const res = await app.inject({
+        method: "POST", url: "/api/admin/books/10/publish",
+        headers: { authorization: "Bearer admin-token" },
+      });
+      expect(res.statusCode).toBe(409);
+      expect(mocks.publishBook).not.toHaveBeenCalled();
+    });
+
+    it("проверяет только активные записи и исключает разные известные ID из матчинга по названию", async () => {
+      mocks.prisma.book.findUnique.mockResolvedValueOnce({ ...canonForPublish, source: "google_books", externalId: "A" });
+      mocks.prisma.book.findFirst.mockResolvedValue(null);
+      mocks.prisma.book.findMany.mockImplementation(async ({ where }) => where.authorId ? [
+        { id: 20, title: canonForPublish.title, source: "google_books", externalId: "B" },
+      ] : []);
+      const res = await app.inject({
+        method: "POST", url: "/api/admin/books/10/publish",
+        headers: { authorization: "Bearer admin-token" },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(mocks.mergeGroup).not.toHaveBeenCalled();
+      expect(mocks.publishBook).toHaveBeenCalledWith(10);
+      const calls = [...mocks.prisma.book.findFirst.mock.calls, ...mocks.prisma.book.findMany.mock.calls];
+      for (const [query] of calls) expect(query.where.mergedIntoId).toBeNull();
+    });
+
+    it("канон без ID не склеивает разные известные издания из личных черновиков", async () => {
+      mocks.prisma.book.findUnique.mockResolvedValueOnce(canonForPublish);
+      mocks.prisma.book.findMany.mockImplementation(async ({ where }) => where.status === "draft" ? [
+        { id: 20, title: canonForPublish.title, source: "google_books", externalId: "A" },
+        { id: 21, title: canonForPublish.title, source: "google_books", externalId: "B" },
+      ] : []);
+      const res = await app.inject({
+        method: "POST", url: "/api/admin/books/10/publish",
+        headers: { authorization: "Bearer admin-token" },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(mocks.mergeGroup).not.toHaveBeenCalled();
+    });
+
+    it("POST /:id/publish → вызывает publishBookTx()", async () => {
+      mocks.prisma.book.findUnique.mockResolvedValueOnce(canonForPublish);
+      mocks.prisma.book.findMany.mockResolvedValue([]); // дублей нет
       mocks.prisma.book.update.mockResolvedValueOnce({ id: 10 });
 
       const res = await app.inject({
@@ -1187,8 +1277,7 @@ describe("Admin Books Routes", () => {
         coverImageUrl: "https://bookstrata.ru/img/cover.webp",
         ogImageUrl: null,
       });
-      mocks.prisma.book.findFirst.mockResolvedValueOnce(null);
-      mocks.prisma.book.findMany.mockResolvedValueOnce([]);
+      mocks.prisma.book.findMany.mockResolvedValue([]);
       mocks.prisma.book.update.mockResolvedValueOnce({ id: 10 });
 
       const res = await app.inject({
@@ -1201,15 +1290,29 @@ describe("Admin Books Routes", () => {
       expect(mocks.generateBookOgFromUrl).toHaveBeenCalledWith(
         "https://bookstrata.ru/img/cover.webp",
       );
-      expect(mocks.prisma.book.update).toHaveBeenCalledWith(
+      expect(mocks.prisma.book.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 10 },
+          where: { id: 10, mergedIntoId: null },
           data: {
             userId: null,
             ogImageUrl: "https://bookstrata.ru/img/og-pub.webp",
           },
         }),
       );
+    });
+
+    it('не поглощает издание с другим ID при публикации по совпавшему названию', async () => {
+      const current = { ...canonForPublish, authorId: 2, source: 'google_books', externalId: 'second' };
+      mocks.prisma.book.findUnique.mockResolvedValueOnce(current);
+      mocks.prisma.book.findFirst.mockResolvedValueOnce(null);
+      mocks.prisma.book.findMany.mockResolvedValueOnce([{
+        ...current, id: 9, status: 'published', externalId: null, source: null,
+        editionMatch: { source: 'google_books', externalId: 'first' },
+      }]).mockResolvedValue([]);
+      const res = await app.inject({ method: 'POST', url: '/api/admin/books/10/publish', headers: { authorization: 'Bearer admin-token' } });
+      expect(mocks.mergeGroup).not.toHaveBeenCalled();
+      expect(res.statusCode).toBe(200);
+      expect(mocks.publishBook).toHaveBeenCalledWith(10);
     });
 
     it("неполная книга → 422 ДО мутаций: владелец и дубли не тронуты", async () => {
@@ -1232,6 +1335,7 @@ describe("Admin Books Routes", () => {
       expect(res.json().error.message).toContain("publishedYear");
       // Никаких мутаций: дубли не искались, userId не снимался, publishBook не вызван
       expect(mocks.prisma.book.findMany).not.toHaveBeenCalled();
+      expect(mocks.prisma.book.updateMany).not.toHaveBeenCalled();
       expect(mocks.prisma.book.update).not.toHaveBeenCalled();
       expect(mocks.mergeGroup).not.toHaveBeenCalled();
       expect(mocks.publishBook).not.toHaveBeenCalled();
@@ -1242,8 +1346,7 @@ describe("Admin Books Routes", () => {
         ...canonForPublish,
         userId: 5, // владелец тир-листа
       });
-      mocks.prisma.book.findFirst.mockResolvedValueOnce(null); // каталог без published-дубля
-      mocks.prisma.book.findMany.mockResolvedValueOnce([]); // дублей нет
+      mocks.prisma.book.findMany.mockResolvedValue([]); // дублей нет
       mocks.prisma.book.update.mockResolvedValueOnce({ id: 10, userId: null });
 
       const res = await app.inject({
@@ -1254,7 +1357,7 @@ describe("Admin Books Routes", () => {
 
       expect(res.statusCode).toBe(200);
       // Книга становится общей (каталоговой)
-      expect(mocks.prisma.book.update).toHaveBeenCalledWith(
+      expect(mocks.prisma.book.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({ data: expect.objectContaining({ userId: null }) }),
       );
       expect(mocks.publishBook).toHaveBeenCalledWith(10);
@@ -1397,7 +1500,7 @@ describe("Admin Books Routes", () => {
       );
       expect(mocks.publishBook).not.toHaveBeenCalled();
       // userId у draft НЕ снимается отдельным update — книга поглощена каноном
-      expect(mocks.prisma.book.update).not.toHaveBeenCalledWith(
+      expect(mocks.prisma.book.updateMany).not.toHaveBeenCalledWith(
         expect.objectContaining({ data: expect.objectContaining({ userId: null }) }),
       );
     });
@@ -1407,7 +1510,7 @@ describe("Admin Books Routes", () => {
         ...canonForPublish,
         userId: 7, // владелец тир-листа
       });
-      mocks.prisma.book.findFirst.mockResolvedValueOnce(null); // каталог без published-дубля
+      mocks.prisma.book.findMany.mockResolvedValueOnce([]); // каталог без published-дубля
       // findDraftDuplicates: чужой draft #20 с тем же (authorId, title)
       mocks.prisma.book.findMany.mockResolvedValueOnce([
         { id: 20, title: "Анна Каренина", authorId: 1 },
@@ -1457,7 +1560,7 @@ describe("Admin Books Routes", () => {
         }),
         { forceCanonId: 10 },
       );
-      expect(mocks.prisma.book.update).toHaveBeenCalledWith(
+      expect(mocks.prisma.book.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({ data: expect.objectContaining({ userId: null }) }),
       );
       expect(mocks.publishBook).toHaveBeenCalledWith(10);
@@ -1507,7 +1610,7 @@ describe("Admin Books Routes", () => {
       expect(res.statusCode).toBe(200);
       expect(mocks.mergeGroup).toHaveBeenCalledWith(
         expect.objectContaining({ key: "manual:20->10", books: expect.any(Array) }),
-        { forceCanonId: 10 },
+        { forceCanonId: 10, allowDifferentEditions: true },
       );
     });
 
@@ -1556,6 +1659,18 @@ describe("Admin Books Routes", () => {
 
       expect(res.statusCode).toBe(200);
       expect(mocks.mergeGroup).toHaveBeenCalled();
+    });
+
+    it("архив не может стать каноном → 409", async () => {
+      mocks.prisma.book.findUnique
+        .mockResolvedValueOnce({ ...bookRow, id: 20 })
+        .mockResolvedValueOnce({ ...bookRow, id: 10, mergedIntoId: 20 });
+      const res = await app.inject({
+        method: "POST", url: "/api/admin/books/20/merge",
+        headers: { authorization: "Bearer admin-token" }, payload: { targetId: 10 },
+      });
+      expect(res.statusCode).toBe(409);
+      expect(mocks.mergeGroup).not.toHaveBeenCalled();
     });
 
     it("уже поглощённая книга → 409", async () => {
@@ -1648,6 +1763,9 @@ describe("Admin Books Routes", () => {
 
       expect(res.statusCode).toBe(200);
       expect(res.json().data.items[0].views).toBe(42);
+      expect(mocks.prisma.book.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: expect.objectContaining({ mergedIntoId: null }),
+      }));
       expect(mocks.prisma.analyticsEvent.groupBy).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { event: "page_view", url: { contains: "/books/" } },
@@ -1718,6 +1836,7 @@ describe("Admin Books Routes", () => {
         data: expect.objectContaining({
           title: "Новая книга",
           coverImageUrl: "/images/books/default-cover.jpg",
+          createdById: 1,
           status: "draft",
           slug: expect.stringMatching(/^draft-[a-z0-9]+$/),
         }),

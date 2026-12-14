@@ -10,8 +10,10 @@ vi.mock("../../lib/storage/file-cleanup.js", () => ({
 
 vi.mock("../../lib/prisma.js", () => ({
   prisma: {
+    $transaction: vi.fn(),
     book: {
       findMany: vi.fn(),
+      findFirst: vi.fn(),
       findUnique: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
@@ -33,7 +35,9 @@ vi.mock("../../lib/prisma.js", () => ({
       findUnique: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
+      deleteMany: vi.fn(),
     },
+    bookReadingSession: { updateMany: vi.fn() },
     collectionBook: {
       findMany: vi.fn(),
       findUnique: vi.fn(),
@@ -48,6 +52,8 @@ vi.mock("../../lib/prisma.js", () => ({
     },
     bookSlugHistory: {
       create: vi.fn(),
+      upsert: vi.fn(),
+      updateMany: vi.fn(),
     },
     readingDna: {
       findMany: vi.fn().mockResolvedValue([]),
@@ -124,6 +130,28 @@ describe("collectDuplicateGroups", () => {
     vi.clearAllMocks();
   });
 
+  it("выбирает только активные книги и не объединяет разные внешние ID по названию", async () => {
+    (prisma.book.findMany as any).mockResolvedValue([
+      rawBook({ id: 1, source: "google_books", externalId: "a" }),
+      rawBook({ id: 2, source: "google_books", externalId: "b" }),
+      rawBook({ id: 3, externalId: "c" }),
+      rawBook({ id: 4, externalId: "d" }),
+    ]);
+    expect(await collectDuplicateGroups()).toEqual([]);
+    expect(prisma.book.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ mergedIntoId: null }),
+      select: expect.objectContaining({ editionMatch: true }),
+    }));
+  });
+
+  it('учитывает первое внешнее совпадение у опубликованных книг без редакторского ID', async () => {
+    (prisma.book.findMany as any).mockResolvedValue([
+      { ...rawBook({ id: 1 }), editionMatch: { source: 'google_books', externalId: 'A' } },
+      { ...rawBook({ id: 2 }), editionMatch: { source: 'google_books', externalId: 'B' } },
+    ]);
+    expect(await collectDuplicateGroups()).toEqual([]);
+  });
+
   it("группирует только полные дубли: (source, externalId) и точные (title, authorId)", async () => {
     (prisma.book.findMany as any).mockResolvedValue([
       rawBook({ id: 1, title: "1984", authorId: 5, source: "google_books", externalId: "vol-1" }),
@@ -154,7 +182,7 @@ describe("collectDuplicateGroups", () => {
     expect(groups.length).toBe(0);
   });
 
-  it("книги без автора группируются только по точному названию (authorId=0)", async () => {
+  it("без автора и внешнего ID одного названия недостаточно для объединения", async () => {
     (prisma.book.findMany as any).mockResolvedValue([
       rawBook({ id: 1, title: "Аноним", authorId: null }),
       rawBook({ id: 2, title: "Аноним", authorId: null }),
@@ -163,9 +191,7 @@ describe("collectDuplicateGroups", () => {
 
     const groups = await collectDuplicateGroups();
 
-    expect(groups.length).toBe(1);
-    expect(groups[0]!.key).toBe("local:аноним:0");
-    expect(groups[0]!.books.map((b) => b.id).sort()).toEqual([1, 2]);
+    expect(groups).toEqual([]);
   });
 
   it("НЕ группирует личные книги пользователей (userId != null) — они вне каталога", async () => {
@@ -271,19 +297,25 @@ describe("mergeGroup", () => {
     (prisma.bookStatus.findUnique as any).mockResolvedValue(null);
     (prisma.collectionBook.findUnique as any).mockResolvedValue(null);
     (prisma.celebrityBook.findUnique as any).mockResolvedValue(null);
-    // Неканон (id=2) пуст после переноса → удаляется
-    (prisma.book.findUnique as any).mockResolvedValue({
-      id: 2,
-      _count: {
-        placements: 0,
-        ratings: 0,
-        statuses: 0,
-        collectionBooks: 0,
-        celebrityBooks: 0,
-        comments: 0,
-        likes: 0,
-      },
-    });
+    (prisma.$transaction as any).mockImplementation((run: (tx: typeof prisma) => unknown) => run(prisma));
+    (prisma.book.findMany as any).mockResolvedValue(group.books.map(({ id, authorId }) => ({ id, authorId, mergedIntoId: null })));
+    (prisma.book.findFirst as any).mockResolvedValue(null);
+    (prisma.bookStatus.deleteMany as any).mockResolvedValue({ count: 1 });
+  });
+
+  it('при смене автора после формирования группы останавливает автоматическое объединение', async () => {
+    (prisma.book.findMany as any).mockResolvedValue([{ id: 1, authorId: 1 }, { id: 2, authorId: 9 }]);
+    await expect(mergeGroup(group)).rejects.toMatchObject({ code: 'different_editions' });
+    expect(prisma.book.update).not.toHaveBeenCalled();
+  });
+
+  it('повторно сверяет внешние совпадения в транзакции', async () => {
+    (prisma.book.findMany as any).mockResolvedValue([
+      { id: 1, authorId: 1, editionMatch: { source: 'google_books', externalId: 'A' } },
+      { id: 2, authorId: 1, source: 'google_books', externalId: 'B' },
+    ]);
+    await expect(mergeGroup(group)).rejects.toMatchObject({ code: 'different_editions' });
+    expect(prisma.book.update).not.toHaveBeenCalled();
   });
 
   it("переносит placements; при конфликте (канон уже в листе) удаляет строку дубля", async () => {
@@ -305,12 +337,22 @@ describe("mergeGroup", () => {
       where: { tierListId_bookId: { tierListId: "tl-1", bookId: 2 } },
       data: { bookId: 1 },
     });
-    // Конфликтная строка дубля удаляется, а не остаётся висеть на нём:
-    // иначе placements != 0 и дубль никогда не станет orphan (вечный дубль #2029)
+    // У архивной книги не должно остаться вхождений в листы.
     expect(prisma.bookPlacement.delete).toHaveBeenCalledWith({
       where: { tierListId_bookId: { tierListId: "tl-2", bookId: 2 } },
     });
-    expect(prisma.book.delete).toHaveBeenCalledWith({ where: { id: 2 } });
+    expect(prisma.book.delete).not.toHaveBeenCalled();
+  });
+
+  it.each([[null, 'заметка'], ['первая', 'первая\n\nзаметка']])('сохраняет личные заметки при совпадении размещений (%s)', async (thoughts, expected) => {
+    vi.mocked(prisma.bookPlacement.findMany as any)
+      .mockResolvedValueOnce([{ tierListId: 'tl-2', bookId: 2, thoughts: 'заметка' }])
+      .mockResolvedValueOnce([{ tierListId: 'tl-2', bookId: 1, thoughts }]);
+    await mergeGroup(group);
+    expect(prisma.bookPlacement.update).toHaveBeenCalledWith({
+      where: { tierListId_bookId: { tierListId: 'tl-2', bookId: 1 } },
+      data: { thoughts: expected },
+    });
   });
 
   it("конфликт placement: сохраняет обложку дубля на вхождении канона, если у того её нет", async () => {
@@ -334,7 +376,7 @@ describe("mergeGroup", () => {
     expect(prisma.bookPlacement.delete).toHaveBeenCalledWith({
       where: { tierListId_bookId: { tierListId: "tl-2", bookId: 2 } },
     });
-    expect(prisma.book.delete).toHaveBeenCalledWith({ where: { id: 2 } });
+    expect(prisma.book.delete).not.toHaveBeenCalled();
   });
 
   it("переносит личную обложку дубля (userId) в placement — обложка пользователя не теряется", async () => {
@@ -416,16 +458,60 @@ describe("mergeGroup", () => {
     });
   });
 
-  it("удаление дубля чистит его осиротевшую обложку", async () => {
-    const withCover = groupBook(2);
-    withCover.coverImageUrl = "https://s3.twcstorage.ru/bookstrata-bucket/tiermaker-pro/book-covers/dup.webp";
+  it("#3394 → #3422 сохраняет обложку, автора записи и ID в архиве, затем копирует свободную пару канону", async () => {
+    const canon = { ...groupBook(3422), source: "local", externalId: null, createdById: null };
+    const dup = { ...groupBook(3394), source: "google_books", externalId: "vol-3394", createdById: 7, coverImageUrl: "/dup.webp" };
+    (prisma.book.findMany as any).mockResolvedValue([canon, dup]);
+    await mergeGroup({ key: "manual:3394->3422", books: [canon, dup] }, { forceCanonId: 3422 });
+    expect(prisma.book.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: { source: 'google_books', externalId: 'vol-3394', mergedIntoId: null, legacyExternalCopy: false },
+    }));
 
-    await mergeGroup({ key: "local:book:1", books: [groupBook(1), withCover] });
+    expect(prisma.book.delete).not.toHaveBeenCalled();
+    expect(mocks.deleteIfOrphaned).not.toHaveBeenCalled();
+    expect(prisma.book.update).toHaveBeenNthCalledWith(1, {
+      where: { id: 3394 }, data: { mergedIntoId: 3422, status: "draft", slug: null },
+    });
+    expect(prisma.book.update).toHaveBeenNthCalledWith(2, {
+      where: { id: 3422 }, data: { source: "google_books", externalId: "vol-3394" },
+    });
+  });
 
-    expect(prisma.book.delete).toHaveBeenCalledWith({ where: { id: 2 } });
-    expect(mocks.deleteIfOrphaned).toHaveBeenCalledWith(
-      "https://s3.twcstorage.ru/bookstrata-bucket/tiermaker-pro/book-covers/dup.webp",
-    );
+  it.each(["other", null])("не перезаписывает ID канона (%s) и не присваивает занятый ID", async (externalId) => {
+    (prisma.book.findMany as any).mockResolvedValue([
+      { id: 1, source: "google_books", externalId },
+      { id: 2, source: "google_books", externalId: "vol", userId: 7 },
+    ]);
+    (prisma.book.findFirst as any).mockResolvedValue({ id: 3 });
+    await mergeGroup({ ...group, key: "manual:2->1" }, { forceCanonId: 1, allowDifferentEditions: true });
+    expect(prisma.book.update).toHaveBeenCalledTimes(1);
+    expect(prisma.book.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 2 } }));
+  });
+
+  it("не использует архив из устаревшей группы повторно", async () => {
+    (prisma.book.findMany as any).mockResolvedValue([{ id: 1 }, { id: 2, mergedIntoId: 3 }]);
+    await expect(mergeGroup(group)).rejects.toMatchObject({ code: "already_merged" });
+    expect(prisma.book.update).not.toHaveBeenCalled();
+  });
+
+  it("отменяет автоматическую склейку, если у кандидатов уже разные ID на момент транзакции", async () => {
+    (prisma.book.findMany as any).mockResolvedValue([
+      { id: 1, source: "google_books", externalId: "A" },
+      { id: 2, source: "google_books", externalId: "B" },
+    ]);
+    await expect(mergeGroup({ ...group, key: "publish:1" }, { forceCanonId: 1 }))
+      .rejects.toMatchObject({ code: "different_editions" });
+    expect(prisma.book.update).not.toHaveBeenCalled();
+  });
+
+  it("откатывает слияние при остаточных сессиях вместо каскадного удаления", async () => {
+    (prisma.bookStatus.findMany as any)
+      .mockResolvedValueOnce([{ id: 50, userId: 7, status: "want_to_read" }])
+      .mockResolvedValueOnce([{ id: 40, userId: 7, status: "read", readingSessions: [] }]);
+    (prisma.bookStatus.deleteMany as any).mockResolvedValueOnce({ count: 0 });
+    await expect(mergeGroup(group)).rejects.toMatchObject({ code: "reading_conflict" });
+    expect(prisma.bookStatus.update).not.toHaveBeenCalled();
+    expect(prisma.bookStatus.delete).not.toHaveBeenCalled();
   });
 
   it("BookRating: при конфликте пользователя остаётся новейшая оценка", async () => {
@@ -489,10 +575,10 @@ describe("mergeGroup", () => {
       where: { id: 30 },
       data: { bookId: 1 },
     });
-    // Конфликтная строка дубля удаляется (канон уже связан) — иначе дубль не станет orphan
+    // Конфликтная строка дубля удаляется (канон уже связан).
     expect(prisma.celebrityBook.update).not.toHaveBeenCalled();
     expect(prisma.celebrityBook.delete).toHaveBeenCalledWith({ where: { id: 40 } });
-    expect(prisma.book.delete).toHaveBeenCalledWith({ where: { id: 2 } });
+    expect(prisma.book.delete).not.toHaveBeenCalled();
   });
 
   it("CollectionBook: при конфликте (канон уже в коллекции) удаляет строку дубля", async () => {
@@ -510,10 +596,10 @@ describe("mergeGroup", () => {
 
     expect(prisma.collectionBook.update).not.toHaveBeenCalled();
     expect(prisma.collectionBook.delete).toHaveBeenCalledWith({ where: { id: 31 } });
-    expect(prisma.book.delete).toHaveBeenCalledWith({ where: { id: 2 } });
+    expect(prisma.book.delete).not.toHaveBeenCalled();
   });
 
-  it("BookStatus: при конфликте (канон уже имеет статус юзера) удаляет строку дубля", async () => {
+  it("BookStatus: переносит чтение и все сессии до удаления статуса, снимает только конфликтующий clientId", async () => {
     (prisma.bookStatus.findMany as any)
       .mockResolvedValueOnce([
         // dupStatuses
@@ -521,37 +607,44 @@ describe("mergeGroup", () => {
       ])
       .mockResolvedValueOnce([
         // existingStatuses for canon
-        { userId: 7 }, // конфликт
+        { id: 40, userId: 7, status: "want_to_read", readingSessions: [{ clientId: "same" }, { clientId: null }] },
       ]);
 
     await mergeGroup(group);
 
-    expect(prisma.bookStatus.update).not.toHaveBeenCalled();
-    expect(prisma.bookStatus.delete).toHaveBeenCalledWith({ where: { id: 50 } });
-    expect(prisma.book.delete).toHaveBeenCalledWith({ where: { id: 2 } });
+    expect(prisma.bookStatus.update).toHaveBeenCalledWith({
+      where: { id: 40 }, data: expect.objectContaining({ status: "reading" }),
+    });
+    expect(prisma.bookReadingSession.updateMany).toHaveBeenNthCalledWith(1, {
+      where: { bookId: 2, userId: 7, clientId: { in: ["same"] } }, data: { clientId: null },
+    });
+    expect(prisma.bookReadingSession.updateMany).toHaveBeenNthCalledWith(2, {
+      where: { bookId: 2, userId: 7 }, data: { bookId: 1 },
+    });
+    expect(prisma.bookStatus.deleteMany).toHaveBeenCalledWith({ where: { id: 50, readingSessions: { none: {} } } });
+    expect(vi.mocked(prisma.bookReadingSession.updateMany).mock.invocationCallOrder[1]).toBeLessThan(
+      vi.mocked(prisma.bookStatus.deleteMany).mock.invocationCallOrder[0]!,
+    );
+    expect(prisma.bookStatus.delete).not.toHaveBeenCalled();
   });
 
-  it("НЕ удаляет неканон, если остались привязки (например, комментарии)", async () => {
-    (prisma.book.findUnique as any).mockResolvedValue({
-      id: 2,
-      _count: {
-        placements: 0,
-        ratings: 0,
-        statuses: 0,
-        collectionBooks: 0,
-        celebrityBooks: 0,
-        comments: 2,
-        likes: 0,
-      },
-    });
-
+  it("переносит статус без конфликта одним UPDATE (сессии следуют по ON UPDATE CASCADE)", async () => {
+    (prisma.bookStatus.findMany as any).mockResolvedValueOnce([{ id: 50, userId: 7, status: "read" }]);
     await mergeGroup(group);
+    expect(prisma.bookStatus.update).toHaveBeenCalledWith({ where: { id: 50 }, data: { bookId: 1 } });
+    expect(prisma.bookStatus.deleteMany).not.toHaveBeenCalled();
+    expect(prisma.bookStatus.delete).not.toHaveBeenCalled();
+  });
 
-    expect(prisma.book.delete).not.toHaveBeenCalled();
-    expect(prisma.book.update).toHaveBeenCalledWith({
-      where: { id: 2 },
-      data: { mergedIntoId: 1 },
-    });
+  it("ошибка переноса сессий прерывает транзакцию до удаления статуса", async () => {
+    (prisma.bookStatus.findMany as any)
+      .mockResolvedValueOnce([{ id: 50, userId: 7, status: "reading" }])
+      .mockResolvedValueOnce([{ id: 40, userId: 7, status: "read", readingSessions: [] }]);
+    (prisma.bookReadingSession.updateMany as any).mockRejectedValueOnce(new Error("session failure"));
+    await expect(mergeGroup(group)).rejects.toThrow("session failure");
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.bookStatus.deleteMany).not.toHaveBeenCalled();
+    expect(prisma.bookStatus.delete).not.toHaveBeenCalled();
   });
 
   it("проставляет mergedIntoId для аудита", async () => {
@@ -559,7 +652,7 @@ describe("mergeGroup", () => {
 
     expect(prisma.book.update).toHaveBeenCalledWith({
       where: { id: 2 },
-      data: { mergedIntoId: 1 },
+      data: { mergedIntoId: 1, status: "draft", slug: null },
     });
   });
 
@@ -570,7 +663,7 @@ describe("mergeGroup", () => {
 
     expect(prisma.book.update).toHaveBeenCalledWith({
       where: { id: 1 },
-      data: { mergedIntoId: 2 },
+      data: { mergedIntoId: 2, status: "draft", slug: null },
     });
   });
 
@@ -598,8 +691,10 @@ describe("mergeGroup", () => {
 
     await mergeGroup(g);
 
-    expect(prisma.bookSlugHistory.create).toHaveBeenCalledWith({
-      data: { oldSlug: "rtut-kelli-hart", bookId: 1 },
+    expect(prisma.bookSlugHistory.upsert).toHaveBeenCalledWith({
+      where: { oldSlug: "rtut-kelli-hart" },
+      create: { oldSlug: "rtut-kelli-hart", bookId: 1 },
+      update: { bookId: 1 },
     });
   });
 
@@ -628,7 +723,7 @@ describe("mergeGroup", () => {
 
     await mergeGroup(g);
 
-    expect(prisma.bookSlugHistory.create).not.toHaveBeenCalled();
+    expect(prisma.bookSlugHistory.upsert).not.toHaveBeenCalled();
   });
 
   it("переносит ссылки и снимки книг в reading_dna с дубля на канон при склейке", async () => {

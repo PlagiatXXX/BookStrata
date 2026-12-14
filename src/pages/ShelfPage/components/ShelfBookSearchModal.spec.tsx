@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { apiTrackEvent } from "@/lib/analyticsApi";
+vi.mock("@/lib/analyticsApi", () => ({ apiTrackEvent: vi.fn() }));
 import { ShelfBookSearchModal } from "./ShelfBookSearchModal";
 import { useBookSearch } from "@/hooks/useBookSearch";
 import { useBookshelf } from "@/hooks/useBookshelf";
@@ -38,6 +40,7 @@ describe("ShelfBookSearchModal", () => {
         },
       ],
       isLoading: false,
+      searchFailed: false,
       isLoadingMore: false,
       hasMore: false,
       totalResults: 1,
@@ -67,6 +70,26 @@ describe("ShelfBookSearchModal", () => {
       clearShelf: vi.fn(),
       importLocalShelf: vi.fn(),
     });
+  });
+
+  it("не учитывает отмену или ошибку поиска как нулевую выдачу", async () => {
+    mockSearch.mockResolvedValueOnce(null);
+    render(<ShelfBookSearchModal isOpen initialStatus="reading" onClose={vi.fn()} />);
+    fireEvent.change(screen.getByPlaceholderText(/название книги или автора/i), { target: { value: "Дюна" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Найти" })); });
+    expect(mockSearch).toHaveBeenCalledWith("Дюна");
+    expect(apiTrackEvent).not.toHaveBeenCalled();
+  });
+
+  it("отправляет количество результатов поиска на полке без текста запроса", async () => {
+    mockSearch.mockResolvedValueOnce(0);
+    render(<ShelfBookSearchModal isOpen initialStatus="reading" onClose={vi.fn()} />);
+    const input = screen.getByPlaceholderText(/название книги или автора/i);
+    fireEvent.change(input, { target: { value: "Секретный запрос" } });
+    fireEvent.click(screen.getByRole("button", { name: "Найти" }));
+    await waitFor(() => expect(apiTrackEvent).toHaveBeenCalledExactlyOnceWith("book_search", {
+      source: "shelf", pageType: "own", status: "reading", resultsCount: 0,
+    }));
   });
 
   it("добавляет книгу в статус активной вкладки, не снимая статус повторным нажатием", () => {
@@ -99,6 +122,7 @@ describe("ShelfBookSearchModal", () => {
         author: "Михаил Булгаков",
         coverImageUrl: "/master-lg.webp",
       }),
+      { source: "shelf_search" },
     );
 
   });

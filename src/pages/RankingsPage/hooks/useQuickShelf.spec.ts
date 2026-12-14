@@ -22,7 +22,7 @@ describe("useQuickShelf", () => {
     expect(added).toBe(true);
     expect(flyToShelf).toHaveBeenCalledWith(src);
     expect(toggleStatusMock).toHaveBeenCalledWith("b1", "want_to_read",
-      { title: "Оно", slug: "ono" }, { pulse: true });
+      { title: "Оно", slug: "ono" }, { pulse: true, source: "rankings" });
   });
 
   it("книга уже на полке (по slug): no-op, возвращает false, статус не снимает", () => {

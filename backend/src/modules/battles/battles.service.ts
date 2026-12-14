@@ -77,6 +77,13 @@ export async function getActiveBattles() {
 }
 
 export async function getBattleById(id: string) {
+  const book = {
+    select: {
+      id: true, title: true, author: true, slug: true, status: true,
+      coverImageUrl: true, animatedCoverUrl: true, description: true,
+      genre: true, tags: true, publishedYear: true, pageCount: true, rating: true,
+    },
+  } as const;
   return prisma.battle.findUnique({
     where: { id },
     include: {
@@ -91,7 +98,7 @@ export async function getBattleById(id: string) {
               tiers: {
                 include: {
                   items: {
-                    include: { book: true },
+                    include: { book },
                     orderBy: { rank: "asc" },
                   },
                 },
@@ -99,7 +106,7 @@ export async function getBattleById(id: string) {
               },
               placements: {
                 include: {
-                  book: true,
+                  book,
                 },
                 orderBy: { rank: "asc" },
               },

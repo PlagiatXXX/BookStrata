@@ -153,7 +153,7 @@ export interface LikeToggleResult {
 }
 
 export interface BookPlacementResult {
-  placement: { bookId: string; tierId: string | null; rank: number };
+  placement: { bookId: number; tierId: number | null; rank: number } | null;
 }
 
 /** Страница книги. null — 404 (draft или не существует). */

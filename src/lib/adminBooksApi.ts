@@ -77,7 +77,17 @@ export interface AdminBookListItem {
   pullQuote?: string | null;
 }
 
+export interface AdminBookUsage {
+  createdBy: { id: number; username: string } | null;
+  shelfUsers: number;
+  tierListUsers: number;
+  uniqueUsers: number;
+  ratings: number;
+}
+
 export interface AdminBookDetail extends AdminBookListItem {
+  /** Только в GET /admin/books/:id. */
+  usage?: AdminBookUsage | null;
   authorId: number | null;
   description: string | null;
   publishedYear: number | null;

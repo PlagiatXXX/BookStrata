@@ -53,7 +53,9 @@ interface UseBookSearchOptions {
 }
 
 interface UseBookSearchReturn {
-  search: (query: string) => Promise<number>;
+  /** null — отмена или сбой обоих источников, 0 — успешная пустая выдача. */
+  search: (query: string) => Promise<number | null>;
+  searchFailed: boolean;
   loadMore: () => Promise<void>;
   results: OpenLibraryBook[];
   isLoading: boolean;
@@ -70,6 +72,7 @@ export function useBookSearch(
 
   const [results, setResults] = useState<OpenLibraryBook[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [totalResults, setTotalResults] = useState(0);
@@ -77,21 +80,31 @@ export function useBookSearch(
   const [startIndex, setStartIndex] = useState(0);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  const clearResults = () => {
+  const clearResults = useCallback(() => {
+    abortControllerRef.current?.abort();
+    setIsLoading(false);
+    setIsLoadingMore(false);
+    setSearchFailed(false);
     setResults([]);
     setCurrentQuery("");
     setStartIndex(0);
     setHasMore(true);
     setTotalResults(0);
-  };
+  }, []);
 
   const search = useCallback(
-    async (query: string): Promise<number> => {
-      if (!query.trim() || query.length < 2) return 0;
+    async (query: string): Promise<number | null> => {
+      if (query.trim().length < 2) {
+        clearResults();
+        return null;
+      }
 
       // Отменяем предыдущий запрос
       abortControllerRef.current?.abort();
       abortControllerRef.current = new AbortController();
+      const { signal } = abortControllerRef.current;
+      setIsLoadingMore(false);
+      setSearchFailed(false);
 
       // Проверяем кэш
       if (cacheEnabled) {
@@ -100,6 +113,7 @@ export function useBookSearch(
           logger.info("Using cached search results", { query });
           // В кэше уже только книги с обложками (фильтруются при сохранении)
           setResults(cached);
+          setIsLoading(false);
           setTotalResults(cached.length);
           setHasMore(false);
           setCurrentQuery(query);
@@ -109,15 +123,25 @@ export function useBookSearch(
       }
 
       setIsLoading(true);
+      setHasMore(false);
       setCurrentQuery(query);
       setStartIndex(0);
 
       try {
         // Параллельный поиск: site (приоритет) + Google Books
-        const [siteBooks, googleBooks] = await Promise.all([
-          searchSiteBooks(query.trim(), 10).catch(() => [] as OpenLibraryBook[]),
-          searchGoogleBooks(query.trim(), 0).catch(() => [] as OpenLibraryBook[]),
+        const [site, google] = await Promise.allSettled([
+          searchSiteBooks(query.trim(), 10),
+          searchGoogleBooks(query.trim(), 0),
         ]);
+        if (signal.aborted) return null;
+        if (site.status === "rejected" && google.status === "rejected") {
+          setResults([]);
+          setTotalResults(0);
+          setSearchFailed(true);
+          return null;
+        }
+        const siteBooks = site.status === "fulfilled" ? site.value : [];
+        const googleBooks = google.status === "fulfilled" ? google.value : [];
 
         // Фильтруем книги (при requireCover=true оставляем только с обложками)
         const filteredSite = requireCover
@@ -142,33 +166,35 @@ export function useBookSearch(
         setHasMore(googleBooks.length >= 20);
 
         // Кэшируем результат
-        if (cacheEnabled && uniqueBooks.length > 0) {
+        if (cacheEnabled && uniqueBooks.length > 0 && site.status === "fulfilled" && google.status === "fulfilled") {
           setCache(query, uniqueBooks);
         }
         return uniqueBooks.length;
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") {
-          return 0;
+          return null;
         }
         logger.error(err instanceof Error ? err : new Error(String(err)), {
           action: "bookSearch",
         });
         throw err;
       } finally {
-        setIsLoading(false);
+        if (!signal.aborted) setIsLoading(false);
       }
     },
-    [cacheEnabled, requireCover],
+    [cacheEnabled, requireCover, clearResults],
   );
 
   const loadMore = useCallback(async () => {
-    if (!currentQuery || isLoadingMore || !hasMore) return;
+    const signal = abortControllerRef.current?.signal;
+    if (!signal || signal.aborted || !currentQuery || isLoadingMore || !hasMore) return;
 
     setIsLoadingMore(true);
     const nextStartIndex = startIndex + 20;
 
     try {
       const newBooks = await searchGoogleBooks(currentQuery, nextStartIndex);
+      if (signal.aborted) return;
       // Фильтруем книги (при requireCover=true оставляем только с обложками)
       const filteredBooks = requireCover
         ? newBooks.filter((book) => book.coverUrl || book.coverUrlLarge)
@@ -200,7 +226,7 @@ export function useBookSearch(
         setHasMore(uniqueBooks.length >= 20);
       }
     } catch (err) {
-      if (err instanceof Error && err.name === "AbortError") {
+      if (signal.aborted || (err instanceof Error && err.name === "AbortError")) {
         return;
       }
       logger.error(err instanceof Error ? err : new Error(String(err)), {
@@ -209,7 +235,7 @@ export function useBookSearch(
       // Останавливаем autoload при ошибке (например 429 rate limit)
       setHasMore(false);
     } finally {
-      setIsLoadingMore(false);
+      if (!signal.aborted) setIsLoadingMore(false);
     }
   }, [currentQuery, isLoadingMore, hasMore, startIndex, requireCover]);
 
@@ -248,6 +274,7 @@ export function useBookSearch(
 
   return {
     search,
+    searchFailed,
     loadMore,
     results,
     isLoading,

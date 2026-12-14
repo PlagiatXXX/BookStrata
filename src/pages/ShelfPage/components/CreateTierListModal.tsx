@@ -11,8 +11,10 @@ import {
   fetchAllMyTierLists,
 } from "@/lib/tierListApi";
 import type { Book } from "@/types";
+import { notifyBooksAdded } from "@/lib/notifyBooksAdded";
 
 interface CreateTierListModalProps {
+  onOpenEditor: (count: number) => void;
   isOpen: boolean;
   onClose: () => void;
   /** Книги, которые попадут в тир-лист */
@@ -28,6 +30,7 @@ function toAddPayload(books: Book[]) {
   return books
     .filter((b) => b.title)
     .map((b) => ({
+      shelfBookId: /^\d+$/.test(b.id) ? Number(b.id) : undefined,
       title: b.title,
       author: b.author || undefined,
       coverImageUrl: b.coverImageUrl || "",
@@ -38,6 +41,7 @@ function toAddPayload(books: Book[]) {
 
 /** Модалка «создать тир-лист из книг полки»: новый или в существующий */
 export function CreateTierListModal({
+  onOpenEditor,
   isOpen,
   onClose,
   books,
@@ -62,10 +66,12 @@ export function CreateTierListModal({
   const createMutation = useMutation({
     mutationFn: async () => {
       const tierList = await createTierList(title.trim() || defaultTitle);
-      await addBooksToTierList(tierList.id, payload);
-      return tierList;
+      const { results } = await addBooksToTierList(tierList.id, payload);
+      return { tierList, count: results.length };
     },
-    onSuccess: (tierList) => {
+    onSuccess: ({ tierList, count }) => {
+      if (count < payload.length) notifyBooksAdded(count, payload.length);
+      onOpenEditor(count);
       navigate(`/tier-lists/${tierList.id}`);
     },
     onError: () => {
@@ -79,14 +85,17 @@ export function CreateTierListModal({
 
   // Добавить книги в существующий тир-лист
   const addMutation = useMutation({
-    mutationFn: async (tierListId: string) => {
-      await addBooksToTierList(tierListId, payload);
-    },
-    onSuccess: (_result, tierListId) => {
+    mutationFn: (tierListId: string) => addBooksToTierList(tierListId, payload),
+    onSuccess: ({ results }, tierListId) => {
+      if (results.length < payload.length) {
+        notifyBooksAdded(results.length, payload.length);
+        onClose();
+        return;
+      }
       const target = myTierLists.find((tl) => tl.id === tierListId);
       sileo.success({
         title: "Книги добавлены",
-        description: `В тир-лист «${target?.title ?? ""}» добавлено книг: ${payload.length}`,
+        description: `В тир-лист «${target?.title ?? ""}» добавлено книг: ${results.length}`,
         duration: 4000,
       });
       onClose();

@@ -5,6 +5,16 @@ import { render, screen, fireEvent, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import ShelfPage from "./ShelfPage";
+import { addBooksToTierList } from "@/lib/tierListApi";
+
+vi.mock("@/ui/Header", () => ({ Header: () => null }));
+vi.mock("@/ui/Footer", () => ({ Footer: () => null }));
+vi.mock("@/ui/MobileBottomNav", () => ({ MobileBottomNav: () => null }));
+vi.mock("@/lib/tierListApi", () => ({
+  fetchAllMyTierLists: vi.fn(async () => []),
+  createTierList: vi.fn(async () => ({ id: "new-list" })),
+  addBooksToTierList: vi.fn(async () => ({ results: [{ bookId: 1 }, { bookId: 2 }, { bookId: 3 }] })),
+}));
 
 const { mockNavigate } = vi.hoisted(() => ({ mockNavigate: vi.fn() }));
 
@@ -96,7 +106,11 @@ vi.mock("@/lib/shelfApi", () => ({
 }));
 
 vi.mock("sileo", () => ({
-  sileo: { action: vi.fn(), success: vi.fn(), error: vi.fn() },
+  sileo: { action: vi.fn(), success: vi.fn(), info: vi.fn(), error: vi.fn() },
+}));
+
+vi.mock("@/lib/analyticsApi", () => ({
+  apiTrackEvent: vi.fn(),
 }));
 
 vi.mock("@/lib/logger", () => {
@@ -106,6 +120,7 @@ vi.mock("@/lib/logger", () => {
 
 import { useAuth } from "@/hooks/useAuthContext";
 import { useBookshelf } from "@/hooks/useBookshelf";
+import { apiTrackEvent } from "@/lib/analyticsApi";
 
 const GUEST_BOOKSHELF = {
   shelf: {
@@ -171,6 +186,13 @@ describe("ShelfPage — создание тир-листа", () => {
       fireEvent.click(await screen.findByRole("tab", { name: /^читаю \d+$/i }));
       const btn = await screen.findByText("Создать тир-лист");
       fireEvent.click(btn);
+
+      expect(apiTrackEvent).toHaveBeenCalledWith("shelf_open_tierlist", {
+        pageType: "own",
+        status: "reading",
+        count: 1,
+        source: "shelf_page",
+      });
 
       expect(mockNavigate).toHaveBeenCalledWith(
         "/tier-lists/new?from=shelf&section=reading&title=" +
@@ -271,6 +293,11 @@ describe("ShelfPage — создание тир-листа", () => {
         expect(invalidateSpy).toHaveBeenCalledWith({
           queryKey: ["public-shelf"],
         });
+        expect(apiTrackEvent).toHaveBeenCalledWith("shelf_visibility_changed", {
+          pageType: "own",
+          isPublic: false,
+          source: "shelf_page",
+        });
       });
     });
 
@@ -286,6 +313,55 @@ describe("ShelfPage — создание тир-листа", () => {
         ).toBeInTheDocument();
       });
       expect(mockNavigate).not.toHaveBeenCalled();
+      expect(apiTrackEvent).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Создать и открыть" }));
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/tier-lists/new-list"));
+      expect(apiTrackEvent).toHaveBeenCalledExactlyOnceWith("shelf_open_tierlist", {
+        status: "all", count: 3, source: "shelf_page", pageType: "own",
+      });
+    });
+
+    it("при переносе с полки сообщает о дублях и учитывает только новые книги", async () => {
+      const { sileo } = await import("sileo");
+      vi.mocked(addBooksToTierList).mockResolvedValueOnce({ results: [{ bookId: 1 }] });
+      render(<ShelfPage />, { wrapper: createWrapper() });
+      fireEvent.click(await screen.findByText("Создать тир-лист"));
+      fireEvent.click(await screen.findByRole("button", { name: "Создать и открыть" }));
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/tier-lists/new-list"));
+      expect(addBooksToTierList).toHaveBeenCalledWith("new-list", expect.arrayContaining([
+        expect.objectContaining({ shelfBookId: expect.any(Number) }),
+      ]));
+      expect(sileo.success).toHaveBeenCalledWith(expect.objectContaining({ description: "2 книги уже в тир-листе" }));
+      expect(apiTrackEvent).toHaveBeenCalledWith("shelf_open_tierlist", expect.objectContaining({ count: 1 }));
+    });
+
+    it("при ошибке переноса книг не учитывает переход в редактор", async () => {
+      const { sileo } = await import("sileo");
+      vi.mocked(addBooksToTierList).mockRejectedValueOnce(new Error("offline"));
+      render(<ShelfPage />, { wrapper: createWrapper() });
+      fireEvent.click(await screen.findByText("Создать тир-лист"));
+      fireEvent.click(await screen.findByRole("button", { name: "Создать и открыть" }));
+      await waitFor(() => expect(sileo.error).toHaveBeenCalled());
+      expect(apiTrackEvent).not.toHaveBeenCalled();
+    });
+
+    it("учитывает только успешное копирование ссылки без имени пользователя", async () => {
+      const clipboard = vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("denied")).mockResolvedValue(undefined);
+      try {
+        render(<ShelfPage />, { wrapper: createWrapper() });
+        await screen.findByRole("button", { name: "Закрыть полку для просмотра другими" });
+        const share = screen.getByRole("button", { name: "Поделиться полкой" });
+        fireEvent.click(share);
+        const { sileo } = await import("sileo");
+        await waitFor(() => expect(sileo.error).toHaveBeenCalled());
+        expect(apiTrackEvent).not.toHaveBeenCalled();
+        fireEvent.click(share);
+        await waitFor(() => expect(apiTrackEvent).toHaveBeenCalledExactlyOnceWith("shelf_share_copied", {
+          source: "shelf_page", pageType: "own",
+        }));
+      } finally {
+        clipboard.mockRestore();
+      }
     });
 
     it("открывает поиск книг прямо на странице Полки по кнопке '+ Найти книгу'", async () => {
@@ -295,6 +371,11 @@ describe("ShelfPage — создание тир-листа", () => {
       fireEvent.click(addBtn);
 
       expect(screen.getByPlaceholderText(/название книги или автора/i)).toBeInTheDocument();
+      expect(apiTrackEvent).toHaveBeenCalledWith("shelf_search_opened", {
+        pageType: "own",
+        status: "all",
+        source: "shelf_page",
+      });
     });
 
     it("показывает три вкладки и выводит книги выбранного статуса", async () => {
@@ -304,6 +385,12 @@ describe("ShelfPage — создание тир-листа", () => {
       const wantToReadTab = screen.getByRole("tab", { name: /хочу прочитать/i });
 
       fireEvent.click(readingTab);
+      expect(apiTrackEvent).toHaveBeenCalledWith("shelf_tab_changed", {
+        pageType: "own",
+        fromStatus: "all",
+        toStatus: "reading",
+        source: "shelf_page",
+      });
       expect(readingTab).toHaveAttribute("aria-selected", "true");
       expect(
         screen.getByRole("button", { name: /дюна/i }),
@@ -347,12 +434,26 @@ describe("ShelfPage — создание тир-листа", () => {
         name: /дюна, .*560 страниц/i,
       });
       fireEvent.click(dune);
+      expect(apiTrackEvent).toHaveBeenCalledWith("shelf_book_opened", {
+        pageType: "own",
+        bookId: "42",
+        status: "reading",
+        source: "shelf_page",
+      });
       expect(dune).toHaveAttribute("aria-pressed", "true");
       expect(await screen.findByRole("heading", { name: "Дюна" })).toBeInTheDocument();
       fireEvent.click(
         await screen.findByRole("button", { name: /изменить данные|заполнить пропуски/i }),
       );
       expect(screen.getByLabelText("Текущая страница")).toHaveValue(120);
+    });
+
+    it("отличает смену статуса на полке от ручного переключения вкладок", async () => {
+      render(<ShelfPage />, { wrapper: createWrapper() });
+      fireEvent.click(await screen.findByRole("button", { name: /дюна, .*560 страниц/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Прочитано" }));
+      expect(GUEST_BOOKSHELF.setStatus).toHaveBeenCalledWith("42", "read", expect.any(Object), { source: "shelf_page" });
+      expect(apiTrackEvent).toHaveBeenCalledTimes(1);
     });
 
     it("автоматически выбирает правую книгу активной вкладки без клика", async () => {

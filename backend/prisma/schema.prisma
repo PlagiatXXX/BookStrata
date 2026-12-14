@@ -41,7 +41,8 @@ templates            Template[]
 tierListLikes        TierListLike[]
 templateLikes        TemplateLike[]
 newsArticles         NewsArticle[]
-books                Book[] // Личные книги пользователя (из тир-листов; каталог — userId = null)
+books                Book[] @relation("BookToUser")
+createdBooks         Book[] @relation("BookCreator")
 passwordResetTokens  PasswordResetToken[]
 achievements         UserAchievement[]
   badges               UserBadge[]
@@ -96,9 +97,7 @@ enum BookSource {
   local
   // Семантика: источник ВНЕШНЕГО ИДЕНТИФИКАТОРА книги,
   // НЕ «источник появления записи в каталоге».
-  // source = null / local ⇔ внешнего идентификатора нет. Identity локальных книг
-  // не ограничивается: каждое добавление создаёт пользователю свой оригинал
-  // (решение 17.08 — unique-индекс books_local_identity_idx снят).
+  // source = null / local ⇔ внешнего идентификатора нет.
 }
 
 model Book {
@@ -108,10 +107,10 @@ author          String?
 authorId        Int?
 seriesId        Int?            @map("series_id")
 seriesOrder     Float?          @map("series_order")
-// Владелец ЛИЧНОЙ книги (из тир-листов). Каталог (published) всегда userId = null.
-// Модель «каждому пользователю своя запись» (решение 18.08): книги тир-листов —
-// личное имущество, каталог с ними не пересекается.
+// Владелец старой личной записи. Новые книги общие, создатель хранится отдельно.
 userId          Int?            @map("user_id")
+createdById     Int?            @map("created_by_id")
+legacyExternalCopy Boolean      @default(false) @map("legacy_external_copy")
 coverImageUrl   String          @map("cover_image_url")
 ogImageUrl      String?         @map("og_image_url")
 animatedCoverUrl String?        @map("animated_cover_url")
@@ -134,7 +133,9 @@ mergedIntoId    Int?            // Аудит дедупа: id книги-кан
   contextChain    Json?           // Редакторский блок «Погружение в контекст»: [{ icon, title, text }]
   readingGuide   Json?           // AI-паспорт «Гид по чтению»: { short_hook, target_audience, not_recommended_for, reading_pace, difficulty, vibe, key_takeaways }
   readingProfile Json?           // Reading DNA: { storyFocus, emotionalWeight, pace, darkness, confidence, source }
-user            User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
+user            User?           @relation("BookToUser", fields: [userId], references: [id], onDelete: SetNull)
+createdBy       User?           @relation("BookCreator", fields: [createdById], references: [id], onDelete: SetNull)
+editionMatch    BookEditionMatch?
 placements      BookPlacement[]
 ratings         BookRating[]
 statuses        BookStatus[]
@@ -151,9 +152,8 @@ characters      BookCharacter[]
 createdAt       DateTime        @default(now()) @map("created_at")
 updatedAt       DateTime        @default(now()) @updatedAt @map("updated_at")
 
-// Уникальность внешнего ID разделена по мирум (partial unique, в миграции):
-// каталог (userId IS NULL) — один (source, externalId) на всех;
-// личные книги — один (userId, source, externalId) на пользователя.
+// Частичный уникальный индекс в миграции исключает архив и старые копии.
+@@index([createdById])
 @@index([userId])
 @@index([genre])
 @@index([tags], type: Gin)
@@ -163,6 +163,17 @@ updatedAt       DateTime        @default(now()) @updatedAt @map("updated_at")
 @@index([status])
 @@index([status, userId, likesCount])
 @@index([status, isTrending])
+}
+
+// Первое внешнее совпадение по автору и названию. Не меняет редакторские поля Book.
+model BookEditionMatch {
+  bookId     Int        @id @map("book_id")
+  source     BookSource
+  externalId String     @map("external_id")
+  book       Book       @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@index([source, externalId])
+  @@map("book_edition_matches")
 }
 
 // Циклы (серии) книг — хаб порядка чтения (/series/:slug)

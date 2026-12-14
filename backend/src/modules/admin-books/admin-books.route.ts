@@ -25,6 +25,7 @@ import {
   type BookUpdateInput,
   type BookCreateInput,
 } from "./admin-books.service.js";
+import { getBookUsage } from "./bookUsage.service.js";
 import { bookCharactersListSchema } from "../characters/characters.schema.js";
 import {
   processAndUploadAnimatedCover,
@@ -128,7 +129,7 @@ export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
     Body: BookCreateInput;
   }>("/", async (request, reply) => {
     try {
-      const book = await createBookAdmin(request.body);
+      const book = await createBookAdmin(request.body, request.user?.userId);
       return reply.code(201).send(createSuccessResponse(book));
     } catch (error) {
       return handleError(error, reply);
@@ -189,7 +190,8 @@ export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
     if (!book) {
       return reply.code(404).send(createApiError(ErrorCodes.NOT_FOUND, "Книга не найдена"));
     }
-    return reply.send(createSuccessResponse(book));
+    const usage = await getBookUsage(bookId);
+    return reply.send(createSuccessResponse({ ...book, usage }));
   });
 
   // PATCH /api/admin/books/:id — правка полей + slug (с историей)

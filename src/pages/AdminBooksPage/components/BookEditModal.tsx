@@ -40,6 +40,7 @@ import { parseAnimatedCoverUrl, formatAnimatedCoverUrl } from "@/utils/animatedC
 import { buildBookAnimationPrompt, buildBookAnimationSpecs } from "./coverPromptHelper";
 import { ReadingProfilePrompt } from "./ReadingProfilePrompt";
 import { ReadingGuidePrompt } from "./ReadingGuidePrompt";
+import { BookUsage } from "./BookUsage";
 import { BookCharactersEditor } from "./BookCharactersEditor";
 import {
   filterExactCharacterMatches,
@@ -447,6 +448,8 @@ export function BookEditModal({
             <X size={18} />
           </button>
         </div>
+
+        {book.usage && <BookUsage usage={book.usage} />}
 
         <div className="mb-4 flex items-end gap-2">
           <label className="block min-w-0 flex-1">
@@ -1126,7 +1129,13 @@ export function BookEditModal({
               >
                 <select
                   value={item.icon}
-                  onChange={(e) => setChainItem(i, { icon: e.target.value })}
+                  onChange={(e) => {
+                    const icon = e.target.value;
+                    setChainItem(i, {
+                      icon,
+                      ...(icon === "format_quote" && !item.title.trim() && { title: "Цитата" }),
+                    });
+                  }}
                   className="rounded-lg border border-(--ink-3) bg-(--bg-0) px-2 py-1.5 text-sm text-(--ink-0) outline-none"
                 >
                   {[

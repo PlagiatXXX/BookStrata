@@ -1,9 +1,14 @@
 import { prisma, getTierListWhereClause } from "./tierList.utils.js";
 import { NotFoundError, ValidationError } from "../../lib/errors.js";
 import { sanitize } from "../../lib/sanitizer.js";
-import { createAuthorService, type AuthorResult } from "../authors/authors.service.js";
-import { matchBook } from "../books/bookMatching.service.js";
-import { findExistingUserBook } from "./tierList.books.service.js";
+import {
+  createAuthorService,
+  type AuthorResult,
+} from "../authors/authors.service.js";
+import { resolveSharedBook } from "../books/sharedBook.service.js";
+import { decide, type Decision } from './saveConflict.js';
+import type { BookSource } from '@prisma/client';
+import { migrateBookCoversByIds } from "../../lib/external-covers.js";
 import { createLogger } from "../../lib/logger.js";
 
 const logger = createLogger("TierListSave", { color: "magenta" });
@@ -39,7 +44,12 @@ export async function saveAll(
       }>;
       deletedIds?: number[];
     };
+    decisions?: Decision[];
     newBooks?: Array<{
+      catalogId?: number;
+      source?: BookSource;
+      externalId?: string;
+      publishedYear?: number;
       tempId: string;
       title: string;
       author?: string | null;
@@ -57,7 +67,7 @@ export async function saveAll(
     deletedBookIds?: number[];
   },
 ) {
-  return await prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const tierList = await tx.tierList.findUnique({
       where: getTierListWhereClause(tierListId),
       select: { id: true },
@@ -70,14 +80,19 @@ export async function saveAll(
     const realTierListId = tierList.id;
 
     const tierReplacements: { tempId: string; realId: string }[] = [];
-    const bookReplacements: { tempId: string; realId: string }[] = [];
+    const bookReplacements: { tempId: string; realId: string; thoughts?: string; coverImageUrl?: string }[] = [];
+    const createdIds = new Map<number, string>();
+    let savedCounts: { total: number; ranked: number } | undefined;
     let missingBookIds: number[] = [];
 
     // --- 1. ОБРАБОТКА ТИРОВ ---
     if (payload.tiers) {
       if (payload.tiers.deletedIds?.length) {
         await tx.tier.deleteMany({
-          where: { id: { in: payload.tiers.deletedIds }, tierListId: realTierListId },
+          where: {
+            id: { in: payload.tiers.deletedIds },
+            tierListId: realTierListId,
+          },
         });
       }
 
@@ -92,12 +107,14 @@ export async function saveAll(
                 color: tier.color,
                 rank: tier.rank,
                 ...(tier.labelSize != null && { labelSize: tier.labelSize }),
-                ...(tier.labelWeight != null && { labelWeight: tier.labelWeight }),
+                ...(tier.labelWeight != null && {
+                  labelWeight: tier.labelWeight,
+                }),
                 ...(tier.labelStyle != null && { labelStyle: tier.labelStyle }),
                 ...(tier.labelColor != null && { labelColor: tier.labelColor }),
               },
-            })
-          )
+            }),
+          ),
         );
       }
 
@@ -118,114 +135,128 @@ export async function saveAll(
               },
             });
             return { tempId: tier.tempId, realId: String(created.id) };
-          })
+          }),
         );
         tierReplacements.push(...addedResults);
       }
     }
 
     // --- 2. ОБРАБОТКА НОВЫХ КНИГ ---
+    const resolvedBooks = new Map<
+      string,
+      {
+        id: number;
+        thoughts?: string | null;
+        coverImageUrl: string;
+      }
+    >();
     if (payload.newBooks?.length) {
       const newBooksData = payload.newBooks;
-      const authorNames = newBooksData.map((b) => b.author).filter(Boolean) as string[];
-      const authorMap = authorNames.length > 0
-        ? await authorService.findOrCreateMany(authorNames)
-        : new Map<string, AuthorResult>();
+      const catalogIds = new Set(newBooksData.flatMap(b => b.catalogId == null ? [] : [b.catalogId]));
+      if (catalogIds.size) {
+        const active = await tx.book.findMany({
+          where: { id: { in: [...catalogIds] }, status: 'published', mergedIntoId: null }, select: { id: true },
+        });
+        if (active.length !== catalogIds.size) throw new ValidationError('Книга больше недоступна в каталоге. Выберите её заново.');
+      }
+      const authorNames = newBooksData
+        .filter(b => b.catalogId == null)
+        .map((b) => b.author)
+        .filter(Boolean) as string[];
+      const authorMap =
+        authorNames.length > 0
+          ? await authorService.findOrCreateMany(authorNames)
+          : new Map<string, AuthorResult>();
 
-      const booksWithAuthors = newBooksData.map((bookData) => ({
-        ...bookData,
-        authorId: bookData.author ? (authorMap.get(bookData.author)?.id ?? null) : null,
-      }));
-
-      // Единый каталог (19.08): каталог (published) → свои книги → создать draft.
-      // Без автора каталог не матчится (правило «совпадает название и автор»).
-      const bookResults = await Promise.all(
-        booksWithAuthors.map(async (bookData) => {
-          const hasAuthor = Boolean(bookData.author?.trim() || bookData.authorId);
-          let catalogId: number | null = null;
-          if (hasAuthor) {
-            const match = await matchBook(
-              tx,
-              {
-                title: bookData.title,
-                author: bookData.author ?? null,
-                authorId: bookData.authorId ?? null,
-              },
-              { statusFilter: "published", fuzzy: false },
-            );
-            catalogId = match.book?.id ?? null;
-          }
-          if (catalogId != null) {
-            return { tempId: bookData.tempId, realId: String(catalogId) };
-          }
-
-          const existing = await findExistingUserBook(tx, userId, bookData);
-
-          if (existing) {
-            return { tempId: bookData.tempId, realId: String(existing.id) };
-          }
-
-          const created = await tx.book.create({
-            data: {
-              title: bookData.title,
-              author: bookData.author ?? null,
-              authorId: bookData.authorId,
-              coverImageUrl: bookData.coverImageUrl,
-              description: bookData.description ? sanitize(bookData.description) : null,
-              genre: bookData.genre ? sanitize(bookData.genre) : null,
-              tags: bookData.tags ?? [],
-              userId,
-            },
-          });
-          return { tempId: bookData.tempId, realId: String(created.id) };
-        })
-      );
-      bookReplacements.push(...bookResults);
+      // Следующий поиск должен видеть draft, созданный ранее в этой транзакции.
+      for (const book of newBooksData) {
+        const bookData = {
+          ...book,
+          authorId: book.author
+            ? (authorMap.get(book.author)?.id ?? null)
+            : null,
+        };
+        const { id, created } = book.catalogId != null ? { id: book.catalogId, created: false } : await resolveSharedBook(tx, userId, {
+          ...bookData,
+          confirmMatch: candidate => decide(payload.decisions, {
+            kind: 'identity', left: createdIds.get(candidate.id) ?? String(candidate.id),
+            right: book.tempId, title: candidate.title, author: candidate.author, year: candidate.publishedYear,
+          }) === 'merge',
+        });
+        // Последовательности PostgreSQL не откатываются. Для повторов нужен tempId.
+        if (created) createdIds.set(id, book.tempId);
+        resolvedBooks.set(book.tempId, {
+          id,
+          thoughts: book.thoughts,
+          coverImageUrl: book.coverImageUrl,
+        });
+        bookReplacements.push({ tempId: book.tempId, realId: String(id) });
+      }
     }
 
     // --- 3. ОБРАБОТКА РАЗМЕЩЕНИЙ (PLACEMENTS) ---
     if (payload.placements?.length) {
-      const bookReplacementMap = new Map(
-        bookReplacements.map((r) => [r.tempId, r.realId]),
-      );
       const tierReplacementMap = new Map(
         tierReplacements.map((r) => [r.tempId, r.realId]),
       );
 
-      const existingBookIds = Array.from(
-        new Set(
-          payload.placements
-            .filter((p) => typeof p.bookId !== "string" || !p.bookId.includes("-"))
-            .map((p) => (typeof p.bookId === "string" ? parseInt(p.bookId, 10) : p.bookId)),
-        ),
-      );
+      const requestedIds = new Set<number>();
+      for (const { bookId } of payload.placements) {
+        if (typeof bookId === "string") {
+          if (resolvedBooks.has(bookId)) continue;
+          if (!/^\d+$/.test(bookId))
+            throw new Error(`Real ID not found for temp book ID: ${bookId}`);
+        }
+        requestedIds.add(Number(bookId));
+      }
+      const existingBookIds = [...requestedIds];
 
       // Проверяем существование книг и фильтруем «призрачные» (удалённые из каталога)
       let validBookIds = new Set<number>();
       if (existingBookIds.length > 0) {
         const existingBooks = await tx.book.findMany({
-          where: { id: { in: existingBookIds } },
+          where: { id: { in: existingBookIds }, mergedIntoId: null },
           select: { id: true },
         });
         const existingBookIdSet = new Set(existingBooks.map((b) => b.id));
-        const missingIds = existingBookIds.filter((id) => !existingBookIdSet.has(id));
+        const missingIds = existingBookIds.filter(
+          (id) => !existingBookIdSet.has(id),
+        );
         if (missingIds.length > 0) {
-          logger.warn(`Призрачные книги в tier list ${realTierListId}: ${missingIds.join(", ")} — пропускаем`);
+          // После склейки в БД уже стоит другой bookId. Сохранение старого
+          // снимка удалило бы новое размещение как отсутствующее в редакторе.
+          const archived = await tx.book.findMany({
+            where: { id: { in: missingIds }, mergedIntoId: { not: null } },
+            select: { id: true, mergedIntoId: true },
+          });
+          if (archived.some((b) => b.mergedIntoId != null)) {
+            throw new ValidationError(
+              "Книги в каталоге объединены. Обновите страницу перед сохранением.",
+            );
+          }
+          logger.warn(
+            `Призрачные книги в tier list ${realTierListId}: ${missingIds.join(", ")} — пропускаем`,
+          );
           missingBookIds = missingIds;
         }
         validBookIds = existingBookIdSet;
       }
-      // Temp-книги, получившие реальные ID через bookReplacementMap, всегда валидны —
-      // добавляем ПОСЛЕ проверки existingBookIds, чтобы missingIds не затирали newBooks
-      for (const realId of bookReplacementMap.values()) {
-        validBookIds.add(parseInt(realId, 10));
+      // resolveSharedBook возвращает только активные книги.
+      for (const book of resolvedBooks.values()) {
+        validBookIds.add(book.id);
       }
 
       const existingTierIds = Array.from(
         new Set(
           payload.placements
-            .filter((p) => p.tierId !== null && (typeof p.tierId !== "string" || !p.tierId.includes("-")))
-            .map((p) => (typeof p.tierId === "string" ? parseInt(p.tierId, 10) : p.tierId!)),
+            .filter(
+              (p) =>
+                p.tierId !== null &&
+                (typeof p.tierId !== "string" || !p.tierId.includes("-")),
+            )
+            .map((p) =>
+              typeof p.tierId === "string" ? parseInt(p.tierId, 10) : p.tierId!,
+            ),
         ),
       );
 
@@ -235,7 +266,9 @@ export async function saveAll(
         });
 
         if (tierCount !== existingTierIds.length) {
-          throw new ValidationError("One or more tiers do not belong to this tier list");
+          throw new ValidationError(
+            "One or more tiers do not belong to this tier list",
+          );
         }
       }
 
@@ -249,70 +282,100 @@ export async function saveAll(
         existingPlacements.map((p) => [p.bookId, p]),
       );
 
-      // Thoughts новых книг (из newBooks) — личные данные вхождения
-      const thoughtsByTempId = new Map(
-        (payload.newBooks ?? [])
-          .filter((b) => b.thoughts)
-          .map((b) => [b.tempId, sanitize(b.thoughts as string)]),
-      );
+      const rawPlacements = payload.placements
+        .map((p) => {
+          const newBook =
+            typeof p.bookId === "string"
+              ? resolvedBooks.get(p.bookId)
+              : undefined;
+          const finalBookId = newBook?.id ?? Number(p.bookId);
 
-      const rawPlacements = payload.placements.map((p) => {
-        let finalBookId: number;
-        let isTempBook = false;
-        if (typeof p.bookId === "string" && p.bookId.includes("-")) {
-          const realId = bookReplacementMap.get(p.bookId);
-          if (!realId) throw new Error(`Real ID not found for temp book ID: ${p.bookId}`);
-          finalBookId = parseInt(realId, 10);
-          isTempBook = true;
-        } else {
-          finalBookId = typeof p.bookId === "string" ? parseInt(p.bookId, 10) : p.bookId;
-        }
-
-        let finalTierId: number | null = null;
-        if (p.tierId !== null) {
-          if (typeof p.tierId === "string" && p.tierId.includes("-")) {
-            const realId = tierReplacementMap.get(p.tierId);
-            if (!realId) throw new Error(`Real ID not found for temp tier ID: ${p.tierId}`);
-            finalTierId = parseInt(realId, 10);
-          } else {
-            finalTierId = typeof p.tierId === "string" ? parseInt(p.tierId, 10) : p.tierId;
+          let finalTierId: number | null = null;
+          if (p.tierId !== null) {
+            if (typeof p.tierId === "string" && p.tierId.includes("-")) {
+              const realId = tierReplacementMap.get(p.tierId);
+              if (!realId)
+                throw new Error(
+                  `Real ID not found for temp tier ID: ${p.tierId}`,
+                );
+              finalTierId = parseInt(realId, 10);
+            } else {
+              finalTierId =
+                typeof p.tierId === "string"
+                  ? parseInt(p.tierId, 10)
+                  : p.tierId;
+            }
           }
+
+          return {
+            tierListId: realTierListId,
+            bookId: finalBookId,
+            ref: String(p.bookId),
+            tierId: finalTierId,
+            rank: p.rank,
+            ...(newBook?.thoughts && { thoughts: sanitize(newBook.thoughts) }),
+            ...(newBook?.coverImageUrl && {
+              coverImageUrl: newBook.coverImageUrl,
+            }),
+          };
+        })
+        .filter((p) => {
+          // Пропускаем призрачные книги (удалены из каталога)
+          if (!validBookIds.has(p.bookId)) {
+            logger.warn(
+              `Пропускаем placement с призрачной книгой bookId=${p.bookId} в tier list ${realTierListId}`,
+            );
+            return false;
+          }
+          return true;
+        });
+
+      const byId = new Map<number, typeof rawPlacements[number]>();
+      const titles = new Map(payload.newBooks?.map(b => [b.tempId, b.title]));
+      const notes = new Map<number, Set<string>>();
+      const separator = '\n\n—\n\n';
+      const merged = new Set<number>();
+      const covers = new Map<number, { ref: string; url: string }>();
+      for (const p of rawPlacements) {
+        const previous = byId.get(p.bookId);
+        if (previous || existingPlacementMap.has(p.bookId)) merged.add(p.bookId);
+        if (previous?.tierId != null && p.tierId != null && previous.tierId !== p.tierId) {
+          decide(payload.decisions, { kind: 'tier', left: String(previous.tierId), right: String(p.tierId),
+            title: titles.get(p.ref) ?? String(p.bookId) });
         }
-
-        return {
-          tierListId: realTierListId,
-          bookId: finalBookId,
-          tierId: finalTierId,
-          rank: p.rank,
-          ...(isTempBook && thoughtsByTempId.has(p.bookId as string)
-            ? { thoughts: thoughtsByTempId.get(p.bookId as string) }
-            : {}),
-        };
-      }).filter((p) => {
-        // Пропускаем призрачные книги (удалены из каталога)
-        if (!validBookIds.has(p.bookId)) {
-          logger.warn(`Пропускаем placement с призрачной книгой bookId=${p.bookId} в tier list ${realTierListId}`);
-          return false;
+        if (!previous || (previous.tierId == null && p.tierId != null) ||
+          (previous.tierId === p.tierId && p.rank < previous.rank)) byId.set(p.bookId, p);
+        const existing = existingPlacementMap.get(p.bookId);
+        if (!previous) {
+          notes.set(p.bookId, new Set(existing?.thoughts ? [existing.thoughts] : []));
+          if (existing?.coverImageUrl) covers.set(p.bookId, { ref: String(p.bookId), url: existing.coverImageUrl });
         }
-        return true;
+        if (p.thoughts && !existing?.thoughts?.split(separator).includes(p.thoughts)) notes.get(p.bookId)!.add(p.thoughts);
+        if (!p.coverImageUrl) continue;
+        const cover = covers.get(p.bookId);
+        if (cover && cover.url !== p.coverImageUrl && decide(payload.decisions, {
+          kind: 'cover', left: cover.ref, right: p.ref, title: titles.get(p.ref) ?? String(p.bookId),
+          covers: [cover.url, p.coverImageUrl],
+        }) === 'left') continue;
+        covers.set(p.bookId, { ref: p.ref, url: p.coverImageUrl });
+      }
+      const finalPlacements = Array.from(byId.values(), ({ bookId, tierId, rank }) => {
+        const thoughts = [...notes.get(bookId)!].join(separator);
+        const coverImageUrl = covers.get(bookId)?.url;
+        return { bookId, tierId, rank, tierListId: realTierListId,
+          ...(thoughts && { thoughts }), ...(coverImageUrl && { coverImageUrl }) };
       });
+      savedCounts = { total: byId.size, ranked: finalPlacements.filter(p => p.tierId != null).length };
+      const personal = new Map(finalPlacements.map(p => [p.bookId, p]));
+      for (const replacement of bookReplacements) {
+        const p = personal.get(Number(replacement.realId));
+        const original = resolvedBooks.get(replacement.tempId);
+        const combined = merged.has(Number(replacement.realId));
+        if (p?.thoughts && (combined || p.thoughts !== original?.thoughts)) replacement.thoughts = p.thoughts;
+        if (p?.coverImageUrl && (combined || p.coverImageUrl !== original?.coverImageUrl)) replacement.coverImageUrl = p.coverImageUrl;
+      }
 
-      // Дедуплицируем по bookId (PK [tierListId, bookId]): две temp-книги могут
-      // сматчиться в одну существующую книгу, иначе createMany упадёт с P2002
-      const seenBookIds = new Set<number>();
-      const finalPlacements = rawPlacements.filter((p) => {
-        if (seenBookIds.has(p.bookId)) return false;
-        seenBookIds.add(p.bookId);
-        return true;
-      });
-
-      // Единый каталог (19.08): placement на каталоговую (published) книгу
-      // легален — это и есть модель «общий каталог». Чужие draft в лист не
-      // попадают (матчинг их не находит, P2002-гонка пробрасывает ошибку).
-      // Детach (личные копии чужих/каталоговых книг) больше не нужен.
-
-      // Существующие — UPDATE (thoughts/coverImageUrl не перезаписываются —
-      // личные данные вхождения, в finalPlacements их нет для существующих книг)
+      // При совпадении с существующим вхождением сохраняем его личные поля.
       for (const p of finalPlacements) {
         const existing = existingPlacementMap.get(p.bookId);
         if (!existing) continue;
@@ -320,7 +383,10 @@ export async function saveAll(
           where: {
             tierListId_bookId: { tierListId: realTierListId, bookId: p.bookId },
           },
-          data: { tierId: p.tierId, rank: p.rank },
+          data: { tierId: p.tierId, rank: p.rank,
+            ...(p.thoughts && p.thoughts !== existing.thoughts && { thoughts: p.thoughts }),
+            ...(p.coverImageUrl && p.coverImageUrl !== existing.coverImageUrl && { coverImageUrl: p.coverImageUrl }),
+          },
         });
       }
 
@@ -333,42 +399,23 @@ export async function saveAll(
       }
 
       // Исчезнувшие из итогового состояния — DELETE
-      const finalBookIds = new Set(finalPlacements.map((p) => p.bookId));
       const deletedIds = existingPlacements
-        .filter((p) => !finalBookIds.has(p.bookId))
+        .filter((p) => !byId.has(p.bookId))
         .map((p) => p.bookId);
       if (deletedIds.length > 0) {
         await tx.bookPlacement.deleteMany({
           where: { tierListId: realTierListId, bookId: { in: deletedIds } },
         });
       }
-    }
-
-    // --- 4. УДАЛЕНИЕ КНИГ И СБОРКА МУСОРА ---
-    if (payload.deletedBookIds?.length) {
-      // Удаляем связи из текущего тир-листа
+    } else if (payload.deletedBookIds?.length) {
+      // При полном снимке выше книга могла вернуться в лист под временным ID.
+      // Без снимка удаляем только явно перечисленные связи.
       await tx.bookPlacement.deleteMany({
-        where: { bookId: { in: payload.deletedBookIds }, tierListId: realTierListId },
+        where: {
+          bookId: { in: payload.deletedBookIds },
+          tierListId: realTierListId,
+        },
       });
-
-      // Исправление: Точечно вычисляем книги, у которых глобально осталось 0 размещений
-      const remainingPlacements = await tx.bookPlacement.groupBy({
-        by: ['bookId'],
-        where: { bookId: { in: payload.deletedBookIds } },
-        _count: true,
-      });
-
-      const booksStillInUse = remainingPlacements.map(p => p.bookId);
-      const orphanedBookIds = payload.deletedBookIds.filter(id => !booksStillInUse.includes(id));
-
-      // Удаляем только те книги, которые нигде больше не используются.
-      // ВАЖНО (решение 18.08): удаляем ТОЛЬКО свои (userId) — каталоговые
-      // (published) и чужие книги никогда не удаляются из тир-листов.
-      if (orphanedBookIds.length > 0) {
-        await tx.book.deleteMany({
-          where: { id: { in: orphanedBookIds }, status: "draft", userId },
-        });
-      }
     }
 
     await tx.tierList.update({
@@ -378,8 +425,17 @@ export async function saveAll(
 
     return {
       bookReplacements,
+      savedCounts,
       tierReplacements,
       ...(missingBookIds.length > 0 ? { missingBookIds } : {}),
     };
   });
+
+  // Обложки созданных книг переводим на наш CDN после коммита: сетевой fetch
+  // внутри транзакции держал бы коннект и мог исчерпать пул.
+  void migrateBookCoversByIds(
+    result.bookReplacements.map((replacement) => Number(replacement.realId)),
+  );
+
+  return result;
 }

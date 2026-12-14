@@ -34,22 +34,25 @@ export async function searchGoogleBooks(query: string, startIndex = 0): Promise<
   }
 }
 
+type SearchBookResult = { id: number; title: string; author: string | null; coverImageUrl: string };
+
 export async function addBookFromGoogleBooks(
   tierListId: string,
   book: OpenLibraryBook
-): Promise<{ id: number; title: string; author: string | null; coverImageUrl: string }> {
+): Promise<SearchBookResult | null> {
   try {
     bookSearchLogger.info('Добавление книги из поиска в тир-лист', { tierListId, title: book.title });
-    const result = await apiClient.post<{ book: { id: number; title: string; author: string | null; coverImageUrl: string } }>(
+    const result = await apiClient.post<{ book: SearchBookResult | null }>(
       `/tier-lists/${tierListId}/books/search`,
       {
-        externalId: book.openLibraryKey,
-        source: 'google_books',
+        externalId: book.externalId ?? book.openLibraryKey,
+        source: book.source ?? 'google_books',
         title: book.title,
         author: book.author,
         coverUrl: book.coverUrlLarge || book.coverUrl,
       }
     );
+    if (result.book === null) return null;
     if (!result.book) throw new Error("Book was not returned from server");
     bookSearchLogger.info('Книга добавлена из поиска', { tierListId, bookId: result.book.id });
     return result.book;
@@ -135,10 +138,10 @@ export async function importFromLiveLib(
 export async function addBookFromOpenLibrary(
   tierListId: string,
   book: OpenLibraryBook
-): Promise<{ id: number; title: string; author: string | null; coverImageUrl: string }> {
+): Promise<SearchBookResult | null> {
   try {
     bookSearchLogger.info('Добавление книги из Open Library', { tierListId, title: book.title });
-    const result = await apiClient.post<{ book: { id: number; title: string; author: string | null; coverImageUrl: string } }>(
+    const result = await apiClient.post<{ book: SearchBookResult | null }>(
       `/tier-lists/${tierListId}/books/search`,
       {
         externalId: book.openLibraryKey,
@@ -148,6 +151,7 @@ export async function addBookFromOpenLibrary(
         coverUrl: book.coverUrlLarge || book.coverUrl,
       }
     );
+    if (result.book === null) return null;
     bookSearchLogger.info('Книга добавлена из Open Library', { tierListId, bookId: result.book.id });
     return result.book;
   } catch (err) {

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -9,8 +9,9 @@ vi.mock("@/hooks/useAuthContext", () => ({
   useAuth: () => ({ user: null, isAuthenticated: false }),
 }));
 
+const toggleStatus = vi.fn();
 vi.mock("@/hooks/useBookshelf", () => ({
-  useBookshelf: () => ({ shelf: {}, slugShelf: {}, toggleStatus: vi.fn() }),
+  useBookshelf: () => ({ shelf: {}, slugShelf: {}, toggleStatus }),
 }));
 
 vi.mock("@/lib/collectionsApi", () => ({
@@ -92,6 +93,17 @@ describe("DefaultCollectionLayout — byline автора", () => {
       .find((data) => data["@type"] === "ItemList" && data.name === collection.title);
     expect(itemList).toBeDefined();
     expect(itemList.itemListElement[0].item.image).toBeUndefined();
+  });
+
+  it("передаёт источник при добавлении на полку из подборки", async () => {
+    renderLayout(makeCollection({
+      type: "curated", content: undefined,
+      tiers: { t1: { id: "t1", title: "S", color: "#fff", bookIds: ["b1"] } },
+      tierOrder: ["t1"],
+      books: { b1: { id: "b1", title: "Дюна", coverImageUrl: "" } } as never,
+    }));
+    fireEvent.click(await screen.findByRole("button", { name: /хочу прочитать/i }));
+    expect(toggleStatus).toHaveBeenCalledWith("b1", "want_to_read", expect.any(Object), { source: "collection" });
   });
 
   it("curated без отметок: призыв добавлять книги на полку, а не «отмечать прочитанные»", async () => {

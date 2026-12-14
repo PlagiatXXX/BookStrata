@@ -71,7 +71,7 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
         genre: book.genre ?? undefined,
         description: book.description ?? undefined,
         slug: book.slug ?? undefined,
-      });
+      }, { source: "collection" });
       if (targetStatus === "want_to_read") {
         sileo.success({
           title: "«Хочу прочитать»",

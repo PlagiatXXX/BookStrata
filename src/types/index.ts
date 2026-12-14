@@ -1,4 +1,7 @@
 export interface Book {
+  catalogId?: number;
+  source?: 'google_books' | 'open_library' | 'livelib';
+  externalId?: string;
   id: string;
   title: string;
   author: string;

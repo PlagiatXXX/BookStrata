@@ -10,6 +10,7 @@ const SEARCH_CACHE_TTL = 60 * 60 * 24;
 const SEARCH_CACHE_TTL_EMPTY = 60 * 5;
 
 import { config } from "../../config/env.js";
+import { upgradeGoogleCoverUrl } from "../../lib/external-covers.js";
 
 const GOOGLE_BOOKS_API_KEY = config.GOOGLE_BOOKS_API_KEY;
 const GOOGLE_BOOKS_API_URL = "https://www.googleapis.com/books/v1/volumes";
@@ -18,10 +19,7 @@ const OPEN_LIBRARY_API_URL = "https://openlibrary.org/search.json";
 /** Таймаут на один fetch-запрос к Google Books API (10 секунд) */
 const FETCH_TIMEOUT_MS = 10_000;
 
-async function fetchWithRetry(
-  url: string,
-  maxAttempts = 3,
-): Promise<Response> {
+async function fetchWithRetry(url: string, maxAttempts = 3): Promise<Response> {
   let lastResponse: Response | null = null;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const controller = new AbortController();
@@ -89,7 +87,9 @@ export async function searchBooks(
   const googleCacheKey = `gbooks:search:${normalizedQuery.toLowerCase()}:${startIndex}`;
   const googleCached = await getFromCache<BookSearchResult[]>(googleCacheKey);
   if (googleCached) {
-    logger.info(`Google Books CACHE HIT for "${normalizedQuery}" (offset ${startIndex}): ${googleCached.length} books`);
+    logger.info(
+      `Google Books CACHE HIT for "${normalizedQuery}" (offset ${startIndex}): ${googleCached.length} books`,
+    );
     return googleCached;
   }
 
@@ -122,12 +122,16 @@ export async function searchBooks(
 
         if (isQuotaError || response.status >= 500) {
           // Проблемы на стороне Google (квота, рейт-лимит, серверная ошибка) — fallback на OpenLibrary
-          logger.info(`Google Books недоступен (${response.status}), falling back to OpenLibrary for "${normalizedQuery}"`);
+          logger.info(
+            `Google Books недоступен (${response.status}), falling back to OpenLibrary for "${normalizedQuery}"`,
+          );
           return searchOpenLibrary(normalizedQuery, startIndex);
         }
 
         // Клиентская ошибка (400, 404 и т.п.) — возвращаем пустой массив
-        logger.warn(`Google Books вернул ${response.status}, возвращаем пустой результат`);
+        logger.warn(
+          `Google Books вернул ${response.status}, возвращаем пустой результат`,
+        );
         return [];
       }
 
@@ -139,20 +143,24 @@ export async function searchBooks(
       const books: BookSearchResult[] = (data.items || [])
         .filter((book): book is GoogleBookResponse => !!book?.volumeInfo)
         .map((book) => {
+          const links = book.volumeInfo.imageLinks;
+          const toHttps = (url?: string) => url?.replace("http:", "https:");
+          // Google отдаёт в imageLinks.thumbnail миниатюру 128px (zoom=1).
+          // Просим максимальный рендер (zoom=0): 575–2000px вместо мыла,
+          // растянутого до 390px в интерфейсе.
           const result: BookSearchResult = {
             openLibraryKey: book.id,
             source: "google_books",
             externalId: book.id,
             title: book.volumeInfo.title,
             author: book.volumeInfo.authors?.[0] || "Неизвестен",
-            coverUrl:
-              book.volumeInfo.imageLinks?.thumbnail?.replace("http:", "https:") ||
-              null,
+            coverUrl: upgradeGoogleCoverUrl(toHttps(links?.thumbnail)) || null,
             coverUrlLarge:
-              book.volumeInfo.imageLinks?.large?.replace("http:", "https:") ||
-              book.volumeInfo.imageLinks?.medium?.replace("http:", "https:") ||
-              book.volumeInfo.imageLinks?.thumbnail?.replace("http:", "https:") ||
-              null,
+              upgradeGoogleCoverUrl(
+                toHttps(links?.large) ||
+                  toHttps(links?.medium) ||
+                  toHttps(links?.thumbnail),
+              ) || null,
           };
 
           if (book.volumeInfo.publishedDate) {
@@ -181,13 +189,19 @@ export async function searchBooks(
         `Google Books — fetched ${uniqueBooks.length} unique books (from ${books.length} total)`,
       );
 
-      const ttl = uniqueBooks.length > 0 ? SEARCH_CACHE_TTL : SEARCH_CACHE_TTL_EMPTY;
+      const ttl =
+        uniqueBooks.length > 0 ? SEARCH_CACHE_TTL : SEARCH_CACHE_TTL_EMPTY;
       await setToCache(googleCacheKey, uniqueBooks, ttl);
 
       return uniqueBooks;
     } catch (error) {
       // Сетевая ошибка или другая неожиданность — fallback на OpenLibrary
-      logger.warn("Google Books search failed, trying OpenLibrary", error instanceof Error ? { function: "searchBooks", message: error.message } : undefined);
+      logger.warn(
+        "Google Books search failed, trying OpenLibrary",
+        error instanceof Error
+          ? { function: "searchBooks", message: error.message }
+          : undefined,
+      );
       return searchOpenLibrary(normalizedQuery, startIndex);
     }
   }
@@ -286,7 +300,8 @@ async function searchOpenLibrary(
       `OpenLibrary — fetched ${uniqueBooks.length} books for "${query}"`,
     );
 
-    const ttl = uniqueBooks.length > 0 ? SEARCH_CACHE_TTL : SEARCH_CACHE_TTL_EMPTY;
+    const ttl =
+      uniqueBooks.length > 0 ? SEARCH_CACHE_TTL : SEARCH_CACHE_TTL_EMPTY;
     await setToCache(cacheKey, uniqueBooks, ttl);
 
     return uniqueBooks;

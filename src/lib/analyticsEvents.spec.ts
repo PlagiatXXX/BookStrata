@@ -7,6 +7,13 @@ describe('analyticsEvents', () => {
     expect(formatEventLabel('tierlist_create')).toBe('Создание тир-листа')
   })
 
+  it('форматирует события полки и относит их к интерактивным событиям', () => {
+    expect(formatEventLabel('shelf_book_added')).toBe('Полка: книга добавлена')
+    expect(formatEventLabel('shelf_status_changed')).toBe('Полка: статус книги изменён')
+    expect(formatEventLabel('shelf_book_removed')).toBe('Полка: книга удалена')
+    expect(getEventBadgeStyle('shelf_book_added')).toContain('text-amber-400')
+  })
+
   it('форматирует события воронки фидбека и поддержки', () => {
     expect(formatEventLabel('feedback.prompt_shown')).toBe('Опрос: показ окна')
     expect(formatEventLabel('feedback.prompt_dismissed')).toBe('Опрос: закрыт крестиком')

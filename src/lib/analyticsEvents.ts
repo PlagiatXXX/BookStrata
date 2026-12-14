@@ -39,6 +39,24 @@ export const KNOWN_EVENT_LABELS: Record<string, string> = {
   'cta.book.add_tierlist': 'Книга: В тир-лист',
   'cta.book.similar_click': 'Книга: переход на похожую',
 
+  // Полка
+  shelf_tab_changed: 'Полка: переключение статуса',
+  shelf_book_opened: 'Полка: открытие книги',
+  shelf_search_opened: 'Полка: открытие поиска',
+  shelf_book_added: 'Полка: книга добавлена',
+  shelf_status_changed: 'Полка: статус книги изменён',
+  shelf_book_removed: 'Полка: книга удалена',
+  shelf_books_cleared: 'Полка: очищена',
+  shelf_reading_session_created: 'Полка: сессия чтения создана',
+  shelf_reading_session_updated: 'Полка: сессия чтения обновлена',
+  shelf_reading_session_deleted: 'Полка: запись чтения удалена',
+  shelf_reading_history_cleared: 'Полка: история чтения очищена',
+  shelf_planned_start_updated: 'Полка: дата чтения изменена',
+  shelf_anhol_reason_updated: 'Полка: причина анхола изменена',
+  shelf_visibility_changed: 'Полка: видимость изменена',
+  shelf_share_copied: 'Полка: ссылка скопирована',
+  shelf_open_tierlist: 'Полка: переход в тир-лист',
+
   // Интерактив и фичи
   ai_librarian_message: 'Сообщение Букстражу',
   ai_librarian_suggestion: 'Подсказка Букстража',
@@ -192,7 +210,7 @@ export function getEventBadgeStyle(event: string): string {
     return 'bg-pink-500/10 text-pink-400 border-pink-500/30'
   }
   // Книги и полки
-  if (event.startsWith('book_') || event.startsWith('tier_')) {
+  if (event.startsWith('book_') || event.startsWith('tier_') || event.startsWith('shelf_')) {
     return 'bg-amber-500/10 text-amber-400 border-amber-500/30'
   }
   // ИИ Букстраж

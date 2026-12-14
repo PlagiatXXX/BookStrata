@@ -8,7 +8,7 @@ import type { PrismaClient } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { excludedUserFilter } from "../analytics/analytics.service.js";
 import {
-  publishBook,
+  publishBookTx,
   unpublishBook,
   PUBLISH_REQUIRED_FIELDS,
   IncompleteBookError,
@@ -250,7 +250,7 @@ async function searchBooksByRelevance(params: BookListParams) {
         OR lower(replace(coalesce(b.author, ''), 'ё', 'е')) LIKE ${`%${q}%`})
       ${params.status ? Prisma.sql`AND b.status::text = ${params.status}` : Prisma.empty}
       ${params.genre ? Prisma.sql`AND b.genre = ${params.genre}` : Prisma.empty}
-      ${params.duplicatesOnly ? Prisma.sql`AND b."mergedIntoId" IS NOT NULL` : Prisma.empty}
+      ${params.duplicatesOnly ? Prisma.sql`AND b."mergedIntoId" IS NOT NULL` : Prisma.sql`AND b."mergedIntoId" IS NULL`}
       ${params.origin === "tier-list" ? Prisma.sql`AND (b.user_id IS NOT NULL OR EXISTS (SELECT 1 FROM "BookPlacement" p2 WHERE p2."bookId" = b.id))` : Prisma.empty}
       ${params.origin === "catalog" ? Prisma.sql`AND NOT EXISTS (SELECT 1 FROM "BookPlacement" p3 WHERE p3."bookId" = b.id) AND b.user_id IS NULL` : Prisma.empty}
       ${params.authorId != null ? Prisma.sql`AND b."authorId" = ${params.authorId}` : Prisma.empty}
@@ -376,7 +376,7 @@ export async function listBooks(params: BookListParams) {
   }
   if (params.authorId != null && Number.isFinite(params.authorId))
     where.authorId = params.authorId;
-  if (params.duplicatesOnly) where.mergedIntoId = { not: null };
+  where.mergedIntoId = params.duplicatesOnly ? { not: null } : null;
   // «Из тир-листов»: личные книги (userId) + легаси-общие, у которых есть вхождения
   if (params.origin === "tier-list") {
     orFilters.push({ userId: { not: null } }, { placements: { some: {} } });
@@ -511,6 +511,7 @@ export async function getBookAdmin(id: number) {
       contextChain: true,
       readingGuide: true,
       readingProfile: true,
+      createdById: true,
       source: true,
       externalId: true,
       mergedIntoId: true,
@@ -595,7 +596,7 @@ export class AdminBookError extends Error {
  * Создание новой книги из админки (draft). Минимальные обязательные поля:
  * title и coverImageUrl. Slug генерируется автоматически через createBookWithSlug.
  */
-export async function createBookAdmin(data: BookCreateInput) {
+export async function createBookAdmin(data: BookCreateInput, createdById?: number) {
   const customTitle = data.title?.trim();
   const title = customTitle || "Новая книга";
   const coverImageUrl =
@@ -606,6 +607,7 @@ export async function createBookAdmin(data: BookCreateInput) {
     {
       title,
       coverImageUrl,
+      createdById,
       status: "draft",
     },
     customTitle ? undefined : `draft-${Date.now().toString(36)}`,
@@ -832,6 +834,31 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
   return updated;
 }
 
+type MatchCandidate = {
+  id: number;
+  title: string;
+  authorId: number | null;
+  source: string | null;
+  externalId: string | null;
+  publishedYear?: number | null;
+  editionMatch?: { source: string; externalId: string } | null;
+};
+
+/** Отсутствующий ID не должен становиться мостом между разными изданиями. */
+function matchingEditions(canon: MatchCandidate, candidates: MatchCandidate[]) {
+  const title = normalizeTitle(canon.title);
+  const sameTitle = candidates.filter((b) => normalizeTitle(b.title) === title &&
+    (!canon.publishedYear || !b.publishedYear || b.publishedYear === canon.publishedYear))
+    .map((b) => b.externalId || !b.editionMatch ? b : { ...b, ...b.editionMatch });
+  const identities = new Set(sameTitle.filter((b) => b.externalId).map((b) => `${b.source}:${b.externalId}`));
+  return sameTitle.filter((b) => {
+    if (!b.externalId) return true;
+    if (!b.source || b.source === "local") return false;
+    if (!canon.externalId) return identities.size === 1;
+    return b.source === canon.source && b.externalId === canon.externalId;
+  });
+}
+
 /**
  * Draft-дубли канона, которые надо поглотить при публикации (единый каталог, 19.08):
  * 1) (source, externalId) — любой draft, включая каталоговый (userId IS NULL):
@@ -844,13 +871,7 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
  */
 async function findDraftDuplicates(
   db: PrismaClient | Prisma.TransactionClient,
-  canon: {
-    id: number;
-    title: string;
-    authorId: number | null;
-    source: string | null;
-    externalId: string | null;
-  },
+  canon: MatchCandidate,
 ): Promise<Array<{ id: number; title: string; authorId: number | null }>> {
   const found = new Map<
     number,
@@ -868,6 +889,7 @@ async function findDraftDuplicates(
         source: canon.source as never,
         externalId: canon.externalId,
         status: "draft",
+        mergedIntoId: null,
         id: { not: canon.id },
       },
       select: { id: true, title: true, authorId: true },
@@ -876,17 +898,17 @@ async function findDraftDuplicates(
   }
 
   if (canon.authorId != null) {
-    const normTitle = normalizeTitle(canon.title);
     const byTitle = await db.book.findMany({
       where: {
         authorId: canon.authorId,
         status: "draft",
+        mergedIntoId: null,
         userId: { not: null },
         id: { not: canon.id },
       },
-      select: { id: true, title: true, authorId: true },
+      select: { id: true, title: true, authorId: true, source: true, externalId: true, publishedYear: true, editionMatch: true },
     });
-    add(byTitle.filter((b) => normalizeTitle(b.title) === normTitle));
+    add(matchingEditions(canon, byTitle));
   }
 
   return Array.from(found.values());
@@ -898,13 +920,7 @@ async function findDraftDuplicates(
  *  partial unique books_catalog_ext_key (P2002) после уже выполненного merge. */
 async function findCatalogPublished(
   db: PrismaClient | Prisma.TransactionClient,
-  canon: {
-    id: number;
-    title: string;
-    authorId: number | null;
-    source: string | null;
-    externalId: string | null;
-  },
+  canon: MatchCandidate,
 ): Promise<{ id: number; title: string } | null> {
   if (canon.source && canon.externalId) {
     const byExternal = await db.book.findFirst({
@@ -912,6 +928,7 @@ async function findCatalogPublished(
         source: canon.source as never,
         externalId: canon.externalId,
         status: "published",
+        mergedIntoId: null,
         userId: null,
         id: { not: canon.id },
       },
@@ -921,17 +938,18 @@ async function findCatalogPublished(
   }
 
   if (canon.authorId != null) {
-    const normTitle = normalizeTitle(canon.title);
-    const byTitle = await db.book.findFirst({
+    const byTitle = await db.book.findMany({
       where: {
         authorId: canon.authorId,
         status: "published",
+        mergedIntoId: null,
         userId: null,
         id: { not: canon.id },
       },
-      select: { id: true, title: true },
+      select: { id: true, title: true, authorId: true, source: true, externalId: true, publishedYear: true, editionMatch: true },
+      orderBy: { id: "asc" },
     });
-    if (byTitle && normalizeTitle(byTitle.title) === normTitle) return byTitle;
+    return matchingEditions(canon, byTitle)[0] ?? null;
   }
 
   return null;
@@ -942,12 +960,10 @@ export interface PublishResult {
   affectedTierListIds: string[];
 }
 
-/** Публикация через publishBook() — инвариант полноты полей.
+/** Публикация через publishBookTx() — инвариант полноты полей.
  *  Единый каталог (19.08): публикация книги из тир-листа разрешена; чужие
  *  draft-дубли поглощаются каноном (mergeGroup), userId снимается — книга
- *  становится общей. Последовательность вне единой транзакции: mergeGroup
- *  работает с глобальным prisma (как ручной merge). Повторный вызов
- *  идемпотентен: дубли уже поглощены, userId уже null.
+ *  становится общей. Склейка и публикация выполняются в отдельных транзакциях.
  *
  *  Порядок операций важен (19.08, фикс): полнота полей проверяется ДО любых
  *  мутаций (раньше — на последнем шаге, и неполная книга оставалась без
@@ -974,11 +990,15 @@ export async function publishBookById(id: number): Promise<PublishResult> {
       source: true,
       externalId: true,
       userId: true,
+      mergedIntoId: true,
       slug: true,
       status: true,
     },
   });
   if (!book) throw new AdminBookError("Книга не найдена", "book_not_found");
+  if (book.mergedIntoId != null) {
+    throw new AdminBookError("Нельзя опубликовать поглощённую книгу", "already_merged");
+  }
 
   // 0. Инвариант полноты полей — сухой прогон ДО мутаций. Провал не трогает
   //    ни дубли, ни владельца: книга остаётся у пользователя.
@@ -1029,16 +1049,21 @@ export async function publishBookById(id: number): Promise<PublishResult> {
     !book.ogImageUrl && book.coverImageUrl
       ? await generateBookOgFromUrl(book.coverImageUrl)
       : null;
-  await prisma.book.update({
-    where: { id },
-    data: {
-      userId: null,
-      ...(generatedOg ? { ogImageUrl: generatedOg } : {}),
-    },
+  // Условный UPDATE блокирует строку до публикации и отсеивает книги,
+  // архивированные во время сопоставления или генерации OG.
+  const publishedBook = await prisma.$transaction(async (tx) => {
+    const updated = await tx.book.updateMany({
+      where: { id, mergedIntoId: null },
+      data: {
+        userId: null,
+        ...(generatedOg ? { ogImageUrl: generatedOg } : {}),
+      },
+    });
+    if (!updated.count) {
+      throw new AdminBookError("Нельзя опубликовать поглощённую книгу", "already_merged");
+    }
+    return publishBookTx(tx, id);
   });
-
-  // 4. Публикация (поля проверены в шаге 0)
-  const publishedBook = await publishBook(id);
   return { book: publishedBook, affectedTierListIds: allAffectedTierListIds };
 }
 
@@ -1112,7 +1137,7 @@ export async function enrichBookFromGoogle(
 
 /**
  * Ручной merge дубля в канон: перенос связей (placements/ratings/statuses/
- * collectionBooks/celebrityBooks), mergedIntoId, удаление дубля, если пуст.
+ * collectionBooks/celebrityBooks) и архивирование дубля.
  * Переиспользует mergeGroup из авто-дедупа (bookDedupe.service).
  */
 export async function mergeBooksByIds(dupId: number, canonId: number) {
@@ -1129,7 +1154,7 @@ export async function mergeBooksByIds(dupId: number, canonId: number) {
   if (!dup || !canon) {
     throw new AdminBookError("Книга не найдена", "book_not_found");
   }
-  if (dup.mergedIntoId) {
+  if (dup.mergedIntoId != null || canon.mergedIntoId != null) {
     throw new AdminBookError(
       "Книга уже поглощена другим каноном",
       "already_merged",
@@ -1150,15 +1175,12 @@ export async function mergeBooksByIds(dupId: number, canonId: number) {
     fetchDedupeBook(canon),
   ]);
 
-  // Гид по чтению: mergeGroup может удалить поглощаемую книгу, поэтому
-  // вытаскиваем её паспорт ДО склейки и переносим в канон, если у того
-  // своего нет (редакторский контент не должен теряться при дедупе).
+  // Переносим гид по чтению, если у канона своего нет.
   const dupReadingGuide =
     dup.readingGuide !== undefined
       ? (dup.readingGuide as Prisma.InputJsonValue)
       : undefined;
 
-  // Перенос персонажей ДО mergeGroup, так как mergeGroup может удалить дубль.
   await transferCharactersIfCanonEmpty(dupId, canonId);
 
   // Выбор канона из админки имеет приоритет: mergeGroup не перевыбирает
@@ -1169,7 +1191,7 @@ export async function mergeBooksByIds(dupId: number, canonId: number) {
       key: `manual:${dupId}->${canonId}`,
       books: [canonBook, dupBook],
     },
-    { forceCanonId: canonId },
+    { forceCanonId: canonId, allowDifferentEditions: true },
   );
 
   const canonPatch: Prisma.BookUpdateInput = {};
@@ -1226,7 +1248,7 @@ export async function topBooksByViews(limit = 10) {
   if (topSlugs.length === 0) return [];
 
   const books = await prisma.book.findMany({
-    where: { slug: { in: topSlugs } },
+    where: { slug: { in: topSlugs }, mergedIntoId: null },
     select: BOOK_LIST_SELECT,
   });
 

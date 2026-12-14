@@ -56,8 +56,9 @@ export interface MatchOptions {
 /** SQL-хвост для raw-запросов: фильтр по статусу (enum → text для сравнения).
  *  Значение из фиксированного набора ("draft" | "published") — литерал безопасен. */
 function statusFilterSql(options?: MatchOptions): Prisma.Sql {
-  if (!options?.statusFilter) return Prisma.empty;
-  return Prisma.raw(`AND status::text = '${options.statusFilter}'`);
+  const active = 'AND "mergedIntoId" IS NULL';
+  if (!options?.statusFilter) return Prisma.raw(active);
+  return Prisma.raw(`${active} AND status::text = '${options.statusFilter}'`);
 }
 
 const BOOK_SELECT = {
@@ -141,6 +142,8 @@ export async function matchBook(
     const byExternalId = await db.book.findFirst({
       where: {
         source: input.source as never,
+        mergedIntoId: null,
+        legacyExternalCopy: false,
         externalId: input.externalId,
         ...(options?.statusFilter ? { status: options.statusFilter } : {}),
       },
@@ -175,6 +178,7 @@ async function findExactMatch(
     const byAuthorId = await db.book.findMany({
       where: {
         authorId: input.authorId as number,
+        mergedIntoId: null,
         ...(options?.statusFilter ? { status: options.statusFilter } : {}),
       },
       select: BOOK_SELECT,

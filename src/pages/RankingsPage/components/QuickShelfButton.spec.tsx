@@ -28,7 +28,7 @@ describe("QuickShelfButton", () => {
     expect(btn).toHaveAttribute("data-analytics", "rankings.quick_shelf.add");
     await userEvent.click(btn);
     expect(toggleStatusMock).toHaveBeenCalledWith("b1", "want_to_read",
-      expect.objectContaining({ title: "Оно" }), { pulse: true });
+      expect.objectContaining({ title: "Оно" }), { pulse: true, source: "rankings" });
   });
 
   it("со статусом: подпись про статус, клик не трогает toggleStatus (ведёт на /shelf)", async () => {

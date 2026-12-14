@@ -143,7 +143,9 @@ export function ShelfStatusControl({
       flyToShelf(flySourceRef?.current ?? sourceEl ?? null);
     }
     // Пульс кнопки «Полка» в шапке — только при добавлении со страницы книги (addOnly)
-    toggleStatus(bookId, status, bookData, addOnly ? { pulse: true } : undefined);
+    toggleStatus(bookId, status, bookData, addOnly
+      ? { pulse: true, source: "book_page" }
+      : { source: "book_modal" });
     if (onStatusChange) {
       onStatusChange(removing ? null : status);
       return;

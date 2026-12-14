@@ -145,6 +145,7 @@ describe("DnaBookMatchBridge", () => {
         coverImageUrl: "/roza.webp",
         slug: "imya-rozy",
       }),
+      { source: "reading_dna" },
     );
   });
 });

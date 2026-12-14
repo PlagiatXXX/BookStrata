@@ -1,8 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+const { bookTx, resolveSharedBook, findOrCreate } = vi.hoisted(() => ({
+  bookTx: {},
+  resolveSharedBook: vi.fn(),
+  findOrCreate: vi.fn(),
+}));
+vi.mock("../books/sharedBook.service.js", () => ({ resolveSharedBook }));
+vi.mock("../authors/authors.service.js", () => ({ createAuthorService: () => ({ findOrCreate }) }));
+
 vi.mock("../../lib/prisma.js", () => {
   const tx = {
-    book: { findUnique: vi.fn(), findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
+    $transaction: vi.fn((run) => run(bookTx)),
+    book: { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn() },
     bookStatus: {
       findMany: vi.fn(),
       findUnique: vi.fn(),
@@ -269,6 +278,19 @@ describe("Shelf Service", () => {
       expect(prisma.bookStatus.upsert).not.toHaveBeenCalled();
     });
 
+    it("не добавляет архивную книгу по ID даже при наличии данных книги", async () => {
+      const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.book.findUnique).mockResolvedValueOnce({ id: 10, mergedIntoId: 11 } as any);
+
+      await expect(setShelfStatus(1, "10", "reading", { title: "Архив" })).rejects.toBeInstanceOf(NotFoundError);
+      expect(prisma.book.findUnique).toHaveBeenCalledWith({
+        where: { id: 10 }, select: expect.objectContaining({ mergedIntoId: true }),
+      });
+      expect(prisma.bookStatus.upsert).not.toHaveBeenCalled();
+      expect(prisma.bookReadingSession.create).not.toHaveBeenCalled();
+      expect(resolveSharedBook).not.toHaveBeenCalled();
+    });
+
     describe("updateReadingSession", () => {
       it("обновляет страницу сессии, принадлежащей пользователю", async () => {
         const { prisma } = await import("../../lib/prisma.js");
@@ -337,27 +359,35 @@ describe("Shelf Service", () => {
       });
     });
 
-    it("должен создать книгу для строкового ключа с данными (find-or-create)", async () => {
+    it("определяет автора до транзакции и передаёт данные книги общему сервису", async () => {
       const { prisma } = await import("../../lib/prisma.js");
-      vi.mocked(prisma.book.findFirst).mockResolvedValue(null);
-      vi.mocked(prisma.book.create).mockResolvedValue({ id: 42 } as any);
+      findOrCreate.mockResolvedValueOnce({ id: 17 });
+      resolveSharedBook.mockResolvedValueOnce({ id: 42 });
       vi.mocked(prisma.bookStatus.upsert).mockResolvedValue({
         bookId: 42,
         status: "read",
         book: { slug: "tsirtseya" },
       } as any);
 
-      const entry = await setShelfStatus(1, "curated_1_1782461891402", "read", {
+      const book = {
         title: "Цирцея",
         author: "Мадлен Миллер",
         slug: "tsirtseya",
-      });
+        source: "google_books" as const,
+        externalId: "circe-123",
+        publishedYear: 2018,
+        pageCount: 400,
+        coverImageUrl: "/circe.jpg",
+        genre: "Фэнтези",
+        description: "Роман",
+      };
+      const entry = await setShelfStatus(1, "curated_1_1782461891402", "read", book);
 
       expect(entry).toEqual({ bookId: 42, status: "read", plannedStartAt: null, reason: null, slug: "tsirtseya" });
-      expect(prisma.book.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ title: "Цирцея", author: "Мадлен Миллер", slug: "tsirtseya" }),
-        select: { id: true },
-      });
+      expect(findOrCreate).toHaveBeenCalledWith("Мадлен Миллер");
+      expect(findOrCreate).toHaveBeenCalledBefore(vi.mocked(prisma.$transaction));
+      expect(resolveSharedBook).toHaveBeenCalledWith(bookTx, 1, { ...book, authorId: 17 });
+      expect(prisma.book.create).not.toHaveBeenCalled();
       expect(prisma.bookStatus.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { bookId_userId: { bookId: 42, userId: 1 } },
@@ -365,9 +395,9 @@ describe("Shelf Service", () => {
       );
     });
 
-    it("должен переиспользовать существующую книгу (findFirst → upsert)", async () => {
+    it("использует полученный ID и не создаёт автора без имени", async () => {
       const { prisma } = await import("../../lib/prisma.js");
-      vi.mocked(prisma.book.findFirst).mockResolvedValue({ id: 7 } as any);
+      resolveSharedBook.mockResolvedValueOnce({ id: 7 });
       vi.mocked(prisma.bookStatus.upsert).mockResolvedValue({
         bookId: 7,
         status: "read",
@@ -376,16 +406,15 @@ describe("Shelf Service", () => {
 
       const entry = await setShelfStatus(1, "curated_x", "read", {
         title: "Цирцея",
-        author: "Мадлен Миллер",
       });
 
       expect(entry).toEqual({ bookId: 7, status: "read", plannedStartAt: null, reason: null, slug: null });
       expect(prisma.book.create).not.toHaveBeenCalled();
-      expect(prisma.book.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({ title: "Цирцея" }),
-        }),
-      );
+      expect(findOrCreate).not.toHaveBeenCalled();
+      expect(resolveSharedBook).toHaveBeenCalledWith(bookTx, 1, { title: "Цирцея", authorId: null });
+      expect(prisma.bookStatus.upsert).toHaveBeenCalledWith(expect.objectContaining({
+        where: { bookId_userId: { bookId: 7, userId: 1 } },
+      }));
     });
 
     it("должен обновить статус при повторной установке (upsert update)", async () => {
@@ -503,6 +532,7 @@ describe("Shelf Service", () => {
 
     it("должен импортировать по числовым ключам", async () => {
       const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.book.findMany).mockResolvedValueOnce([{ id: 1 }, { id: 2 }] as any);
       vi.mocked(prisma.bookStatus.upsert).mockResolvedValue({} as any);
 
       const result = await importShelf(1, [
@@ -514,12 +544,34 @@ describe("Shelf Service", () => {
       expect(prisma.bookStatus.upsert).toHaveBeenCalledTimes(2);
     });
 
-    it("должен создать книги для строковых ключей с данными", async () => {
+    it("импортирует только действующие ID и пропускает сессии архивных книг", async () => {
       const { prisma } = await import("../../lib/prisma.js");
-      vi.mocked(prisma.book.findFirst).mockResolvedValue({ id: 100 } as any);
+      vi.mocked(prisma.book.findMany).mockResolvedValueOnce([{ id: 1 }] as any);
+      const result = await importShelf(7, [
+        { bookKey: "2", status: "read", book: { title: "Архив" }, readingSessions: [
+          { clientId: "old", startedAt: null, finishedAt: null, currentPage: 42, rating: null },
+        ] },
+        { bookKey: "1", status: "read" },
+      ]);
+
+      expect(result).toEqual({ imported: 1 });
+      expect(prisma.book.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: { id: { in: expect.arrayContaining([1, 2]) }, mergedIntoId: null },
+      }));
+      expect(prisma.bookStatus.upsert).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        where: { bookId_userId: { bookId: 1, userId: 7 } },
+      }));
+      expect(prisma.bookReadingSession.create).not.toHaveBeenCalled();
+      expect(resolveSharedBook).not.toHaveBeenCalled();
+    });
+
+    it("импортирует строковый ключ через общий сервис с автором и ID пользователя", async () => {
+      const { prisma } = await import("../../lib/prisma.js");
+      findOrCreate.mockResolvedValueOnce({ id: 31 });
+      resolveSharedBook.mockResolvedValueOnce({ id: 100 });
       vi.mocked(prisma.bookStatus.upsert).mockResolvedValue({} as any);
 
-      const result = await importShelf(1, [
+      const result = await importShelf(9, [
         {
           bookKey: "curated_1_1782461891402",
           status: "read",
@@ -528,9 +580,12 @@ describe("Shelf Service", () => {
       ]);
 
       expect(result).toEqual({ imported: 1 });
-      expect(prisma.book.findFirst).toHaveBeenCalledWith(
+      expect(resolveSharedBook).toHaveBeenCalledWith(bookTx, 9, {
+        title: "Цирцея", author: "Мадлен Миллер", authorId: 31,
+      });
+      expect(prisma.bookStatus.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ title: "Цирцея" }),
+          where: { bookId_userId: { bookId: 100, userId: 9 } },
         }),
       );
       expect(prisma.book.create).not.toHaveBeenCalled();
@@ -538,6 +593,7 @@ describe("Shelf Service", () => {
 
     it("должен пропустить строковые ключи без данных книги", async () => {
       const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.book.findMany).mockResolvedValueOnce([{ id: 1 }] as any);
       vi.mocked(prisma.bookStatus.upsert).mockResolvedValue({} as any);
 
       const result = await importShelf(1, [

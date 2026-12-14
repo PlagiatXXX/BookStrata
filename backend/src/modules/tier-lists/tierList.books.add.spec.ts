@@ -1,286 +1,187 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  addBooksToTierList,
+  linkBooksToTierList,
+} from "./tierList.books.service.js";
 
-const mocks = vi.hoisted(() => ({
-  matchBook: vi.fn(),
-}));
-
-// Мок матчинга каталога: новые ветки управляются через mocks.matchBook,
-// а существующие тесты получают «каталог не найден» (см. beforeEach)
-vi.mock("../books/bookMatching.service.js", () => ({
-  matchBook: mocks.matchBook,
-}));
-
-// Моки Prisma: минимальный набор для addBooksToTierList (решение 17.08:
-// локальные книги не матчатся — каждому пользователю свой оригинал;
-// матчинг только по внешнему ID (source + externalId) среди draft)
-vi.mock("../../lib/prisma.js", () => ({
-  prisma: {
-    tierList: {
-      findUnique: vi.fn().mockResolvedValue({ id: "1" }),
-    },
-    author: {
-      findFirst: vi.fn().mockResolvedValue(null),
-      findUnique: vi.fn().mockResolvedValue(null),
-      findMany: vi.fn().mockResolvedValue([]),
-      create: vi.fn().mockImplementation((data: any) =>
-        Promise.resolve({ id: 999, ...data }),
-      ),
-    },
-    book: {
-      findFirst: vi.fn().mockResolvedValue(null),
-      findMany: vi.fn().mockResolvedValue([]),
-      findUnique: vi.fn().mockResolvedValue(null),
-      create: vi.fn(),
-    },
-    bookSlugHistory: {
-      findUnique: vi.fn().mockResolvedValue(null),
-    },
-    bookPlacement: {
-      findMany: vi.fn().mockResolvedValue([]),
-      create: vi.fn(),
-      update: vi.fn(),
-    },
-    $queryRaw: vi.fn().mockResolvedValue([]),
-    $transaction: vi.fn(),
-  },
-}));
-
-import { prisma } from "../../lib/prisma.js";
-import { addBooksToTierList } from "./tierList.books.service.js";
-
-const p2002 = (target: unknown) => {
-  const err = new Error("Unique constraint failed") as Error & {
-    code: string;
-    meta: { target: unknown };
+const { db, tx, resolveSharedBook } = vi.hoisted(() => {
+  const bookPlacement = { findMany: vi.fn(), create: vi.fn(), update: vi.fn() };
+  const book = { findMany: vi.fn(), create: vi.fn(), update: vi.fn() };
+  const tx = { bookPlacement, book };
+  const db = {
+    ...tx,
+    tierList: { findUnique: vi.fn() },
+    $transaction: vi.fn(async (run) => run(tx)),
   };
-  err.code = "P2002";
-  err.meta = { target };
-  return err;
-};
+  return { db, tx, resolveSharedBook: vi.fn() };
+});
 
-const userBook = (id: number, overrides: Record<string, unknown> = {}) => ({
-  id,
+vi.mock("../../lib/prisma.js", () => ({ prisma: db }));
+vi.mock("../books/sharedBook.service.js", () => ({ resolveSharedBook }));
+vi.mock("../authors/authors.service.js", () => ({
+  createAuthorService: () => ({
+    findOrCreateMany: async () => new Map([["Orwell", { id: 999 }]]),
+  }),
+}));
+// Пост-обработка обложек ходит в сеть/S3 — в юнит-тестах не нужна
+vi.mock("../../lib/external-covers.js", () => ({
+  migrateBookCoversByIds: vi.fn(async () => {}),
+}));
+
+const book = {
   title: "1984",
   author: "Orwell",
-  authorId: 999,
-  coverImageUrl: "/cover.jpg",
-  slug: null,
-  status: "draft",
-  source: null,
-  externalId: null,
-  publishedYear: null,
-  rating: null,
-  ...overrides,
+  coverImageUrl: "/personal.jpg",
+  thoughts: "Мои мысли",
+  externalId: "vol-1",
+  source: "google_books" as const,
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  db.tierList.findUnique.mockResolvedValue({ id: "1", userId: 105 });
+  db.bookPlacement.findMany.mockResolvedValue([]);
+  db.bookPlacement.create.mockImplementation(async ({ data }) => ({
+    ...data,
+    book: { id: data.bookId },
+  }));
+  db.bookPlacement.update.mockImplementation(async ({ where, data }) => ({
+    ...data,
+    book: { id: where.tierListId_bookId.bookId },
+  }));
+
+  db.book.findMany.mockResolvedValue([]);
+  resolveSharedBook.mockResolvedValue({ id: 7 });
 });
 
-describe("addBooksToTierList: конкурентная защита (P2002 → retry → link)", () => {
-  const book = {
-    title: "1984",
-    author: "Orwell",
-    coverImageUrl: "cover.jpg",
-    externalId: "vol-1",
-    source: "google_books" as const,
-  };
-
-  beforeEach(() => {
-    // resetAllMocks — обязателен: clearAllMocks НЕ сбрасывает once-очереди
-    vi.resetAllMocks();
-    // Каталог по умолчанию не находит книгу (существующие тесты)
-    mocks.matchBook.mockResolvedValue({ book: null, confidence: null, candidates: [] });
-    (prisma.tierList.findUnique as any).mockResolvedValue({ id: "1" });
-    (prisma.author.findFirst as any).mockResolvedValue(null);
-    (prisma.author.findUnique as any).mockResolvedValue(null);
-    (prisma.author.findMany as any).mockResolvedValue([]);
-    (prisma.author.create as any).mockImplementation((data: any) =>
-      Promise.resolve({ id: 999, ...data }),
-    );
-    (prisma.book.findFirst as any).mockResolvedValue(null);
-    (prisma.book.findMany as any).mockResolvedValue([]);
-    (prisma.book.findUnique as any).mockResolvedValue(null);
-    (prisma.bookSlugHistory.findUnique as any).mockResolvedValue(null);
-    (prisma.bookPlacement.findMany as any).mockResolvedValue([]);
-    (prisma.$queryRaw as any).mockResolvedValue([]);
-    (prisma.bookPlacement.create as any).mockImplementation(({ data }: any) =>
-      Promise.resolve({ tierListId: "1", tierId: null, ...data, book: { id: data.bookId } }),
-    );
-    (prisma.$transaction as any).mockImplementation((fn: any) => fn(prisma));
+describe("addBooksToTierList", () => {
+  it("переносит точное издание с полки владельца без повторного поиска по названию", async () => {
+    db.book.findMany.mockResolvedValue([{ id: 12 }]);
+    const added = await addBooksToTierList("1", [{ ...book, shelfBookId: 12 }]);
+    expect(added).toMatchObject([{ bookId: 12 }]);
+    expect(resolveSharedBook).not.toHaveBeenCalled();
+    expect(db.book.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: { in: [12] }, mergedIntoId: null, statuses: { some: { userId: 105 } } },
+    }));
   });
 
-  it("гонка на unique (source, externalId): канон-draft → link вместо дубля", async () => {
-    // Параллельный запрос уже создал книгу: create падает (target — не slug)
-    (prisma.book.create as any).mockRejectedValueOnce(p2002(["source", "externalId"]));
-    // findRaceCanon находит победителя — пользовательскую (draft) книгу
-    (prisma.book.findFirst as any)
-      .mockResolvedValueOnce(null) // дедуп по (source, externalId) среди draft: ещё не видна
-      .mockResolvedValueOnce(userBook(7)); // findRaceCanon: нашёл после гонки
-
+  it("отклоняет книгу, которая больше не на полке", async () => {
+    await expect(addBooksToTierList("1", [{ ...book, shelfBookId: 12 }])).rejects.toThrow(/полке/);
+    expect(db.bookPlacement.create).not.toHaveBeenCalled();
+  });
+  it("передаёт владельца и данные издания в общий поиск внутри транзакции", async () => {
     const result = await addBooksToTierList("1", [book]);
 
-    expect(prisma.book.create).toHaveBeenCalledTimes(1);
-    expect(prisma.bookPlacement.create).toHaveBeenCalledWith(
+    expect(resolveSharedBook).toHaveBeenCalledWith(
+      tx,
+      105,
       expect.objectContaining({
-        data: expect.objectContaining({ bookId: 7, tierListId: "1" }),
-      }),
-    );
-    expect(result[0]?.book?.id).toBe(7);
-  });
-
-  it("гонка: канон оказался КАТАЛОГОВЫМ (published) → не линкуемся, ошибка (без локальной копии)", async () => {
-    (prisma.book.create as any).mockRejectedValueOnce(p2002(["source", "externalId"]));
-    // findExistingUserBook (externalId-дедуп) не нашёл; findRaceCanon нашёл каталоговую
-    (prisma.book.findFirst as any)
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(userBook(7, { status: "published", slug: "1984" }));
-
-    // Каталог уже проверен matchBook до создания (не найден), значит это гонка
-    // с чужой записью — ошибка, локальная копия не создаётся (единый каталог, 19.08)
-    await expect(addBooksToTierList("1", [book])).rejects.toThrow(
-      "Unique constraint failed",
-    );
-    expect(prisma.book.create).toHaveBeenCalledTimes(1);
-    expect(prisma.bookPlacement.create).not.toHaveBeenCalled();
-  });
-
-  it("конфликт именно по slug → retry-цикл с суффиксом (-2), без link", async () => {
-    // Slug занят существующей книгой — pre-check (findUnique до create)
-    // находит её, createBookWithSlug сразу переходит на суффикс -2
-    // (без P2002, который abort'ил бы транзакцию)
-    (prisma.book.findUnique as any).mockResolvedValueOnce(userBook(50));
-    (prisma.book.create as any).mockImplementationOnce(({ data }: any) =>
-      Promise.resolve({ id: 100, ...data }),
-    );
-
-    const result = await addBooksToTierList("1", [book]);
-
-    expect(prisma.book.create).toHaveBeenCalledTimes(1);
-    expect(prisma.book.create).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ slug: expect.stringMatching(/-2$/) }),
-      }),
-    );
-    expect(prisma.bookPlacement.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ bookId: 100 }) }),
-    );
-    expect(result[0]?.book?.id).toBe(100);
-  });
-
-  it("канон не найден после P2002 → ошибка пробрасывается (не линкуем вслепую)", async () => {
-    (prisma.book.create as any).mockRejectedValueOnce(p2002(["source", "externalId"]));
-    // Дедуп и перезапрос не нашли канон (победитель уже удалён/откатился)
-    (prisma.book.findFirst as any)
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(null);
-
-    await expect(addBooksToTierList("1", [book])).rejects.toThrow(
-      "Unique constraint failed",
-    );
-    expect(prisma.bookPlacement.create).not.toHaveBeenCalled();
-  });
-
-  it("локальная книга не матчится по (title, author) — создаётся свой оригинал", async () => {
-    // В базе есть draft с тем же названием (queryRaw нашёл бы её), но локальные
-    // книги не матчатся: каждому пользователю — свой оригинал (решение 17.08)
-    (prisma.$queryRaw as any).mockResolvedValue([{ id: 7 }]);
-    (prisma.book.create as any).mockResolvedValue({ id: 100, status: "draft" });
-
-    const result = await addBooksToTierList("1", [
-      { title: "1984", author: "Orwell", coverImageUrl: "cover.jpg" },
-    ]);
-
-    expect(prisma.book.create).toHaveBeenCalledTimes(1);
-    expect(prisma.bookPlacement.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ bookId: 100 }) }),
-    );
-    expect(result[0]?.book?.id).toBe(100);
-  });
-});
-
-describe("addBooksToTierList: матчинг с каталогом (published)", () => {
-  const book = {
-    title: "1984",
-    author: "Orwell",
-    coverImageUrl: "cover.jpg",
-  };
-
-  beforeEach(() => {
-    vi.resetAllMocks();
-    mocks.matchBook.mockReset();
-    mocks.matchBook.mockResolvedValue({ book: null, confidence: null, candidates: [] });
-    (prisma.tierList.findUnique as any).mockResolvedValue({ id: "1" });
-    (prisma.author.findFirst as any).mockResolvedValue(null);
-    (prisma.author.findUnique as any).mockResolvedValue(null);
-    (prisma.author.findMany as any).mockResolvedValue([]);
-    (prisma.author.create as any).mockImplementation((data: any) =>
-      Promise.resolve({ id: 999, ...data }),
-    );
-    (prisma.book.findFirst as any).mockResolvedValue(null);
-    (prisma.book.findMany as any).mockResolvedValue([]);
-    (prisma.book.findUnique as any).mockResolvedValue(null);
-    (prisma.bookSlugHistory.findUnique as any).mockResolvedValue(null);
-    (prisma.bookPlacement.findMany as any).mockResolvedValue([]);
-    (prisma.$queryRaw as any).mockResolvedValue([]);
-    (prisma.bookPlacement.create as any).mockImplementation(({ data }: any) =>
-      Promise.resolve({ tierListId: "1", tierId: null, ...data, book: { id: data.bookId } }),
-    );
-    (prisma.$transaction as any).mockImplementation((fn: any) => fn(prisma));
-  });
-
-  it("каталог найден по (title, author) → линк на канон, draft не создаётся", async () => {
-    mocks.matchBook.mockResolvedValue({
-      book: {
-        id: 55,
         title: "1984",
-        author: "Orwell",
         authorId: 999,
-        coverImageUrl: "/cat.jpg",
-        slug: "1984",
-        status: "published",
-        source: null,
-        externalId: null,
-        publishedYear: null,
-        rating: null,
+        source: "google_books",
+        externalId: "vol-1",
+      }),
+    );
+    expect(result).toMatchObject([
+      {
+        bookId: 7,
+        tierListId: "1",
+        thoughts: "Мои мысли",
+        coverImageUrl: "/personal.jpg",
       },
-      confidence: "HIGH",
-      candidates: [],
-    });
-
-    const result = await addBooksToTierList("1", [book]);
-
-    expect(mocks.matchBook).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ title: "1984", author: "Orwell", authorId: 999 }),
-      expect.objectContaining({ statusFilter: "published", fuzzy: false }),
-    );
-    expect(prisma.book.create).not.toHaveBeenCalled();
-    expect(prisma.bookPlacement.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ bookId: 55 }) }),
-    );
-    expect(result[0]?.book?.id).toBe(55);
-  });
-
-  it("каталог не найден, своя draft найдена → линк на свою (модель «личные книги»)", async () => {
-    (prisma.book.findMany as any).mockResolvedValueOnce([
-      userBook(7, { source: null, externalId: null }),
     ]);
-
-    const result = await addBooksToTierList("1", [book]);
-
-    expect(prisma.book.create).not.toHaveBeenCalled();
-    expect(prisma.bookPlacement.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ bookId: 7 }) }),
+    expect(db.book.update).not.toHaveBeenCalled();
+    expect(db.book.create).not.toHaveBeenCalled();
+    expect(db.bookPlacement.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: {
+          book: { select: expect.objectContaining({ id: true, title: true }) },
+        },
+      }),
     );
-    expect(result[0]?.book?.id).toBe(7);
+    expect(
+      db.bookPlacement.create.mock.calls[0]![0].include.book.select,
+    ).not.toHaveProperty("createdById");
   });
 
-  it("без автора → каталог не матчится, создаётся своя draft", async () => {
-    (prisma.book.create as any).mockResolvedValue({ id: 100, status: "draft" });
+  it("обрабатывает внешнее издание без автора через тот же поиск", async () => {
+    resolveSharedBook.mockResolvedValue({ id: 42 });
+    const result = await addBooksToTierList("1", [{ ...book, author: null }]);
+    expect(result[0]?.book.id).toBe(42);
+  });
 
+  it("оставляет одно вхождение на общий ID и назначает ранги без пропусков", async () => {
+    resolveSharedBook
+      .mockResolvedValueOnce({ id: 7 })
+      .mockResolvedValueOnce({ id: 7 })
+      .mockResolvedValueOnce({ id: 8 });
     const result = await addBooksToTierList("1", [
-      { title: "1984", author: "", coverImageUrl: "cover.jpg" },
+      book,
+      { ...book, author: null, thoughts: null },
+      { ...book, externalId: "vol-2" },
     ]);
 
-    expect(mocks.matchBook).not.toHaveBeenCalled();
-    expect(prisma.book.create).toHaveBeenCalledTimes(1);
-    expect(result[0]?.book?.id).toBe(100);
+    expect(result).toMatchObject([
+      { bookId: 7, rank: 0, thoughts: "Мои мысли" },
+      { bookId: 8, rank: 1 },
+    ]);
+    expect(db.bookPlacement.create).toHaveBeenCalledTimes(2);
+    expect(db.bookPlacement.update).not.toHaveBeenCalled();
+  });
+
+  it("повторное добавление не меняет позицию, обложку и заметки", async () => {
+    db.bookPlacement.findMany.mockResolvedValue([{ bookId: 7, rank: 5 }]);
+    expect(await addBooksToTierList("1", [book])).toEqual([]);
+    expect(db.bookPlacement.update).not.toHaveBeenCalled();
+    expect(db.bookPlacement.create).not.toHaveBeenCalled();
+  });
+
+  it("возвращает только новое издание без пропуска позиции после дубля", async () => {
+    db.bookPlacement.findMany.mockResolvedValue([{ bookId: 7, rank: 5 }]);
+    resolveSharedBook.mockResolvedValueOnce({ id: 7 }).mockResolvedValueOnce({ id: 8 });
+    const added = await addBooksToTierList("1", [book, { ...book, externalId: "other" }]);
+    expect(added).toMatchObject([{ bookId: 8, rank: 6 }]);
+    expect(db.bookPlacement.update).not.toHaveBeenCalled();
+  });
+
+  it("пробрасывает ошибку общего поиска без создания локальной копии", async () => {
+    resolveSharedBook.mockRejectedValue(new Error("Ошибка поиска"));
+    await expect(addBooksToTierList("1", [book])).rejects.toThrow(
+      "Ошибка поиска",
+    );
+    expect(db.bookPlacement.create).not.toHaveBeenCalled();
+    expect(db.book.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("linkBooksToTierList", () => {
+  it("отклоняет архивную книгу до создания размещений", async () => {
+    db.book.findMany.mockImplementation(async ({ where }) =>
+      where.mergedIntoId === null ? [{ id: 7 }] : [{ id: 7 }, { id: 8 }],
+    );
+    await expect(linkBooksToTierList("1", [7, 8])).rejects.toMatchObject({
+      statusCode: 400,
+    });
+    expect(db.bookPlacement.create).not.toHaveBeenCalled();
+  });
+
+  it("привязывает опубликованные книги без повторов и без данных создателя", async () => {
+    db.book.findMany.mockResolvedValue([{ id: 7 }, { id: 8 }]);
+    db.bookPlacement.findMany.mockResolvedValue([{ bookId: 8, rank: 1 }]);
+    const result = await linkBooksToTierList("1", [7, 8, 7]);
+
+    expect(db.book.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          status: "published",
+          mergedIntoId: null,
+        }),
+      }),
+    );
+    expect(result).toMatchObject([{ bookId: 7, rank: 2 }]);
+    expect(db.bookPlacement.create).toHaveBeenCalledTimes(1);
+    const { select } = db.bookPlacement.create.mock.calls[0]![0].include.book;
+    expect(select).toMatchObject({ id: true, title: true });
+    expect(select).not.toHaveProperty("createdById");
   });
 });

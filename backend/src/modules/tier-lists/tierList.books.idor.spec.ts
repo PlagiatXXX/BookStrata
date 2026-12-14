@@ -58,7 +58,7 @@ describe("IDOR: PUT каталоговых полей книги в чужом �
     expect(prisma.book.update).not.toHaveBeenCalled();
   });
 
-  it("должен обновлять каталог draft-книги, размещённой в тир-листе", async () => {
+  it("размещение общего черновика не даёт права менять каталог", async () => {
     (prisma.tierList.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "list-1" });
     (prisma.bookPlacement.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue({
       tierListId: "list-1",
@@ -68,9 +68,7 @@ describe("IDOR: PUT каталоговых полей книги в чужом �
 
     await service.updateBookCatalogIfPlaced("list-1", 42, { title: "Новое название" });
 
-    expect(prisma.book.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 42 } }),
-    );
+    expect(prisma.book.update).not.toHaveBeenCalled();
   });
 
   it("НЕ должен обновлять каталог, если placement есть, но книга published", async () => {

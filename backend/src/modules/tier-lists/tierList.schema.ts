@@ -190,6 +190,7 @@ export const addBooksSchema = {
           properties: {
             // Лимиты не строже shelf-схемы (title ≤500, author ≤300, genre ≤200,
             // description ≤5000) — CreateTierListModal пересылает эти поля как есть
+            shelfBookId: { type: 'integer', minimum: 1 },
             title: { type: 'string', minLength: 1, maxLength: 500 },
             author: { type: ['string', 'null'], maxLength: 300 },
             // maxLength НЕ задаём: coverImageUrl принимает base64 data:-обложки
@@ -431,12 +432,24 @@ export const saveAllSchema = {
           },
         },
       },
+      decisions: {
+        type: 'array', items: {
+          type: 'object', required: ['key', 'choice'], properties: {
+            key: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+            choice: { type: 'string', enum: ['merge', 'separate', 'left', 'right'] },
+          },
+        },
+      },
       newBooks: {
         type: 'array',
         items: {
           type: 'object',
           required: ['tempId', 'title', 'coverImageUrl'],
           properties: {
+            source: { type: 'string', enum: ['google_books', 'open_library', 'livelib'] },
+            externalId: { type: 'string' },
+            publishedYear: { type: 'integer' },
+            catalogId: { type: 'integer', minimum: 1 },
             tempId: { type: 'string' },
             title: { type: 'string' },
             author: { type: ['string', 'null'] },
@@ -473,6 +486,7 @@ export const saveAllSchema = {
           properties: {
             message: { type: 'string' },
             newAchievements: { type: 'array' },
+            savedCounts: { type: 'object', properties: { total: { type: 'integer' }, ranked: { type: 'integer' } } },
             bookReplacements: {
               type: 'array',
               items: {
@@ -480,6 +494,8 @@ export const saveAllSchema = {
                 properties: {
                   tempId: { type: 'string' },
                   realId: { type: 'string' },
+                  thoughts: { type: 'string' },
+                  coverImageUrl: { type: 'string' },
                 },
               },
             },

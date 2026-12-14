@@ -55,7 +55,7 @@ describe("ShelfStatusControl", () => {
       "42",
       "want_to_read",
       expect.objectContaining({ title: "Дюна" }),
-      undefined,
+      { source: "book_modal" },
     );
     expect(onStatusChange).toHaveBeenCalledWith("want_to_read");
 
@@ -65,7 +65,7 @@ describe("ShelfStatusControl", () => {
       "42",
       "reading",
       expect.objectContaining({ title: "Дюна" }),
-      undefined,
+      { source: "book_modal" },
     );
     expect(onStatusChange).toHaveBeenCalledWith(null);
   });
@@ -92,7 +92,7 @@ describe("ShelfStatusControl", () => {
       "42",
       "want_to_read",
       expect.objectContaining({ title: "Дюна" }),
-      { pulse: true },
+      { pulse: true, source: "book_page" },
     );
     expect(onStatusChange).toHaveBeenCalledWith("want_to_read");
 
@@ -142,7 +142,7 @@ describe("ShelfStatusControl", () => {
       "42",
       "want_to_read",
       expect.objectContaining({ title: "Дюна" }),
-      { pulse: true },
+      { pulse: true, source: "book_page" },
     );
   });
 
@@ -185,7 +185,7 @@ describe("ShelfStatusControl", () => {
       "42",
       "reading",
       expect.objectContaining({ title: "Дюна" }),
-      undefined,
+      { source: "book_modal" },
     );
     expect(flyToShelf).not.toHaveBeenCalled();
   });

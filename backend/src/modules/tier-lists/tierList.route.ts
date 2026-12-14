@@ -6,6 +6,7 @@ import { authMiddleware } from "../auth/auth.middleware.js";
 import { createLogger } from "../../lib/logger.js";
 import * as service from "./tierList.service.js";
 import * as schema from "./tierList.schema.js";
+import { SaveConflict } from './saveConflict.js';
 import { uploadBase64, uploadFromUrl, uploadBase64WithOg, uploadFromUrlWithOg } from "../../lib/upload.js";
 import { config } from "../../config/env.js";
 import { assertImageAllowed } from "../../lib/nsfw-check.js";
@@ -538,6 +539,7 @@ export async function tierListRoutes(fastify: FastifyInstance) {
     Params: { id: string };
     Body: {
       books: {
+        shelfBookId?: number;
         title: string;
         author?: string | null;
         coverImageUrl: string;
@@ -560,6 +562,7 @@ export async function tierListRoutes(fastify: FastifyInstance) {
       const processedBooks = await runWithConcurrency(
         request.body.books,
         async (book) => {
+          if (book.shelfBookId != null) return book;
           const url = book.coverImageUrl;
           if (!url) return book;
 
@@ -607,6 +610,7 @@ export async function tierListRoutes(fastify: FastifyInstance) {
         tierListId,
         processedBooks,
       );
+      if (!results.length) return reply.code(200).send({ data: { results, newAchievements: [] } });
       const newAchievements = await eventBus.emit("tier-list:book-added", {
         userId: request.user!.userId,
       });
@@ -644,6 +648,7 @@ export async function tierListRoutes(fastify: FastifyInstance) {
 
       const { bookIds } = request.body;
       const results = await service.linkBooksToTierList(tierListId, bookIds);
+      if (!results.length) return reply.code(200).send(createSuccessResponse({ results, newAchievements: [] }));
 
       const newAchievements = await eventBus.emit("tier-list:book-added", {
         userId: request.user!.userId,
@@ -886,14 +891,11 @@ export async function tierListRoutes(fastify: FastifyInstance) {
             source: source || null,
           },
         ]);
+        if (!results.length) return reply.code(200).send({ data: { book: null, newAchievements: [] } });
+        const createdBook = results[0]!.book;
         const newAchievements = await eventBus.emit("tier-list:book-added", {
           userId: currentUserId,
         });
-
-        const createdBook = results[0]?.book;
-        if (!createdBook) {
-          throw new Error("Failed to create book"); // будет поймано как 500
-        }
 
         fastify.log.info(
           {
@@ -992,11 +994,16 @@ export async function tierListRoutes(fastify: FastifyInstance) {
         );
       }
 
-      const result = await service.saveAll(
-        tierListId,
-        request.user!.userId,
-        body,
-      );
+      let result;
+      try {
+        result = await service.saveAll(tierListId, request.user!.userId, body);
+      } catch (error) {
+        if (!(error instanceof SaveConflict)) throw error;
+        return reply.code(409).send({ error: {
+          code: 'TIER_SAVE_CONFLICT', message: error.message, conflict: error.conflict,
+          uploads: body.newBooks?.map(({ tempId, coverImageUrl }: { tempId: string; coverImageUrl: string }) => ({ tempId, coverImageUrl })),
+        } });
+      }
 
       const newAchievements: unknown[] = [];
       if (body.newBooks?.length) {

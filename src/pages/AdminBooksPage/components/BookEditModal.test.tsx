@@ -125,27 +125,58 @@ describe("BookEditModal — isTrending", () => {
   });
 });
 
-describe("BookEditModal — rating", () => {
-  const renderModal = (book: typeof baseBook, onSave = vi.fn()) =>
-    render(
-      <BookEditModal
-        book={book}
-        saving={false}
-        publishing={false}
-        unpublishing={false}
-        enriching={false}
-        enrichResult={null}
-        onSave={onSave}
-        onPublish={vi.fn()}
-        onUnpublish={vi.fn()}
-        onEnrich={vi.fn()}
-        onMerge={vi.fn()}
-        onClose={vi.fn()}
-      />,
-    );
+const renderBookModal = (book: typeof baseBook, onSave = vi.fn()) =>
+  render(
+    <BookEditModal
+      book={book}
+      saving={false}
+      publishing={false}
+      unpublishing={false}
+      enriching={false}
+      enrichResult={null}
+      onSave={onSave}
+      onPublish={vi.fn()}
+      onUnpublish={vi.fn()}
+      onEnrich={vi.fn()}
+      onMerge={vi.fn()}
+      onClose={vi.fn()}
+    />,
+  );
 
+describe("BookEditModal — использование книги", () => {
+  it("показывает профиль первого добавившего и четыре независимых счётчика", () => {
+    renderBookModal({
+      ...baseBook,
+      usage: {
+        createdBy: { id: 9, username: "reader" },
+        shelfUsers: 2,
+        tierListUsers: 3,
+        uniqueUsers: 4,
+        ratings: 7,
+      },
+    });
+    expect(screen.getByRole("link", { name: "reader" })).toHaveAttribute("href", "/users/9");
+    expect(screen.getByText("Владельцы полок").nextElementSibling).toHaveTextContent(/^2$/);
+    expect(screen.getByText("Владельцы тир-листов").nextElementSibling).toHaveTextContent(/^3$/);
+    expect(screen.getByText("Уникальные пользователи").nextElementSibling).toHaveTextContent(/^4$/);
+    expect(screen.getByText("Оценки").nextElementSibling).toHaveTextContent(/^7$/);
+  });
+
+  it("показывает «Нет данных» без ссылки и нули для книги без активности", () => {
+    renderBookModal({
+      ...baseBook,
+      ownerUsername: "owner",
+      usage: { createdBy: null, shelfUsers: 0, tierListUsers: 0, uniqueUsers: 0, ratings: 0 },
+    });
+    expect(screen.getByText("Первым добавил").nextElementSibling).toHaveTextContent("Нет данных");
+    expect(screen.queryByRole("link", { name: /owner|Нет данных/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Уникальные пользователи").nextElementSibling).toHaveTextContent(/^0$/);
+  });
+});
+
+describe("BookEditModal — rating", () => {
   it("отображает начальный рейтинг книги", () => {
-    renderModal({ ...baseBook, rating: 9.1 });
+    renderBookModal({ ...baseBook, rating: 9.1 });
     expect(
       (screen.getByLabelText(/рейтинг каталога/i) as HTMLInputElement).value,
     ).toBe("9.1");
@@ -153,7 +184,7 @@ describe("BookEditModal — rating", () => {
 
   it("отправляет введённую оценку при сохранении", () => {
     const onSave = vi.fn();
-    renderModal(baseBook, onSave);
+    renderBookModal(baseBook, onSave);
     fireEvent.change(screen.getByLabelText(/рейтинг каталога/i), {
       target: { value: "8.7" },
     });
@@ -165,7 +196,7 @@ describe("BookEditModal — rating", () => {
 
   it("очищенное поле отправляет rating: null (сброс оценки)", () => {
     const onSave = vi.fn();
-    renderModal({ ...baseBook, rating: 9.1 }, onSave);
+    renderBookModal({ ...baseBook, rating: 9.1 }, onSave);
     fireEvent.change(screen.getByLabelText(/рейтинг каталога/i), {
       target: { value: "" },
     });
@@ -256,6 +287,20 @@ describe("BookEditModal — readingGuide", () => {
         onClose={vi.fn()}
       />,
     );
+
+  it("подставляет «Цитата» только в пустой заголовок при выборе иконки", () => {
+    renderModal();
+    fireEvent.click(screen.getByRole("button", { name: /^Добавить$/ }));
+    const icon = screen.getByRole("option", { name: /Цитата \(format_quote\)/ }).closest("select")!;
+    const title = screen.getByPlaceholderText("Заголовок");
+    expect(title).toHaveValue("");
+    fireEvent.change(icon, { target: { value: "format_quote" } });
+    expect(title).toHaveValue("Цитата");
+    fireEvent.change(title, { target: { value: "Из письма" } });
+    fireEvent.change(icon, { target: { value: "menu_book" } });
+    fireEvent.change(icon, { target: { value: "format_quote" } });
+    expect(title).toHaveValue("Из письма");
+  });
 
   it("валидный JSON с markdown-обёрткой: pretty-print + объект в патче", () => {
     const onSave = vi.fn();

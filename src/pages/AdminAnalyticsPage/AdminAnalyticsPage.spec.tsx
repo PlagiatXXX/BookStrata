@@ -329,6 +329,23 @@ describe("AdminAnalyticsPage", () => {
     });
   });
 
+  it("показывает в ленте источник добавления, статусы, тип полки и результат поиска", async () => {
+    const page = await apiGetAnalytics({});
+    const event = page.events[0];
+    vi.mocked(apiGetAnalytics).mockResolvedValue({ ...page, total: 4, events: [
+      { ...event, event: "shelf_book_added", meta: { source: "shelf_search", status: "reading" } },
+      { ...event, id: "102", event: "shelf_status_changed", meta: { source: "shelf_page", fromStatus: "reading", toStatus: "read" } },
+      { ...event, id: "103", event: "shelf_book_opened", meta: { source: "public_shelf", status: "read" } },
+      { ...event, id: "104", event: "book_search", meta: { source: "shelf", resultsCount: 0 } },
+    ] });
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "Лента событий" }));
+    expect(await screen.findByText("Поиск на полке · Читаю")).toBeInTheDocument();
+    expect(screen.getByText("Своя полка · Читаю → Прочитано")).toBeInTheDocument();
+    expect(screen.getByText("Публичная полка · Прочитано")).toBeInTheDocument();
+    expect(screen.getByText("Поиск на полке · Найдено 0")).toBeInTheDocument();
+  });
+
   it("по умолчанию скрывает page_view и отображает контекст (0 найдено, telegram, гость)", async () => {
     renderPage();
 

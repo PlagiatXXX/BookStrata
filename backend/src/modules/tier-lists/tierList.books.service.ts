@@ -1,11 +1,18 @@
-import { prisma, resolveTierListId, tierListRepository } from "./tierList.utils.js";
+import {
+  prisma,
+  resolveTierListId,
+  tierListRepository,
+} from "./tierList.utils.js";
 import { NotFoundError, ValidationError } from "../../lib/errors.js";
 import { createLogger } from "../../lib/logger.js";
 import { sanitize } from "../../lib/sanitizer.js";
-import { createAuthorService, type AuthorResult } from "../authors/authors.service.js";
-import { matchBook } from "../books/bookMatching.service.js";
-import { createBookWithSlug, isPrismaP2002 } from "../../lib/slug.js";
-import type { Prisma, PrismaClient } from "@prisma/client";
+import {
+  createAuthorService,
+  type AuthorResult,
+} from "../authors/authors.service.js";
+import { resolveSharedBook } from "../books/sharedBook.service.js";
+import { migrateBookCoversByIds } from "../../lib/external-covers.js";
+import type { Prisma } from "@prisma/client";
 
 /**
  * Лёгкая нормализация названия/автора для SQL-матчинга:
@@ -19,7 +26,47 @@ export function normTitleForSql(text: string): string {
 const logger = createLogger("TierListsBooks", { color: "cyan" });
 const authorService = createAuthorService(prisma);
 
-// Лимит отключён до введения подписок Pro
+// Размещения возвращаются клиенту напрямую. Данные создателя остаются в каталоге.
+const placementInclude = {
+  book: {
+    select: {
+      id: true,
+      title: true,
+      author: true,
+      authorId: true,
+      slug: true,
+      coverImageUrl: true,
+      animatedCoverUrl: true,
+      ogImageUrl: true,
+      description: true,
+      genre: true,
+      tags: true,
+      source: true,
+      externalId: true,
+      status: true,
+      publishedAt: true,
+      publishedYear: true,
+      isbn: true,
+      pageCount: true,
+      ageRating: true,
+      rating: true,
+      likesCount: true,
+      isTrending: true,
+      seriesId: true,
+      seriesOrder: true,
+      seriesRole: true,
+      contextChain: true,
+      readingGuide: true,
+      readingProfile: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  },
+} satisfies Prisma.BookPlacementInclude;
+
+type PlacementWithBook = Prisma.BookPlacementGetPayload<{
+  include: typeof placementInclude;
+}>;
 
 export async function updatePlacements(
   tierListId: string,
@@ -48,13 +95,12 @@ export async function updatePlacements(
     });
 
     if (tierCount !== tierIds.length) {
-      throw new ValidationError("One or more tiers do not belong to this tier list");
+      throw new ValidationError(
+        "One or more tiers do not belong to this tier list",
+      );
     }
   }
 
-  // ⚠️ Фаза 2.4 (seobook.md): update/upsert вместо delete/recreate.
-  // delete/recreate уничтожал бы личные данные вхождений (thoughts, coverImageUrl)
-  // при каждом reorder — поля появятся в BookPlacement после миграции (Фаза 1).
   await prisma.$transaction(async (tx) => {
     const existing = await tx.bookPlacement.findMany({
       where: { tierListId: realTierListId },
@@ -62,10 +108,24 @@ export async function updatePlacements(
     });
 
     const existingBookIds = new Set(existing.map((p) => p.bookId));
-    const incomingBookIds = new Set(placements.map((p) => p.bookId));
+    const incoming = new Map(placements.map((p) => [p.bookId, p]));
+    const toCreate = [...incoming.values()].filter(
+      (p) => !existingBookIds.has(p.bookId),
+    );
+    if (toCreate.length > 0) {
+      const activeCount = await tx.book.count({
+        where: {
+          id: { in: toCreate.map((p) => p.bookId) },
+          mergedIntoId: null,
+        },
+      });
+      if (activeCount !== toCreate.length) {
+        throw new ValidationError("One or more books are missing or archived");
+      }
+    }
 
     // Существующие placements — обновляем позицию, не пересоздаём
-    for (const p of placements) {
+    for (const p of incoming.values()) {
       if (!existingBookIds.has(p.bookId)) continue;
       await tx.bookPlacement.update({
         where: {
@@ -76,7 +136,6 @@ export async function updatePlacements(
     }
 
     // Новые книги — создаём
-    const toCreate = placements.filter((p) => !existingBookIds.has(p.bookId));
     if (toCreate.length > 0) {
       await tx.bookPlacement.createMany({
         data: toCreate.map((p) => ({
@@ -90,7 +149,7 @@ export async function updatePlacements(
 
     // Исчезнувшие из итогового состояния — удаляем (только реально ушедшие)
     const toDelete = existing
-      .filter((p) => !incomingBookIds.has(p.bookId))
+      .filter((p) => !incoming.has(p.bookId))
       .map((p) => p.bookId);
     if (toDelete.length > 0) {
       await tx.bookPlacement.deleteMany({
@@ -106,59 +165,10 @@ export async function updatePlacements(
   });
 }
 
-/**
- * Поиск СВОЕЙ книги пользователя для link-or-create (модель «личные книги», 18.08).
- * Каталог (published) и чужие книги в матчинге НЕ участвуют.
- *   - внешние (source + externalId): матч по (userId, source, externalId);
- *   - локальные (без внешнего ID): матч по (userId, normTitle, authorId) —
- *     повторное добавление своей книги не дублирует запись.
- */
-export async function findExistingUserBook(
-  db: PrismaClient | Prisma.TransactionClient,
-  userId: number,
-  bookData: {
-    title: string;
-    author?: string | null;
-    authorId?: number | null;
-    externalId?: string | null;
-    source?: string | null;
-  },
-): Promise<{ id: number } | null> {
-  // Внешние книги: один внешний ID = одна книга пользователя
-  if (bookData.source && bookData.externalId) {
-    const byExternalId = await db.book.findFirst({
-      where: {
-        userId,
-        source: bookData.source as never,
-        externalId: bookData.externalId,
-        status: "draft",
-      },
-      select: { id: true },
-    });
-    if (byExternalId) return byExternalId;
-    return null;
-  }
-
-  // Локальные книги: свои, по нормализованным (title, authorId)
-  const normTitle = normTitleForSql(bookData.title);
-  if (!normTitle) return null;
-  const locals = await db.book.findMany({
-    where: {
-      userId,
-      status: "draft",
-      source: null,
-      ...(bookData.authorId != null ? { authorId: bookData.authorId } : {}),
-    },
-    select: { id: true, title: true },
-    orderBy: { id: "asc" },
-  });
-  const exact = locals.filter((b) => normTitleForSql(b.title) === normTitle);
-  return exact.length > 0 ? exact[0]! : null;
-}
-
 export async function addBooksToTierList(
   tierListId: string,
   books: {
+    shelfBookId?: number;
     title: string;
     author?: string | null;
     coverImageUrl: string;
@@ -183,188 +193,73 @@ export async function addBooksToTierList(
   const ownerId = tierList.userId;
 
   // Batch: находим или создаём всех авторов за один проход
-  const authorNames = books.map((b) => b.author).filter(Boolean) as string[];
-  const authorMap = authorNames.length > 0
-    ? await authorService.findOrCreateMany(authorNames)
-    : new Map<string, AuthorResult>();
+  const authorNames = books.filter((b) => b.shelfBookId == null).map((b) => b.author).filter(Boolean) as string[];
+  const authorMap =
+    authorNames.length > 0
+      ? await authorService.findOrCreateMany(authorNames)
+      : new Map<string, AuthorResult>();
   const booksWithAuthors = books.map((bookData) => ({
     ...bookData,
-    authorId: bookData.author ? (authorMap.get(bookData.author)?.id ?? null) : null,
+    authorId: bookData.author
+      ? (authorMap.get(bookData.author)?.id ?? null)
+      : null,
   }));
 
-  // Пре-фаза ВНЕ транзакции: каталог (published) → свои книги (единый каталог, 19.08).
-  // Порядок: 1) каталог по (title, author) строгим матчингом (без fuzzy);
-  //          2) свои draft (модель «личные книги»);
-  //          3) иначе — создание новой draft в linkOrCreate.
-  // Без автора каталог не матчится (правило «совпадает название и автор»).
-  const matched = await Promise.all(
-    booksWithAuthors.map(async (bookData) => {
-      const hasAuthor = Boolean(bookData.author?.trim() || bookData.authorId);
-      let catalogId: number | null = null;
-      if (hasAuthor) {
-        const match = await matchBook(
-          prisma,
-          {
-            title: bookData.title,
-            author: bookData.author ?? null,
-            authorId: bookData.authorId ?? null,
-            externalId: bookData.externalId ?? null,
-            source: bookData.source ?? null,
-          },
-          { statusFilter: "published", fuzzy: false },
-        );
-        catalogId = match.book?.id ?? null;
+  const placements = await prisma.$transaction(async (tx) => {
+    const shelfIds = [...new Set(books.flatMap((book) => book.shelfBookId == null ? [] : [book.shelfBookId]))];
+    if (shelfIds.length) {
+      const available = await tx.book.findMany({
+        where: { id: { in: shelfIds }, mergedIntoId: null, statuses: { some: { userId: ownerId } } },
+        select: { id: true },
+      });
+      if (available.length !== shelfIds.length) {
+        throw new ValidationError("Книга больше не найдена на полке. Обновите страницу.");
       }
-      return {
-        bookData,
-        existing: catalogId != null
-          ? { id: catalogId }
-          : await findExistingUserBook(prisma, ownerId, bookData),
+    }
+    // Следующий поиск видит книги, созданные ранее в этой транзакции.
+    const resolved = new Map<number, (typeof books)[number]>();
+    for (const bookData of booksWithAuthors) {
+      const id = bookData.shelfBookId ?? (await resolveSharedBook(tx, ownerId, bookData)).id;
+      if (!resolved.has(id)) resolved.set(id, bookData);
+    }
+
+    const existing = await tx.bookPlacement.findMany({
+      where: { tierListId: realTierListId },
+      select: { bookId: true, rank: true },
+    });
+    const existingBookIds = new Set(existing.map((p) => p.bookId));
+    const startRank = Math.max(
+      existing.length,
+      ...existing.map((p) => p.rank + 1),
+    );
+    const created: PlacementWithBook[] = [];
+    for (const [bookId, bookData] of resolved) {
+      if (existingBookIds.has(bookId)) continue;
+      const data = {
+        rank: startRank + created.length,
+        ...(bookData.thoughts ? { thoughts: sanitize(bookData.thoughts) } : {}),
+        ...(bookData.shelfBookId == null && bookData.coverImageUrl
+          ? { coverImageUrl: bookData.coverImageUrl }
+          : {}),
       };
-    }),
+      const placement = await tx.bookPlacement.create({
+        data: { tierListId: realTierListId, bookId, ...data },
+        include: placementInclude,
+      });
+      created.push(placement);
+    }
+    return created;
+  });
+
+  // Обложки новых книг переводим на наш CDN после коммита: сетевой fetch
+  // внутри транзакции держал бы коннект и мог исчерпать пул.
+  void migrateBookCoversByIds(
+    placements
+      .map((placement) => placement.book?.id)
+      .filter((id): id is number => typeof id === "number"),
   );
 
-  // Существующие placements листа: чтобы при повторном добавлении книги
-  // не пересоздавать вхождение, а обновлять позицию (правило Фазы 2.4)
-  const existingPlacements = await prisma.bookPlacement.findMany({
-    where: { tierListId: realTierListId },
-    select: { bookId: true, rank: true },
-  });
-  const existingBookIds = new Set(existingPlacements.map((p) => p.bookId));
-  const startRank = Math.max(0, ...existingPlacements.map((p) => p.rank + 1), existingPlacements.length);
-
-  const results = await prisma.$transaction(async (tx) => {
-    const placements: Array<{
-      tierListId: string;
-      bookId: number;
-      tierId: number | null;
-      rank: number;
-      book: { id: number };
-    }> = [];
-
-    for (let i = 0; i < matched.length; i++) {
-      const { bookData, existing } = matched[i]!;
-      const rank = startRank + i;
-
-      if (existing) {
-        // Найдена пользовательская книга → link: личные данные вхождения
-        // (мысли/обложка) — в placement, глобальная Book НЕ трогается
-        const personal = {
-          thoughts: bookData.thoughts ? sanitize(bookData.thoughts) : null,
-          coverImageUrl: bookData.coverImageUrl || null,
-        };
-        const placement = existingBookIds.has(existing.id)
-          ? await tx.bookPlacement.update({
-              where: {
-                tierListId_bookId: { tierListId: realTierListId, bookId: existing.id },
-              },
-              data: { rank, ...personal },
-              include: { book: true },
-            })
-          : await tx.bookPlacement.create({
-              data: { tierListId: realTierListId, bookId: existing.id, rank, ...personal },
-              include: { book: true },
-            });
-        placements.push(placement);
-        continue;
-      }
-
-      // Пользовательской книги нет → create draft (личная, с владельцем) + авто-slug;
-      // P2002 (гонка) → retry → link к своей книге (не к каталогу)
-      placements.push(await linkOrCreate(tx, realTierListId, ownerId, bookData, rank));
-    }
-
-    return placements;
-  });
-
-  return results;
-}
-
-/**
- * Создание ЛИЧНОЙ книги (draft + userId + авто-slug) и её вхождения.
- * Конкурентная защита: два одновременных запроса могут оба создать внешнюю
- * книгу → INSERT падает с P2002 (unique [userId, source, externalId] / slug) →
- * перезапрос канона → link. Каталог (published) и чужие книги не линкуются:
- * каталог уже проверен matchBook до создания, значит P2002 с чужим каноном —
- * гонка с чужой записью → ошибка (единый каталог, 19.08).
- */
-async function linkOrCreate(
-  tx: Prisma.TransactionClient,
-  tierListId: string,
-  userId: number,
-  bookData: {
-    title: string;
-    author?: string | null;
-    authorId?: number | null;
-    coverImageUrl: string;
-    description?: string | null;
-    thoughts?: string | null;
-    genre?: string | null;
-    tags?: string[];
-    externalId?: string | null;
-    source?: "google_books" | "open_library" | "livelib" | null;
-  },
-  rank: number,
-) {
-  const personal = {
-    thoughts: bookData.thoughts ? sanitize(bookData.thoughts) : null,
-    coverImageUrl: bookData.coverImageUrl || null,
-  };
-  const createPlacement = (bookId: number) =>
-    tx.bookPlacement.create({
-      data: { tierListId, bookId, rank, ...personal },
-      include: { book: true },
-    });
-
-  try {
-    const book = await createBookWithSlug(tx, {
-      title: bookData.title,
-      author: bookData.author ?? null,
-      authorId: bookData.authorId ?? null,
-      coverImageUrl: bookData.coverImageUrl,
-      description: bookData.description ? sanitize(bookData.description) : null,
-      genre: bookData.genre ? sanitize(bookData.genre) : null,
-      tags: bookData.tags ?? [],
-      externalId: bookData.externalId ?? null,
-      source: bookData.source ?? null,
-      userId,
-      status: "draft",
-    });
-    return createPlacement(book.id);
-  } catch (error) {
-    if (!isPrismaP2002(error)) throw error;
-    // Гонка: книга создана параллельным запросом → перезапрос → link вместо дубля
-    const canon = await findRaceCanon(tx, userId, bookData);
-    if (!canon) throw error;
-    if (canon.status === "draft" && canon.userId === userId) {
-      return createPlacement(canon.id);
-    }
-    // Канон — каталог (published) или чужой draft: каталог уже проверен
-    // matchBook до создания, значит это гонка с чужой записью — не линкуемся
-    throw error;
-  }
-}
-
-/** Перезапрос канона после P2002 (гонка): только для СВОИХ внешних книг
- *  по unique (userId, source, externalId). Чужой канон не линкуется. */
-async function findRaceCanon(
-  tx: Prisma.TransactionClient,
-  userId: number,
-  bookData: {
-    title: string;
-    authorId?: number | null;
-    externalId?: string | null;
-    source?: string | null;
-  },
-) {
-  if (!bookData.source || !bookData.externalId) return null;
-  return tx.book.findFirst({
-    where: {
-      userId,
-      source: bookData.source as never,
-      externalId: bookData.externalId,
-    },
-  });
+  return placements;
 }
 
 /**
@@ -385,46 +280,45 @@ export async function linkBooksToTierList(
   });
   if (!tierList) throw new NotFoundError("Tier list not found");
 
-  // Проверяем, что все книги существуют и опубликованы
-  const books = await prisma.book.findMany({
-    where: { id: { in: bookIds }, status: "published" },
-    select: { id: true },
-  });
-  const validBookIds = new Set(books.map((b) => b.id));
-  const invalidIds = bookIds.filter((id) => !validBookIds.has(id));
-  if (invalidIds.length > 0) {
-    throw new ValidationError(`Books not found or not published: ${invalidIds.join(", ")}`);
-  }
+  return prisma.$transaction(async (tx) => {
+    const uniqueIds = [...new Set(bookIds)];
+    const books = await tx.book.findMany({
+      where: { id: { in: uniqueIds }, status: "published", mergedIntoId: null },
+      select: { id: true },
+    });
+    const validBookIds = new Set(books.map((b) => b.id));
+    const invalidIds = uniqueIds.filter((id) => !validBookIds.has(id));
+    if (invalidIds.length > 0) {
+      throw new ValidationError(
+        `Books not found or not published: ${invalidIds.join(", ")}`,
+      );
+    }
 
-  // Проверяем, какие уже в листе
-  const existingPlacements = await prisma.bookPlacement.findMany({
-    where: { tierListId: realTierListId },
-    select: { bookId: true, rank: true },
-  });
-  const existingBookIds = new Set(existingPlacements.map((p) => p.bookId));
-  const startRank = Math.max(0, ...existingPlacements.map((p) => p.rank + 1), existingPlacements.length);
+    const existing = await tx.bookPlacement.findMany({
+      where: { tierListId: realTierListId },
+      select: { bookId: true, rank: true },
+    });
+    const existingBookIds = new Set(existing.map((p) => p.bookId));
+    const startRank = Math.max(
+      existing.length,
+      ...existing.map((p) => p.rank + 1),
+    );
 
-  // Только новые (дедупликация)
-  const newBookIds = bookIds.filter((id) => !existingBookIds.has(id));
-  if (newBookIds.length === 0) return [];
-
-  const results = await prisma.$transaction(async (tx) => {
-    const placements = [];
-    for (let i = 0; i < newBookIds.length; i++) {
+    const placements: PlacementWithBook[] = [];
+    for (const bookId of uniqueIds) {
+      if (existingBookIds.has(bookId)) continue;
       const placement = await tx.bookPlacement.create({
         data: {
           tierListId: realTierListId,
-          bookId: newBookIds[i]!,
-          rank: startRank + i,
+          bookId,
+          rank: startRank + placements.length,
         },
-        include: { book: true },
+        include: placementInclude,
       });
       placements.push(placement);
     }
     return placements;
   });
-
-  return results;
 }
 
 /**
@@ -474,7 +368,7 @@ export async function updateBookPlacement(
   return prisma.bookPlacement.update({
     where: { tierListId_bookId: { tierListId: tierList.id, bookId } },
     data: updateData,
-    include: { book: true },
+    include: placementInclude,
   });
 }
 
@@ -497,20 +391,28 @@ export async function updateBookCatalog(
 ) {
   const sanitizedData: Record<string, unknown> = { ...data };
   if (sanitizedData.description !== undefined) {
-    sanitizedData.description = sanitizedData.description ? sanitize(sanitizedData.description as string) : null;
+    sanitizedData.description = sanitizedData.description
+      ? sanitize(sanitizedData.description as string)
+      : null;
   }
   if (sanitizedData.genre !== undefined) {
-    sanitizedData.genre = sanitizedData.genre ? sanitize(sanitizedData.genre as string) : null;
+    sanitizedData.genre = sanitizedData.genre
+      ? sanitize(sanitizedData.genre as string)
+      : null;
   }
   if (sanitizedData.title === undefined) delete sanitizedData.title;
   if (sanitizedData.tags === undefined) delete sanitizedData.tags;
-  if (sanitizedData.coverImageUrl === undefined) delete sanitizedData.coverImageUrl;
-  if (sanitizedData.publishedYear === undefined) delete sanitizedData.publishedYear;
+  if (sanitizedData.coverImageUrl === undefined)
+    delete sanitizedData.coverImageUrl;
+  if (sanitizedData.publishedYear === undefined)
+    delete sanitizedData.publishedYear;
 
   // Если автор передан — находим или создаём в реестре
   if (sanitizedData.author !== undefined) {
     if (sanitizedData.author) {
-      const author = await authorService.findOrCreate(sanitizedData.author as string);
+      const author = await authorService.findOrCreate(
+        sanitizedData.author as string,
+      );
       sanitizedData.authorId = author.id;
     } else {
       sanitizedData.authorId = null;
@@ -527,25 +429,11 @@ export async function updateBookCatalog(
   });
 }
 
-/**
- * Фаза 2.3 + фикс IDOR: обновление каталоговых полей книги из пользовательского
- * редактора допускается ТОЛЬКО для книги, размещённой в этом тир-листе
- * (проверка BookPlacement), и только для draft-статуса.
- * Без проверки связи владелец любого своего листа мог править title/author/
- * description/genre/tags чужой личной draft-книги по глобальному bookId.
- */
+/** Для совместимости с редактором проверяем вхождение. Черновики тоже общие. */
 export async function updateBookCatalogIfPlaced(
   tierListId: string,
   bookId: number,
-  data: {
-    title?: string;
-    author?: string | null;
-    description?: string | null;
-    genre?: string | null;
-    tags?: string[];
-    coverImageUrl?: string;
-    publishedYear?: number | null;
-  },
+  _data: Parameters<typeof updateBookCatalog>[1],
 ) {
   // Редактор адресует лист по uuid ИЛИ slug, а BookPlacement хранит uuid тир-листа.
   // Без резолва правка карточки по slug-адресу всегда давала 404 «Book does not belong…»
@@ -565,18 +453,7 @@ export async function updateBookCatalogIfPlaced(
     throw new NotFoundError("Book does not belong to this tier list");
   }
 
-  const book = await prisma.book.findUnique({
-    where: { id: bookId },
-    select: { status: true },
-  });
-
-  // Каталог-эталон из пользовательского редактора не перезаписывается
-  // для опубликованных книг (защита Фазы 2.3)
-  if (book?.status !== "draft") {
-    return null;
-  }
-
-  return updateBookCatalog(bookId, data);
+  return null;
 }
 
 export async function removeBookFromTierList(
@@ -589,9 +466,7 @@ export async function removeBookFromTierList(
 
   if (!tierList) return;
 
-  // ⚠️ Фаза 2.2 (seobook.md): удаляем ТОЛЬКО вхождение. Каскадный book.delete
-  // уничтожал книгу из всего каталога (placements/рейтинги/комментарии всех листов).
-  // Осиротевшие записи чистит отдельный сборщик мусора (0 placements, 0 связей).
+  // Книга остаётся в каталоге и после удаления последнего вхождения.
   await prisma.bookPlacement.deleteMany({
     where: { tierListId: tierList.id, bookId },
   });

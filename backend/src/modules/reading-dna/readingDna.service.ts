@@ -2,9 +2,9 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { NotFoundError } from "../../lib/errors.js";
-import { createBookWithSlug } from "../../lib/slug.js";
 import { createAuthorService } from "../authors/authors.service.js";
-import { matchBook } from "../books/bookMatching.service.js";
+import { resolveSharedBook } from "../books/sharedBook.service.js";
+import { migrateBookCoversByIds } from "../../lib/external-covers.js";
 import {
   resolveArchetype,
   calculateCompatibility,
@@ -90,7 +90,9 @@ function extractBookIds(records: any[]): number[] {
 /**
  * Batch-загрузка актуальных данных книг из каталога (с переходом по mergedIntoId).
  */
-async function loadEnrichBookMap(records: any[]): Promise<Map<number, BookEnrichRow>> {
+async function loadEnrichBookMap(
+  records: any[],
+): Promise<Map<number, BookEnrichRow>> {
   const result = new Map<number, BookEnrichRow>();
   if (typeof prisma.book?.findMany !== "function") return result;
 
@@ -104,15 +106,17 @@ async function loadEnrichBookMap(records: any[]): Promise<Map<number, BookEnrich
   if (!Array.isArray(rows) || rows.length === 0) return result;
 
   const byId = new Map<number, BookEnrichRow>(
-    rows.map((row: BookEnrichRow) => [row.id, row])
+    rows.map((row: BookEnrichRow) => [row.id, row]),
   );
 
   const canonIds = Array.from(
     new Set(
       rows
         .map((row: BookEnrichRow) => row.mergedIntoId)
-        .filter((id: number | null): id is number => id != null && !byId.has(id))
-    )
+        .filter(
+          (id: number | null): id is number => id != null && !byId.has(id),
+        ),
+    ),
   );
 
   if (canonIds.length > 0) {
@@ -145,7 +149,7 @@ async function loadEnrichBookMap(records: any[]): Promise<Map<number, BookEnrich
  */
 function enrichDnaBookItem(
   item: DnaBookItem,
-  bookMap?: Map<number, BookEnrichRow>
+  bookMap?: Map<number, BookEnrichRow>,
 ): DnaBookItem {
   if (!item || typeof item.bookId !== "number" || !bookMap) {
     return item;
@@ -181,15 +185,18 @@ function enrichDnaBookItem(
  */
 function toResponse(
   record: any,
-  bookMap?: Map<number, BookEnrichRow>
+  bookMap?: Map<number, BookEnrichRow>,
 ): ReadingDnaResponse {
-  const retestCount = typeof record.retestCount === "number" ? record.retestCount : 0;
+  const retestCount =
+    typeof record.retestCount === "number" ? record.retestCount : 0;
   const retestsLeft = Math.max(0, MAX_DNA_RETESTS - retestCount);
 
   const rawFavorites = Array.isArray(record.favoriteBooks)
     ? (record.favoriteBooks as DnaBookItem[])
     : [];
-  const favoriteBooks = rawFavorites.map((item) => enrichDnaBookItem(item, bookMap));
+  const favoriteBooks = rawFavorites.map((item) =>
+    enrichDnaBookItem(item, bookMap),
+  );
   const rawKryptonite = (record.kryptoniteBook as DnaBookItem) ?? null;
   const kryptoniteBook = rawKryptonite
     ? enrichDnaBookItem(rawKryptonite, bookMap)
@@ -251,7 +258,9 @@ export async function previewDna(input: ReadingDnaInput): Promise<{
 }> {
   const archetypeDef = resolveArchetype(input.axes);
   const archetypeName =
-    input.theme === "craft" ? archetypeDef.names.craft : archetypeDef.names.dark;
+    input.theme === "craft"
+      ? archetypeDef.names.craft
+      : archetypeDef.names.dark;
 
   return {
     archetype: archetypeDef.id,
@@ -270,7 +279,10 @@ export async function previewDna(input: ReadingDnaInput): Promise<{
  * Автоматически находит или регистрирует книгу в каталоге BookStrata.
  * Позволяет святыням из Google Books и ручного ввода автоматически пополнять каталог платформы.
  */
-async function resolveOrCreateDnaBook(item: DnaBookItem): Promise<DnaBookItem> {
+async function resolveOrCreateDnaBook(
+  item: DnaBookItem,
+  userId: number | null,
+): Promise<DnaBookItem> {
   if (item.bookId) {
     return item;
   }
@@ -281,51 +293,6 @@ async function resolveOrCreateDnaBook(item: DnaBookItem): Promise<DnaBookItem> {
   const cleanAuthor = item.author?.trim() || null;
 
   try {
-    if (!prisma.book) return item;
-
-    // 1a. Точный поиск среди опубликованных книг каталога через matchBook
-    //     (учитывает нормализацию регистра, кавычек, тире и ё→е)
-    if (typeof (prisma as any).$queryRaw === "function") {
-      try {
-        const matched = await matchBook(
-          prisma,
-          { title: cleanTitle, author: cleanAuthor },
-          { statusFilter: "published", fuzzy: false },
-        );
-        if (matched.book) {
-          return {
-            ...item,
-            bookId: matched.book.id,
-            title: matched.book.title || item.title,
-            author: matched.book.author || item.author || undefined,
-            coverImageUrl: matched.book.coverImageUrl || item.coverImageUrl || undefined,
-          };
-        }
-      } catch {
-        // Если $queryRaw недоступен или упал — переходим к findFirst
-      }
-    }
-
-    // 1b. Fallback-проверка существования книги в БД BookStrata (приоритет published > draft)
-    const existing = await prisma.book.findFirst({
-      where: {
-        title: { equals: cleanTitle, mode: "insensitive" },
-        ...(cleanAuthor ? { author: { equals: cleanAuthor, mode: "insensitive" } } : {}),
-      },
-      select: { id: true, title: true, author: true, coverImageUrl: true },
-      orderBy: [{ status: "desc" }, { createdAt: "asc" }],
-    });
-
-    if (existing) {
-      return {
-        ...item,
-        bookId: existing.id,
-        author: item.author || existing.author || undefined,
-        coverImageUrl: item.coverImageUrl || existing.coverImageUrl || undefined,
-      };
-    }
-
-    // 2. Если книги нет — создаем её в каталоге (пополняя базу платформы)
     let authorId: number | null = null;
     if (cleanAuthor) {
       try {
@@ -337,18 +304,21 @@ async function resolveOrCreateDnaBook(item: DnaBookItem): Promise<DnaBookItem> {
       }
     }
 
-    const created = await createBookWithSlug(prisma, {
-      title: cleanTitle,
-      author: cleanAuthor,
-      authorId,
-      coverImageUrl: item.coverImageUrl || "",
-      source: "google_books",
-      status: "draft",
-    });
+    const book = await prisma.$transaction((tx) =>
+      resolveSharedBook(tx, userId, {
+        title: cleanTitle,
+        author: cleanAuthor,
+        authorId,
+        coverImageUrl: item.coverImageUrl || "",
+      }),
+    );
+
+    // Обложка переводится на наш CDN после коммита (в транзакции сеть не держим)
+    void migrateBookCoversByIds([book.id]);
 
     return {
       ...item,
-      bookId: created.id,
+      bookId: book.id,
     };
   } catch {
     return item;
@@ -360,18 +330,20 @@ async function resolveOrCreateDnaBook(item: DnaBookItem): Promise<DnaBookItem> {
  */
 export async function saveDna(
   input: ReadingDnaInput,
-  userId?: number
+  userId: number | null = null,
 ): Promise<ReadingDnaResponse> {
   const archetypeDef = resolveArchetype(input.axes);
   const archetypeName =
-    input.theme === "craft" ? archetypeDef.names.craft : archetypeDef.names.dark;
+    input.theme === "craft"
+      ? archetypeDef.names.craft
+      : archetypeDef.names.dark;
 
   // Автоматически связываем или регистрируем книги в каталоге
   const resolvedFavoriteBooks = await Promise.all(
-    (input.favoriteBooks || []).map((b) => resolveOrCreateDnaBook(b))
+    (input.favoriteBooks || []).map((b) => resolveOrCreateDnaBook(b, userId)),
   );
   const resolvedKryptoniteBook = input.kryptoniteBook
-    ? await resolveOrCreateDnaBook(input.kryptoniteBook)
+    ? await resolveOrCreateDnaBook(input.kryptoniteBook, userId)
     : null;
 
   const favoriteBookIds = resolvedFavoriteBooks
@@ -387,8 +359,8 @@ export async function saveDna(
           new Set(
             resolvedFavoriteBooks
               .map((b) => b.author?.trim())
-              .filter((a): a is string => Boolean(a))
-          )
+              .filter((a): a is string => Boolean(a)),
+          ),
         ).slice(0, 5);
 
   const basePayload = {
@@ -404,7 +376,9 @@ export async function saveDna(
     scope: input.axes.scope,
     complexity: input.axes.complexity,
     favoriteBooks: resolvedFavoriteBooks as any,
-    kryptoniteBook: resolvedKryptoniteBook ? (resolvedKryptoniteBook as any) : Prisma.DbNull,
+    kryptoniteBook: resolvedKryptoniteBook
+      ? (resolvedKryptoniteBook as any)
+      : Prisma.DbNull,
     favoriteBookIds,
     kryptoniteBookId,
     likedGenres: input.likedGenres,
@@ -422,7 +396,7 @@ export async function saveDna(
     if (existingUserTicket) {
       if ((existingUserTicket.retestCount ?? 0) >= MAX_DNA_RETESTS) {
         throw new Error(
-          `Лимит повторных калибровок исчерпан (максимум ${MAX_DNA_RETESTS} перекалибровки на аккаунт)`
+          `Лимит повторных калибровок исчерпан (максимум ${MAX_DNA_RETESTS} перекалибровки на аккаунт)`,
         );
       }
       const updated = await prisma.readingDna.update({
@@ -440,7 +414,7 @@ export async function saveDna(
     });
     if (existingGuestTicket) {
       throw new Error(
-        "Для повторной калибровки билета необходимо войти или зарегистрироваться"
+        "Для повторной калибровки билета необходимо войти или зарегистрироваться",
       );
     }
   }
@@ -490,7 +464,7 @@ export async function saveDna(
  * Получение билета по ticketNumber или shortCode с инкрементом просмотров.
  */
 export async function getTicket(
-  ticketNumberOrCode: string
+  ticketNumberOrCode: string,
 ): Promise<ReadingDnaResponse | null> {
   const record = await prisma.readingDna.findFirst({
     where: {
@@ -515,7 +489,9 @@ export async function getTicket(
 /**
  * Получение ДНК пользователя по userId.
  */
-export async function getMyDna(userId: number): Promise<ReadingDnaResponse | null> {
+export async function getMyDna(
+  userId: number,
+): Promise<ReadingDnaResponse | null> {
   const record = await prisma.readingDna.findUnique({
     where: { userId },
   });
@@ -562,7 +538,7 @@ export async function claimGuestDna(
  * Инкремент счётчика шеринга билета.
  */
 export async function incrementShareCount(
-  ticketNumber: string
+  ticketNumber: string,
 ): Promise<number | null> {
   const record = await prisma.readingDna.findFirst({
     where: {
@@ -585,7 +561,7 @@ export async function incrementShareCount(
  * Проведение литературной дуэли.
  */
 export async function conductDuel(
-  input: ReadingDnaDuelInput
+  input: ReadingDnaDuelInput,
 ): Promise<CompatibilityResult & { targetTicketNumber: string }> {
   const target = await prisma.readingDna.findUnique({
     where: { ticketNumber: input.targetTicketNumber },
@@ -593,7 +569,7 @@ export async function conductDuel(
 
   if (!target) {
     throw new NotFoundError(
-      `Билет с номером «${input.targetTicketNumber}» не найден`
+      `Билет с номером «${input.targetTicketNumber}» не найден`,
     );
   }
 
@@ -606,7 +582,7 @@ export async function conductDuel(
     });
     if (!challengerRecord) {
       throw new NotFoundError(
-        `Билет оппонента «${input.challengerTicketNumber}» не найден`
+        `Билет оппонента «${input.challengerTicketNumber}» не найден`,
       );
     }
     challengerDnaId = challengerRecord.id;
@@ -733,7 +709,7 @@ export type ReadingDnaTwinResult = ReadingDnaResponse & {
  */
 export async function findTwins(
   ticketNumber: string,
-  limit = 5
+  limit = 5,
 ): Promise<ReadingDnaTwinResult[]> {
   const current = await prisma.readingDna.findUnique({
     where: { ticketNumber },
@@ -817,7 +793,9 @@ export async function findTwins(
     };
 
     const res = calculateCompatibility(currentProfile, candProfile);
-    const tierLists: ReadingDnaTwinTierList[] = Array.isArray(cand.user?.tierLists)
+    const tierLists: ReadingDnaTwinTierList[] = Array.isArray(
+      cand.user?.tierLists,
+    )
       ? cand.user.tierLists
       : [];
 
@@ -887,7 +865,7 @@ function mapDuelRecord(
       archetypeName: string;
     } | null;
   },
-  currentTicketId: number
+  currentTicketId: number,
 ): TicketDuelEntry {
   const isIncoming = duel.targetDnaId === currentTicketId;
   const breakdownObj =
@@ -931,7 +909,7 @@ function mapDuelRecord(
  */
 export async function getTicketDuels(
   ticketNumberOrCode: string,
-  limit = 10
+  limit = 10,
 ): Promise<TicketDuelsSummary | null> {
   const ticket = await prisma.readingDna.findFirst({
     where: {
@@ -1126,4 +1104,3 @@ export async function getArchetypeStats(): Promise<ArchetypeStatsResult> {
   statsCache = { data, expiresAt: now + STATS_CACHE_TTL_MS };
   return data;
 }
-

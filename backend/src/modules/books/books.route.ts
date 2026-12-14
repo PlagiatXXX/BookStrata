@@ -16,7 +16,7 @@ import {
   CommentForbiddenError,
   CannotLikeOwnCommentError,
 } from "./bookComment.service.js";
-import { addBooksToTierList } from "../tier-lists/tierList.books.service.js";
+import { linkBooksToTierList } from "../tier-lists/tierList.books.service.js";
 import { assertOwner } from "../tier-lists/tierList.utils.js";
 import { prisma } from "../../lib/prisma.js";
 import { authMiddleware } from "../auth/auth.middleware.js";
@@ -297,11 +297,6 @@ export async function booksRoutes(fastify: FastifyInstance) {
           where: { slug },
           select: {
             id: true,
-            title: true,
-            author: true,
-            coverImageUrl: true,
-            externalId: true,
-            source: true,
             status: true,
           },
         });
@@ -316,28 +311,8 @@ export async function booksRoutes(fastify: FastifyInstance) {
           return reply.code(403).send(createApiError(ErrorCodes.FORBIDDEN, "Можно добавлять только в свои тир-листы"));
         }
 
-        // Решение 17.08: тир-листы не склеиваются с каталогом — со страницы
-        // книги добавляется ПОЛЬЗОВАТЕЛЬСКАЯ копия (draft): каталоговые данные
-        // (externalId/source) не наследуются, чтобы не конфликтовать с каталогом
-        // и не линковать тир-лист на каталоговую книгу.
-        const results = await addBooksToTierList(tierListId, [
-          {
-            title: book.title,
-            author: book.author,
-            coverImageUrl: book.coverImageUrl,
-            description: null,
-            thoughts: null,
-            externalId: null,
-            source: null,
-          },
-        ]);
-
-        const placement = results[0];
-        if (!placement) {
-          throw new Error("Failed to add book to tier list");
-        }
-
-        return reply.code(201).send(createSuccessResponse({ placement }));
+        const [placement] = await linkBooksToTierList(tierListId, [book.id]);
+        return reply.code(placement ? 201 : 200).send(createSuccessResponse({ placement: placement ?? null }));
       } catch (error) {
         if (error instanceof Error && (error.message.includes("not found") || error.message.includes("book_not_found"))) {
           return reply.code(404).send(createApiError(ErrorCodes.NOT_FOUND, "Книга не найдена"));

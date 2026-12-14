@@ -66,12 +66,11 @@ describe("updateBookCatalogIfPlaced: адресация тир-листа по s
     bookMock().mockResolvedValue({ status: "draft" });
   });
 
-  it("находит вхождение по slug и обновляет каталог draft-книги", async () => {
+  it("находит вхождение по slug без изменения общего черновика", async () => {
     await service.updateBookCatalogIfPlaced(SLUG, 2256, { title: "Педро Парамо" });
 
-    expect(prisma.book.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 2256 } }),
-    );
+    expect(placementMock()).toHaveBeenCalled();
+    expect(prisma.book.update).not.toHaveBeenCalled();
   });
 
   it("по-прежнему бросает 404, если вхождения в листе нет", async () => {

@@ -15,7 +15,16 @@ vi.mock("../../lib/prisma.js", () => ({
       create: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
-      findUnique: vi.fn(),
+      deleteMany: vi.fn(),
+      findUnique: vi.fn().mockResolvedValue({ coverImageUrl: "/book.webp" }),
+    },
+    collection: {
+      findUnique: vi.fn().mockResolvedValue({ coverImageUrl: "/collection.webp" }),
+      delete: vi.fn(),
+    },
+    celebrity: {
+      findUnique: vi.fn().mockResolvedValue({ photoUrl: "/photo.webp" }),
+      delete: vi.fn(),
     },
     collectionBook: {
       upsert: vi.fn(),
@@ -35,6 +44,8 @@ vi.mock("../../lib/prisma.js", () => ({
     bookStatus: { count: vi.fn() },
   },
 }));
+
+vi.mock("../../lib/storage/file-cleanup.js", () => ({ deleteIfOrphaned: vi.fn() }));
 
 vi.mock("./bookMatching.service.js", () => ({
   matchBook: vi.fn(),
@@ -57,6 +68,7 @@ const mockTx = {
     create: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
+    deleteMany: vi.fn(),
     findUnique: vi.fn(),
   },
   bookSlugHistory: {
@@ -81,11 +93,13 @@ const mockTx = {
 };
 
 import { prisma } from "../../lib/prisma.js";
+import { deleteIfOrphaned } from "../../lib/storage/file-cleanup.js";
+import { deleteCollection } from "../collections/collection.service.js";
+import { deleteCelebrity } from "../celebrities/celebrity.service.js";
 import { matchBook } from "./bookMatching.service.js";
 import { publishBookTx } from "./bookPublish.service.js";
 import {
   syncCatalogCards,
-  gcOrphanBooks,
   isCatalogCardComplete,
 } from "./bookCatalogSync.service.js";
 
@@ -199,6 +213,7 @@ describe("syncCatalogCards", () => {
     (mockTx.author.create as any).mockResolvedValue(authorCreated());
     (mockTx.book.create as any).mockResolvedValue({ id: 42 });
     (mockTx.book.update as any).mockResolvedValue({});
+    mockTx.book.findUnique.mockReset();
     (mockTx.book.delete as any).mockResolvedValue({});
     (mockTx.bookSlugHistory.findUnique as any).mockResolvedValue(null);
     (mockTx.collectionBook.upsert as any).mockResolvedValue({});
@@ -376,26 +391,20 @@ describe("syncCatalogCards", () => {
     );
   });
 
-  it("исчезнувшая карточка → связь удалена, книга-сирота удаляется GC", async () => {
-    (mockTx.collectionBook.findMany as any).mockResolvedValue([{ bookId: 9 }]);
+  it.each(["collection", "celebrity"] as const)("%s: исчезновение последней карточки удаляет только связь", async (owner) => {
+    const links = owner === "collection" ? mockTx.collectionBook : mockTx.celebrityBook;
+    links.findMany.mockResolvedValue([{ bookId: 9 }]);
+    mockTx.book.findUnique.mockResolvedValueOnce({ coverImageUrl: "/book.webp" });
 
-    const result = await syncCatalogCards("collection", 5, {});
+    const result = await syncCatalogCards(owner, 5, {});
 
-    expect(result.deleted).toBe(1);
-    expect(mockTx.collectionBook.deleteMany).toHaveBeenCalledWith({
-      where: { collectionId: 5, bookId: { in: [9] } },
+    expect(links.deleteMany).toHaveBeenCalledWith({
+      where: { [`${owner}Id`]: 5, bookId: { in: [9] } },
     });
-    expect(mockTx.book.delete).toHaveBeenCalledWith({ where: { id: 9 } });
-  });
-
-  it("книга с другими привязками (placement) не удаляется", async () => {
-    (mockTx.collectionBook.findMany as any).mockResolvedValue([{ bookId: 9 }]);
-    (mockTx.bookPlacement.count as any).mockResolvedValue(1);
-
-    const result = await syncCatalogCards("collection", 5, {});
-
-    expect(result.deleted).toBe(0);
     expect(mockTx.book.delete).not.toHaveBeenCalled();
+    expect(mockTx.book.deleteMany).not.toHaveBeenCalled();
+    expect(deleteIfOrphaned).not.toHaveBeenCalled();
+    expect(result.deleted).toBe(0);
   });
 
   it("гонка P2002 → вся транзакция перезапускается (retry), книга создаётся со второй попытки", async () => {
@@ -474,34 +483,29 @@ describe("syncCatalogCards", () => {
   });
 });
 
-describe("gcOrphanBooks", () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it("книга без привязок удаляется", async () => {
-    (prisma.collectionBook.count as any).mockResolvedValue(0);
-    (prisma.celebrityBook.count as any).mockResolvedValue(0);
-    (prisma.bookPlacement.count as any).mockResolvedValue(0);
-    (prisma.bookComment.count as any).mockResolvedValue(0);
-    (prisma.bookLike.count as any).mockResolvedValue(0);
-    (prisma.bookStatus.count as any).mockResolvedValue(0);
-
-    const deleted = await gcOrphanBooks([9, 10]);
-
-    expect(deleted).toBe(2);
-    expect(prisma.book.delete).toHaveBeenCalledTimes(2);
+describe("удаление владельца карточек", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(prisma.collectionBook.findMany).mockResolvedValue([{ bookId: 9 }] as never);
+    vi.mocked(prisma.celebrityBook.findMany).mockResolvedValue([{ bookId: 9 }] as never);
+    vi.mocked(prisma.collectionBook.count).mockResolvedValue(0);
+    vi.mocked(prisma.celebrityBook.count).mockResolvedValue(0);
+    vi.mocked(prisma.bookPlacement.count).mockResolvedValue(0);
+    vi.mocked(prisma.bookComment.count).mockResolvedValue(0);
+    vi.mocked(prisma.bookLike.count).mockResolvedValue(0);
+    vi.mocked(prisma.bookStatus.count).mockResolvedValue(0);
   });
 
-  it("книга с комментарием/лайком/статусом не удаляется", async () => {
-    (prisma.collectionBook.count as any).mockResolvedValue(0);
-    (prisma.celebrityBook.count as any).mockResolvedValue(0);
-    (prisma.bookPlacement.count as any).mockResolvedValue(0);
-    (prisma.bookComment.count as any).mockResolvedValue(1);
-    (prisma.bookLike.count as any).mockResolvedValue(0);
-    (prisma.bookStatus.count as any).mockResolvedValue(0);
+  it.each([
+    ["collection", deleteCollection, "/collection.webp"],
+    ["celebrity", deleteCelebrity, "/photo.webp"],
+  ] as const)("%s: сохраняет книгу и проверяет только файл владельца", async (owner, remove, url) => {
+    await remove(5);
 
-    const deleted = await gcOrphanBooks([9]);
-
-    expect(deleted).toBe(0);
+    expect(prisma[owner].delete).toHaveBeenCalledWith({ where: { id: 5 } });
     expect(prisma.book.delete).not.toHaveBeenCalled();
+    expect(prisma.book.deleteMany).not.toHaveBeenCalled();
+    expect(deleteIfOrphaned).toHaveBeenCalledTimes(1);
+    expect(deleteIfOrphaned).toHaveBeenCalledWith(url);
   });
 });

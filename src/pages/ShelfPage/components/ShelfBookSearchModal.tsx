@@ -4,6 +4,7 @@ import { Modal } from "@/ui/Modal";
 import { Spinner } from "@/components/Spinner";
 import { useBookSearch } from "@/hooks/useBookSearch";
 import { useBookshelf } from "@/hooks/useBookshelf";
+import { apiTrackEvent } from "@/lib/analyticsApi";
 import type { OpenLibraryBook } from "@/lib/bookSearchApi";
 import type { ShelfStatus } from "@/lib/shelfApi";
 import { sileo } from "sileo";
@@ -28,19 +29,22 @@ export function ShelfBookSearchModal({
 }: ShelfBookSearchModalProps) {
   const [query, setQuery] = useState("");
   const [hasSearched, setHasSearched] = useState(false);
-  const { search, results, isLoading, clearResults } = useBookSearch({
+  const { search, results, isLoading, clearResults, searchFailed } = useBookSearch({
     cacheEnabled: true,
   });
   const { shelf, setStatus } = useBookshelf();
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      clearResults();
+      return;
+    }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, clearResults]);
 
   const handleClose = () => {
     setQuery("");
@@ -54,7 +58,11 @@ export function ShelfBookSearchModal({
     const trimmed = query.trim();
     if (trimmed.length < 2) return;
     setHasSearched(true);
-    await search(trimmed);
+    const resultsCount = await search(trimmed);
+    if (resultsCount == null) return;
+    void apiTrackEvent("book_search", {
+      source: "shelf", pageType: "own", status: initialStatus, resultsCount,
+    });
   };
 
   const handleAdd = (book: OpenLibraryBook) => {
@@ -72,7 +80,7 @@ export function ShelfBookSearchModal({
           : undefined,
       source:
         book.source && book.source !== "bookstrata" ? book.source : undefined,
-    });
+    }, { source: "shelf_search" });
     sileo.success({
       title: "Добавлено на полку",
       description: `«${book.title}» — ${getStatusLabel(initialStatus)}`,
@@ -235,6 +243,8 @@ export function ShelfBookSearchModal({
                 </>
               );
             })()
+          ) : searchFailed ? (
+            <p role="alert">Поиск временно недоступен. Попробуйте ещё раз.</p>
           ) : hasSearched ? (
             <div className="py-10 text-center text-sm text-(--theme-text-muted)">
               Ничего не найдено. Попробуйте уточнить название или автора.

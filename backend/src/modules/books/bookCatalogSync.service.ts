@@ -8,14 +8,13 @@
 //     (Фаза 0), year карточки → Book.publishedYear; title/author/cover НЕ трогаем;
 //   • полная карточка (строгий порог Фазы 0) → авто-публикация через publishBookTx;
 //   • rating карточки → CollectionBook.rating + Book.rating (last write wins);
-//   • исчезнувшие карточки → удаление связи, осиротевшие книги → GC (Фаза 2.2).
+//   • исчезнувшие карточки → удаление только связи с владельцем.
 import { prisma } from "../../lib/prisma.js";
-import { deleteIfOrphaned } from "../../lib/storage/file-cleanup.js";
 import { createAuthorService } from "../authors/authors.service.js";
 import { matchBook } from "./bookMatching.service.js";
 import { publishBookTx, IncompleteBookError } from "./bookPublish.service.js";
 import { createBookWithSlug } from "../../lib/slug.js";
-import type { Prisma, PrismaClient } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 
 /** Карточка книги в JSON коллекции/знаменитости (CuratedBook) */
 export interface CatalogSyncCard {
@@ -36,6 +35,7 @@ export type CatalogSyncOwner = "collection" | "celebrity";
 export interface CatalogSyncResult {
   created: number;
   linked: number;
+  /** Для совместимости всегда 0, снятие связи сохраняет книгу. */
   deleted: number;
   published: number;
 }
@@ -80,43 +80,6 @@ function isRetryableTxError(error: unknown): boolean {
   return typeof e?.message === "string" && e.message.includes("current transaction is aborted");
 }
 
-/** Книга больше нигде не используется (Фаза 2.2): 0 placements/связей/комментариев/лайков/статусов */
-async function isOrphanBook(
-  db: PrismaClient | Prisma.TransactionClient,
-  bookId: number,
-): Promise<boolean> {
-  const [placements, collections, celebrities, comments, likes, statuses] = await Promise.all([
-    db.bookPlacement.count({ where: { bookId } }),
-    db.collectionBook.count({ where: { bookId } }),
-    db.celebrityBook.count({ where: { bookId } }),
-    db.bookComment.count({ where: { bookId } }),
-    db.bookLike.count({ where: { bookId } }),
-    db.bookStatus.count({ where: { bookId } }),
-  ]);
-  return placements + collections + celebrities + comments + likes + statuses === 0;
-}
-
-/**
- * GC осиротевших книг вне транзакции (deleteCollection / deleteCelebrity:
- * каскад удаляет связи, осиротевшие книги чистим здесь).
- */
-export async function gcOrphanBooks(bookIds: number[]): Promise<number> {
-  let deleted = 0;
-  for (const bookId of bookIds) {
-    if (await isOrphanBook(prisma, bookId)) {
-      const doomed = await prisma.book.findUnique({
-        where: { id: bookId },
-        select: { coverImageUrl: true },
-      });
-      await prisma.book.delete({ where: { id: bookId } });
-      // Обложка удалённой книги осиротела (если была нашей) — чистим
-      await deleteIfOrphaned(doomed?.coverImageUrl);
-      deleted++;
-    }
-  }
-  return deleted;
-}
-
 /**
  * Синхронизация карточек owner (коллекция/знаменитость) с каталогом.
  * Вызывается после каждого сохранения JSON-снимка books.
@@ -129,7 +92,6 @@ export async function syncCatalogCards(
   const entries = normalizeCards(cards);
 
   const result: CatalogSyncResult = { created: 0, linked: 0, deleted: 0, published: 0 };
-  let orphanCovers: string[] = [];
 
   // Retry всей транзакции при гонке: P2002 abort'ит interactive-транзакцию Prisma 4,
   // поэтому link-or-create с retry внутри tx невозможен — повторяем транзакцию целиком.
@@ -139,8 +101,6 @@ export async function syncCatalogCards(
   const MAX_TX_ATTEMPTS = 3;
   for (let attempt = 1; attempt <= MAX_TX_ATTEMPTS; attempt++) {
     try {
-      orphanCovers = [];
-
       // Авторы карточек — в реестр (find-or-create), как при сохранении коллекции
       const authorNames = Array.from(
         new Set(entries.map((c) => c.author).filter((a): a is string => Boolean(a && a.trim()))),
@@ -268,7 +228,7 @@ export async function syncCatalogCards(
       newBookIds.push(bookId);
     }
 
-    // Исчезнувшие карточки → удаление связи + GC осиротевших книг (Фаза 2.2)
+    // При исчезновении карточки снимаем только связь с текущим владельцем.
     const existingLinks =
       owner === "collection"
         ? await tx.collectionBook.findMany({
@@ -294,17 +254,6 @@ export async function syncCatalogCards(
           where: { celebrityId: ownerId, bookId: { in: removedBookIds } },
         });
       }
-      for (const bookId of removedBookIds) {
-        if (await isOrphanBook(tx, bookId)) {
-          const doomed = await tx.book.findUnique({
-            where: { id: bookId },
-            select: { coverImageUrl: true },
-          });
-          await tx.book.delete({ where: { id: bookId } });
-          if (doomed?.coverImageUrl) orphanCovers.push(doomed.coverImageUrl);
-          result.deleted++;
-        }
-      }
     }
       });
       break;
@@ -313,14 +262,8 @@ export async function syncCatalogCards(
       // Гонка (P2002/E25P02) — перезапускаем транзакцию целиком
       result.created = 0;
       result.linked = 0;
-      result.deleted = 0;
       result.published = 0;
     }
-  }
-
-  // Обложки удалённых в транзакции книг осиротели (если были нашими) — чистим
-  if (orphanCovers.length > 0) {
-    await Promise.all(orphanCovers.map((url) => deleteIfOrphaned(url)));
   }
 
   return result;

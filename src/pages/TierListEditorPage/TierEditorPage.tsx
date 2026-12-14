@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/useAuthContext";
 import { createLogger } from "@/lib/logger";
 import { resolveDisplayTheme } from "@/lib/tierListApi";
 import { EditorModals } from "./components/EditorModals";
+import { SaveConflictDialog } from './components/SaveConflictDialog';
 import { EditorLayout } from "./components/EditorLayout";
 import { EditorMainContent } from "./components/EditorMainContent";
 import { EditorScreens } from "./components/EditorScreens";
@@ -420,7 +421,7 @@ const TierListEditorContent = () => {
     hasNonLayoutChangesRef.current = true;
   }, []);
 
-  const { saveStatus, lastSaved, handleSave, hasChangesToSave } = useTierEditorSave({
+  const { saveStatus, lastSaved, handleSave, hasChangesToSave, conflict, resolveConflict, autoSavePaused } = useTierEditorSave({
     tierListId,
     listData,
     dispatch: dispatch as React.Dispatch<Action>,
@@ -482,7 +483,7 @@ const TierListEditorContent = () => {
 
   // Автосохранение по таймеру (каждые 30 сек) — не в демо-режиме
   useEffect(() => {
-    if (isReadOnly || !tierListId || isDemo) return;
+    if (isReadOnly || !tierListId || isDemo || autoSavePaused) return;
 
     const interval = setInterval(() => {
       if (hasUnsavedChanges && saveStatus !== "saving") {
@@ -493,6 +494,7 @@ const TierListEditorContent = () => {
     return () => clearInterval(interval);
   }, [
     handleSave,
+    autoSavePaused,
     isReadOnly,
     hasUnsavedChanges,
     saveStatus,
@@ -507,8 +509,8 @@ const TierListEditorContent = () => {
       openDemoAuthModal();
     } else {
       // При сохранении с "new" на сервер — чистим localStorage от демо-данных
-      await handleSave();
-      if (tierListId === "new") {
+      const saved = await handleSave();
+      if (saved && tierListId === "new") {
         clearDemo();
       }
     }
@@ -962,6 +964,7 @@ const TierListEditorContent = () => {
      чтобы наследовать токены текущей темы */
   const modals = (
     <>
+      {conflict && <SaveConflictDialog conflict={conflict} list={listData} onChoice={resolveConflict} />}
       {/* Модалка регистрации при сохранении в демо-режиме */}
       <AuthOnSaveModal
         isOpen={showAuthModal}

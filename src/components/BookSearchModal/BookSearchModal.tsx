@@ -15,6 +15,7 @@ import { RetryableImage } from "@/ui/RetryableImage";
 import { Spinner } from "@/components/Spinner";
 import { BookRequestForm } from "./BookRequestForm";
 import { apiTrackEvent } from "@/lib/analyticsApi";
+import { notifyBooksAdded } from "@/lib/notifyBooksAdded";
 
 // Логгер для компонента поиска книг
 const logger = createLogger('BookSearchModal', { color: 'green' });
@@ -37,6 +38,19 @@ interface BookSearchModalProps {
   onUploadBooks?: (files: File[]) => void;
   /** Вместо тоста с переходом на /auth — вызвать этот колбэк (для открытия модалки регистрации на месте) */
   onRequireAuth?: () => void;
+}
+
+function localSearchBook(book: OpenLibraryBook) {
+  const catalogId = book.source === 'bookstrata' && book.externalId && /^\d+$/.test(book.externalId) ? book.externalId : null;
+  return {
+    id: catalogId ? `local-catalog-${catalogId}` : `local-${crypto.randomUUID()}`,
+    ...(catalogId && { catalogId: Number(catalogId) }),
+    title: book.title,
+    author: book.author || null,
+    coverImageUrl: book.coverUrlLarge || book.coverUrl || '',
+    year: book.publishYear,
+    ...(book.source && book.source !== 'bookstrata' && { source: book.source, externalId: book.externalId }),
+  };
 }
 
 interface SearchState {
@@ -291,6 +305,7 @@ export const BookSearchModal = ({
     results,
     isLoading,
     isLoadingMore,
+    searchFailed,
     hasMore,
     totalResults,
     clearResults,
@@ -336,8 +351,9 @@ export const BookSearchModal = ({
 
     dispatch({ type: "SET_SEARCHED" });
     setIsRequestFormOpen(false);
-    window.ym?.(109755750, 'reachGoal', YM_GOALS.BOOK_SEARCH)
     const resultsCount = await search(state.query);
+    if (resultsCount == null) return;
+    window.ym?.(109755750, 'reachGoal', YM_GOALS.BOOK_SEARCH);
     apiTrackEvent('book_search', { query: state.query, resultsCount });
   }, [state.query, search, localMode, onRequireAuth, navigate]);
 
@@ -428,13 +444,7 @@ export const BookSearchModal = ({
 
     try {
       if (localMode) {
-        // В локальном режиме не вызываем сервер — генерируем временные ID
-        const localBooks = allBooks.map((book) => ({
-          id: `local-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-          title: book.title,
-          author: book.author || null,
-          coverImageUrl: book.coverUrlLarge || book.coverUrl || '',
-        }));
+        const localBooks = allBooks.map(localSearchBook);
 
         dispatch({ type: "CLEAR_SELECTION" });
         setLiveLibSelected(new Set());
@@ -481,16 +491,8 @@ export const BookSearchModal = ({
       setLiveLibSelected(new Set());
       setIsAddingBooks(false);
 
+      notifyBooksAdded(addedBooks.length, allBooks.length);
       if (addedBooks.length > 0) {
-        const n = addedBooks.length;
-        const lastDigit = n % 10;
-        const lastTwoDigits = n % 100;
-        const prefix = lastDigit === 1 && lastTwoDigits !== 11 ? "Добавлена" : lastDigit >= 2 && lastDigit <= 4 && (lastTwoDigits < 12 || lastTwoDigits > 14) ? "Добавлены" : "Добавлено";
-        const word = lastDigit === 1 && lastTwoDigits !== 11 ? "книга" : lastDigit >= 2 && lastDigit <= 4 && (lastTwoDigits < 12 || lastTwoDigits > 14) ? "книги" : "книг";
-        sileo.success({
-          title: `${prefix} ${n} ${word}`,
-          duration: 3000,
-        });
         onBookAdded?.(addedBooks);
         handleClose();
       }
@@ -512,12 +514,7 @@ export const BookSearchModal = ({
     setIsViewAdding(true);
     try {
       if (localMode) {
-        const localBook = {
-          id: `local-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-          title: book.title,
-          author: book.author || null,
-          coverImageUrl: book.coverUrlLarge || book.coverUrl || '',
-        };
+        const localBook = localSearchBook(book);
         sileo.success({ title: "Книга добавлена", duration: 3000 });
         onBookAdded?.([localBook]);
         setViewBook(null);
@@ -530,8 +527,8 @@ export const BookSearchModal = ({
         const bookId = parseInt(book.externalId, 10);
         if (!Number.isNaN(bookId)) {
           const linked = await linkSiteBooksToTierList(tierListId, [bookId]);
-          sileo.success({ title: "Книга добавлена", duration: 3000 });
-          onBookAdded?.(linked.length > 0 ? [linked[0]!] : null);
+          notifyBooksAdded(linked.length, 1);
+          if (linked.length) onBookAdded?.(linked);
           setViewBook(null);
           handleClose();
           return;
@@ -539,8 +536,8 @@ export const BookSearchModal = ({
       }
 
       const result = await addBookFromGoogleBooks(tierListId, book);
-      sileo.success({ title: "Книга добавлена", duration: 3000 });
-      onBookAdded?.(result ? [result] : null);
+      notifyBooksAdded(result ? 1 : 0, 1);
+      if (result) onBookAdded?.([result]);
       setViewBook(null);
       handleClose();
     } catch (error) {
@@ -854,7 +851,8 @@ export const BookSearchModal = ({
                     {hasMore && <div id="book-search-sentinel" className="h-4" />}
 
                     {/* Empty State */}
-                    {results.length === 0 && !isLoading && state.hasSearched && (
+                    {searchFailed && <p role="alert">Поиск временно недоступен. Попробуйте ещё раз.</p>}
+                    {!searchFailed && results.length === 0 && !isLoading && state.hasSearched && (
                       <div className="border-2 border-dashed border-(--theme-border) bg-(--theme-surface-2) py-12 text-center">
                         <BookOpen className="mx-auto mb-3 h-12 w-12 text-(--theme-text-muted)" />
                         <p className="text-(--theme-text)">Ничего не найдено</p>

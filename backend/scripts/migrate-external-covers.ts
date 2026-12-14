@@ -14,6 +14,7 @@
 import { PrismaClient, Prisma } from "@prisma/client";
 import {
   migrateBookCovers,
+  migrateBookCoversByIds,
   migrateUrlToCdn,
   migrateUrlsArray,
 } from "../src/lib/external-covers.js";
@@ -33,7 +34,13 @@ function detail(msg: string) {
 
 async function migrateCollections() {
   const collections = await prisma.collection.findMany({
-    select: { id: true, slug: true, coverImageUrl: true, bookCovers: true, books: true },
+    select: {
+      id: true,
+      slug: true,
+      coverImageUrl: true,
+      bookCovers: true,
+      books: true,
+    },
   });
 
   let changed = 0;
@@ -50,10 +57,14 @@ async function migrateCollections() {
     // 2. bookCovers (массив)
     if (c.bookCovers.length) {
       const newCovers = await migrateUrlsArray(c.bookCovers);
-      const changedCovers = c.bookCovers.filter((u, i) => u !== newCovers[i]).length;
+      const changedCovers = c.bookCovers.filter(
+        (u, i) => u !== newCovers[i],
+      ).length;
       if (changedCovers > 0) {
         updates.bookCovers = newCovers;
-        detail(`collection ${c.slug}: ${changedCovers}/${c.bookCovers.length} bookCovers`);
+        detail(
+          `collection ${c.slug}: ${changedCovers}/${c.bookCovers.length} bookCovers`,
+        );
       }
     }
 
@@ -66,7 +77,9 @@ async function migrateCollections() {
       ).length;
       if (changedBooks > 0) {
         updates.books = newBooks as unknown as Prisma.InputJsonValue;
-        detail(`collection ${c.slug}: ${changedBooks}/${Object.keys(books).length} books`);
+        detail(
+          `collection ${c.slug}: ${changedBooks}/${Object.keys(books).length} books`,
+        );
       }
     }
 
@@ -78,7 +91,9 @@ async function migrateCollections() {
     }
   }
 
-  log(`Коллекции: обработано ${collections.length}, изменено ${changed}${DRY_RUN ? " (dry-run)" : ""}`);
+  log(
+    `Коллекции: обработано ${collections.length}, изменено ${changed}${DRY_RUN ? " (dry-run)" : ""}`,
+  );
 }
 
 async function migrateCelebrities() {
@@ -104,7 +119,9 @@ async function migrateCelebrities() {
       ).length;
       if (changedBooks > 0) {
         updates.books = newBooks as unknown as Prisma.InputJsonValue;
-        detail(`celebrity ${c.slug}: ${changedBooks}/${Object.keys(books).length} books`);
+        detail(
+          `celebrity ${c.slug}: ${changedBooks}/${Object.keys(books).length} books`,
+        );
       }
     }
 
@@ -116,32 +133,63 @@ async function migrateCelebrities() {
     }
   }
 
-  log(`Знаменитости: обработано ${celebrities.length}, изменено ${changed}${DRY_RUN ? " (dry-run)" : ""}`);
+  log(
+    `Знаменитости: обработано ${celebrities.length}, изменено ${changed}${DRY_RUN ? " (dry-run)" : ""}`,
+  );
+}
+
+/** Размер порции для прогрева обложек книг (сеть + запись в S3 на каждую). */
+const BOOKS_CHUNK_SIZE = 50;
+
+/** Свои URL: уже в нашем бакете/CDN или локальные — миграция их не трогает. */
+function isOwnMediaUrl(url: string): boolean {
+  return (
+    url.startsWith("/") ||
+    url.includes("twcstorage.ru") ||
+    url.includes("/img/")
+  );
 }
 
 async function migrateBooks() {
   const books = await prisma.book.findMany({
+    where: { coverImageUrl: { not: "" } },
     select: { id: true, coverImageUrl: true },
   });
 
-  let changed = 0;
-  for (const b of books) {
-    if (!b.coverImageUrl) continue;
-    const newUrl = await migrateUrlToCdn(b.coverImageUrl);
-    if (newUrl !== b.coverImageUrl) {
-      changed++;
-      detail(`book ${b.id}: → ${newUrl}`);
-      if (!DRY_RUN) {
-        await prisma.book.update({ where: { id: b.id }, data: { coverImageUrl: newUrl } });
-      }
-    }
+  const external = books.filter(
+    (b) =>
+      /^https?:\/\//i.test(b.coverImageUrl) && !isOwnMediaUrl(b.coverImageUrl),
+  );
+
+  if (DRY_RUN) {
+    log(
+      `Книги: всего ${books.length}, внешних обложек ${external.length} (dry-run, без изменений)`,
+    );
+    return;
   }
 
-  log(`Книги: обработано ${books.length}, изменено ${changed}${DRY_RUN ? " (dry-run)" : ""}`);
+  // migrateBookCoversByIds просит у Google максимальный рендер (zoom=0),
+  // при недоступности откатывается на исходный размер и пишет CDN-URL в Book.
+  for (let i = 0; i < external.length; i += BOOKS_CHUNK_SIZE) {
+    const chunk = external.slice(i, i + BOOKS_CHUNK_SIZE);
+    await migrateBookCoversByIds(
+      chunk.map((book) => book.id),
+      { budgetMs: 120_000 },
+    );
+    log(
+      `Книги: ${Math.min(i + BOOKS_CHUNK_SIZE, external.length)}/${external.length}`,
+    );
+  }
+
+  log(`Книги: обработано ${external.length}`);
 }
 
 async function main() {
-  log(DRY_RUN ? "=== DRY-RUN: изменения не сохраняются ===" : "=== Миграция внешних обложек на CDN ===");
+  log(
+    DRY_RUN
+      ? "=== DRY-RUN: изменения не сохраняются ==="
+      : "=== Миграция внешних обложек на CDN ===",
+  );
   await migrateCollections();
   await migrateCelebrities();
   await migrateBooks();

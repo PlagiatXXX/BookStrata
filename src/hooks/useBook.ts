@@ -87,7 +87,11 @@ export function useAddBookToTierList(slug: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (tierListId: string) => addBookToTierList(slug!, tierListId),
-    onSuccess: () => {
+    onSuccess: ({ placement }) => {
+      if (!placement) {
+        sileo.info({ title: "Книга уже добавлена", description: "Эта книга уже есть в тир-листе" });
+        return;
+      }
       sileo.success({ title: "✓ Книга добавлена в тир-лист", duration: 2500 });
       void queryClient.invalidateQueries({ queryKey: ["userTierLists"] });
     },

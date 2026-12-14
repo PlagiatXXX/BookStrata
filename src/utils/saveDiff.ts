@@ -35,6 +35,10 @@ export interface AtomicTiersDiff {
 }
 
 export interface AtomicNewBook {
+  catalogId?: number;
+  source?: import('@/types').Book['source'];
+  externalId?: string;
+  publishedYear?: number;
   tempId: string;
   id: string;
   title: string;
@@ -123,6 +127,9 @@ export function getAtomicSavePayload(
     .filter((book) => toNumericId(book.id) === null)
     .map((book) => ({
       tempId: book.id,
+      ...(book.catalogId && { catalogId: book.catalogId }),
+      ...(book.source && book.externalId && { source: book.source, externalId: book.externalId }),
+      ...(book.year && { publishedYear: book.year }),
       id: book.id,
       title: book.title,
       author: book.author,

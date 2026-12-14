@@ -43,7 +43,7 @@ export type Action =
       };
     }
   | { type: "UPDATE_BOOK"; payload: { bookId: string; updates: Partial<Book> } }
-  | { type: "REPLACE_BOOK_IDS"; payload: { tempId: string; realId: string }[] }
+  | { type: "REPLACE_BOOK_IDS"; payload: import('@/lib/tierListApi').BookReplacement[] }
   | { type: "REPLACE_TIER_IDS"; payload: { tempId: string; realId: string }[] }
   | { type: "CLEAR_DELETED_BOOK_IDS" }
   | { type: "PRUNE_MISSING_BOOKS"; payload: number[] }
@@ -273,19 +273,14 @@ const tierListReducer = (state: TierListData, action: Action): TierListData => {
       const { newBooks } = action.payload;
       if (newBooks.length === 0) return state;
 
-      // Дедупликация: фильтруем книги, которых ещё нет по (title + author)
-      const existingKeys = new Set(
-        Object.values(state.books).map(
-          (b) => `${b.title.toLowerCase()}|${(b.author || "").toLowerCase()}`,
-        ),
-      );
+      // У разных изданий могут совпадать название и автор.
+      const existingIds = new Set(Object.keys(state.books));
 
-      const uniqueNewBooks = newBooks.filter(
-        (book) =>
-          !existingKeys.has(
-            `${book.title.toLowerCase()}|${(book.author || "").toLowerCase()}`,
-          ),
-      );
+      const uniqueNewBooks = newBooks.filter((book) => {
+        if (existingIds.has(book.id)) return false;
+        existingIds.add(book.id);
+        return true;
+      });
 
       if (uniqueNewBooks.length === 0) return state;
 
@@ -405,48 +400,34 @@ const tierListReducer = (state: TierListData, action: Action): TierListData => {
     }
 
     case "REPLACE_BOOK_IDS": {
-      // Оптимизация: сохраняем старые ссылки на объекты tiers и unrankedBookIds,
-      // если в них не было заменяемых временных ID.
       const newBooks = { ...state.books };
-      const newUnranked = [...state.unrankedBookIds];
-      const newTiers = { ...state.tiers };
-      let unrankedChanged = false;
-      let tiersChanged = false;
-      let booksChanged = false;
-
-      action.payload.forEach(({ tempId, realId }) => {
-        if (newBooks[tempId]) {
-          newBooks[realId] = { ...newBooks[tempId], id: realId };
-          delete newBooks[tempId];
-          booksChanged = true;
-
-          const idx = newUnranked.indexOf(tempId);
-          if (idx !== -1) {
-            newUnranked[idx] = realId;
-            unrankedChanged = true;
-          }
-
-          Object.keys(newTiers).forEach((tierId) => {
-            const tier = newTiers[tierId];
-            const idx = tier.bookIds.indexOf(tempId);
-            if (idx !== -1) {
-              newTiers[tierId] = {
-                ...tier,
-                bookIds: [...tier.bookIds],
-              };
-              newTiers[tierId].bookIds[idx] = realId;
-              tiersChanged = true;
-            }
-          });
+      const ids = new Map<string, string>();
+      for (const { tempId, realId, ...fields } of action.payload) {
+        const book = newBooks[tempId];
+        if (!book || tempId === realId) continue;
+        ids.set(tempId, realId);
+        newBooks[realId] = { ...(newBooks[realId] ?? book), id: realId, ...fields };
+        delete newBooks[tempId];
+      }
+      if (!ids.size) return state;
+      const seen = new Set<string>();
+      const replace = (bookIds: string[]) => {
+        const next: string[] = [];
+        for (const id of bookIds) {
+          const real = ids.get(id) ?? id;
+          if (!seen.has(real)) next.push(real);
+          seen.add(real);
         }
-      });
-
-      return {
-        ...state,
-        books: booksChanged ? newBooks : state.books,
-        unrankedBookIds: unrankedChanged ? newUnranked : state.unrankedBookIds,
-        tiers: tiersChanged ? newTiers : state.tiers,
+        return next.length === bookIds.length && next.every((id, i) => id === bookIds[i]) ? bookIds : next;
       };
+      const tiers = { ...state.tiers };
+      for (const id of state.tierOrder) {
+        const tier = tiers[id];
+        if (!tier) continue;
+        const bookIds = replace(tier.bookIds);
+        if (bookIds !== tier.bookIds) tiers[id] = { ...tier, bookIds };
+      }
+      return { ...state, books: newBooks, tiers, unrankedBookIds: replace(state.unrankedBookIds) };
     }
 
     case "REPLACE_TIER_IDS": {

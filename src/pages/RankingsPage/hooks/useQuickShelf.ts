@@ -25,7 +25,7 @@ export function useQuickShelf() {
     (bookKey: string, bookData: Partial<ShelfBookData>, sourceEl?: HTMLElement | null): boolean => {
       if (getStatus(bookKey, bookData.slug)) return false;
       flyToShelf(sourceEl);
-      toggleStatus(bookKey, "want_to_read", bookData, { pulse: true });
+      toggleStatus(bookKey, "want_to_read", bookData, { pulse: true, source: "rankings" });
       return true;
     },
     [getStatus, toggleStatus],

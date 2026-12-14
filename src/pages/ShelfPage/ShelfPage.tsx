@@ -24,6 +24,7 @@ import type {
   ShelfStatus,
 } from "@/lib/shelfApi";
 import type { Book } from "@/types";
+import { trackShelfEvent } from "@/lib/shelfAnalytics";
 import { CreateTierListModal } from "./components/CreateTierListModal";
 import { ShelfBookSearchModal } from "./components/ShelfBookSearchModal";
 import { BookcasePreview } from "./components/BookcasePreview";
@@ -201,6 +202,10 @@ function ShelfPageContent({
       // странице полки — их кэш живёт дольше, сбрасываем сразу
       queryClient.invalidateQueries({ queryKey: ["publicUser"] });
       queryClient.invalidateQueries({ queryKey: ["public-shelf"] });
+      trackShelfEvent("shelf_visibility_changed", {
+        isPublic: visibility.isPublic,
+        source: "shelf_page",
+      });
       sileo.success({
         title: visibility.isPublic
           ? "Полка открыта для просмотра"
@@ -371,6 +376,7 @@ function ShelfPageContent({
     const url = `${window.location.origin}/users/${encodeURIComponent(username)}/shelf`;
     try {
       await navigator.clipboard.writeText(url);
+      trackShelfEvent("shelf_share_copied", { source: "shelf_page" });
       sileo.success({
         title: "Ссылка на полку скопирована",
         description: url,
@@ -452,6 +458,11 @@ function ShelfPageContent({
     [booksByStatus.anhol],
   );
 
+  const handleOpenSearch = () => {
+    setSearchOpen(true);
+    trackShelfEvent("shelf_search_opened", { source: "shelf_page", status: activeStatus });
+  };
+
   const handleSetStatus = (bookId: string, status: ShelfStatus) => {
     const entry = entries.find((item) => String(item.bookId) === bookId);
     if (!entry) return;
@@ -463,9 +474,13 @@ function ShelfPageContent({
       description: entry.book.description ?? undefined,
       slug: entry.book.slug ?? undefined,
       pageCount: entry.book.pageCount ?? undefined,
-    });
+    }, { source: "shelf_page" });
     setActiveStatus(status);
     setSelectedBookByStatus((current) => ({ ...current, [status]: bookId }));
+  };
+
+  const trackOpenEditor = (count: number) => {
+    trackShelfEvent("shelf_open_tierlist", { source: "shelf_page", status: activeStatus, count });
   };
 
   const handleCreateTierList = () => {
@@ -478,6 +493,7 @@ function ShelfPageContent({
           : activeStatus === "want_to_read"
             ? "want"
             : "reading";
+      trackOpenEditor(books.length);
       navigate(
         `/tier-lists/new?from=shelf&section=${section}&title=${encodeURIComponent(STATUS_TITLES[activeStatus])}`,
       );
@@ -539,7 +555,7 @@ function ShelfPageContent({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setSearchOpen(true)}
+                onClick={handleOpenSearch}
                 className="clay-btn clay-btn-primary clay-btn-sm"
               >
                 <Plus size={14} />
@@ -664,7 +680,13 @@ function ShelfPageContent({
                     aria-selected={activeStatus === status}
                     key={status}
                     className={`shelf-tabs__tab${activeStatus === status ? " is-active" : ""}`}
-                    onClick={() => setActiveStatus(status)}
+                    onClick={() => {
+                      if (activeStatus === status) return;
+                      setActiveStatus(status);
+                      trackShelfEvent("shelf_tab_changed", {
+                        source: "shelf_page", fromStatus: activeStatus, toStatus: status,
+                      });
+                    }}
                   >
                     <Icon size={16} aria-hidden="true" />
                     <span>{label}</span>
@@ -683,7 +705,7 @@ function ShelfPageContent({
                   </p>
                   <button
                     type="button"
-                    onClick={() => setSearchOpen(true)}
+                    onClick={handleOpenSearch}
                     className="clay-btn clay-btn-primary"
                   >
                     Найти и добавить книгу
@@ -702,7 +724,7 @@ function ShelfPageContent({
                     <p>В разделе «{STATUS_TITLES[activeStatus]}» пока нет книг.</p>
                     <button
                       type="button"
-                      onClick={() => setSearchOpen(true)}
+                      onClick={handleOpenSearch}
                       className="clay-btn clay-btn-soft clay-btn-sm"
                     >
                       <Plus size={14} />
@@ -721,7 +743,7 @@ function ShelfPageContent({
                       showHeader={false}
                       showFilters={false}
                       isLoading={false}
-                      onAddBook={() => setSearchOpen(true)}
+                      onAddBook={handleOpenSearch}
                       onBookSelect={(book, isAlreadyOpen) => {
                         if (isAlreadyOpen) {
                           // Обратный клик: книга складывается к корешку,
@@ -735,6 +757,11 @@ function ShelfPageContent({
                             [activeStatus]: "",
                           }));
                         } else {
+                          trackShelfEvent("shelf_book_opened", {
+                            source: "shelf_page",
+                            bookId: book.id,
+                            status: activeEntries.find((entry) => String(entry.bookId) === book.id)?.status,
+                          });
                           setSelectedBookByStatus((current) => ({
                             ...current,
                             [activeStatus]: book.id,
@@ -875,6 +902,7 @@ function ShelfPageContent({
 
       {tierListBooks && (
         <CreateTierListModal
+          onOpenEditor={trackOpenEditor}
           isOpen={tierListBooks !== null}
           onClose={() => setTierListBooks(null)}
           books={tierListBooks}

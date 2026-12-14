@@ -36,6 +36,10 @@ interface UseTierEditorActionsParams {
 }
 
 interface AddedBookPayload {
+  catalogId?: number;
+  source?: import('@/types').Book['source'];
+  externalId?: string;
+  year?: number;
   id: number | string;
   title: string;
   author: string | null;
@@ -215,6 +219,7 @@ export function useTierEditorActions({
       type: 'ADD_BOOKS',
       payload: {
         newBooks: books.map((book) => ({
+          ...book,
           id: String(book.id),
           title: book.title,
           author: book.author || 'Неизвестен',

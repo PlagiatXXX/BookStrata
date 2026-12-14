@@ -165,6 +165,7 @@ export interface PaginatedTierListsResponse {
 }
 
 export interface SaveTierListPayload {
+  decisions?: { key: string; choice: SaveChoice }[];
   placements?: { bookId: string | number; tierId: string | number | null; rank: number }[];
   tiers?: Array<{ id?: number; title: string; color: string; rank: number }> | {
     added: Array<{ title: string; color: string; rank: number }>;
@@ -342,6 +343,7 @@ export async function saveTierListTiers(
 export async function addBooksToTierList(
   id: string,
   books: {
+    shelfBookId?: number;
     title: string;
     author?: string;
     coverImageUrl: string;
@@ -351,10 +353,10 @@ export async function addBooksToTierList(
     externalId?: string | null;
     source?: 'google_books' | 'open_library' | 'livelib' | null;
   }[]
-): Promise<ApiTierListResponse> {
+): Promise<{ results: { bookId: number }[] }> {
   tierListLogger.info('Добавление книг в рейтинговый список', { tierListId: id, booksCount: books.length });
-  const result = await apiClient.post<ApiTierListResponse>(`/tier-lists/${id}/books`, { books });
-  tierListLogger.info('Книги успешно добавлены', { tierListId: id, booksCount: books.length });
+  const result = await apiClient.post<{ results: { bookId: number }[] }>(`/tier-lists/${id}/books`, { books });
+  tierListLogger.info('Книги успешно добавлены', { tierListId: id, booksCount: result.results.length });
   return result;
 }
 
@@ -444,20 +446,33 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
+export type SaveChoice = 'merge' | 'separate' | 'left' | 'right';
+export interface SaveConflict {
+  kind: 'identity' | 'cover' | 'tier';
+  key: string;
+  title: string;
+  author?: string | null;
+  year?: number | null;
+  left: string;
+  right: string;
+  covers?: string[];
+}
+export interface BookReplacement { tempId: string; realId: string; thoughts?: string; coverImageUrl?: string }
+interface SaveResult {
+  conflict?: SaveConflict;
+  uploads?: { tempId: string; coverImageUrl: string }[];
+  savedCounts?: { total: number; ranked: number };
+  bookReplacements?: BookReplacement[];
+  tierReplacements?: { tempId: string; realId: string }[];
+  missingBookIds?: number[];
+}
+
 export async function saveTierListAtomic(
   id: string,
   payload: SaveTierListPayload
-): Promise<{
-  bookReplacements?: { tempId: string; realId: string }[];
-  tierReplacements?: { tempId: string; realId: string }[];
-  missingBookIds?: number[];
-}> {
+): Promise<SaveResult> {
   tierListLogger.info("Атомарное сохранение тир-листа", { tierListId: id });
-  return apiClient.put<{
-    bookReplacements?: { tempId: string; realId: string }[];
-    tierReplacements?: { tempId: string; realId: string }[];
-    missingBookIds?: number[];
-  }>(`/tier-lists/${id}/save-all`, payload);
+  return apiClient.put<SaveResult>(`/tier-lists/${id}/save-all`, payload);
 }
 
 export function transformApiToState(apiData: ApiTierListResponse): TierListData {

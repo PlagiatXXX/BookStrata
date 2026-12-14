@@ -215,8 +215,12 @@ describe("books.service", () => {
         numberOfPages: 300,
         subjects: ["Fiction", "Drama"],
       });
-      expect(result[0].coverUrl).toBe("https://covers.openlibrary.org/b/id/999-M.jpg");
-      expect(result[0].coverUrlLarge).toBe("https://covers.openlibrary.org/b/id/999-L.jpg");
+      expect(result[0].coverUrl).toBe(
+        "https://covers.openlibrary.org/b/id/999-M.jpg",
+      );
+      expect(result[0].coverUrlLarge).toBe(
+        "https://covers.openlibrary.org/b/id/999-L.jpg",
+      );
     });
 
     it("должен вернуть книги из OpenLibrary при 429 от Google (rate limit)", async () => {
@@ -250,7 +254,9 @@ describe("books.service", () => {
       expect(mockFetch).toHaveBeenCalledTimes(4);
       expect(result).toHaveLength(1);
       expect(result[0].openLibraryKey).toBe("OL456W");
-      expect(result[0].coverUrl).toBe("https://covers.openlibrary.org/b/id/888-M.jpg");
+      expect(result[0].coverUrl).toBe(
+        "https://covers.openlibrary.org/b/id/888-M.jpg",
+      );
     });
 
     it("должен вернуть книги из OpenLibrary при недоступности Google", async () => {
@@ -303,8 +309,12 @@ describe("books.service", () => {
         numberOfPages: 300,
         subjects: ["Fiction", "Drama"],
       });
-      expect(result[0].coverUrl).toBe("https://covers.openlibrary.org/b/id/999-M.jpg");
-      expect(result[0].coverUrlLarge).toBe("https://covers.openlibrary.org/b/id/999-L.jpg");
+      expect(result[0].coverUrl).toBe(
+        "https://covers.openlibrary.org/b/id/999-M.jpg",
+      );
+      expect(result[0].coverUrlLarge).toBe(
+        "https://covers.openlibrary.org/b/id/999-L.jpg",
+      );
     });
 
     it("должен использовать правильный URL для API запроса", async () => {
@@ -467,6 +477,37 @@ describe("books.service", () => {
 
       expect(result[0].coverUrl).toContain("thumb.jpg");
       expect(result[0].coverUrlLarge).toContain("thumb.jpg"); // fallback
+    });
+
+    it("запрашивает у Google максимальный рендер обложки (zoom=0) вместо миниатюры 128px", async () => {
+      const responseWithGoogleCover = {
+        items: [
+          {
+            id: "google-book",
+            volumeInfo: {
+              title: "Google Book",
+              authors: ["Author"],
+              imageLinks: {
+                thumbnail:
+                  "http://books.google.com/books/content?id=abc&printsec=frontcover&img=1&zoom=1&source=gbs_api",
+              },
+            },
+          },
+        ],
+      };
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        statusText: "OK",
+        json: async () => responseWithGoogleCover,
+      });
+
+      const result = await booksService.searchBooks(mockQuery);
+
+      expect(result[0].coverUrl).toContain("zoom=0");
+      expect(result[0].coverUrlLarge).toContain("zoom=0");
+      expect(result[0].coverUrl).not.toContain("zoom=1");
     });
   });
 });

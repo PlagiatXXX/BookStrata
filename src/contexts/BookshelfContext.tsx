@@ -31,6 +31,10 @@ import {
   type GuestReadingSessions,
   type GuestShelfReasons,
 } from "./bookshelf.context";
+import {
+  trackShelfEvent,
+  type ShelfAnalyticsSource,
+} from "@/lib/shelfAnalytics";
 
 export { BookshelfContext, type BookshelfContextType };
 
@@ -466,6 +470,7 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
       status: ShelfStatus;
       bookData?: Partial<ShelfBookData>;
       pulse?: boolean;
+      source?: ShelfAnalyticsSource;
     }) => apiSetShelfStatus(bookKey, status, bookData),
     onMutate: ({ bookKey, status, bookData }) => {
       const prev = queryClient.getQueryData<[ShelfState, SlugShelfState]>(shelfQueryKey) ?? [{}, {}];
@@ -482,12 +487,32 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
     },
     // Строковый ключ (книга коллекции) → числовой id, созданный на сервере.
     // Переписываем ключ в кэше, чтобы последующие toggle/remove ходили по числу.
-    onSuccess: (entry, { bookKey, status: targetStatus, bookData, pulse }) => {
-      // Цель Метрики: книга добавлена на полку (успешный ответ сервера)
-      reachYmGoal(YM_GOALS.SHELF_ADD);
+    onSuccess: (
+      entry,
+      { bookKey, status: targetStatus, bookData, pulse, source },
+      context,
+    ) => {
+      const serverKey = String(entry.bookId);
+      const previousStatus = context?.prev[0][serverKey] ?? context?.prev[0][bookKey];
+      const eventMeta = {
+        bookId: serverKey,
+        source: source ?? "unknown",
+      };
+      if (previousStatus == null) {
+        reachYmGoal(YM_GOALS.SHELF_ADD);
+        trackShelfEvent("shelf_book_added", {
+          ...eventMeta,
+          status: targetStatus,
+        });
+      } else if (previousStatus !== targetStatus) {
+        trackShelfEvent("shelf_status_changed", {
+          ...eventMeta,
+          fromStatus: previousStatus,
+          toStatus: targetStatus,
+        });
+      }
       // Пульс кнопки «Полка» — только для добавлений со страницы книги (opts.pulse)
       if (pulse) announceShelfAddition(bookData?.title, targetStatus);
-      const serverKey = String(entry.bookId);
       if (serverKey === bookKey) return;
       const current = queryClient.getQueryData<[ShelfState, SlugShelfState]>(shelfQueryKey) ?? [{}, {}];
       const status = current[0][bookKey];
@@ -514,7 +539,8 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
   });
 
   const removeStatusMutation = useMutation({
-    mutationFn: ({ bookKey }: { bookKey: string }) => apiRemoveShelfStatus(bookKey),
+    mutationFn: ({ bookKey }: { bookKey: string; source?: ShelfAnalyticsSource }) =>
+      apiRemoveShelfStatus(bookKey),
     onMutate: ({ bookKey }) => {
       const prev = queryClient.getQueryData<[ShelfState, SlugShelfState]>(shelfQueryKey) ?? [{}, {}];
       const next: [ShelfState, SlugShelfState] = [
@@ -533,7 +559,16 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
         }
       }
       queryClient.setQueryData(shelfQueryKey, next);
-      return { prev };
+      return { prev, previousStatus: prev[0][bookKey] };
+    },
+    onSuccess: (_result, { bookKey, source }, context) => {
+      if (context?.previousStatus) {
+        trackShelfEvent("shelf_book_removed", {
+          bookId: bookKey,
+          status: context.previousStatus,
+          source: source ?? "unknown",
+        });
+      }
     },
     onError: (_err, _bookId, ctx) => {
       if (ctx?.prev) queryClient.setQueryData(shelfQueryKey, ctx.prev);
@@ -586,14 +621,20 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
       bookKey: string,
       status: ShelfStatus,
       bookData?: Partial<ShelfBookData>,
-      opts?: { pulse?: boolean },
+      opts?: { pulse?: boolean; source?: ShelfAnalyticsSource },
     ) => {
       if (isAuthenticated) {
         const current = serverShelf?.[bookKey];
         if (current === status) {
-          removeStatusMutation.mutate({ bookKey });
+          removeStatusMutation.mutate({ bookKey, source: opts?.source });
         } else {
-          setStatusMutation.mutate({ bookKey, status, bookData, pulse: opts?.pulse });
+          setStatusMutation.mutate({
+            bookKey,
+            status,
+            bookData,
+            pulse: opts?.pulse,
+            source: opts?.source,
+          });
         }
         return;
       }
@@ -609,6 +650,11 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
         return { ...prev, [bookKey]: status };
       });
       if (localShelf[bookKey] === status) {
+        trackShelfEvent("shelf_book_removed", {
+          bookId: bookKey,
+          status,
+          source: opts?.source ?? "unknown",
+        });
         setLocalReadingSessions((prev) => {
           if (!prev[bookKey]) return prev;
           const next = { ...prev };
@@ -622,8 +668,24 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
           return next;
         });
       } else {
-        // Цель Метрики: гость добавил книгу на локальную полку
-        reachYmGoal(YM_GOALS.SHELF_ADD);
+        trackShelfEvent(
+          localShelf[bookKey]
+            ? "shelf_status_changed"
+            : "shelf_book_added",
+          localShelf[bookKey]
+            ? {
+                bookId: bookKey,
+                fromStatus: localShelf[bookKey],
+                toStatus: status,
+                source: opts?.source ?? "unknown",
+              }
+            : {
+                bookId: bookKey,
+                status,
+                source: opts?.source ?? "unknown",
+              },
+        );
+        if (localShelf[bookKey] == null) reachYmGoal(YM_GOALS.SHELF_ADD);
         setLocalReadingSessions((prev) =>
           applyLocalStatusToSessions(prev, bookKey, localShelf[bookKey], status),
         );
@@ -667,11 +729,27 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
       bookKey: string,
       status: ShelfStatus,
       bookData?: Partial<ShelfBookData>,
-      opts?: { pulse?: boolean },
+      opts?: { pulse?: boolean; source?: ShelfAnalyticsSource },
     ) => {
       if (isAuthenticated) {
-        setStatusMutation.mutate({ bookKey, status, bookData, pulse: opts?.pulse });
+        setStatusMutation.mutate({ bookKey, status, bookData, pulse: opts?.pulse, source: opts?.source });
       } else {
+        const previousStatus = localShelf[bookKey];
+        if (previousStatus == null) {
+          reachYmGoal(YM_GOALS.SHELF_ADD);
+          trackShelfEvent("shelf_book_added", {
+            bookId: bookKey,
+            status,
+            source: opts?.source ?? "unknown",
+          });
+        } else if (previousStatus !== status) {
+          trackShelfEvent("shelf_status_changed", {
+            bookId: bookKey,
+            fromStatus: previousStatus,
+            toStatus: status,
+            source: opts?.source ?? "unknown",
+          });
+        }
         setLocalShelf((prev) => ({ ...prev, [bookKey]: status }));
         setLocalReadingSessions((prev) =>
           applyLocalStatusToSessions(prev, bookKey, localShelf[bookKey], status),
@@ -709,8 +787,7 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
       if (localShelf[key] || (book.slug && slugShelf[book.slug])) return "stale";
       const result = persistGuestPlan(localShelf, localShelfMeta, key, book);
       if (result === "saved") {
-        setStatus(key, "want_to_read", book, { pulse: true });
-        reachYmGoal(YM_GOALS.SHELF_ADD);
+        setStatus(key, "want_to_read", book, { pulse: true, source: "reading_intent" });
       }
       return result;
     },
@@ -824,8 +901,16 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
   const removeStatus = useCallback(
     (bookKey: string) => {
       if (isAuthenticated) {
-        removeStatusMutation.mutate({ bookKey });
+        removeStatusMutation.mutate({ bookKey, source: "shelf_page" });
       } else {
+        const previousStatus = localShelf[bookKey];
+        if (previousStatus) {
+          trackShelfEvent("shelf_book_removed", {
+            bookId: bookKey,
+            status: previousStatus,
+            source: "shelf_page",
+          });
+        }
         setLocalShelf((prev) => {
           if (!prev[bookKey]) return prev;
           const next = { ...prev };
@@ -858,7 +943,7 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
         });
       }
     },
-    [isAuthenticated, removeStatusMutation],
+    [isAuthenticated, localShelf, removeStatusMutation],
   );
 
   const removeBooks = useCallback(
@@ -902,16 +987,22 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
       const current = serverShelf ?? {};
       const bookKeys = Object.keys(current);
       if (bookKeys.length > 0) {
-        removeBooksMutation.mutate(bookKeys);
+        removeBooksMutation.mutate(bookKeys, {
+          onSuccess: (count) => {
+            if (count > 0) trackShelfEvent("shelf_books_cleared", { source: "shelf_page", count });
+          },
+        });
       } else {
         queryClient.setQueryData<[ShelfState, SlugShelfState]>(shelfQueryKey, [{}, {}]);
       }
     } else {
+      const count = Object.keys(localShelf).length;
       setLocalShelf({});
       setLocalShelfMeta({});
       setLocalReadingSessions({});
       setLocalPlannedStartDates({});
       setLocalShelfReasons({});
+      if (count > 0) trackShelfEvent("shelf_books_cleared", { source: "shelf_page", count });
       try {
         localStorage.removeItem(STORAGE_KEY);
         localStorage.removeItem(SHELF_META_KEY);
@@ -922,7 +1013,7 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
         // ignore
       }
     }
-  }, [isAuthenticated, serverShelf, queryClient, removeBooksMutation]);
+  }, [isAuthenticated, serverShelf, localShelf, queryClient, removeBooksMutation]);
 
   const importLocalShelf = useCallback(async () => {
     const guestShelf = loadLocalShelf();

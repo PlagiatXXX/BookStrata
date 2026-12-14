@@ -6,6 +6,7 @@ import { DashboardLayout } from "@/layouts/DashboardLayout/DashboardLayout";
 import { SEOHead } from "@/components/SEO/SEOHead";
 import { Breadcrumbs } from "@/components/SEO/Breadcrumbs";
 import { fetchPublicShelf, type ShelfBookEntry, type ShelfStatus } from "@/lib/shelfApi";
+import { trackShelfEvent } from "@/lib/shelfAnalytics";
 import type { Book } from "@/types";
 import { proxyImageUrl } from "@/utils/imageProxy";
 import { BookcasePreview } from "@/pages/ShelfPage/components/BookcasePreview";
@@ -196,7 +197,15 @@ export default function PublicShelfPage() {
                   role="tab"
                   aria-selected={activeTab === status}
                   className={`shelf-tabs__tab${activeTab === status ? " is-active" : ""}`}
-                  onClick={() => setActiveTab(status)}
+                  onClick={() => {
+                    if (activeTab === status) return;
+                    setActiveTab(status);
+                    if (!isStaffPreview) {
+                      trackShelfEvent("shelf_tab_changed", {
+                        source: "public_shelf", fromStatus: activeTab, toStatus: status,
+                      });
+                    }
+                  }}
                 >
                   <Icon size={16} aria-hidden="true" />
                   <span>{label}</span>
@@ -232,6 +241,13 @@ export default function PublicShelfPage() {
                         setSelectedId(null);
                         setDismissed(true);
                       } else {
+                        if (!isStaffPreview) {
+                          trackShelfEvent("shelf_book_opened", {
+                            source: "public_shelf",
+                            bookId: book.id,
+                            status: activeEntries.find((entry) => String(entry.bookId) === book.id)?.status,
+                          });
+                        }
                         setSelectedId(book.id);
                         setDismissed(false);
                       }

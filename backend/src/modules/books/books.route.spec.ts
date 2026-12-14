@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
   updateBookComment: vi.fn(),
   deleteBookComment: vi.fn(),
   toggleBookCommentLike: vi.fn(),
-  addBooksToTierList: vi.fn(),
+  linkBooksToTierList: vi.fn(),
   assertOwner: vi.fn(),
   searchCatalogBooks: vi.fn(),
 }));
@@ -39,7 +39,7 @@ vi.mock("./bookComment.service.js", () => ({
   toggleBookCommentLike: mocks.toggleBookCommentLike,
 }));
 vi.mock("../tier-lists/tierList.books.service.js", () => ({
-  addBooksToTierList: mocks.addBooksToTierList,
+  linkBooksToTierList: mocks.linkBooksToTierList,
 }));
 vi.mock("./catalogSearch.service.js", () => ({
   searchCatalogBooks: mocks.searchCatalogBooks,
@@ -188,7 +188,7 @@ describe("books.route.ts — request.user.userId (регресс user?.id → 40
 
   it("POST /:slug/tier-lists с токеном добавляет в лист от userId=7", async () => {
     mocks.assertOwner.mockResolvedValue(undefined);
-    mocks.addBooksToTierList.mockResolvedValue([{ id: "p1" }]);
+    mocks.linkBooksToTierList.mockResolvedValue([{ id: "p1" }]);
 
     const res = await app.inject({
       method: "POST",
@@ -199,10 +199,18 @@ describe("books.route.ts — request.user.userId (регресс user?.id → 40
 
     expect(res.statusCode).toBe(201);
     expect(mocks.assertOwner).toHaveBeenCalledWith("tl-1", 7);
-    expect(mocks.addBooksToTierList).toHaveBeenCalledWith(
-      "tl-1",
-      expect.arrayContaining([expect.objectContaining({ title: "Анна Каренина" })]),
-    );
+    expect(mocks.linkBooksToTierList).toHaveBeenCalledWith("tl-1", [1]);
+  });
+
+  it("сообщает о повторном добавлении со страницы книги", async () => {
+    mocks.assertOwner.mockResolvedValue(undefined);
+    mocks.linkBooksToTierList.mockResolvedValue([]);
+    const res = await app.inject({
+      method: "POST", url: "/api/books/anna-karenina-lev-tolstoj/tier-lists",
+      headers: { authorization: "Bearer valid-token" }, payload: { tierListId: "tl-1" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data).toEqual({ placement: null });
   });
 
   it("GET /catalog-search — публичный поиск каталога", async () => {

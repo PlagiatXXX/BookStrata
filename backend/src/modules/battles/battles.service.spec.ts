@@ -160,6 +160,16 @@ describe("Battles Service", () => {
   });
 
   describe("getBattleById", () => {
+    it("для размещений и тиров запрашивает только публичные поля книги", async () => {
+      await service.getBattleById(mockBattleId);
+      const query = (prisma.battle.findUnique as any).mock.calls.at(-1)[0];
+      const list = query.include.participants.include.tierList.include;
+      for (const book of [list.placements.include.book, list.tiers.include.items.include.book]) {
+        expect(book.select).toMatchObject({ id: true, title: true, coverImageUrl: true });
+        expect(book.select).not.toHaveProperty('createdById');
+      }
+    });
+
     it("должен вернуть битву по ID", async () => {
       const mockBattle = { id: mockBattleId, title: "Test Battle", participants: [] };
       (prisma.battle.findUnique as any).mockResolvedValue(mockBattle);

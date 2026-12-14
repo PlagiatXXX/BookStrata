@@ -10,16 +10,13 @@
  *   score = placements * 3 + (cover ? 2 : 0) + (description ? 1 : 0) + (publishedAt ? 2 : 0) + updatedAtMs * 0.01
  *   при равенстве: published > draft, затем самый старый createdAt.
  *
- * Перенос: BookPlacement/BookStatus/CollectionBook/CelebrityBook — при конфликте
- * (канон уже имеет такую связь) строка дубля УДАЛЯЕТСЯ, иначе привязка остаётся
- * на дубле и он никогда не станет orphan (вечный дубль). BookRating — остаётся новейший.
- * Неканон удаляется, если после переноса не имеет ни одной привязки
- * (placements/ratings/statuses/связи коллекций/комментарии/лайки).
+ * Перенос связей и архивирование атомарны. Дубль остаётся черновиком с
+ * mergedIntoId, исходной обложкой, создателем и внешним идентификатором.
  *
  * Чистые функции (normalizeTitle, pickCanon) покрыты unit-тестами (bookDedupe.service.spec.ts).
  */
-import { prisma } from "../../lib/prisma.js";
-import { deleteIfOrphaned } from "../../lib/storage/file-cleanup.js";
+import type { Prisma } from "@prisma/client";
+import { prisma as db } from "../../lib/prisma.js";
 
 export function normalizeTitle(title: string): string {
   return title.toLowerCase().trim().replace(/ё/g, "е").replace(/\s+/g, " ");
@@ -63,7 +60,8 @@ export class MergeError extends Error {
 }
 
 export async function collectDuplicateGroups(): Promise<DuplicateGroup[]> {
-  const books = await prisma.book.findMany({
+  const books = await db.book.findMany({
+    where: { mergedIntoId: null, userId: null },
     select: {
       id: true,
       title: true,
@@ -78,6 +76,7 @@ export async function collectDuplicateGroups(): Promise<DuplicateGroup[]> {
       updatedAt: true,
       source: true,
       externalId: true,
+      editionMatch: true,
       _count: {
         select: {
           placements: true,
@@ -103,10 +102,13 @@ export async function collectDuplicateGroups(): Promise<DuplicateGroup[]> {
 
     // Группировка по (source, externalId) для внешних книг
     let key: string;
-    if (b.externalId && b.source) {
-      key = `ext:${b.source}:${b.externalId}`;
+    const edition = b.externalId ? b : b.editionMatch;
+    if (edition?.externalId) {
+      if (!edition.source || edition.source === "local") continue;
+      key = `ext:${edition.source}:${edition.externalId}`;
     } else {
-      key = `local:${normalizeTitle(b.title)}:${b.authorId ?? 0}`;
+      if (b.authorId == null || !normalizeTitle(b.title)) continue;
+      key = `local:${normalizeTitle(b.title)}:${b.authorId}`;
     }
 
     const group = groups.get(key) ?? {
@@ -171,6 +173,8 @@ export interface MergeGroupOptions {
   /** Явный канон (ручной merge из админки). Если задан — pickCanon не вызывается,
    *  каноном становится книга с этим id (выбор администратора имеет приоритет). */
   forceCanonId?: number;
+  /** Только для ручного выбора пары администратором. */
+  allowDifferentEditions?: boolean;
   /** Разрешить поглощение published-книги черновиком (по умолчанию запрещено:
    *  такой дубль пропускается, чтобы не терять опубликованные страницы). */
   allowPublishedIntoDraft?: boolean;
@@ -185,9 +189,20 @@ export async function mergeGroup(
   group: DuplicateGroup,
   options: MergeGroupOptions = {},
 ): Promise<MergeGroupResult> {
+  return db.$transaction((tx) => mergeGroupTx(tx, group, options), {
+    isolationLevel: "Serializable",
+    timeout: 30000,
+  });
+}
+
+async function mergeGroupTx(
+  prisma: Prisma.TransactionClient,
+  group: DuplicateGroup,
+  options: MergeGroupOptions,
+): Promise<MergeGroupResult> {
   const allAffectedTierListIds: string[] = [];
 
-  const canon = options.forceCanonId
+  const selected = options.forceCanonId
     ? (group.books.find((b) => b.id === options.forceCanonId) ??
       (() => {
         throw new MergeError(
@@ -196,7 +211,38 @@ export async function mergeGroup(
         );
       })())
     : pickCanon(group.books);
-  const duplicates = group.books.filter((b) => b.id !== canon.id);
+  // Группа могла устареть между подбором кандидатов и транзакцией.
+  const current = await prisma.book.findMany({
+    where: { id: { in: group.books.map((b) => b.id) } },
+    select: {
+      id: true, mergedIntoId: true, source: true, externalId: true, userId: true, editionMatch: true,
+      slug: true, status: true, title: true, authorId: true, publishedYear: true, coverImageUrl: true,
+    },
+  });
+  if (current.length !== group.books.length || current.some((b) => b.mergedIntoId != null)) {
+    throw new MergeError("already_merged", "Книга уже поглощена или удалена");
+  }
+  const identities = new Set(current.flatMap((b) => {
+    const edition = b.externalId ? b : b.editionMatch;
+    return edition?.externalId ? [`${edition.source}:${edition.externalId}`] : [];
+  }));
+  if (group.key.startsWith('local:') && current.some((b) =>
+    b.authorId == null || b.authorId !== selected.authorId ||
+    (b.title && normalizeTitle(b.title) !== normalizeTitle(selected.title))
+  )) {
+    throw new MergeError('different_editions', 'Автор или название изменились после поиска дублей');
+  }
+  const years = new Set(current.map((b) => b.publishedYear).filter((year) => year != null));
+  if (!options.allowDifferentEditions && years.size > 1) {
+    throw new MergeError('different_editions', 'У книг разные годы издания');
+  }
+  if (!options.allowDifferentEditions && identities.size > 1) {
+    throw new MergeError("different_editions", "У книг разные внешние идентификаторы");
+  }
+  const byId = new Map(current.map((b) => [b.id, b]));
+  const canon = { ...selected, ...byId.get(selected.id)! };
+  const duplicates = group.books.filter((b) => b.id !== canon.id)
+    .map((b) => ({ ...b, ...byId.get(b.id)! }));
 
   for (const dup of duplicates) {
     // Защита от потери published-книг: черновик не может поглотить опубликованную
@@ -206,31 +252,47 @@ export async function mergeGroup(
       continue;
     }
 
+    // Освобождаем slug и частичный уникальный ключ ДО переноса на канон.
+    await prisma.book.update({
+      where: { id: dup.id },
+      data: { mergedIntoId: canon.id, status: "draft", slug: null },
+    });
+    if (!canon.externalId && dup.externalId && dup.source && dup.source !== "local") {
+      const identity = { source: dup.source, externalId: dup.externalId };
+      // Уникальность внешней пары не зависит от владельца старой записи.
+      const occupied = await prisma.book.findFirst({
+        where: {
+          ...identity, mergedIntoId: null, legacyExternalCopy: false,
+        },
+        select: { id: true },
+      });
+      if (!occupied) {
+        await prisma.book.update({ where: { id: canon.id }, data: identity });
+        Object.assign(canon, identity);
+      }
+    }
+
     // 0. Slug: сохраняем URL поглощаемой книги (301-перенос).
     //    У канона нет slug → забираем slug дубля (старый URL продолжает работать);
     //    у канона slug есть → пишем историю oldSlug → 301 на актуальный URL.
+    await prisma.bookSlugHistory.updateMany({ where: { bookId: dup.id }, data: { bookId: canon.id } });
     if (dup.slug && dup.slug !== canon.slug) {
       if (canon.slug) {
-        try {
-          await prisma.bookSlugHistory.create({
-            data: { oldSlug: dup.slug, bookId: canon.id },
-          });
-        } catch (error) {
-          // oldSlug уже в истории (повторная склейка/гонка) — не критично
-          const e = error as { code?: string };
-          if (e?.code !== "P2002") throw error;
-        }
+        await prisma.bookSlugHistory.upsert({
+          where: { oldSlug: dup.slug },
+          create: { oldSlug: dup.slug, bookId: canon.id },
+          update: { bookId: canon.id },
+        });
       } else {
         await prisma.book.update({
           where: { id: canon.id },
           data: { slug: dup.slug },
         });
+        canon.slug = dup.slug;
       }
     }
 
-    // 1. BookPlacement: переносим; при конфликте (канон уже в листе) строка дубля
-    //    удаляется — иначе placements != 0 и дубль никогда не станет orphan
-    //    (баг вечного дубля: книга висит с mergedIntoId навсегда).
+    // 1. Переносим BookPlacement, оставляя одно вхождение на лист.
     const dupPlacements = await prisma.bookPlacement.findMany({
       where: { bookId: dup.id },
     });
@@ -238,14 +300,15 @@ export async function mergeGroup(
     // Batch-загрузка существующих placements для canon (N+1 fix)
     const existingPlacements = await prisma.bookPlacement.findMany({
       where: { bookId: canon.id },
-      select: { tierListId: true, coverImageUrl: true },
+      select: { tierListId: true, coverImageUrl: true, thoughts: true },
     });
-    const existingCoverByTierList = new Map(
-      existingPlacements.map((p) => [p.tierListId, p.coverImageUrl]),
+    const placementByTierList = new Map(
+      existingPlacements.map((p) => [p.tierListId, p]),
     );
 
     for (const p of dupPlacements) {
-      if (existingCoverByTierList.has(p.tierListId)) {
+      const existing = placementByTierList.get(p.tierListId);
+      if (existing) {
         // Канон уже в листе: вхождение дубля лишнее — удаляем. Личную обложку
         // дубля сохраняем на вхождении канона, если у того её нет.
         const dupOwnCover =
@@ -253,10 +316,15 @@ export async function mergeGroup(
           (dup.userId != null && dup.coverImageUrl && dup.coverImageUrl !== canon.coverImageUrl
             ? dup.coverImageUrl
             : null);
-        if (existingCoverByTierList.get(p.tierListId) == null && dupOwnCover) {
+        const patch: Prisma.BookPlacementUpdateInput = {};
+        if (existing.coverImageUrl == null && dupOwnCover) patch.coverImageUrl = dupOwnCover;
+        if (p.thoughts && p.thoughts !== existing.thoughts) {
+          patch.thoughts = [existing.thoughts, p.thoughts].filter(Boolean).join("\n\n");
+        }
+        if (Object.keys(patch).length) {
           await prisma.bookPlacement.update({
             where: { tierListId_bookId: { tierListId: p.tierListId, bookId: canon.id } },
-            data: { coverImageUrl: dupOwnCover },
+            data: patch,
           });
         }
         allAffectedTierListIds.push(p.tierListId);
@@ -317,23 +385,45 @@ export async function mergeGroup(
       });
     }
 
-    // 3. BookStatus: переносим, конфликты пропускаем
+    // 3. Без конфликта сессии перейдут по составному FK с ON UPDATE CASCADE.
     const dupStatuses = await prisma.bookStatus.findMany({
       where: { bookId: dup.id },
     });
 
     // Batch-загрузка существующих статусов для canon (N+1 fix)
     const existingStatuses = await prisma.bookStatus.findMany({
-      where: { bookId: canon.id },
-      select: { userId: true },
+      where: { bookId: canon.id, userId: { in: dupStatuses.map((s) => s.userId) } },
+      select: { id: true, userId: true, status: true, readingSessions: { select: { clientId: true } } },
     });
-    const existingStatusUserIds = new Set(existingStatuses.map((s) => s.userId));
+    const statusByUser = new Map(existingStatuses.map((s) => [s.userId, s]));
 
     for (const s of dupStatuses) {
-      if (existingStatusUserIds.has(s.userId)) {
-        // Канон уже имеет статус этого пользователя — строка дубля лишняя
-        // (иначе statuses != 0 и дубль не станет orphan)
-        await prisma.bookStatus.delete({ where: { id: s.id } });
+      const existing = statusByUser.get(s.userId);
+      if (existing) {
+        const from = { bookId: dup.id, userId: s.userId };
+        const clientIds = existing.readingSessions.map((session) => session.clientId)
+          .filter((id): id is string => id !== null);
+        // clientId уникален в рамках книги и читателя. При коллизии сохраняем
+        // обе сессии, сбросив только ключ идемпотентности у переносимой.
+        if (clientIds.length) {
+          await prisma.bookReadingSession.updateMany({
+            where: { ...from, clientId: { in: clientIds } }, data: { clientId: null },
+          });
+        }
+        await prisma.bookReadingSession.updateMany({ where: from, data: { bookId: canon.id } });
+        // Чтение и прочитанное приоритетнее планов. При двух статусах
+        // чтения сохраняем выбор канона, вся история уже перенесена.
+        if (["read", "reading"].includes(s.status) && !["read", "reading"].includes(existing.status)) {
+          await prisma.bookStatus.update({
+            where: { id: existing.id },
+            data: { status: s.status, plannedStartAt: s.plannedStartAt, reason: s.reason },
+          });
+        }
+        // DELETE CASCADE недопустим, пока у статуса остались сессии.
+        const removed = await prisma.bookStatus.deleteMany({
+          where: { id: s.id, readingSessions: { none: {} } },
+        });
+        if (removed.count !== 1) throw new MergeError("reading_conflict", "Не удалось перенести историю чтения");
         continue;
       }
       await prisma.bookStatus.update({
@@ -357,7 +447,7 @@ export async function mergeGroup(
 
     for (const cb of dupCollectionBooks) {
       if (existingCollectionIds.has(cb.collectionId)) {
-        // Канон уже в коллекции — строка дубля лишняя (иначе дубль не станет orphan)
+        // Канон уже в коллекции — строка дубля лишняя.
         await prisma.collectionBook.delete({ where: { id: cb.id } });
         continue;
       }
@@ -380,8 +470,7 @@ export async function mergeGroup(
 
     for (const cb of dupCelebrityBooks) {
       if (existingCelebrityIds.has(cb.celebrityId)) {
-        // Канон уже связан с знаменитостью — строка дубля лишняя
-        // (иначе celebrityBooks != 0 и дубль не станет orphan)
+        // Канон уже связан со знаменитостью — строка дубля лишняя.
         await prisma.celebrityBook.delete({ where: { id: cb.id } });
         continue;
       }
@@ -393,7 +482,7 @@ export async function mergeGroup(
 
     // 4b. ReadingDna: переносим ссылки и снимки в читательских билетах
     //     (favoriteBookIds, kryptoniteBookId и JSON favoriteBooks/kryptoniteBook),
-    //     чтобы при удалении дубля не оставались битые ID и старые снимки.
+    //     чтобы после архивирования не оставались ссылки на дубль.
     if (typeof prisma.readingDna?.findMany === "function") {
       const affectedDnas = await prisma.readingDna.findMany({
         where: {
@@ -453,43 +542,6 @@ export async function mergeGroup(
           },
         });
       }
-    }
-
-    // 5. Помечаем неканон (аудит) и удаляем, если больше нигде не встречается
-    await prisma.book.update({
-      where: { id: dup.id },
-      data: { mergedIntoId: canon.id },
-    });
-
-    const remaining = await prisma.book.findUnique({
-      where: { id: dup.id },
-      include: {
-        _count: {
-          select: {
-            placements: true,
-            ratings: true,
-            statuses: true,
-            collectionBooks: true,
-            celebrityBooks: true,
-            comments: true,
-            likes: true,
-          },
-        },
-      },
-    });
-    if (
-      remaining &&
-      remaining._count.placements === 0 &&
-      remaining._count.ratings === 0 &&
-      remaining._count.statuses === 0 &&
-      remaining._count.collectionBooks === 0 &&
-      remaining._count.celebrityBooks === 0 &&
-      remaining._count.comments === 0 &&
-      remaining._count.likes === 0
-    ) {
-      await prisma.book.delete({ where: { id: dup.id } });
-      // Обложка удалённого дубля осиротела (если была нашей) — чистим
-      await deleteIfOrphaned(dup.coverImageUrl);
     }
   }
 

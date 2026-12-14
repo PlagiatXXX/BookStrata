@@ -18,10 +18,11 @@ const getWhereClause = (id: string) => {
  * саму relation authorRel — нет.
  */
 function withAuthorSlug<
-  T extends { book: { authorRel?: { slug: string | null } | null } },
+  T extends { book: { authorRel?: { slug: string | null } | null; createdById?: number | null; legacyExternalCopy?: boolean } },
 >(placement: T) {
-  const { authorRel, ...book } = placement.book;
-  void authorRel;
+  const { authorRel, createdById: _creator, legacyExternalCopy: _legacy, ...book } = placement.book;
+  void _creator;
+  void _legacy;
   return { ...placement, book: { ...book, authorSlug: authorRel?.slug ?? null } };
 }
 

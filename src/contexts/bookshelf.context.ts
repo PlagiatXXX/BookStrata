@@ -7,6 +7,7 @@ import type {
   ShelfReadingSession,
   ShelfReadingSessionUpdate,
 } from "@/lib/shelfApi";
+import type { ShelfAnalyticsSource } from "@/lib/shelfAnalytics";
 
 /** Статус «Прочитал» — подтип статусов полки (для совместимости со старым кодом) */
 export type ReadStatus = Extract<ShelfStatus, "read">;
@@ -43,7 +44,7 @@ export interface BookshelfContextType {
     bookId: string,
     status: ShelfStatus,
     bookData?: Partial<ShelfBookData>,
-    opts?: { pulse?: boolean },
+    opts?: { pulse?: boolean; source?: ShelfAnalyticsSource },
   ) => void;
   /** Только для гостя: добавить отсутствующую книгу с проверкой записи. */
   saveGuestPlan?: (
@@ -55,7 +56,7 @@ export interface BookshelfContextType {
     bookId: string,
     status: ShelfStatus,
     bookData?: Partial<ShelfBookData>,
-    opts?: { pulse?: boolean },
+    opts?: { pulse?: boolean; source?: ShelfAnalyticsSource },
   ) => void;
   updateGuestReadingSession: (
     bookId: string,

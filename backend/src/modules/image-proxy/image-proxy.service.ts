@@ -11,6 +11,7 @@ import { createLogger } from "../../lib/logger.js";
 import { config } from "../../config/env.js";
 import { mediaUrl } from "../../lib/media-url.js";
 import { safeFetchToBuffer, assertSafeImageUrl } from "../../lib/safe-fetch.js";
+import { degradeGoogleCoverUrl } from "../../lib/google-covers.js";
 
 const logger = createLogger("ImageProxy", { color: "cyan" });
 
@@ -84,16 +85,16 @@ function publicUrl(key: string): string {
 
 // ── In-memory кэш URL → S3 URL ──
 // Сбрасывается при перезапуске сервера — не критично, S3 постоянный
-const URL_CACHE_MAX = 5000
-const CACHE_FOLDER = "image-cache"
-const urlCache = new Map<string, string>()
+const URL_CACHE_MAX = 5000;
+const CACHE_FOLDER = "image-cache";
+const urlCache = new Map<string, string>();
 
 function urlCacheSet(key: string, value: string): void {
   if (urlCache.size >= URL_CACHE_MAX) {
-    const firstKey = urlCache.keys().next().value
-    if (firstKey !== undefined) urlCache.delete(firstKey)
+    const firstKey = urlCache.keys().next().value;
+    if (firstKey !== undefined) urlCache.delete(firstKey);
   }
-  urlCache.set(key, value)
+  urlCache.set(key, value);
 }
 
 /**
@@ -121,11 +122,13 @@ export function isAllowedUrl(url: string): boolean {
 function urlHash(url: string, width: number, quality: number): string {
   const snappedWidth = [200, 300, 400, 800, 1200].reduce((prev, curr) =>
     Math.abs(curr - width) < Math.abs(prev - width) ? curr : prev,
-  )
+  );
   const snappedQuality = [75, 80, 85].reduce((prev, curr) =>
     Math.abs(curr - quality) < Math.abs(prev - quality) ? curr : prev,
-  )
-  return createHash("md5").update(`${url}|${snappedWidth}|${snappedQuality}`).digest("hex")
+  );
+  return createHash("md5")
+    .update(`${url}|${snappedWidth}|${snappedQuality}`)
+    .digest("hex");
 }
 
 /**
@@ -168,10 +171,7 @@ async function existsOnS3(key: string): Promise<boolean> {
 /**
  * Загружает сконвертированный buffer на S3.
  */
-async function uploadToS3(
-  buffer: Buffer,
-  key: string,
-): Promise<string> {
+async function uploadToS3(buffer: Buffer, key: string): Promise<string> {
   await s3Client.send(
     new PutObjectCommand({
       Bucket: S3_BUCKET,
@@ -201,18 +201,27 @@ function ownBucketKey(url: string): { bucket: string; key: string } | null {
   } catch {
     return null;
   }
-  const ownHosts = [config.S3_PUBLIC_HOST, "s3.twcstorage.ru", config.CDN_PUBLIC_HOST].filter(Boolean);
+  const ownHosts = [
+    config.S3_PUBLIC_HOST,
+    "s3.twcstorage.ru",
+    config.CDN_PUBLIC_HOST,
+  ].filter(Boolean);
   if (!ownHosts.includes(parsed.hostname)) return null;
 
-  const segments = parsed.pathname.split("/").filter(Boolean).map((s) => {
-    try {
-      return decodeURIComponent(s);
-    } catch {
-      return s;
-    }
-  });
+  const segments = parsed.pathname
+    .split("/")
+    .filter(Boolean)
+    .map((s) => {
+      try {
+        return decodeURIComponent(s);
+      } catch {
+        return s;
+      }
+    });
   if (parsed.hostname === config.CDN_PUBLIC_HOST) {
-    return segments.length > 0 ? { bucket: S3_BUCKET ?? "", key: segments.join("/") } : null;
+    return segments.length > 0
+      ? { bucket: S3_BUCKET ?? "", key: segments.join("/") }
+      : null;
   }
   // S3-хост: первый сегмент — бакет
   if (segments.length < 2) return null;
@@ -220,6 +229,36 @@ function ownBucketKey(url: string): { bucket: string; key: string } | null {
   if (!bucket) return null;
   if (S3_BUCKET && bucket !== S3_BUCKET) return null;
   return { bucket, key: keyParts.join("/") };
+}
+
+/**
+ * Скачивает исходник обложки с фолбэком на размер по умолчанию для Google Books.
+ * Максимальный рендер (zoom=0) есть не у всех книг: Google может ответить
+ * ошибкой — тогда повторяем с исходной миниатюрой (zoom=1), а не отдаём битую.
+ */
+async function fetchSourceImage(
+  url: string,
+): Promise<{ buffer: Buffer; contentType: string | null }> {
+  const options = {
+    allowHttp: true, // часть внешних CDN (litres и др.) отдаёт http
+    allowRedirects: true, // covers.openlibrary.org и др. отвечают 302-редиректом
+    timeoutMs: 15_000,
+    maxBytes: 20 * 1024 * 1024,
+    headers: {
+      "User-Agent": "BookStrata/1.0 ImageProxy",
+      Referer: "https://bookstrata.ru",
+    },
+  };
+
+  try {
+    return await safeFetchToBuffer(url, options);
+  } catch (error) {
+    const fallbackUrl = degradeGoogleCoverUrl(url);
+    if (!fallbackUrl || fallbackUrl === url) throw error;
+
+    logger.warn(`Google zoom=0 недоступен, пробуем zoom=1: ${url}`);
+    return await safeFetchToBuffer(fallbackUrl, options);
+  }
 }
 
 /**
@@ -251,16 +290,7 @@ async function convertToWebP(
       .toBuffer();
   }
 
-  const { buffer: inputBuffer, contentType } = await safeFetchToBuffer(url, {
-    allowHttp: true, // часть внешних CDN (litres и др.) отдаёт http
-    allowRedirects: true, // covers.openlibrary.org и др. отвечают 302-редиректом
-    timeoutMs: 15_000,
-    maxBytes: 20 * 1024 * 1024,
-    headers: {
-      "User-Agent": "BookStrata/1.0 ImageProxy",
-      Referer: "https://bookstrata.ru",
-    },
-  });
+  const { buffer: inputBuffer, contentType } = await fetchSourceImage(url);
 
   // Некоторые CDN (cdn.litres.ru и др.) отдают картинки БЕЗ заголовка
   // Content-Type вовсе — пустой тип не блокируем, sharp определит формат

@@ -10,10 +10,14 @@ import { stableStringify } from "@/utils/stableStringify";
 import { yieldToBrowser } from "@/utils/yieldToBrowser";
 import type { TierListData } from "@/types";
 import type { Action } from "@/hooks/useTierList";
+import type { SaveChoice, SaveConflict } from '@/lib/tierListApi';
 
 export type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 export interface UseTierEditorSaveResult {
+  conflict: SaveConflict | null;
+  resolveConflict: (choice: SaveChoice | null) => void;
+  autoSavePaused: boolean;
   saveStatus: SaveStatus;
   lastSaved: Date | null;
   handleSave: (titleOverride?: string) => Promise<boolean>;
@@ -67,6 +71,16 @@ export function useTierEditorSave({
   onSaveSuccess,
 }: UseTierEditorSaveParams): UseTierEditorSaveResult {
   const queryClient = useQueryClient();
+  const [conflict, setConflict] = useState<SaveConflict | null>(null);
+  const [autoSavePaused, setAutoSavePaused] = useState(false);
+  const pending = useRef<((choice: SaveChoice | null) => void) | null>(null);
+  const saving = useRef(false);
+  const resolveConflict = (choice: SaveChoice | null) => {
+    pending.current?.(choice);
+    pending.current = null;
+    setConflict(null);
+  };
+  useEffect(() => () => { pending.current?.(null); }, []);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const savedSnapshotRef = useRef<string | null>(null);
@@ -107,7 +121,8 @@ export function useTierEditorSave({
 
   const handleSave = useCallback(async (titleOverride?: string): Promise<boolean> => {
     const titleForSave = titleOverride ?? listData.title;
-    if (!tierListId || isLoading || isReadOnly) return false;
+    if (!tierListId || isLoading || isReadOnly || saving.current) return false;
+    saving.current = true;
 
     setSaveStatus("saving");
     // Даём браузеру отрисовать индикатор «сохранение...» до тяжёлой
@@ -186,7 +201,27 @@ export function useTierEditorSave({
       }
 
       const payload = getAtomicSavePayload(listData, tierIdRemap);
-      const result = await saveTierListAtomic(effectiveId, payload);
+      const decisions: { key: string; choice: SaveChoice }[] = [];
+      let result = await saveTierListAtomic(effectiveId, payload);
+      while (result?.conflict) {
+        const issue = result.conflict;
+        if (decisions.some(d => d.key === issue.key)) throw new Error('Не удалось применить выбор книги');
+        const choice = await new Promise<SaveChoice | null>(resolve => {
+          pending.current = resolve;
+          setConflict(issue);
+        });
+        if (!choice) {
+          setSaveStatus('idle');
+          setAutoSavePaused(true);
+          setHasUnsavedChanges(true);
+          return false;
+        }
+        decisions.push({ key: issue.key, choice });
+        const uploads = new Map(result.uploads?.map(b => [b.tempId, b.coverImageUrl]));
+        const newBooks = payload.newBooks.map(b => ({ ...b, coverImageUrl: uploads.get(b.tempId) ?? b.coverImageUrl }));
+        result = await saveTierListAtomic(effectiveId, { ...payload, newBooks, decisions: [...decisions] });
+      }
+      setAutoSavePaused(false);
 
       setHasUnsavedChanges(false);
       setSaveStatus("saved");
@@ -255,12 +290,12 @@ export function useTierEditorSave({
       apiTrackEvent("tierlist_save", {
         tierListId: effectiveId,
         title: titleForSave,
-        placementsCount: savedPlacements.length,
-        rankedCount: savedRankedCount,
+        placementsCount: result?.savedCounts?.total ?? savedPlacements.length,
+        rankedCount: result?.savedCounts?.ranked ?? savedRankedCount,
       });
 
       // Через 3 секунды возвращаем статус в idle
-      setTimeout(() => setSaveStatus("idle"), 3000);
+      setTimeout(() => setSaveStatus(status => status === 'saved' ? 'idle' : status), 3000);
 
       return true;
     } catch (error) {
@@ -270,10 +305,13 @@ export function useTierEditorSave({
         action: "manual-save",
       });
       return false;
+    } finally {
+      saving.current = false;
     }
   }, [tierListId, isLoading, isReadOnly, setHasUnsavedChanges, dispatch, queryClient, logger, theme, description, listData, onTierListCreated, onFirstSaveSuccess, onSaveSuccess]);
 
   return {
+    conflict, resolveConflict, autoSavePaused,
     saveStatus,
     lastSaved,
     handleSave,

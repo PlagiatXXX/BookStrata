@@ -88,9 +88,13 @@ describe("isAllowedUrl (белый список)", () => {
 
   it("URL с @ в userinfo (попытка подмены) → hostname корректен", () => {
     // https://evil.com@m.media-amazon.com — hostname = m.media-amazon.com (OK)
-    expect(isAllowedUrl("https://evil.com@m.media-amazon.com/x.jpg")).toBe(true);
+    expect(isAllowedUrl("https://evil.com@m.media-amazon.com/x.jpg")).toBe(
+      true,
+    );
     // https://m.media-amazon.com@evil.com — hostname = evil.com (blocked)
-    expect(isAllowedUrl("https://m.media-amazon.com@evil.com/x.jpg")).toBe(false);
+    expect(isAllowedUrl("https://m.media-amazon.com@evil.com/x.jpg")).toBe(
+      false,
+    );
   });
 });
 
@@ -153,26 +157,28 @@ describe("ImageProxy getWebP", () => {
       }),
     );
 
-    await expect(
-      getWebP("https://example.com/blocked"),
-    ).rejects.toThrow("Non-image content type: text/html; charset=utf-8");
+    await expect(getWebP("https://example.com/blocked")).rejects.toThrow(
+      "Non-image content type: text/html; charset=utf-8",
+    );
   });
 
   it("своя S3-обложка читается напрямую из бакета (GetObject), без HTTP-fetch", async () => {
-    s3Send.mockImplementation(async (cmd: { constructor: { name: string } }) => {
-      if (cmd.constructor.name === "GetObjectCommand") {
-        return {
-          Body: { transformToByteArray: async () => new Uint8Array(PNG_1PX) },
-          ContentType: "image/webp",
-        };
-      }
-      if (cmd.constructor.name === "HeadObjectCommand") {
-        const err = new Error("not found") as Error & { $metadata?: unknown };
-        err.$metadata = { httpStatusCode: 404 };
-        throw err;
-      }
-      return {};
-    });
+    s3Send.mockImplementation(
+      async (cmd: { constructor: { name: string } }) => {
+        if (cmd.constructor.name === "GetObjectCommand") {
+          return {
+            Body: { transformToByteArray: async () => new Uint8Array(PNG_1PX) },
+            ContentType: "image/webp",
+          };
+        }
+        if (cmd.constructor.name === "HeadObjectCommand") {
+          const err = new Error("not found") as Error & { $metadata?: unknown };
+          err.$metadata = { httpStatusCode: 404 };
+          throw err;
+        }
+        return {};
+      },
+    );
 
     const { buffer } = await getWebP(
       "https://s3.twcstorage.ru/bookstrata/tiermaker-pro/book-covers/x.webp",
@@ -198,5 +204,45 @@ describe("ImageProxy getWebP", () => {
     await expect(getWebP("https://example.com/gone")).rejects.toThrow(
       /404|Failed to fetch/,
     );
+  });
+
+  describe("fallback размера Google Books", () => {
+    const hiRes =
+      "https://books.google.com/books/content?id=abc&printsec=frontcover&img=1&zoom=0&source=gbs_api";
+    const loRes =
+      "https://books.google.com/books/content?id=abc&printsec=frontcover&img=1&zoom=1&source=gbs_api";
+
+    it("при недоступном zoom=0 повторяет запрос с zoom=1", async () => {
+      fetchMock
+        .mockResolvedValueOnce(new Response("not found", { status: 404 }))
+        .mockResolvedValueOnce(
+          new Response(new Uint8Array(PNG_1PX), { status: 200 }),
+        );
+
+      const { buffer } = await getWebP(hiRes, 300, 80);
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock.mock.calls[0]![0]).toBe(hiRes);
+      expect(fetchMock.mock.calls[1]![0]).toBe(loRes);
+      expect(buffer.subarray(0, 4).toString("ascii")).toBe("RIFF");
+    });
+
+    it("если оба размера недоступны — пробрасывает ошибку", async () => {
+      fetchMock.mockResolvedValue(new Response("not found", { status: 404 }));
+
+      await expect(getWebP(hiRes, 300, 80)).rejects.toThrow(
+        /404|Failed to fetch/,
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("для URL без zoom=0 повтор не выполняется", async () => {
+      fetchMock.mockResolvedValue(new Response("not found", { status: 404 }));
+
+      await expect(getWebP(loRes, 300, 80)).rejects.toThrow(
+        /404|Failed to fetch/,
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
   });
 });

@@ -11,10 +11,7 @@ import {
   migrateBookCovers,
   migrateUrlToCdn,
 } from "../../lib/external-covers.js";
-import {
-  syncCatalogCards,
-  gcOrphanBooks,
-} from "../books/bookCatalogSync.service.js";
+import { syncCatalogCards } from "../books/bookCatalogSync.service.js";
 import { validateRemoteImageDimensions } from "../../lib/validators.js";
 import { deleteIfOrphaned } from "../../lib/storage/file-cleanup.js";
 
@@ -195,18 +192,11 @@ export async function updateCelebrity(id: number, input: UpdateCelebrityInput) {
 }
 
 export async function deleteCelebrity(id: number) {
-  // Собираем книги до удаления: каскад чистит CelebrityBook,
-  // осиротевшие книги убираем GC (Фаза 2.2, seobook.md)
-  const links = await prisma.celebrityBook.findMany({
-    where: { celebrityId: id },
-    select: { bookId: true },
-  });
   const celebrity = await prisma.celebrity.findUnique({
     where: { id },
     select: { photoUrl: true },
   });
   await prisma.celebrity.delete({ where: { id } });
-  await gcOrphanBooks(links.map((l) => l.bookId));
   // Фото удалённой знаменитости осиротело (если было нашим) — чистим
   await deleteIfOrphaned(celebrity?.photoUrl);
 }

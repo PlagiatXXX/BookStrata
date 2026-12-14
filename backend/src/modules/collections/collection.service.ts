@@ -12,14 +12,12 @@ import { matchBook } from "../books/bookMatching.service.js";
 import type { MatchBookInput } from "./collection.schema.js";
 import { config } from "../../config/env.js";
 import { safeFetchToBuffer } from "../../lib/safe-fetch.js";
-import {
-  syncCatalogCards,
-  gcOrphanBooks,
-} from "../books/bookCatalogSync.service.js";
+import { syncCatalogCards } from "../books/bookCatalogSync.service.js";
 import {
   migrateBookCovers,
   migrateUrlToCdn,
   migrateUrlsArray,
+  upgradeGoogleCoverUrl,
 } from "../../lib/external-covers.js";
 import { validateRemoteImageDimensions } from "../../lib/validators.js";
 import { deleteIfOrphaned } from "../../lib/storage/file-cleanup.js";
@@ -76,7 +74,9 @@ export async function matchCatalogBook(input: MatchBookInput): Promise<{
   book: CatalogBookMatch | null;
   candidates: CatalogBookMatch[];
 }> {
-  const authorId = input.author ? (await authorService.findByName(input.author))?.id ?? null : null;
+  const authorId = input.author
+    ? ((await authorService.findByName(input.author))?.id ?? null)
+    : null;
   // Каталог матчит только published: пользовательские draft из тир-листов
   // не участвуют в автозаполнении карточки (решение 17.08)
   const result = await matchBook(
@@ -95,8 +95,9 @@ export async function matchCatalogBook(input: MatchBookInput): Promise<{
   }
 
   if (result.candidates.length > 0) {
-    const candidates = (await Promise.all(result.candidates.map((c) => readCatalogBook(c.id))))
-      .filter((b): b is CatalogBookMatch => b !== null);
+    const candidates = (
+      await Promise.all(result.candidates.map((c) => readCatalogBook(c.id)))
+    ).filter((b): b is CatalogBookMatch => b !== null);
     return { book: null, candidates };
   }
 
@@ -105,10 +106,39 @@ export async function matchCatalogBook(input: MatchBookInput): Promise<{
 
 function slugify(text: string): string {
   const cyrillicToLatin: Record<string, string> = {
-    а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "yo", ж: "zh", з: "z",
-    и: "i", й: "j", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r",
-    с: "s", т: "t", у: "u", ф: "f", х: "h", ц: "c", ч: "ch", ш: "sh", щ: "shch",
-    ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya",
+    а: "a",
+    б: "b",
+    в: "v",
+    г: "g",
+    д: "d",
+    е: "e",
+    ё: "yo",
+    ж: "zh",
+    з: "z",
+    и: "i",
+    й: "j",
+    к: "k",
+    л: "l",
+    м: "m",
+    н: "n",
+    о: "o",
+    п: "p",
+    р: "r",
+    с: "s",
+    т: "t",
+    у: "u",
+    ф: "f",
+    х: "h",
+    ц: "c",
+    ч: "ch",
+    ш: "sh",
+    щ: "shch",
+    ъ: "",
+    ы: "y",
+    ь: "",
+    э: "e",
+    ю: "yu",
+    я: "ya",
   };
   const randomSuffix = Math.random().toString(36).substring(2, 8);
   let slug = text
@@ -179,7 +209,9 @@ function topTierBookCovers(
   freshBooks?: Map<string, FreshBookData>,
 ): string[] {
   if (Array.isArray(c.bookCovers) && c.bookCovers.length > 0) {
-    return c.bookCovers.filter((u): u is string => typeof u === "string" && u.length > 0);
+    return c.bookCovers.filter(
+      (u): u is string => typeof u === "string" && u.length > 0,
+    );
   }
 
   const books =
@@ -190,9 +222,10 @@ function topTierBookCovers(
     c.tiers && typeof c.tiers === "object" && !Array.isArray(c.tiers)
       ? (c.tiers as Record<string, { bookIds?: unknown }>)
       : {};
-  const tierOrder = Array.isArray(c.tierOrder) && c.tierOrder.length > 0
-    ? (c.tierOrder as string[])
-    : Object.keys(tiers);
+  const tierOrder =
+    Array.isArray(c.tierOrder) && c.tierOrder.length > 0
+      ? (c.tierOrder as string[])
+      : Object.keys(tiers);
 
   const out: string[] = [];
   const seen = new Set<string>();
@@ -200,7 +233,8 @@ function topTierBookCovers(
     if (seen.has(id)) return;
     seen.add(id);
     const url = freshBooks?.get(id)?.coverImageUrl || books[id]?.coverImageUrl;
-    if (typeof url === "string" && url.length > 0 && out.length < 3) out.push(url);
+    if (typeof url === "string" && url.length > 0 && out.length < 3)
+      out.push(url);
   };
 
   for (const tierId of tierOrder) {
@@ -236,7 +270,8 @@ export async function getCollections(options?: {
   const where: Prisma.CollectionWhereInput = {};
   if (options?.type) where.type = options.type;
   if (options?.categoryId) where.categoryId = options.categoryId;
-  if (options?.isPublished !== undefined) where.isPublished = options.isPublished;
+  if (options?.isPublished !== undefined)
+    where.isPublished = options.isPublished;
   if (options?.isFeatured !== undefined) where.isFeatured = options.isFeatured;
   if (options?.tag) where.tags = { has: options.tag };
 
@@ -296,10 +331,18 @@ export async function getCollections(options?: {
     if (titles.size > 0) or.push({ title: { in: [...titles] } });
     if (authors.size > 0) or.push({ author: { in: [...authors] } });
     if (or.length > 0) {
-      const rows = (await prisma.book.findMany({
-        where: { OR: or },
-        select: { id: true, slug: true, title: true, author: true, coverImageUrl: true, userId: true },
-      })) ?? [];
+      const rows =
+        (await prisma.book.findMany({
+          where: { OR: or },
+          select: {
+            id: true,
+            slug: true,
+            title: true,
+            author: true,
+            coverImageUrl: true,
+            userId: true,
+          },
+        })) ?? [];
       // Каталожные книги (userId null) предпочтительнее личных копий
       const preferred = [...rows].sort((a, b) => {
         const rank = (r: (typeof rows)[number]) => (r.userId == null ? 0 : 1);
@@ -365,7 +408,9 @@ export async function getCollections(options?: {
             secondScore = score;
           }
         }
-        return best && bestScore >= 0.75 && bestScore > secondScore ? best : undefined;
+        return best && bestScore >= 0.75 && bestScore > secondScore
+          ? best
+          : undefined;
       };
       for (const c of rawCollections) {
         const books =
@@ -374,7 +419,9 @@ export async function getCollections(options?: {
             : {};
         const fresh = new Map<string, FreshBookData>();
         for (const [key, book] of Object.entries(books)) {
-          const titleMatches = book?.title ? (byTitle.get(normalizeTitle(book.title)) ?? []) : [];
+          const titleMatches = book?.title
+            ? (byTitle.get(normalizeTitle(book.title)) ?? [])
+            : [];
           const row =
             (/^\d+$/.test(key) ? byId.get(Number(key)) : undefined) ??
             (book?.slug ? bySlug.get(book.slug) : undefined) ??
@@ -404,11 +451,16 @@ export async function getCollections(options?: {
         let lightBooks = c.books;
         if (c.books && typeof c.books === "object") {
           lightBooks = options.withTierPreview
-            ? (buildLightBooks(c.books as Record<string, BookLike> | null) as typeof c.books)
-            : Object.keys(c.books).reduce<Record<string, { id: string }>>((acc, key) => {
-                acc[key] = { id: key };
-                return acc;
-              }, {});
+            ? (buildLightBooks(
+                c.books as Record<string, BookLike> | null,
+              ) as typeof c.books)
+            : Object.keys(c.books).reduce<Record<string, { id: string }>>(
+                (acc, key) => {
+                  acc[key] = { id: key };
+                  return acc;
+                },
+                {},
+              );
         }
         const summary = {
           ...c,
@@ -485,8 +537,12 @@ export async function createCollection(input: CreateCollectionInput) {
   // Внешние обложки переводим на свой CDN (WebP через image-proxy),
   // чтобы не зависеть от чужих CDN (Amazon, LiveLib, Google и т.д.)
   const [coverImageUrl, bookCovers, books] = await Promise.all([
-    input.coverImageUrl ? migrateUrlToCdn(input.coverImageUrl) : Promise.resolve(""),
-    input.bookCovers?.length ? migrateUrlsArray(input.bookCovers) : Promise.resolve([]),
+    input.coverImageUrl
+      ? migrateUrlToCdn(input.coverImageUrl)
+      : Promise.resolve(""),
+    input.bookCovers?.length
+      ? migrateUrlsArray(input.bookCovers)
+      : Promise.resolve([]),
     input.books ? migrateBookCovers(input.books) : Promise.resolve(undefined),
   ]);
 
@@ -522,7 +578,10 @@ export async function createCollection(input: CreateCollectionInput) {
   return created;
 }
 
-export async function updateCollection(id: number, input: UpdateCollectionInput) {
+export async function updateCollection(
+  id: number,
+  input: UpdateCollectionInput,
+) {
   const data: Prisma.CollectionUpdateInput = {};
   let oldCover: string | undefined;
 
@@ -536,7 +595,9 @@ export async function updateCollection(id: number, input: UpdateCollectionInput)
     });
     oldCover = current?.coverImageUrl ?? undefined;
     if (input.coverImageUrl.trim() !== (current?.coverImageUrl ?? "")) {
-      const coverError = await validateRemoteImageDimensions(input.coverImageUrl || "");
+      const coverError = await validateRemoteImageDimensions(
+        input.coverImageUrl || "",
+      );
       if (coverError) throw new ValidationError(coverError);
     }
     data.coverImageUrl = await migrateUrlToCdn(input.coverImageUrl || "");
@@ -555,17 +616,21 @@ export async function updateCollection(id: number, input: UpdateCollectionInput)
   if (input.type !== undefined) data.type = input.type;
   if (input.content !== undefined) data.content = input.content || null;
   if (input.excerpt !== undefined) data.excerpt = input.excerpt || null;
-  if (input.categoryId !== undefined) data.categoryId = input.categoryId || null;
+  if (input.categoryId !== undefined)
+    data.categoryId = input.categoryId || null;
   if (input.tags !== undefined) data.tags = input.tags;
   if (input.isPublished !== undefined) data.isPublished = input.isPublished;
   if (input.isFeatured !== undefined) data.isFeatured = input.isFeatured;
   if (input.order !== undefined) data.order = input.order;
-  if (input.accentColor !== undefined) data.accentColor = input.accentColor || null;
+  if (input.accentColor !== undefined)
+    data.accentColor = input.accentColor || null;
   if (input.theme !== undefined) data.theme = input.theme || null;
-  if (input.editorialNote !== undefined) data.editorialNote = input.editorialNote || null;
+  if (input.editorialNote !== undefined)
+    data.editorialNote = input.editorialNote || null;
   if (input.tiers !== undefined) data.tiers = toJsonValue(input.tiers);
   if (input.tierOrder !== undefined) data.tierOrder = input.tierOrder;
-  if (input.unrankedBookIds !== undefined) data.unrankedBookIds = input.unrankedBookIds;
+  if (input.unrankedBookIds !== undefined)
+    data.unrankedBookIds = input.unrankedBookIds;
 
   const updated = await prisma.collection.update({
     where: { id },
@@ -592,7 +657,9 @@ export async function getCollectionBySlugAdmin(slug: string) {
 /**
  * Получить список категорий с количеством опубликованных коллекций.
  */
-export async function getCategoryStats(): Promise<{ categoryId: string; count: number }[]> {
+export async function getCategoryStats(): Promise<
+  { categoryId: string; count: number }[]
+> {
   const result = await prisma.collection.groupBy({
     by: ["categoryId"],
     where: {
@@ -628,18 +695,11 @@ export async function getAllTags(): Promise<string[]> {
 }
 
 export async function deleteCollection(id: number) {
-  // Собираем книги коллекции до удаления: каскад чистит CollectionBook,
-  // осиротевшие книги убираем GC (Фаза 2.2, seobook.md)
-  const links = await prisma.collectionBook.findMany({
-    where: { collectionId: id },
-    select: { bookId: true },
-  });
   const collection = await prisma.collection.findUnique({
     where: { id },
     select: { coverImageUrl: true },
   });
   await prisma.collection.delete({ where: { id } });
-  await gcOrphanBooks(links.map((l) => l.bookId));
   // Обложка удалённой коллекции осиротела (если она была нашей) — чистим
   await deleteIfOrphaned(collection?.coverImageUrl);
 }
@@ -673,9 +733,11 @@ async function fetchBookCover(
       { signal: overallSignal ?? AbortSignal.timeout(OPENLIB_TIMEOUT) },
     );
     if (resp.ok) {
-      const data = (await resp.json()) as { docs?: Array<{ cover_i?: number }> };
+      const data = (await resp.json()) as {
+        docs?: Array<{ cover_i?: number }>;
+      };
       if (data.docs?.length) {
-        const withCover = data.docs.find(d => d.cover_i);
+        const withCover = data.docs.find((d) => d.cover_i);
         if (withCover?.cover_i) {
           return `https://covers.openlibrary.org/b/id/${withCover.cover_i}-M.jpg`;
         }
@@ -689,13 +751,19 @@ async function fetchBookCover(
   const gbKey = config.GOOGLE_BOOKS_API_KEY;
   if (!gbKey) return "";
 
-  const pickCover = (items: Array<{ volumeInfo?: { imageLinks?: Record<string, string> } }>): string => {
+  const pickCover = (
+    items: Array<{ volumeInfo?: { imageLinks?: Record<string, string> } }>,
+  ): string => {
     for (const item of items) {
       const links = item.volumeInfo?.imageLinks;
       if (!links) continue;
       const url = links.large || links.medium || links.thumbnail;
       if (url) {
-        return url.replace("http:", "https:").replace("&edge=curl", "");
+        const httpsUrl = url
+          .replace("http:", "https:")
+          .replace("&edge=curl", "");
+        // Миниатюра Google (zoom=1) — 128px; просим максимальный рендер
+        return upgradeGoogleCoverUrl(httpsUrl) ?? httpsUrl;
       }
     }
     return "";
@@ -708,7 +776,9 @@ async function fetchBookCover(
         { signal: overallSignal ?? AbortSignal.timeout(GOOGLE_TIMEOUT) },
       );
       if (!resp.ok) return "";
-      const d = await resp.json() as { items?: Array<{ volumeInfo?: { imageLinks?: Record<string, string> } }> };
+      const d = (await resp.json()) as {
+        items?: Array<{ volumeInfo?: { imageLinks?: Record<string, string> } }>;
+      };
       return d.items?.length ? pickCover(d.items) : "";
     } catch {
       return "";
@@ -749,7 +819,7 @@ export async function fetchCoversForBooks(
     if (remaining <= 0) break;
 
     const covers = await Promise.allSettled(
-      batch.map(b => fetchBookCover(b.title, b.author, remaining)),
+      batch.map((b) => fetchBookCover(b.title, b.author, remaining)),
     );
     covers.forEach((result, j) => {
       const book = batch[j]!;
@@ -764,31 +834,103 @@ export async function fetchCoversForBooks(
 }
 
 const NOISE_WORDS = new Set([
-  "подписка", "войти", "регистрация", "реклама", "контакты", "новости",
-  "главная", "меню", "поиск", "назад", "вперёд", "страница", "сайт",
-  "перейти", "читать далее", "подробнее", "загрузка", "комментарий",
-  "лайвлиб", "сотрудничество", "поддержка", "livelib", "bookstrata",
-  "оцените", "поделиться", "сохранить", "отзывы", "рецензии", "цитаты",
-  "избранное", "прочитано", "хочет прочитать", "читает", "добавить",
-  "редактировать", "удалить", "пожаловаться", "закрыть", "отмена",
-  "продолжить", "сообщить", "настройки", "помощь", "правила",
-  "конфиденциальность", "пользовательское соглашение", "cookies",
-  "подпишитесь", "истории", "лайфхаки", "авторы", "издательства",
-  "персонажи", "премии", "блоги", "рекомендации", "бесплатные книги",
-  "рейтинги", "жанры", "лента", "мероприятия", "игры", "конкурсы",
-  "книгообмен", "раздачи", "книжный вызов",
+  "подписка",
+  "войти",
+  "регистрация",
+  "реклама",
+  "контакты",
+  "новости",
+  "главная",
+  "меню",
+  "поиск",
+  "назад",
+  "вперёд",
+  "страница",
+  "сайт",
+  "перейти",
+  "читать далее",
+  "подробнее",
+  "загрузка",
+  "комментарий",
+  "лайвлиб",
+  "сотрудничество",
+  "поддержка",
+  "livelib",
+  "bookstrata",
+  "оцените",
+  "поделиться",
+  "сохранить",
+  "отзывы",
+  "рецензии",
+  "цитаты",
+  "избранное",
+  "прочитано",
+  "хочет прочитать",
+  "читает",
+  "добавить",
+  "редактировать",
+  "удалить",
+  "пожаловаться",
+  "закрыть",
+  "отмена",
+  "продолжить",
+  "сообщить",
+  "настройки",
+  "помощь",
+  "правила",
+  "конфиденциальность",
+  "пользовательское соглашение",
+  "cookies",
+  "подпишитесь",
+  "истории",
+  "лайфхаки",
+  "авторы",
+  "издательства",
+  "персонажи",
+  "премии",
+  "блоги",
+  "рекомендации",
+  "бесплатные книги",
+  "рейтинги",
+  "жанры",
+  "лента",
+  "мероприятия",
+  "игры",
+  "конкурсы",
+  "книгообмен",
+  "раздачи",
+  "книжный вызов",
   // Wikipedia & wiki noise
-  "править", "править код", "править вики-текст", "примечания", "ссылки",
-  "литература", "источники", "смотреть также", "см. также", "сноски",
-  "содержание", "оглавление", "навигация", "инструменты", "действия",
-  "ещё", "поиск в википедии", "википедия", "статья", "обсуждение",
-  "вклад", "создать учётную запись", "войти в систему",
+  "править",
+  "править код",
+  "править вики-текст",
+  "примечания",
+  "ссылки",
+  "литература",
+  "источники",
+  "смотреть также",
+  "см. также",
+  "сноски",
+  "содержание",
+  "оглавление",
+  "навигация",
+  "инструменты",
+  "действия",
+  "ещё",
+  "поиск в википедии",
+  "википедия",
+  "статья",
+  "обсуждение",
+  "вклад",
+  "создать учётную запись",
+  "войти в систему",
 ]);
 
 const NAV_PATTERNS = [
   /^(что почитать|рейтинг|топ|лучшие|список|рекомендации|подборк|новинки|обзор)/iu,
   /(перейти|читать|купить|скачать) (на сайт|в магазин|бесплатно|полностью)/iu,
-  /^\d+ книг/iu, /загрузк|комментари|отзыв|рецензи/i,
+  /^\d+ книг/iu,
+  /загрузк|комментари|отзыв|рецензи/i,
   /^(введение|заключение|примечание|ссылки|источники|содержание|оглавление)/iu,
   /^(см\.? также|смотри также|приложение|сноски|литература)/iu,
   /^\d+\.\s*↑/, // Wikipedia reference links
@@ -854,13 +996,19 @@ export async function parseBooksFromUrl(url: string): Promise<ParsedBook[]> {
   }
 
   // Удаляем заведомый мусор
-  $("script, style, nav, header, footer, aside, iframe, noscript, svg, form, button, input, select, textarea").remove();
-  $(':not(html):not(body)[class*="menu"], :not(html):not(body).sidebar, :not(html):not(body)[class*="sidebar"], :not(html):not(body)[class*="footer"], :not(html):not(body)[class*="comment"], :not(html):not(body)[class*="banner"], :not(html):not(body)[class*="advert"], :not(html):not(body)[class*="header__"], :not(html):not(body)[class*="site-header"], :not(html):not(body)[class*="page-header"], :not(html):not(body)[class*="main-header"]').remove();
+  $(
+    "script, style, nav, header, footer, aside, iframe, noscript, svg, form, button, input, select, textarea",
+  ).remove();
+  $(
+    ':not(html):not(body)[class*="menu"], :not(html):not(body).sidebar, :not(html):not(body)[class*="sidebar"], :not(html):not(body)[class*="footer"], :not(html):not(body)[class*="comment"], :not(html):not(body)[class*="banner"], :not(html):not(body)[class*="advert"], :not(html):not(body)[class*="header__"], :not(html):not(body)[class*="site-header"], :not(html):not(body)[class*="page-header"], :not(html):not(body)[class*="main-header"]',
+  ).remove();
 
   const candidates: ScoredCandidate[] = [];
 
   // === Стратегия 1: контентная область — все ссылки ===
-  const $content = $("#mw-content-text, .mw-parser-output, #bodyContent, main, article, .content, .post-content, .entry-content").first();
+  const $content = $(
+    "#mw-content-text, .mw-parser-output, #bodyContent, main, article, .content, .post-content, .entry-content",
+  ).first();
   if ($content.length > 0) {
     $content.find("a[href]").each((_, el) => {
       const $a = $(el);
@@ -896,41 +1044,58 @@ export async function parseBooksFromUrl(url: string): Promise<ParsedBook[]> {
 
   // === Стратегия 4: ссылки на книги с картинками (<img alt="Название" inside <a href="/book/show/...">) ===
   // Goodreads, Livelib и другие сайты с карточками книг
-  $('a[href*="/book/show/"], a[href*="/book/"], a[href*="book"]').each((_, el) => {
-    const $a = $(el);
-    const $img = $a.find("img[alt]").first();
-    const altText = $img.attr("alt")?.trim();
-    if (!altText || altText.length < 3 || altText.length > 150) return;
-    if (isNoise(altText)) return;
-    if (/^\d+$/.test(altText)) return;
-    // Пропускаем, если текст ссылки уже есть (не дублировать со стратегией 1)
-    const linkText = $a.text().trim();
-    if (linkText.length >= 4 && linkText === altText) return;
-    // Высокий скор — картинка + ссылка на книгу = почти наверняка книга
-    candidates.push({ text: altText, score: 5, noPair: true });
-  });
+  $('a[href*="/book/show/"], a[href*="/book/"], a[href*="book"]').each(
+    (_, el) => {
+      const $a = $(el);
+      const $img = $a.find("img[alt]").first();
+      const altText = $img.attr("alt")?.trim();
+      if (!altText || altText.length < 3 || altText.length > 150) return;
+      if (isNoise(altText)) return;
+      if (/^\d+$/.test(altText)) return;
+      // Пропускаем, если текст ссылки уже есть (не дублировать со стратегией 1)
+      const linkText = $a.text().trim();
+      if (linkText.length >= 4 && linkText === altText) return;
+      // Высокий скор — картинка + ссылка на книгу = почти наверняка книга
+      candidates.push({ text: altText, score: 5, noPair: true });
+    },
+  );
 
   // === Стратегия 5: карточки товаров (Читай-город и др.) ===
   // Структура: <div class="article-product-card ..."> с автором и названием в дочерних элементах
   // Селектор: класс содержит "article-product-card" НО не содержит "__" (только внешние контейнеры)
-  $('div[class*="article-product-card"]').filter((_, el) => {
-    const cls = $(el).attr("class") || "";
-    return !cls.includes("__");
-  }).each((_, el) => {
-    const $card = $(el);
-    const $titleEl = $card.find('.article-product-card__title, [class*="product-card"] [class*="title"]').first();
-    const $authorEl = $card.find('.article-product-card__author, [class*="product-card"] [class*="author"]').first();
-    const $img = $card.find('img[alt]').first();
+  $('div[class*="article-product-card"]')
+    .filter((_, el) => {
+      const cls = $(el).attr("class") || "";
+      return !cls.includes("__");
+    })
+    .each((_, el) => {
+      const $card = $(el);
+      const $titleEl = $card
+        .find(
+          '.article-product-card__title, [class*="product-card"] [class*="title"]',
+        )
+        .first();
+      const $authorEl = $card
+        .find(
+          '.article-product-card__author, [class*="product-card"] [class*="author"]',
+        )
+        .first();
+      const $img = $card.find("img[alt]").first();
 
-    const title = $titleEl.text().trim() || $img.attr("alt")?.trim() || "";
-    const author = $authorEl.text().trim() || "";
+      const title = $titleEl.text().trim() || $img.attr("alt")?.trim() || "";
+      const author = $authorEl.text().trim() || "";
 
-    if (!title || title.length < 3 || title.length > 150) return;
-    if (isNoise(title)) return;
-    if (/^\d+$/.test(title)) return;
+      if (!title || title.length < 3 || title.length > 150) return;
+      if (isNoise(title)) return;
+      if (/^\d+$/.test(title)) return;
 
-    candidates.push({ text: title, score: 5, noPair: true, pairedAuthor: author });
-  });
+      candidates.push({
+        text: title,
+        score: 5,
+        noPair: true,
+        pairedAuthor: author,
+      });
+    });
 
   // === Делим на пары (название → автор) ===
   const pairs: { title: string; author: string }[] = [];
@@ -944,7 +1109,9 @@ export async function parseBooksFromUrl(url: string): Promise<ParsedBook[]> {
     }
     const next = candidates[i + 1];
     // Текущая строка похожа на автора (ФИО)?
-    const curIsAuthor = /^[A-ZА-Я][a-zа-яё]+\s+[A-ZА-Я][a-zа-яё]+/.test(cur.text) && cur.text.length < 50;
+    const curIsAuthor =
+      /^[A-ZА-Я][a-zа-яё]+\s+[A-ZА-Я][a-zа-яё]+/.test(cur.text) &&
+      cur.text.length < 50;
 
     if (
       next &&
@@ -978,8 +1145,12 @@ export async function parseBooksFromUrl(url: string): Promise<ParsedBook[]> {
     ? []
     : pairs.length >= 3
       ? pairs
-      : candidates.filter(c => !c.noPair).map(c => ({ title: c.text, author: "" }));
-  const rawItems = useImgCards ? noPairItems : [...regularItems, ...noPairItems];
+      : candidates
+          .filter((c) => !c.noPair)
+          .map((c) => ({ title: c.text, author: "" }));
+  const rawItems = useImgCards
+    ? noPairItems
+    : [...regularItems, ...noPairItems];
 
   // === Финальная обработка ===
   const seen = new Set<string>();
@@ -1005,7 +1176,9 @@ export async function parseBooksFromUrl(url: string): Promise<ParsedBook[]> {
 
     // Обратный порядок: "Автор. Название"
     if (!author) {
-      const m = title.match(/^([A-ZА-Я][a-zа-яё]+\s+[A-ZА-Я][a-zа-яё]+)\.\s+(.+)$/);
+      const m = title.match(
+        /^([A-ZА-Я][a-zа-яё]+\s+[A-ZА-Я][a-zа-яё]+)\.\s+(.+)$/,
+      );
       if (m?.[1] && m[2]) {
         author = m[1].trim();
         title = m[2].trim();
@@ -1013,12 +1186,19 @@ export async function parseBooksFromUrl(url: string): Promise<ParsedBook[]> {
     }
 
     // Финальная чистка
-    title = title.replace(/\s+/g, " ").replace(/["«»„“”“\u00AB\u00BB]/g, "").trim();
+    title = title
+      .replace(/\s+/g, " ")
+      .replace(/["«»„“”“\u00AB\u00BB]/g, "")
+      .trim();
     title = title.replace(/^\d+[.)]\s*/, "").trim();
     // Убираем ценники: "379 ₽ 462 ₽-18%" → ""
-    title = title.replace(/\d+\s*[₽$€]\s*(\d+\s*[₽$€])?(\s*[-+]\d+%)?/g, "").trim();
+    title = title
+      .replace(/\d+\s*[₽$€]\s*(\d+\s*[₽$€])?(\s*[-+]\d+%)?/g, "")
+      .trim();
     // Убираем тип обложки: "Мягкая обложка", "Твердый переплет"
-    title = title.replace(/\b(Мягкая|Твердый|Твёрдый)\s+обложк[аи]\b/gi, "").trim();
+    title = title
+      .replace(/\b(Мягкая|Твердый|Твёрдый)\s+обложк[аи]\b/gi, "")
+      .trim();
     // Убираем "(илл. ...)", "(ил. ...)" и "[англ.]" и "(#N)"
     title = title.replace(/\([^)]*илл?[^)]*\)/gi, "").trim();
     title = title.replace(/\[[^\]]*\]/g, "").trim();
@@ -1027,14 +1207,31 @@ export async function parseBooksFromUrl(url: string): Promise<ParsedBook[]> {
     title = title.replace(/\(?комплект\s+из\s+\d+[^)]*\)?/gi, "").trim();
     title = title.replace(/\(?в\s+подарочном\s+оформлении\)?/gi, "").trim();
     // Убираем "подарочная трилогия", "подарочное издание", "формат клатчбук" и т.п.
-    title = title.replace(/\([^)]*(?:подарочн|формат|эксклюзивн|мини|клатчбук|ночное|подарочное\s+оформление|подарочная)[^)]*\)/gi, "").trim();
-    title = title.replace(/\(?подарочн[а-я]+\s+(?:издание|трилоги[ию]|оформление)\)?/gi, "").trim();
+    title = title
+      .replace(
+        /\([^)]*(?:подарочн|формат|эксклюзивн|мини|клатчбук|ночное|подарочное\s+оформление|подарочная)[^)]*\)/gi,
+        "",
+      )
+      .trim();
+    title = title
+      .replace(
+        /\(?подарочн[а-я]+\s+(?:издание|трилоги[ию]|оформление)\)?/gi,
+        "",
+      )
+      .trim();
     // Убираем "Том N", "Вып. N"
     title = title.replace(/\b[Тт]ом\s+\d+/g, "").trim();
     title = title.replace(/\b[Вв]ып\.?\s*\d+/g, "").trim();
     // Убираем переплёт/обложку в конце строки
-    title = title.replace(/(Мягкая|Твердый|Твёрдый)\s+(обложк[аи]|переплет[а-я]*)$/gi, "").trim();
-    title = title.replace(/\s+(Мягкая|Твердый|Твёрдый)\s+(обложк[аи]|переплет[а-я]*)$/gi, "").trim();
+    title = title
+      .replace(/(Мягкая|Твердый|Твёрдый)\s+(обложк[аи]|переплет[а-я]*)$/gi, "")
+      .trim();
+    title = title
+      .replace(
+        /\s+(Мягкая|Твердый|Твёрдый)\s+(обложк[аи]|переплет[а-я]*)$/gi,
+        "",
+      )
+      .trim();
     // Убираем лишние пробелы
     title = title.replace(/\s{2,}/g, " ").trim();
     author = author.replace(/\s+/g, " ").trim();

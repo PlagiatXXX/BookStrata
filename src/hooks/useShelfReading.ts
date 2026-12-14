@@ -10,10 +10,14 @@ import {
   apiUpdateReadingSession,
 } from "@/lib/shelfApi";
 import type { ShelfReadingSessionUpdate } from "@/lib/shelfApi";
+import { trackShelfEvent } from "@/lib/shelfAnalytics";
 
 export function useShelfReading() {
   const { isAuthenticated } = useAuth();
   const {
+    guestReadingSessions,
+    guestShelfReasons,
+    guestPlannedStartDates,
     updateGuestReadingSession,
     createGuestReadingSession,
     deleteGuestReadingSession,
@@ -82,10 +86,24 @@ export function useShelfReading() {
         throw new Error("Сессия чтения ещё не синхронизирована");
       }
       await mutation.mutateAsync({ bookId, sessionId, updates });
+      trackShelfEvent("shelf_reading_session_updated", {
+        bookId,
+        source: "shelf_page",
+      });
       return;
     }
 
+    const session = guestReadingSessions?.[bookId]?.find(
+      (item) => item.id === sessionId || item.clientId === sessionId,
+    );
+    if (!session || !updateGuestReadingSession) return;
+    const fields = Object.keys(updates) as (keyof ShelfReadingSessionUpdate)[];
+    if (!fields.some((field) => updates[field] !== session[field])) return;
     updateGuestReadingSession(bookId, sessionId, updates);
+    trackShelfEvent("shelf_reading_session_updated", {
+      bookId,
+      source: "shelf_page",
+    });
   };
 
   const createSession = async (
@@ -94,9 +112,18 @@ export function useShelfReading() {
   ) => {
     if (isAuthenticated) {
       await createMutation.mutateAsync({ bookId, updates });
+      trackShelfEvent("shelf_reading_session_created", {
+        bookId,
+        source: "shelf_page",
+      });
       return;
     }
+    if (!createGuestReadingSession) return;
     createGuestReadingSession(bookId, updates);
+    trackShelfEvent("shelf_reading_session_created", {
+      bookId,
+      source: "shelf_page",
+    });
   };
 
   const deleteSession = async (
@@ -108,17 +135,37 @@ export function useShelfReading() {
         throw new Error("Сессия чтения ещё не синхронизирована");
       }
       await deleteMutation.mutateAsync({ bookId, sessionId });
+      trackShelfEvent("shelf_reading_session_deleted", {
+        bookId,
+        source: "shelf_page",
+      });
       return;
     }
-    deleteGuestReadingSession?.(bookId, sessionId);
+    if (!deleteGuestReadingSession || !guestReadingSessions?.[bookId]?.some(
+      (item) => item.id === sessionId || item.clientId === sessionId,
+    )) return;
+    deleteGuestReadingSession(bookId, sessionId);
+    trackShelfEvent("shelf_reading_session_deleted", {
+      bookId,
+      source: "shelf_page",
+    });
   };
 
   const clearSessions = async (bookId: string) => {
     if (isAuthenticated) {
       await clearMutation.mutateAsync(bookId);
+      trackShelfEvent("shelf_reading_history_cleared", {
+        bookId,
+        source: "shelf_page",
+      });
       return;
     }
-    clearGuestReadingSessions?.(bookId);
+    if (!clearGuestReadingSessions || !guestReadingSessions?.[bookId]?.length) return;
+    clearGuestReadingSessions(bookId);
+    trackShelfEvent("shelf_reading_history_cleared", {
+      bookId,
+      source: "shelf_page",
+    });
   };
 
   /** Причина книги в «Анхоле» (статус не меняется — тот же anhol с новым текстом) */
@@ -126,9 +173,19 @@ export function useShelfReading() {
     if (isAuthenticated) {
       await apiSetShelfStatus(bookId, "anhol", undefined, reason);
       invalidateShelfBooks();
+      trackShelfEvent("shelf_anhol_reason_updated", {
+        bookId,
+        source: "shelf_page",
+      });
       return;
     }
-    setGuestShelfReason?.(bookId, reason.trim() ? reason : null);
+    const trimmed = reason.trim() || null;
+    if (!setGuestShelfReason || (guestShelfReasons?.[bookId] ?? null) === trimmed) return;
+    setGuestShelfReason(bookId, trimmed);
+    trackShelfEvent("shelf_anhol_reason_updated", {
+      bookId,
+      source: "shelf_page",
+    });
   };
 
   const updatePlannedStartDate = async (
@@ -137,9 +194,19 @@ export function useShelfReading() {
   ) => {
     if (isAuthenticated) {
       await plannedDateMutation.mutateAsync({ bookId, plannedStartAt });
+      trackShelfEvent("shelf_planned_start_updated", {
+        bookId,
+        source: "shelf_page",
+      });
       return;
     }
+    if (!updateGuestPlannedStartDate) return;
     updateGuestPlannedStartDate(bookId, plannedStartAt);
+    if ((guestPlannedStartDates?.[bookId] ?? null) === plannedStartAt) return;
+    trackShelfEvent("shelf_planned_start_updated", {
+      bookId,
+      source: "shelf_page",
+    });
   };
 
   return {

@@ -38,6 +38,8 @@ import {
 } from "@/lib/analyticsApi";
 import { apiGetOnlinePresence } from "@/lib/presenceApi";
 import { apiAdminGetOrCreateUserThread } from "@/lib/supportApi";
+import { SHELF_STATUS_LABELS } from "@/lib/shelfStatusMeta";
+import type { ShelfAnalyticsSource } from "@/lib/shelfAnalytics";
 import {
   formatEventLabel,
   getEventBadgeStyle,
@@ -118,11 +120,40 @@ function DeltaBadge({ pct, label }: { pct?: number | null; label: string }) {
   );
 }
 
+const shelfSources: Record<ShelfAnalyticsSource | "shelf", string> = {
+  shelf: "Поиск на полке",
+  shelf_search: "Поиск на полке",
+  shelf_page: "Своя полка",
+  public_shelf: "Публичная полка",
+  book_page: "Страница книги",
+  book_modal: "Карточка книги",
+  collection: "Подборка",
+  rankings: "Рейтинги",
+  reading_dna: "Читательская ДНК",
+  reading_intent: "Планы на чтение",
+  unknown: "",
+};
+const shelfStatuses = { ...SHELF_STATUS_LABELS, all: "Все книги" };
+
 function renderMetaSummary(
   event: string,
   meta?: Record<string, unknown> | null,
 ) {
   if (!meta || typeof meta !== "object") return null;
+  if (event.startsWith("shelf_") || (event === "book_search" && meta.source === "shelf")) {
+    const source = typeof meta.source === "string" && Object.hasOwn(shelfSources, meta.source)
+      ? shelfSources[meta.source as keyof typeof shelfSources] : "";
+    const statusLabel = (value: unknown) => typeof value === "string" && Object.hasOwn(shelfStatuses, value)
+      ? shelfStatuses[value as keyof typeof shelfStatuses] : "";
+    const transition = [statusLabel(meta.fromStatus), statusLabel(meta.toStatus)].filter(Boolean).join(" → ");
+    const details = [
+      source, transition || statusLabel(meta.status),
+      typeof meta.resultsCount === "number" && `Найдено ${meta.resultsCount}`,
+      typeof meta.count === "number" && `Книг ${meta.count}`,
+      typeof meta.isPublic === "boolean" && (meta.isPublic ? "Открыта" : "Закрыта"),
+    ].filter(Boolean).join(" · ");
+    return details ? <span className="text-[11px] text-amber-400">{details}</span> : null;
+  }
   if (event === "book_search" && typeof meta.query === "string" && meta.query) {
     const count =
       typeof meta.resultsCount === "number" ? meta.resultsCount : null;

@@ -10,6 +10,7 @@ vi.mock("../../lib/prisma.js", () => {
     tierList: {
       findUnique: vi.fn().mockResolvedValue({ id: "1" }),
     },
+    book: { count: vi.fn().mockResolvedValue(1) },
     bookPlacement: {
       findMany: vi.fn().mockResolvedValue([]),
       update: vi.fn().mockResolvedValue({}),
@@ -29,21 +30,20 @@ describe("Tier List BOLA Reproduction", () => {
     vi.clearAllMocks();
   });
 
-  it("VULNERABILITY: updatePlacements should NOT use createMany as it allows linking arbitrary books (BOLA)", async () => {
+  it("перед добавлением размещения проверяет, что общая книга активна", async () => {
     const myTierListId = "1";
-    const someoneElsesBookId = 999;
+    const sharedBookId = 999;
 
     const placements = [
-      { bookId: someoneElsesBookId, tierId: null, rank: 0 }
+      { bookId: sharedBookId, tierId: null, rank: 0 }
     ];
 
-    // Current implementation uses deleteMany+createMany which will succeed and create a link if we don't check first
     await service.updatePlacements(myTierListId, placements);
 
-    // If it used createMany, it's vulnerable to creating a new record for a book we don't own
+    expect(prisma.book.count).toHaveBeenCalledWith({ where: { id: { in: [sharedBookId] }, mergedIntoId: null } });
     expect(prisma.bookPlacement.createMany).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.arrayContaining([
-        expect.objectContaining({ bookId: someoneElsesBookId })
+        expect.objectContaining({ bookId: sharedBookId })
       ])
     }));
   });

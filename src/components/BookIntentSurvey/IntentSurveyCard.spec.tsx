@@ -120,7 +120,10 @@ describe("IntentSurveyCard", () => {
     expect(screen.getByRole("status")).toHaveTextContent("В планах на этом устройстве");
     expect(JSON.parse(localStorage.getItem("bs-shelf")!)).toEqual({ 5: "want_to_read" });
     expect(JSON.parse(localStorage.getItem("bs-shelf-meta")!)).toEqual({ 5: book });
-    expect(events()).toEqual(["intent_shelf_shown", "intent_shelf_requested", "intent_shelf_saved"]);
+    expect(events()).toEqual(["intent_shelf_shown", "intent_shelf_requested", "shelf_book_added", "intent_shelf_saved"]);
+    expect(apiTrackEvent).toHaveBeenCalledWith("shelf_book_added", {
+      bookId: "5", status: "want_to_read", source: "reading_intent",
+    });
     expect(apiTrackEvent).toHaveBeenLastCalledWith("intent_shelf_saved", meta);
     expect(window.ym).toHaveBeenCalledTimes(1);
     expect(window.ym).toHaveBeenCalledWith(109755750, "reachGoal", YM_GOALS.SHELF_ADD);

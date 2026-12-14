@@ -1,6 +1,6 @@
 /// <reference types="vitest/globals" />
 
-import { renderHook, act } from "@testing-library/react";
+import { renderHook, act, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useTierEditorSave } from "./useTierEditorSave";
@@ -73,6 +73,32 @@ describe("useTierEditorSave", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('при конфликте ждёт выбора и учитывает только реально сохранённые книги', async () => {
+    const conflict = { kind: 'identity' as const, key: 'pair', left: '1', right: 'book-1', title: 'Книга 1' };
+    vi.mocked(tierListApi.saveTierListAtomic).mockResolvedValueOnce({ conflict }).mockResolvedValueOnce({ savedCounts: { total: 1, ranked: 1 } });
+    const { result } = renderHook(() => useTierEditorSave({ tierListId: '22', listData: { ...initialListData, id: '22', unrankedBookIds: ['1'] }, dispatch: mockDispatch, isLoading: false, isReadOnly: false, setHasUnsavedChanges: mockSetHasUnsavedChanges, logger: mockLogger }), { wrapper: createWrapper() });
+    let save!: Promise<boolean>;
+    act(() => { save = result.current.handleSave(); });
+    await waitFor(() => expect(result.current.conflict).toEqual(conflict));
+    expect(apiTrackEvent).not.toHaveBeenCalled();
+    await act(async () => { result.current.resolveConflict('merge'); expect(await save).toBe(true); });
+    expect(tierListApi.saveTierListAtomic).toHaveBeenLastCalledWith('22', expect.objectContaining({ decisions: [{ key: 'pair', choice: 'merge' }] }));
+    expect(apiTrackEvent).toHaveBeenCalledWith('tierlist_save', expect.objectContaining({ placementsCount: 1, rankedCount: 1 }));
+  });
+
+  it('при отмене не отправляет повторный запрос и оставляет черновик несохранённым', async () => {
+    vi.mocked(tierListApi.saveTierListAtomic).mockResolvedValueOnce({ conflict: { kind: 'tier', key: 't', left: '1', right: '2', title: 'Дюна' } });
+    const { result } = renderHook(() => useTierEditorSave({ tierListId: '22', listData: { ...initialListData, id: '22' }, dispatch: mockDispatch, isLoading: false, isReadOnly: false, setHasUnsavedChanges: mockSetHasUnsavedChanges, logger: mockLogger }), { wrapper: createWrapper() });
+    let save!: Promise<boolean>;
+    act(() => { save = result.current.handleSave(); });
+    await waitFor(() => expect(result.current.conflict?.kind).toBe('tier'));
+    await act(async () => { result.current.resolveConflict(null); expect(await save).toBe(false); });
+    expect(mockSetHasUnsavedChanges).toHaveBeenLastCalledWith(true);
+    expect(result.current.autoSavePaused).toBe(true);
+    expect(tierListApi.saveTierListAtomic).toHaveBeenCalledTimes(1);
+    expect(apiTrackEvent).not.toHaveBeenCalled();
   });
 
   it("вызывает onFirstSaveSuccess при успешном создании нового тир-листа", async () => {

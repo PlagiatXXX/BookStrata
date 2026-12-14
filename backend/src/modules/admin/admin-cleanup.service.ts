@@ -39,13 +39,9 @@ export async function cleanupLoadTestUsers(prisma: PrismaClient): Promise<Cleanu
     `DELETE FROM "User" WHERE id = ANY(ARRAY[${userIds.join(',')}]::int4[])`,
   );
 
-  const orphanedBooks = await prisma.book.deleteMany({
-    where: { placements: { none: {} } },
-  });
-
   return {
     deleted: deletedUsers,
-    orphanedBooks: orphanedBooks.count,
+    orphanedBooks: 0, // Совместимость с прежним форматом ответа.
     usernames: users.map((u) => u.username),
     templatesDeleted: deletedTemplates.count,
   };

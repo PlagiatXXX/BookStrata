@@ -1,5 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+const { bookTx, resolveSharedBook, findOrCreate } = vi.hoisted(() => ({
+  bookTx: {},
+  resolveSharedBook: vi.fn(),
+  findOrCreate: vi.fn(),
+}));
+vi.mock("../books/sharedBook.service.js", () => ({ resolveSharedBook }));
+vi.mock("../authors/authors.service.js", () => ({
+  createAuthorService: () => ({ findOrCreate }),
+}));
+// Пост-обработка обложек ходит в сеть/S3 — в юнит-тестах не нужна
+vi.mock("../../lib/external-covers.js", () => ({
+  migrateBookCoversByIds: vi.fn(async () => {}),
+}));
+
 vi.mock("../../lib/prisma.js", () => ({
   prisma: {
     readingDna: {
@@ -18,15 +32,10 @@ vi.mock("../../lib/prisma.js", () => ({
       findFirst: vi.fn(),
     },
     book: {
-      findFirst: vi.fn(),
-      findUnique: vi.fn(),
       findMany: vi.fn(),
       create: vi.fn(),
     },
-    bookSlugHistory: {
-      findUnique: vi.fn().mockResolvedValue(null),
-    },
-    $transaction: vi.fn((ops: unknown[]) => Promise.all(ops)),
+    $transaction: vi.fn((run) => run(bookTx)),
   },
 }));
 
@@ -69,6 +78,8 @@ describe("readingDna.service", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    resolveSharedBook.mockResolvedValue({ id: 777 });
+    findOrCreate.mockResolvedValue({ id: 31 });
   });
 
   describe("previewDna", () => {
@@ -136,29 +147,37 @@ describe("readingDna.service", () => {
         ...sampleInput,
         favoriteBooks: [
           { title: "Существующая книга", author: "Известный Автор" },
-          { title: "Новая редкая книга", author: "Новый Автор", coverImageUrl: "https://gbooks.com/cover.jpg" },
+          {
+            title: "Новая редкая книга",
+            author: "Новый Автор",
+            coverImageUrl: "https://gbooks.com/cover.jpg",
+          },
         ],
         kryptoniteBook: null,
       };
 
       (prisma.readingDna.findUnique as any).mockResolvedValue(null);
-      // Первая книга уже есть в каталоге
-      (prisma.book.findFirst as any)
-        .mockResolvedValueOnce({ id: 555, title: "Существующая книга", author: "Известный Автор", coverImageUrl: "https://local.jpg" })
-        .mockResolvedValueOnce(null); // Вторая книга новая
-      (prisma.book.findUnique as any).mockResolvedValue(null);
-      (prisma.book.create as any).mockResolvedValue({ id: 777 });
+      resolveSharedBook
+        .mockResolvedValueOnce({ id: 555 })
+        .mockResolvedValueOnce({ id: 777 });
       (prisma.readingDna.create as any).mockImplementation(({ data }: any) =>
         Promise.resolve({
           ...data,
           id: 1,
           createdAt: new Date(),
           updatedAt: new Date(),
-        })
+        }),
       );
 
       const saved = await saveDna(inputWithNewBooks, 42);
 
+      expect(resolveSharedBook).toHaveBeenCalledWith(bookTx, 42, {
+        title: "Новая редкая книга",
+        author: "Новый Автор",
+        authorId: 31,
+        coverImageUrl: "https://gbooks.com/cover.jpg",
+      });
+      expect(prisma.book.create).not.toHaveBeenCalled();
       expect(saved.favoriteBooks[0]?.bookId).toBe(555);
       expect(saved.favoriteBooks[1]?.bookId).toBe(777);
       expect(prisma.readingDna.create).toHaveBeenCalledWith(
@@ -166,8 +185,42 @@ describe("readingDna.service", () => {
           data: expect.objectContaining({
             favoriteBookIds: [555, 777],
           }),
-        })
+        }),
       );
+    });
+
+    it("передаёт null для гостя и привязывает криптонит без выдуманного внешнего ID", async () => {
+      (prisma.readingDna.findUnique as any).mockResolvedValue(null);
+      (prisma.readingDna.create as any).mockImplementation(({ data }: any) => ({
+        ...data,
+        id: 1,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }));
+      resolveSharedBook.mockResolvedValueOnce({ id: 456 });
+
+      await saveDna({
+        ...sampleInput,
+        favoriteBooks: sampleInput.favoriteBooks.map((book, i) => ({
+          ...book,
+          bookId: i + 1,
+        })),
+        kryptoniteBook: { title: "Без автора" },
+      });
+
+      expect(resolveSharedBook).toHaveBeenCalledExactlyOnceWith(bookTx, null, {
+        title: "Без автора",
+        author: null,
+        authorId: null,
+        coverImageUrl: "",
+      });
+      expect(findOrCreate).not.toHaveBeenCalled();
+      expect(prisma.readingDna.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          favoriteBookIds: [1, 2, 3],
+          kryptoniteBookId: 456,
+        }),
+      });
     });
 
     it("при повторном сохранении зарегистрированного пользователя сохраняет исходный ticketNumber", async () => {
@@ -215,7 +268,7 @@ describe("readingDna.service", () => {
           ticketNumber: existingRecord.ticketNumber,
           shareUrl: existingRecord.shareUrl,
           shortCode: existingRecord.shortCode,
-        })
+        }),
       );
 
       const updated = await saveDna(sampleInput, 42);
@@ -223,18 +276,22 @@ describe("readingDna.service", () => {
       expect(prisma.readingDna.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: 77 },
-          data: expect.not.objectContaining({ ticketNumber: expect.anything() }),
-        })
+          data: expect.not.objectContaining({
+            ticketNumber: expect.anything(),
+          }),
+        }),
       );
       expect(updated.ticketNumber).toBe("BS-1111-Z");
-      expect(updated.shareUrl).toBe("https://bookstrata.ru/reading-dna?ticket=BS-1111-Z");
+      expect(updated.shareUrl).toBe(
+        "https://bookstrata.ru/reading-dna?ticket=BS-1111-Z",
+      );
       expect(updated.axes.storyFocus).toBe(85);
       expect(prisma.readingDna.update).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
             retestCount: { increment: 1 },
           }),
-        })
+        }),
       );
     });
 
@@ -249,7 +306,7 @@ describe("readingDna.service", () => {
       (prisma.readingDna.findUnique as any).mockResolvedValue(existingRecord);
 
       await expect(saveDna(sampleInput, 42)).rejects.toThrow(
-        "Лимит повторных калибровок исчерпан"
+        "Лимит повторных калибровок исчерпан",
       );
       expect(prisma.readingDna.update).not.toHaveBeenCalled();
     });
@@ -265,7 +322,7 @@ describe("readingDna.service", () => {
       (prisma.readingDna.findUnique as any).mockResolvedValue(existingGuest);
 
       await expect(saveDna(sampleInput, undefined)).rejects.toThrow(
-        "Для повторной калибровки билета необходимо войти или зарегистрироваться"
+        "Для повторной калибровки билета необходимо войти или зарегистрироваться",
       );
       expect(prisma.readingDna.update).not.toHaveBeenCalled();
     });
@@ -411,7 +468,9 @@ describe("readingDna.service", () => {
         .mockResolvedValueOnce(mockTarget)
         .mockResolvedValueOnce(mockChallenger);
 
-      (prisma.readingDnaDuel.findFirst as any).mockResolvedValueOnce({ id: 99 });
+      (prisma.readingDnaDuel.findFirst as any).mockResolvedValueOnce({
+        id: 99,
+      });
       (prisma.readingDnaDuel.update as any).mockResolvedValue({});
 
       await conductDuel({
@@ -423,7 +482,7 @@ describe("readingDna.service", () => {
         expect.objectContaining({
           where: { id: 99 },
           data: expect.objectContaining({ compatibility: expect.any(Number) }),
-        })
+        }),
       );
       expect(prisma.readingDnaDuel.create).not.toHaveBeenCalled();
     });
@@ -443,7 +502,11 @@ describe("readingDna.service", () => {
       darkness: 90,
       scope: 50,
       complexity: 70,
-      favoriteBooks: [{ title: "Книга 1" }, { title: "Книга 2" }, { title: "Книга 3" }],
+      favoriteBooks: [
+        { title: "Книга 1" },
+        { title: "Книга 2" },
+        { title: "Книга 3" },
+      ],
       kryptoniteBook: null,
       likedGenres: ["Классика"],
       dislikedGenres: ["Детектив"],
@@ -462,7 +525,9 @@ describe("readingDna.service", () => {
     };
 
     it("запрашивает кандидатов с фильтром по окну осей ±30, isPublic: true и id != current.id", async () => {
-      (prisma.readingDna.findUnique as any).mockResolvedValue(mockCurrentTicket);
+      (prisma.readingDna.findUnique as any).mockResolvedValue(
+        mockCurrentTicket,
+      );
       (prisma.readingDna.findMany as any).mockResolvedValue([]);
 
       await findTwins("BS-1000-A", 5);
@@ -483,12 +548,14 @@ describe("readingDna.service", () => {
             user: expect.any(Object),
           }),
           take: expect.any(Number),
-        })
+        }),
       );
     });
 
     it("сортирует результат по убыванию similarity и ограничивает limit записями", async () => {
-      (prisma.readingDna.findUnique as any).mockResolvedValue(mockCurrentTicket);
+      (prisma.readingDna.findUnique as any).mockResolvedValue(
+        mockCurrentTicket,
+      );
 
       // 3 кандидата с разной степенью сходства
       const candidateFar = {
@@ -533,7 +600,9 @@ describe("readingDna.service", () => {
       expect(twins.length).toBe(2);
       expect(twins[0]?.id).toBe(13); // candidateTwin
       expect(twins[1]?.id).toBe(12); // candidateClose
-      expect(twins[0]?.similarity).toBeGreaterThanOrEqual(twins[1]?.similarity ?? 0);
+      expect(twins[0]?.similarity).toBeGreaterThanOrEqual(
+        twins[1]?.similarity ?? 0,
+      );
     });
 
     it("возвращает пустой массив, если текущий билет не найден", async () => {
@@ -547,13 +616,18 @@ describe("readingDna.service", () => {
 
   describe("incrementShareCount", () => {
     it("инкрементирует shareCount и возвращает новое значение", async () => {
-      (prisma.readingDna.findFirst as any).mockResolvedValue({ id: 10, ticketNumber: "BS-1000-A" });
+      (prisma.readingDna.findFirst as any).mockResolvedValue({
+        id: 10,
+        ticketNumber: "BS-1000-A",
+      });
       (prisma.readingDna.update as any).mockResolvedValue({ shareCount: 4 });
 
       const count = await incrementShareCount("BS-1000-A");
 
       expect(prisma.readingDna.findFirst).toHaveBeenCalledWith({
-        where: { OR: [{ ticketNumber: "BS-1000-A" }, { shortCode: "BS-1000-A" }] },
+        where: {
+          OR: [{ ticketNumber: "BS-1000-A" }, { shortCode: "BS-1000-A" }],
+        },
       });
       expect(prisma.readingDna.update).toHaveBeenCalledWith({
         where: { id: 10 },
@@ -622,7 +696,10 @@ describe("readingDna.service", () => {
         },
       };
 
-      (prisma.readingDnaDuel.findMany as any).mockResolvedValue([outgoingDuel, incomingDuel]);
+      (prisma.readingDnaDuel.findMany as any).mockResolvedValue([
+        outgoingDuel,
+        incomingDuel,
+      ]);
       (prisma.readingDnaDuel.findFirst as any)
         .mockResolvedValueOnce(incomingDuel) // best
         .mockResolvedValueOnce(outgoingDuel); // worst
@@ -669,9 +746,7 @@ describe("readingDna.service", () => {
         darkness: 50,
         scope: 50,
         complexity: 50,
-        favoriteBooks: [
-          { title: "повелитель тайн Е Юань", bookId: 3033 },
-        ],
+        favoriteBooks: [{ title: "повелитель тайн Е Юань", bookId: 3033 }],
         kryptoniteBook: { title: "старое название", bookId: 1707 },
         likedGenres: [],
         dislikedGenres: [],
@@ -839,24 +914,19 @@ describe("readingDna.service", () => {
       });
     });
 
-    it("saveDna при наличии $queryRaw матчит published-книгу через matchBook (с нормализацией кавычек/ё)", async () => {
-      (prisma as any).$queryRaw = vi.fn().mockResolvedValue([
+    it("saveDna обогащает книгу данными опубликованной записи по ID общего сервиса", async () => {
+      resolveSharedBook.mockResolvedValueOnce({ id: 808 });
+      (prisma.book.findMany as any).mockResolvedValueOnce([
         {
           id: 808,
           title: "Божественная комедия",
           author: "Данте Алигьери",
-          authorId: null,
+          mergedIntoId: null,
           coverImageUrl: "https://bookstrata.ru/img/dante.webp",
-          slug: "bozhestvennaya-komediya",
           status: "published",
-          source: null,
-          externalId: null,
-          publishedYear: 1320,
-          rating: null,
         },
       ]);
       (prisma.readingDna.findUnique as any).mockResolvedValue(null);
-      (prisma.book.findMany as any).mockResolvedValue([]);
       (prisma.readingDna.create as any).mockImplementation(({ data }: any) =>
         Promise.resolve({
           ...data,
@@ -864,29 +934,26 @@ describe("readingDna.service", () => {
           ticketNumber: "BS-8080-A",
           createdAt: new Date(),
           updatedAt: new Date(),
-        })
+        }),
       );
 
-      try {
-        const saved = await saveDna(
-          {
-            ...sampleInput,
-            favoriteBooks: [{ title: "«божественная комедия»", author: "Данте Алигьери" }],
-            kryptoniteBook: null,
-          },
-          42
-        );
+      const saved = await saveDna(
+        {
+          ...sampleInput,
+          favoriteBooks: [
+            { title: "«божественная комедия»", author: "Данте Алигьери" },
+          ],
+          kryptoniteBook: null,
+        },
+        42,
+      );
 
-        expect(saved.favoriteBooks[0]).toEqual({
-          title: "Божественная комедия",
-          author: "Данте Алигьери",
-          bookId: 808,
-          coverImageUrl: "https://bookstrata.ru/img/dante.webp",
-        });
-        expect(prisma.book.create).not.toHaveBeenCalled();
-      } finally {
-        delete (prisma as any).$queryRaw;
-      }
+      expect(saved.favoriteBooks[0]).toEqual({
+        title: "Божественная комедия",
+        author: "Данте Алигьери",
+        bookId: 808,
+        coverImageUrl: "https://bookstrata.ru/img/dante.webp",
+      });
     });
   });
 
@@ -921,10 +988,15 @@ describe("readingDna.service", () => {
           where: { isPublic: true },
           orderBy: [{ viewsCount: "desc" }, { createdAt: "desc" }],
           take: 2,
-        })
+        }),
       );
-      const select = vi.mocked(prisma.readingDna.findMany).mock.calls[0][0]?.select as any;
-      expect(select).toMatchObject({ ticketNumber: true, archetypeName: true, motto: true });
+      const select = vi.mocked(prisma.readingDna.findMany).mock.calls[0][0]
+        ?.select as any;
+      expect(select).toMatchObject({
+        ticketNumber: true,
+        archetypeName: true,
+        motto: true,
+      });
       expect(select?.guestToken).toBeUndefined();
       expect(select?.userId).toBeUndefined();
       expect(select?.favoriteBooks).toBeUndefined();

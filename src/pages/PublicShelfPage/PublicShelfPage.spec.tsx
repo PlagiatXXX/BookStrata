@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { apiTrackEvent } from "@/lib/analyticsApi";
+vi.mock("@/lib/analyticsApi", () => ({ apiTrackEvent: vi.fn() }));
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import PublicShelfPage from "./PublicShelfPage";
@@ -30,6 +32,26 @@ function renderPage() {
 }
 
 describe("PublicShelfPage", () => {
+  it("учитывает выбор вкладки и открытие книги гостем без повторного клика и закрытия", async () => {
+    vi.mocked(fetchPublicShelf).mockResolvedValue({
+      isPublic: true, owner,
+      entries: [{ bookId: 10, status: "read", readingSessions: [], plannedStartAt: null,
+        book: { id: 10, title: "Дюна", author: "Герберт", pageCount: 560, coverImageUrl: "" } }],
+    } as never);
+    renderPage();
+    const tab = await screen.findByRole("tab", { name: /прочитано/i });
+    expect(apiTrackEvent).not.toHaveBeenCalled();
+    fireEvent.click(tab);
+    fireEvent.click(tab);
+    const book = screen.getByRole("button", { name: /дюна, .*560 страниц/i });
+    fireEvent.click(book);
+    fireEvent.click(book);
+    expect(vi.mocked(apiTrackEvent).mock.calls).toEqual([
+      ["shelf_tab_changed", { fromStatus: "all", toStatus: "read", source: "public_shelf", pageType: "public" }],
+      ["shelf_book_opened", { bookId: "10", status: "read", source: "public_shelf", pageType: "public" }],
+    ]);
+  });
+
   it("закрытая полка без прав — экран «доступ закрыт», а не 404", async () => {
     vi.mocked(fetchPublicShelf).mockResolvedValue({
       isPublic: false,
@@ -44,6 +66,7 @@ describe("PublicShelfPage", () => {
   });
 
   it("закрытая полка глазами админа — превью с плашкой", async () => {
+    vi.mocked(apiTrackEvent).mockClear();
     vi.mocked(fetchPublicShelf).mockResolvedValue({
       isPublic: false,
       owner,
@@ -78,5 +101,8 @@ describe("PublicShelfPage", () => {
     expect(
       screen.getByRole("button", { name: /дюна, .*560 страниц/i }),
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /прочитано/i }));
+    fireEvent.click(screen.getByRole("button", { name: /дюна, .*560 страниц/i }));
+    expect(apiTrackEvent).not.toHaveBeenCalled();
   });
 });

@@ -150,7 +150,7 @@ export function DnaBookMatchBridge({
                         author: book.author ?? undefined,
                         coverImageUrl: book.coverImageUrl ?? undefined,
                         slug: book.slug,
-                      })
+                      }, { source: "reading_dna" })
                     }
                     className={`w-full inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-semibold border transition-colors cursor-pointer ${
                       isOnShelf

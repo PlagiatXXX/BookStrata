@@ -4,9 +4,8 @@ const mocks = vi.hoisted(() => ({
   matchBook: vi.fn(),
 }));
 
-// Каталоговый матчинг (единый каталог, 19.08): по умолчанию каталог не
-// находит книгу — тир-лист работает со своими draft, как и раньше
-vi.mock("../books/bookMatching.service.js", () => ({
+vi.mock("../books/bookMatching.service.js", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../books/bookMatching.service.js")>(),
   matchBook: mocks.matchBook,
 }));
 
@@ -61,6 +60,7 @@ vi.mock("../../lib/prisma.js", () => ({
       delete: vi.fn(),
       deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
+    bookEditionMatch: { findFirst: vi.fn().mockResolvedValue(null) },
     bookSlugHistory: {
       findUnique: vi.fn().mockResolvedValue(null),
     },
@@ -431,7 +431,7 @@ describe("tierList.service", () => {
             items: [
               {
                 id: 1,
-                book: { id: 1, title: "Book 1", authorRel: { slug: "stiven-king" } },
+                book: { id: 1, title: "Book 1", createdById: 94, legacyExternalCopy: false, authorRel: { slug: "stiven-king" } },
               },
             ],
           },
@@ -441,7 +441,7 @@ describe("tierList.service", () => {
             id: 2,
             tierId: null,
             rank: 0,
-            book: { id: 2, title: "Unranked Book", authorRel: null },
+            book: { id: 2, title: "Unranked Book", createdById: 105, authorRel: null },
           },
         ],
       });
@@ -455,6 +455,9 @@ describe("tierList.service", () => {
         (result.tiers[0].items[0].book as { authorRel?: unknown }).authorRel,
       ).toBeUndefined();
       expect(result.unrankedBooks[0].book).toMatchObject({ authorSlug: null });
+      expect(result.unrankedBooks[0].book).not.toHaveProperty("createdById");
+      expect(result.tiers[0].items[0].book).not.toHaveProperty("createdById");
+      expect(result.tiers[0].items[0].book).not.toHaveProperty("legacyExternalCopy");
     });
 
     it("должен бросить ошибку если тир-лист не найден", async () => {
@@ -508,6 +511,9 @@ describe("tierList.service", () => {
         data: { tierId: 2, rank: 1 },
       });
 
+      expect(prisma.book.count).toHaveBeenCalledWith({
+        where: { id: { in: [3] }, mergedIntoId: null },
+      });
       // Новая (3) — CREATE
       expect(prisma.bookPlacement.createMany).toHaveBeenCalledWith({
         data: [{ tierListId: mockTierListId, bookId: 3, tierId: null, rank: 2 }],
@@ -551,8 +557,31 @@ describe("tierList.service", () => {
       expect(prisma.bookPlacement.createMany).not.toHaveBeenCalled();
     });
 
+    it("отклоняет новое размещение архивной книги, сохраняя прежние вхождения", async () => {
+      (prisma.bookPlacement.findMany as any).mockResolvedValue([{ bookId: 4 }]);
+      (prisma.book.count as any).mockResolvedValue(0);
+      (prisma.$transaction as any).mockImplementation(async (fn: any) => fn(prisma));
+
+      await expect(service.updatePlacements(mockTierListId, [
+        { bookId: 3, tierId: null, rank: 0 },
+      ])).rejects.toMatchObject({ statusCode: 400 });
+      expect(prisma.bookPlacement.createMany).not.toHaveBeenCalled();
+      expect(prisma.bookPlacement.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("создаёт одно размещение при повторе ID в списке", async () => {
+      (prisma.bookPlacement.findMany as any).mockResolvedValue([]);
+      (prisma.$transaction as any).mockImplementation(async (fn: any) => fn(prisma));
+      const placement = { bookId: 3, tierId: null, rank: 0 };
+      await service.updatePlacements(mockTierListId, [placement, placement]);
+      expect(prisma.bookPlacement.createMany).toHaveBeenCalledWith({
+        data: [{ tierListId: "1", bookId: 3, tierId: null, rank: 0 }],
+      });
+    });
+
     it("должен использовать транзакцию для всех обновлений", async () => {
       (prisma.tier.count as any).mockResolvedValue(2);
+      (prisma.book.count as any).mockResolvedValue(3);
       (prisma.bookPlacement.findMany as any).mockResolvedValue([]);
       (prisma.bookPlacement.createMany as any).mockResolvedValue({ count: 3 });
       (prisma.$transaction as any).mockImplementation(async (fn: any) =>
@@ -565,7 +594,7 @@ describe("tierList.service", () => {
     });
   });
 
-  describe("addBooksToTierList (Фаза 2.1: link-or-create)", () => {
+  describe("addBooksToTierList (единый каталог)", () => {
     const mockTierListId = "1";
     const mockBooks = [
       {
@@ -588,8 +617,9 @@ describe("tierList.service", () => {
       (prisma.book.findMany as any).mockResolvedValue([]);
       (prisma.$queryRaw as any).mockResolvedValue([]);
       (prisma.bookPlacement.findMany as any).mockResolvedValue([]);
+      let nextBookId = 100;
       (prisma.book.create as any).mockImplementation(({ data }: any) =>
-        Promise.resolve({ id: 100, ...data }),
+        Promise.resolve({ id: nextBookId++, ...data }),
       );
       (prisma.bookPlacement.create as any).mockImplementation(({ data }: any) =>
         Promise.resolve({ tierListId: mockTierListId, tierId: null, ...data, book: { id: data.bookId } }),
@@ -604,7 +634,7 @@ describe("tierList.service", () => {
       // draft + авто-slug
       expect(prisma.book.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ status: "draft", slug: expect.any(String) }),
+          data: expect.objectContaining({ status: "draft", slug: expect.any(String), userId: null, createdById: 5 }),
         }),
       );
       expect(prisma.bookPlacement.create).toHaveBeenCalledTimes(2);
@@ -615,6 +645,17 @@ describe("tierList.service", () => {
       const result = await service.addBooksToTierList(mockTierListId, []);
 
       expect(result).toEqual([]);
+    });
+
+    it("при занятом slug создаёт общее издание с суффиксом и привязывает его ID", async () => {
+      (prisma.book.findUnique as any).mockResolvedValueOnce({ id: 50 });
+      const result = await service.addBooksToTierList(mockTierListId, [mockBooks[0]!]);
+
+      expect(prisma.book.create).toHaveBeenCalledTimes(1);
+      expect(prisma.book.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ slug: expect.stringMatching(/-2$/), createdById: 5 }),
+      }));
+      expect(result[0]?.book.id).toBe(100);
     });
 
     it("сохраняет порядок: rank = число существующих placements + index", async () => {
@@ -632,24 +673,9 @@ describe("tierList.service", () => {
       );
     });
 
-    it("своя локальная книга матчится по (title, author) → link, каталог не участвует", async () => {
-      // findExistingUserBook ищет СВОИ draft по (userId, normTitle, authorId):
-      // свои книги возвращаем по draft-фильтру, published-каталог — остальным
-      (prisma.book.findMany as any).mockImplementation(({ where }: any) => {
-        if (where?.userId && where?.status === "draft") {
-          return Promise.resolve([{ id: 7, title: "Book 1" }]);
-        }
-        return Promise.resolve([
-          {
-            id: 320,
-            title: "Book 1",
-            author: "Author 1",
-            authorId: 999,
-            coverImageUrl: "/catalog.jpg",
-            slug: "book-1",
-            status: "published",
-          },
-        ]);
+    it("использует общий черновик другого читателя и сохраняет мысли в своём листе", async () => {
+      mocks.matchBook.mockResolvedValueOnce({ book: null }).mockResolvedValueOnce({
+        book: { id: 7, title: "Book 1", authorId: 999, status: "draft", createdById: 94 },
       });
 
       const result = await service.addBooksToTierList(mockTierListId, [mockBooks[0]]);
@@ -663,58 +689,28 @@ describe("tierList.service", () => {
       expect(result[0]?.book?.id).toBe(7);
     });
 
-    it("своей книги нет → создаётся личный оригинал (userId владельца), каталог не участвует", async () => {
-      // В каталоге есть published-книга с тем же названием, своих draft нет →
-      // create личной книги с userId, каталог не используется
-      (prisma.book.findMany as any).mockImplementation(({ where }: any) => {
-        if (where?.userId && where?.status === "draft") {
-          return Promise.resolve([]);
-        }
-        return Promise.resolve([
-          {
-            id: 320,
-            title: "Book 1",
-            author: "Author 1",
-            authorId: 999,
-            coverImageUrl: "/catalog.jpg",
-            slug: "book-1",
-            status: "published",
-          },
-        ]);
+    it("при совпадении с опубликованной книгой использует её ID и отдельную обложку", async () => {
+      mocks.matchBook.mockResolvedValueOnce({
+        book: { id: 320, title: "Book 1", authorId: 999, status: "published", coverImageUrl: "/catalog.jpg" },
       });
 
       const result = await service.addBooksToTierList(mockTierListId, [mockBooks[0]]);
 
-      expect(prisma.book.create).toHaveBeenCalledTimes(1);
-      expect(prisma.book.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            status: "draft",
-            userId: 5,
-            slug: expect.any(String),
-          }),
-        }),
-      );
+      expect(prisma.book.create).not.toHaveBeenCalled();
+      expect(prisma.book.update).not.toHaveBeenCalled();
       expect(prisma.bookPlacement.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ bookId: 100, thoughts: "Thoughts 1" }),
+          data: expect.objectContaining({ bookId: 320, thoughts: "Thoughts 1", coverImageUrl: "cover1.jpg" }),
         }),
       );
-      expect(result[0]?.book?.id).toBe(100);
+      expect(result[0]?.book?.id).toBe(320);
     });
 
-    it("внешняя книга уже есть в листе → обновляет позицию, не создаёт дубль вхождения", async () => {
+    it("внешняя книга уже есть в листе → сохраняет позицию и не создаёт дубль", async () => {
       (prisma.bookPlacement.findMany as any).mockResolvedValue([{ bookId: 7, rank: 0 }]);
-      // Дедуп по (source, externalId): книга найдена среди draft
+      // Общее издание найдено по (source, externalId).
       (prisma.book.findFirst as any).mockResolvedValueOnce({ id: 7 });
-      (prisma.bookPlacement.update as any).mockResolvedValue({
-        tierListId: mockTierListId,
-        bookId: 7,
-        rank: 1,
-        book: { id: 7 },
-      });
-
-      await service.addBooksToTierList(mockTierListId, [
+      const added = await service.addBooksToTierList(mockTierListId, [
         {
           title: "Book 1",
           author: "Author 1",
@@ -724,7 +720,8 @@ describe("tierList.service", () => {
         },
       ]);
 
-      expect(prisma.bookPlacement.update).toHaveBeenCalled();
+      expect(added).toEqual([]);
+      expect(prisma.bookPlacement.update).not.toHaveBeenCalled();
       expect(prisma.bookPlacement.create).not.toHaveBeenCalled();
     });
 
@@ -767,9 +764,11 @@ describe("tierList.service", () => {
       expect(prisma.bookPlacement.update).toHaveBeenCalledWith({
         where: { tierListId_bookId: { tierListId: "1", bookId: mockBookId } },
         data: { thoughts: "Мысли", coverImageUrl: "cover.jpg" },
-        include: { book: true },
+        include: { book: { select: expect.objectContaining({ id: true, title: true }) } },
       });
 
+      const update = vi.mocked(prisma.bookPlacement.update).mock.calls[0]![0];
+      expect(update).not.toHaveProperty("include.book.select.createdById");
       expect(result).toEqual(mockUpdatedPlacement);
       // Каталог (глобальная Book) не трогается
       expect(prisma.book.update).not.toHaveBeenCalled();
@@ -880,29 +879,30 @@ describe("tierList.service", () => {
   describe("deleteTierList", () => {
     const mockTierListId = "1";
 
-    it("должен удалить тир-лист и личные книги без других привязок", async () => {
-      // 1-й findUnique — resolveTierListId (id); 2-й — владелец + вхождения
+    it("удаляет тир-лист и проверяет его обложки, сохраняя личные книги", async ({ onTestFinished }) => {
+      const cleanup = await import("../../lib/storage/file-cleanup.js");
+      const deleteCover = vi.spyOn(cleanup, "deleteIfOrphaned").mockResolvedValue(true);
+      onTestFinished(() => deleteCover.mockRestore());
+      // 1-й findUnique — resolveTierListId, 2-й — обложки листа и вхождений
       (prisma.tierList.findUnique as any).mockResolvedValueOnce({ id: "1" });
       (prisma.tierList.findUnique as any).mockResolvedValueOnce({
         id: "1",
         userId: 5,
-        placements: [{ bookId: 10 }, { bookId: 11 }, { bookId: 11 }],
+        coverImageUrl: "/list.webp",
+        placements: [{ bookId: 10, coverImageUrl: "/placement.webp" }, { bookId: 11, coverImageUrl: null }],
       });
       (prisma.tierList.delete as any).mockResolvedValue({});
 
       await service.deleteTierList(mockTierListId);
 
-      // Владелец листа известен → чистим его личные книги без хвостов
       expect(prisma.tierList.delete).toHaveBeenCalledWith({
         where: { id: mockTierListId },
       });
-      expect(prisma.book.deleteMany).toHaveBeenCalledWith({
-        where: {
-          id: { in: [10, 11] },
-          userId: 5,
-          placements: { none: {} },
-        },
-      });
+      expect(deleteCover).toHaveBeenCalledTimes(2);
+      expect(deleteCover).toHaveBeenCalledWith("/list.webp");
+      expect(deleteCover).toHaveBeenCalledWith("/placement.webp");
+      expect(prisma.book.deleteMany).not.toHaveBeenCalled();
+      expect(prisma.book.delete).not.toHaveBeenCalled();
     });
 
     it("удаление без вхождений → deleteMany не вызывается", async () => {
@@ -1301,32 +1301,14 @@ describe("tierList.service", () => {
           tier: {
             connect: { id: 20 },
           },
-          book: {
-            create: {
-              title: "Book 1",
-              author: "Author 1",
-              coverImageUrl: "cover1.jpg",
-              description: "Desc 1",
-              // Модель «личные книги»: форк принадлежит новому владельцу,
-              // статус draft (не published), slug не копируется
-              userId: mockUserId,
-              status: "draft",
-            },
-          },
+          coverImageUrl: null,
+          book: { connect: { id: 100 } },
         },
         {
           rank: 1,
           thoughts: null,
-          book: {
-            create: {
-              title: "Book 2",
-              author: null,
-              coverImageUrl: "cover2.jpg",
-              description: null,
-              userId: mockUserId,
-              status: "draft",
-            },
-          },
+          coverImageUrl: null,
+          book: { connect: { id: 101 } },
         },
       ]);
       expect(updateCall.data.placements.create[1]).not.toHaveProperty("tierId");
@@ -1442,7 +1424,7 @@ describe("tierList.service", () => {
       });
       expect(prisma.bookPlacement.createMany).toHaveBeenCalledWith({
         data: [
-          { tierListId: mockTierListId, bookId: 200, tierId: 100, rank: 0 },
+          { tierListId: mockTierListId, bookId: 200, tierId: 100, rank: 0, coverImageUrl: "img.jpg" },
           { tierListId: mockTierListId, bookId: 10, tierId: 1, rank: 1 },
         ],
       });

@@ -194,6 +194,9 @@ async function request<T>(
       const errObj = json as Record<string, unknown> | null;
       const errorData = errObj?.error as Record<string, unknown> | undefined;
       const code = (errorData?.code as string) ?? "unknown";
+      if (response.status === 409 && code === 'TIER_SAVE_CONFLICT' && path.endsWith('/save-all') && errorData?.conflict) {
+        return { conflict: errorData.conflict, uploads: errorData.uploads } as T;
+      }
       const rawMessage =
         (errorData?.message as string) ??
         (errObj?.error as string) ??

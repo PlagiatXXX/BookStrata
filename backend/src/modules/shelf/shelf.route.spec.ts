@@ -1,9 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import Fastify from "fastify";
 
+const resolveSharedBook = vi.hoisted(() => vi.fn());
+vi.mock("../books/sharedBook.service.js", () => ({ resolveSharedBook }));
+vi.mock("../authors/authors.service.js", () => ({
+  createAuthorService: () => ({ findOrCreate: async () => ({ id: 23 }) }),
+}));
+
 vi.mock("../../lib/prisma.js", () => {
   const tx = {
-    book: { findUnique: vi.fn(), findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
+    $transaction: vi.fn((run) => run({})),
+    book: { findUnique: vi.fn(), findMany: vi.fn() },
     bookStatus: {
       findMany: vi.fn(),
       findUnique: vi.fn(),
@@ -210,8 +217,7 @@ describe("Shelf Routes", () => {
 
     it("должен создать книгу для строкового ключа (книга коллекции)", async () => {
       const { prisma } = await import("../../lib/prisma.js");
-      vi.mocked(prisma.book.findFirst).mockResolvedValue(null);
-      vi.mocked(prisma.book.create).mockResolvedValue({ id: 42 } as any);
+      resolveSharedBook.mockResolvedValueOnce({ id: 42 });
       vi.mocked(prisma.bookStatus.upsert).mockResolvedValue({
         bookId: 42,
         status: "read",
@@ -235,10 +241,9 @@ describe("Shelf Routes", () => {
 
       expect(res.statusCode).toBe(200);
       expect(res.json().data).toEqual({ bookId: 42, status: "read", plannedStartAt: null, reason: null, slug: "astralnaya-biblioteka" });
-      expect(prisma.book.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ title: "Астральная библиотека" }),
-        select: { id: true },
-      });
+      expect(resolveSharedBook).toHaveBeenCalledWith(
+        expect.anything(), 1, expect.objectContaining({ title: "Астральная библиотека", authorId: 23 }),
+      );
       expect(prisma.bookStatus.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { bookId_userId: { bookId: 42, userId: 1 } },
@@ -509,6 +514,7 @@ describe("Shelf Routes", () => {
   describe("POST /api/shelf/import", () => {
     it("должен импортировать полку с merge по числовым ключам", async () => {
       const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.book.findMany).mockResolvedValueOnce([{ id: 1 }, { id: 2 }] as any);
       vi.mocked(prisma.bookStatus.upsert).mockResolvedValue({} as any);
 
       const res = await app.inject({
@@ -530,7 +536,7 @@ describe("Shelf Routes", () => {
 
     it("должен создать книги для строковых ключей с данными", async () => {
       const { prisma } = await import("../../lib/prisma.js");
-      vi.mocked(prisma.book.findFirst).mockResolvedValue({ id: 100 } as any);
+      resolveSharedBook.mockResolvedValueOnce({ id: 100 });
       vi.mocked(prisma.bookStatus.upsert).mockResolvedValue({} as any);
 
       const res = await app.inject({
@@ -550,15 +556,14 @@ describe("Shelf Routes", () => {
 
       expect(res.statusCode).toBe(200);
       expect(res.json().data).toEqual({ imported: 1 });
-      expect(prisma.book.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({ title: "Цирцея" }),
-        }),
+      expect(resolveSharedBook).toHaveBeenCalledWith(
+        expect.anything(), 1, expect.objectContaining({ title: "Цирцея", authorId: 23 }),
       );
     });
 
     it("должен пропустить строковые ключи без данных книги", async () => {
       const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.book.findMany).mockResolvedValueOnce([{ id: 1 }] as any);
       vi.mocked(prisma.bookStatus.upsert).mockResolvedValue({} as any);
 
       const res = await app.inject({

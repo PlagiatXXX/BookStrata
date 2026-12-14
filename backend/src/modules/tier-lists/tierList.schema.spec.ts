@@ -259,6 +259,18 @@ describe("tier-lists — схемы вложены в schema:{} и не обре
 
   // saveAllSchema уже была вложена правильно — фиксируем, что остаётся таковой.
   describe("PUT /api/tier-lists/:id/save-all — атомарное сохранение", () => {
+    it('возвращает конфликт без события успешного добавления', async () => {
+      const { SaveConflict } = await import('./saveConflict.js');
+      const conflict = { kind: 'identity' as const, left: '7', right: 't', title: 'Дюна', key: 'a'.repeat(64) };
+      vi.mocked(service.assertOwner).mockResolvedValue(undefined);
+      vi.mocked(service.saveAll).mockRejectedValueOnce(new SaveConflict(conflict));
+      vi.mocked(eventBus.emit).mockClear();
+      const res = await app.inject({ method: 'PUT', url: '/api/tier-lists/list-1/save-all', headers: { 'x-user-id': '42' },
+        payload: { newBooks: [{ tempId: 't', title: 'Дюна', coverImageUrl: '/cover' }] } });
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error).toMatchObject({ code: 'TIER_SAVE_CONFLICT', conflict });
+      expect(eventBus.emit).not.toHaveBeenCalled();
+    });
     it("отдаёт data.message/data.bookReplacements", async () => {
       vi.mocked(service.assertOwner).mockResolvedValue(undefined);
       vi.mocked(service.saveAll).mockResolvedValue({

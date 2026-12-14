@@ -350,6 +350,7 @@ describe("matchBook: statusFilter (каталог не видит draft)", () =>
 
     expect((prisma.book.findFirst as any).mock.calls[0]?.[0].where).toMatchObject({
       externalId: "vol-1",
+      mergedIntoId: null,
       status: "published",
     });
   });
@@ -380,6 +381,7 @@ describe("matchBook: statusFilter (каталог не видит draft)", () =>
 
     expect((prisma.book.findMany as any).mock.calls[0]?.[0].where).toMatchObject({
       authorId: 10,
+      mergedIntoId: null,
       status: "published",
     });
   });
@@ -411,6 +413,7 @@ describe("matchBook: statusFilter (каталог не видит draft)", () =>
 
     const sql = sqlText((prisma.$queryRaw as any).mock.calls[0]);
     expect(sql).not.toContain("status::text");
+    expect(sql).toContain('"mergedIntoId" IS NULL');
   });
 
   it("fuzzy: raw-запрос содержит статусный фильтр", async () => {
