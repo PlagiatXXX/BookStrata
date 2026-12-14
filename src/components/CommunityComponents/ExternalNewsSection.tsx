@@ -93,11 +93,14 @@ function NewsCard({ item }: { item: ExternalNewsItem }) {
 
 export const ExternalNewsSection = memo(() => {
   const sectionRef = useRef<HTMLDivElement>(null)
-  const [isVisible, setIsVisible] = useState(() => typeof IntersectionObserver === "undefined")
+  // Пререндер не прокручивает страницу до блока новостей.
+  const [isVisible, setIsVisible] = useState(() =>
+    typeof IntersectionObserver === "undefined" || window.__PRERENDER__ === true
+  )
 
   useEffect(() => {
     const el = sectionRef.current
-    if (!el || typeof IntersectionObserver === "undefined") {
+    if (isVisible || !el) {
       return
     }
     const observer = new IntersectionObserver(
@@ -111,7 +114,7 @@ export const ExternalNewsSection = memo(() => {
     )
     observer.observe(el)
     return () => observer.disconnect()
-  }, [])
+  }, [isVisible])
 
   const {
     data: news,
