@@ -370,3 +370,70 @@ describe("isSkeletonSnapshot (снапшот с недогруженными с�
     expect(isSkeletonSnapshot("")).toBe(false);
   });
 });
+
+describe("pruneStaleUserShelfPages (закрытая полка не остаётся в prerender'е)", () => {
+  const setup = async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync, existsSync } =
+      await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const usersDir = mkdtempSync(join(tmpdir(), "bs-shelf-"));
+    const makeShelf = (username) => {
+      const dir = join(usersDir, username, "shelf");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "index.html"), "<html>shelf</html>");
+    };
+    return { usersDir, makeShelf, existsSync, join };
+  };
+
+  it("удаляет полку username, которого нет в списке публичных", async () => {
+    const { pruneStaleUserShelfPages } = await import("./prerender.mjs");
+    const { usersDir, makeShelf, existsSync, join } = await setup();
+    makeShelf("open-user");
+    makeShelf("closed-user");
+
+    const removed = pruneStaleUserShelfPages(
+      usersDir,
+      new Set(["open-user"]),
+    );
+
+    expect(removed).toEqual(["closed-user"]);
+    expect(existsSync(join(usersDir, "open-user", "shelf", "index.html"))).toBe(true);
+    expect(existsSync(join(usersDir, "closed-user"))).toBe(false);
+  });
+
+  it("пустой список публичных полок → чистит все пререндеры", async () => {
+    const { pruneStaleUserShelfPages } = await import("./prerender.mjs");
+    const { usersDir, makeShelf, existsSync } = await setup();
+    makeShelf("a");
+    makeShelf("b");
+
+    expect(pruneStaleUserShelfPages(usersDir, new Set()).sort()).toEqual(["a", "b"]);
+    expect(existsSync(`${usersDir}/a/shelf`)).toBe(false);
+    expect(existsSync(`${usersDir}/b/shelf`)).toBe(false);
+  });
+
+  it("сохраняет папку пользователя, если в ней есть другие страницы", async () => {
+    const { pruneStaleUserShelfPages } = await import("./prerender.mjs");
+    const { usersDir, makeShelf, existsSync, join } = await setup();
+    makeShelf("closed-user");
+    const { writeFileSync } = await import("node:fs");
+    writeFileSync(join(usersDir, "closed-user", "other.html"), "x");
+
+    pruneStaleUserShelfPages(usersDir, new Set());
+
+    expect(existsSync(join(usersDir, "closed-user", "shelf"))).toBe(false);
+    expect(existsSync(join(usersDir, "closed-user", "other.html"))).toBe(true);
+  });
+
+  it("нет списка или нет каталога → ничего не трогает", async () => {
+    const { pruneStaleUserShelfPages } = await import("./prerender.mjs");
+    const { usersDir, makeShelf, existsSync, join } = await setup();
+    makeShelf("someone");
+
+    expect(pruneStaleUserShelfPages(usersDir, null)).toEqual([]);
+    expect(pruneStaleUserShelfPages(usersDir, undefined)).toEqual([]);
+    expect(pruneStaleUserShelfPages(join(usersDir, "nope"), new Set())).toEqual([]);
+    expect(existsSync(join(usersDir, "someone", "shelf", "index.html"))).toBe(true);
+  });
+});

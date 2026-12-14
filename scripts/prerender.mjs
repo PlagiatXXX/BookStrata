@@ -10,7 +10,7 @@
 
 import { chromium } from "playwright";
 import { createServer } from "http";
-import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, copyFileSync, readdirSync } from "fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, copyFileSync, readdirSync, rmSync, rmdirSync } from "fs";
 import { resolve, dirname, extname } from "path";
 import { fileURLToPath } from "url";
 
@@ -786,34 +786,90 @@ async function addPublicSeriesRoutes() {
 }
 
 /**
+ * Удаляет устаревшие пререндеры закрытых полок: dist/users/<username>/shelf,
+ * если username нет в актуальном списке публичных полок.
+ *
+ * Без этого «закрыл полку» не убирает уже отрендеренную страницу — боты
+ * продолжают получать публичный снимок с книгами и OG-метой до полного
+ * пересоздания dist при деплое.
+ *
+ * Экспортируется для тестов. Возвращает список удалённых username.
+ */
+export function pruneStaleUserShelfPages(usersDir, allowedUsernames) {
+  if (!allowedUsernames || !existsSync(usersDir)) return [];
+  const removed = [];
+  for (const entry of readdirSync(usersDir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || allowedUsernames.has(entry.name)) continue;
+    const userDir = resolve(usersDir, entry.name);
+    const shelfDir = resolve(userDir, "shelf");
+    if (!existsSync(shelfDir)) continue;
+    rmSync(shelfDir, { recursive: true, force: true });
+    // Пустую папку пользователя тоже убираем — иначе мусор копится
+    try {
+      if (readdirSync(userDir).length === 0) rmdirSync(userDir);
+    } catch {
+      // не критично: папка может быть занята/уже удалена
+    }
+    removed.push(entry.name);
+  }
+  return removed;
+}
+
+/**
  * Добавляет публичные полки пользователей (/users/:username/shelf) в ROUTES
  * для prerender'а. Список — из src/data/user-shelf-routes.json (только
  * открытые полки с книгами): без пререндера мессенджеры видят общий
  * SPA-каркас без OG-тегов полки.
  */
 async function addPublicUserShelfRoutes() {
+  let items;
   try {
     const raw = readFileSync(USER_SHELF_ROUTES_PATH, "utf-8");
-    const items = JSON.parse(raw);
-    if (!Array.isArray(items) || items.length === 0) {
-      log("⚠️  user-shelf-routes.json is empty, skipping");
-      return;
-    }
-    for (const item of items) {
-      const username = item.username;
-      if (!username) {
-        log(`  ⚠️  User shelf without username, skipping`);
-        continue;
-      }
-      const path = `/users/${username}/shelf`;
-      ROUTES.push({ path, name: `Полка пользователя: ${username}` });
-      log(`  → ${path}`);
-    }
-    log(`✅ Added ${items.filter(i => i.username).length} user shelves to prerender`);
+    items = JSON.parse(raw);
   } catch (err) {
     log(`⚠️  Cannot read user-shelf-routes.json: ${err.message}`);
     log("⚠️  User shelf prerender skipped (run backend/scripts/export-user-shelf-routes.ts)");
+    return;
   }
+  if (!Array.isArray(items)) {
+    log("⚠️  user-shelf-routes.json is not an array, skipping");
+    return;
+  }
+
+  // Чистим пререндеры полок, которые перестали быть публичными
+  const usernames = new Set(
+    items.map((item) => item?.username).filter(Boolean),
+  );
+  try {
+    const removed = pruneStaleUserShelfPages(
+      resolve(DIST, "users"),
+      usernames,
+    );
+    for (const username of removed) {
+      log(`  🗑  Закрытая полка убрана из prerender'а: /users/${username}/shelf`);
+    }
+    if (removed.length > 0) {
+      log(`🧹 Очищено устаревших страниц полок: ${removed.length}`);
+    }
+  } catch (err) {
+    log(`⚠️  Не удалось очистить устаревшие полки: ${err.message}`);
+  }
+
+  if (items.length === 0) {
+    log("⚠️  user-shelf-routes.json is empty, skipping");
+    return;
+  }
+  for (const item of items) {
+    const username = item.username;
+    if (!username) {
+      log(`  ⚠️  User shelf without username, skipping`);
+      continue;
+    }
+    const path = `/users/${username}/shelf`;
+    ROUTES.push({ path, name: `Полка пользователя: ${username}` });
+    log(`  → ${path}`);
+  }
+  log(`✅ Added ${items.filter(i => i.username).length} user shelves to prerender`);
 }
 
 /**
