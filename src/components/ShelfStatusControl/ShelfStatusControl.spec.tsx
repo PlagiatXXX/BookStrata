@@ -22,7 +22,7 @@ describe("ShelfStatusControl", () => {
     vi.mocked(flyToShelf).mockClear();
   });
 
-  it("ставит активный статус и снимает его повторным кликом", async () => {
+  it("игнорирует повтор статуса и снимает его только явной командой", async () => {
     shelfState = { "42": "reading" };
     toggleStatusMock.mockClear();
     const onStatusChange = vi.fn();
@@ -61,6 +61,10 @@ describe("ShelfStatusControl", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Читаю" }));
     await userEvent.click(screen.getByRole("menuitemradio", { name: "Читаю" }));
+    expect(toggleStatusMock).toHaveBeenCalledTimes(1);
+    expect(onStatusChange).toHaveBeenCalledTimes(1);
+    await userEvent.click(trigger);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Убрать с полки" }));
     expect(toggleStatusMock).toHaveBeenCalledWith(
       "42",
       "reading",

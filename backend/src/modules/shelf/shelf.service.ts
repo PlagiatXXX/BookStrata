@@ -10,6 +10,8 @@ import { NotFoundError, ValidationError } from "../../lib/errors.js";
 import type { ShelfStatus, UpdateReadingSessionBody } from "./shelf.schema.js";
 
 export interface ShelfEntry {
+  source?: string;
+  externalId?: string;
   bookId: number;
   status: ShelfStatus;
   plannedStartAt: Date | null;
@@ -73,17 +75,24 @@ export async function getShelf(userId: number): Promise<ShelfEntry[]> {
       status: true,
       plannedStartAt: true,
       reason: true,
-      book: { select: { slug: true } },
+      book: { select: {
+        slug: true, source: true, externalId: true,
+        editionMatch: { select: { source: true, externalId: true } },
+      } },
     },
     orderBy: { createdAt: "asc" },
   });
-  return rows.map((row) => ({
-    bookId: row.bookId,
-    status: row.status as ShelfStatus,
-    plannedStartAt: row.plannedStartAt ?? null,
-    reason: row.reason ?? null,
-    slug: row.book.slug ?? null,
-  }));
+  return rows.map((row) => {
+    const edition = row.book.externalId ? row.book : row.book.editionMatch;
+    return {
+      ...(edition?.source && edition.externalId ? { source: edition.source, externalId: edition.externalId } : {}),
+      bookId: row.bookId,
+      status: row.status as ShelfStatus,
+      plannedStartAt: row.plannedStartAt ?? null,
+      reason: row.reason ?? null,
+      slug: row.book.slug ?? null,
+    };
+  });
 }
 
 /** Снимок книги для страницы полки */

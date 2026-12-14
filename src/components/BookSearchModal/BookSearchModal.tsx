@@ -45,6 +45,7 @@ function localSearchBook(book: OpenLibraryBook) {
   return {
     id: catalogId ? `local-catalog-${catalogId}` : `local-${crypto.randomUUID()}`,
     ...(catalogId && { catalogId: Number(catalogId) }),
+    slug: book.slug,
     title: book.title,
     author: book.author || null,
     coverImageUrl: book.coverUrlLarge || book.coverUrl || '',

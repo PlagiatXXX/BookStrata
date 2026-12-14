@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { BookOpen, Check, Heart, ArrowRight, Star } from "lucide-react";
 import type { Tier, Book } from "@/types";
 import type { ShelfStatus } from "@/lib/shelfApi";
+import { SHELF_STATUS_LABELS } from "@/lib/shelfStatusMeta";
 import { proxyImageUrl } from "@/utils/imageProxy";
 import { getPrimaryTierColor } from "@/utils/colorUtils";
 import { BookCoverPlaceholder } from "@/components/BookCoverPlaceholder/BookCoverPlaceholder";
@@ -327,6 +328,8 @@ export const CollectionBooksGuide = memo(function CollectionBooksGuide({
                                 />
                                 <span>В планах</span>
                               </>
+                            ) : currentStatus ? (
+                              <><Check size={14} /><span>{SHELF_STATUS_LABELS[currentStatus]}</span></>
                             ) : (
                               <>
                                 <Heart size={14} className="text-white/60" />

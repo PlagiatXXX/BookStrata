@@ -10,6 +10,7 @@ import { Link } from "react-router-dom";
 import { X, Edit2, Eye, Heart } from "lucide-react";
 import type { Book } from "@/types";
 import type { ShelfStatus } from "@/lib/shelfApi";
+import { SHELF_STATUS_LABELS } from "@/lib/shelfStatusMeta";
 import { proxyImageUrl } from "@/utils/imageProxy";
 import { BookCoverPlaceholder } from "@/components/BookCoverPlaceholder/BookCoverPlaceholder";
 import { rememberBookReturnScroll } from "@/utils/bookNavigation";
@@ -274,16 +275,16 @@ export const BookCover = memo(
               className="pointer-events-none absolute bottom-0 left-1/2 z-10 flex h-5 -translate-x-1/2 items-center justify-center gap-1
                          rounded-t bg-(--theme-border)/70 px-2
                          text-[9px] font-bold uppercase leading-none tracking-wider"
-              title={shelfStatus === "read" ? "Прочитал" : "Хочу прочитать"}
-              aria-label={
-                shelfStatus === "read" ? "Прочитал" : "Хочу прочитать"
-              }
+              title={SHELF_STATUS_LABELS[shelfStatus]}
+              aria-label={SHELF_STATUS_LABELS[shelfStatus]}
             >
               {shelfStatus === "read" ? (
                 <>
                   <span className="text-green-400 leading-none">✓</span>
                   <span className="text-green-300">Прочитал</span>
                 </>
+              ) : shelfStatus !== "want_to_read" ? (
+                <span>{SHELF_STATUS_LABELS[shelfStatus]}</span>
               ) : (
                 <>
                   <Heart

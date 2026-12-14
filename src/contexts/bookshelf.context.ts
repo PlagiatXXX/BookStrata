@@ -29,6 +29,7 @@ export interface BookshelfContextType {
   guestPlannedStartDates: GuestPlannedStartDates;
   guestShelfReasons: GuestShelfReasons;
   isLoading: boolean;
+  isSaving?: (id: string, book?: Partial<ShelfBookData>) => boolean;
   totalCount: number;
   readCount: number;
   wantToReadCount: number;

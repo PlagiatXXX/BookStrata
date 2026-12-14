@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useBookshelf } from "@/hooks/useBookshelf";
+import { collectionShelf } from "@/lib/shelfIdentity";
 import type { Book } from "@/types";
 
 interface InteractiveShelfBlockProps {
@@ -13,16 +14,17 @@ export function InteractiveShelfBlock({
   shelfFilter = "all",
   onShelfFilterChange,
 }: InteractiveShelfBlockProps) {
-  const { slugShelf } = useBookshelf();
+  const { shelf, slugShelf } = useBookshelf();
 
   const stats = useMemo(() => {
     const bookList = Object.values(books);
     const totalBooks = bookList.length;
-    const markedCount = bookList.filter((book) => book.slug && book.slug in slugShelf).length;
-    const plannedCount = bookList.filter((book) => book.slug && slugShelf[book.slug] === "want_to_read").length;
+    const statuses = Object.values(collectionShelf(books, shelf, slugShelf));
+    const markedCount = statuses.length;
+    const plannedCount = statuses.filter((status) => status === "want_to_read").length;
 
     return { totalBooks, markedCount, plannedCount };
-  }, [books, slugShelf]);
+  }, [books, shelf, slugShelf]);
 
   const progressPercent = stats.totalBooks > 0
     ? Math.round((stats.markedCount / stats.totalBooks) * 100)

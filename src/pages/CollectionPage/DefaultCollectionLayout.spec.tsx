@@ -11,7 +11,7 @@ vi.mock("@/hooks/useAuthContext", () => ({
 
 const toggleStatus = vi.fn();
 vi.mock("@/hooks/useBookshelf", () => ({
-  useBookshelf: () => ({ shelf: {}, slugShelf: {}, toggleStatus }),
+  useBookshelf: () => ({ shelf: { "42": "reading" }, slugShelf: { dune: "reading" }, toggleStatus }),
 }));
 
 vi.mock("@/lib/collectionsApi", () => ({
@@ -93,6 +93,17 @@ describe("DefaultCollectionLayout — byline автора", () => {
       .find((data) => data["@type"] === "ItemList" && data.name === collection.title);
     expect(itemList).toBeDefined();
     expect(itemList.itemListElement[0].item.image).toBeUndefined();
+  });
+
+  it("показывает текущий статус на обложке и в гиде по slug", async () => {
+    renderLayout(makeCollection({
+      type: "curated", content: undefined,
+      tiers: { t1: { id: "t1", title: "S", color: "#fff", bookIds: ["b1"] } },
+      tierOrder: ["t1"],
+      books: { b1: { id: "b1", slug: "dune", title: "Дюна", coverImageUrl: "/d.jpg" } } as never,
+    }));
+    expect(await screen.findByRole("button", { name: "Читаю" })).toBeVisible();
+    expect(screen.getByTitle("Читаю")).toBeInTheDocument();
   });
 
   it("передаёт источник при добавлении на полку из подборки", async () => {

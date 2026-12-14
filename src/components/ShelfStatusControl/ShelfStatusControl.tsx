@@ -6,6 +6,7 @@ import { useBookshelf } from "@/hooks/useBookshelf";
 import { flyToShelf } from "@/lib/flyToShelf";
 import type { ShelfBookData, ShelfStatus } from "@/lib/shelfApi";
 import { SHELF_STATUS_ICONS } from "@/lib/shelfStatusMeta";
+import { shelfStatusFor } from "@/lib/shelfIdentity";
 import "./ShelfStatusControl.css";
 
 export type ShelfStatusChange = (status: ShelfStatus | null) => void;
@@ -129,10 +130,11 @@ export function ShelfStatusControl({
   className = "",
   buttonClassName = "",
 }: ShelfStatusControlProps) {
-  const { shelf, toggleStatus } = useBookshelf();
+  const { shelf, slugShelf, toggleStatus, isLoading, isSaving } = useBookshelf();
+  const saving = isSaving?.(bookId, bookData);
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
-  const current: ShelfStatus | null = shelf[bookId] ?? null;
+  const current = shelfStatusFor(shelf, slugShelf, bookId, bookData);
   const analyticsValue =
     variant === "glass" ? "A" : variant === "comic" ? "B" : undefined;
 
@@ -159,12 +161,14 @@ export function ShelfStatusControl({
       });
     } else if (!addOnly) {
       sileo.success({
-        title: "Добавлено на полку",
+        title: current ? "Статус изменён" : "Добавлено на полку",
         description: `«${title}» — ${ADDED_STATUS_TEXT[status]}`,
         duration: 3000,
       });
     }
   };
+
+  if (isLoading) return <button type="button" className="shelf-status-control__btn" disabled>Загрузка полки…</button>;
 
   if (addOnly) {
     const ActiveIcon = current
@@ -225,6 +229,7 @@ export function ShelfStatusControl({
         <button
           type="button"
           aria-haspopup="menu"
+          disabled={saving}
           aria-expanded={menuOpen}
           className={`shelf-status-control__btn${current ? " is-active" : ""}`}
           onClick={() => setMenuOpen((open) => !open)}
@@ -260,10 +265,11 @@ export function ShelfStatusControl({
                     key={status}
                     type="button"
                     role="menuitemradio"
+                    disabled={saving}
                     aria-checked={active}
                     className={`shelf-status-menu__item${active ? " is-active" : ""}`}
                     onClick={(event) => {
-                      handleClick(status, event.currentTarget);
+                      if (!active) handleClick(status, event.currentTarget);
                       setMenuOpen(false);
                     }}
                   >
@@ -277,6 +283,7 @@ export function ShelfStatusControl({
                 <button
                   type="button"
                   role="menuitem"
+                  disabled={saving}
                   className="shelf-status-menu__item shelf-status-menu__remove"
                   onClick={(event) => {
                     handleClick(current, event.currentTarget);
@@ -316,6 +323,7 @@ export function ShelfStatusControl({
             aria-pressed={active}
             className={buttonClass}
             onClick={(event) => handleClick(status, event.currentTarget)}
+            disabled={saving}
             data-analytics={analyticsValue ? analyticsKey : undefined}
             data-analytics-value={analyticsValue}
           >

@@ -72,6 +72,14 @@ describe("ShelfBookSearchModal", () => {
     });
   });
 
+  it("показывает статус найденной книги и исключает повторное добавление", () => {
+    vi.mocked(useBookshelf).mockReturnValue({ ...useBookshelf(), shelf: { "101": "reading" } });
+    render(<ShelfBookSearchModal isOpen initialStatus="reading" onClose={vi.fn()} />);
+    fireEvent.change(screen.getByPlaceholderText(/название книги или автора/i), { target: { value: "Мастер" } });
+    fireEvent.click(screen.getByRole("button", { name: "Найти" }));
+    expect(screen.getByRole("button", { name: /уже на полке.*читаю/i })).toBeDisabled();
+  });
+
   it("не учитывает отмену или ошибку поиска как нулевую выдачу", async () => {
     mockSearch.mockResolvedValueOnce(null);
     render(<ShelfBookSearchModal isOpen initialStatus="reading" onClose={vi.fn()} />);

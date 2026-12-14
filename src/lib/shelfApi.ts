@@ -1,4 +1,5 @@
 import { apiClient } from "./api-client";
+import { editionKey } from "./shelfIdentity";
 
 /** Статус книги в «Моей полке» */
 export type ShelfStatus = "read" | "want_to_read" | "reading" | "anhol";
@@ -6,7 +7,7 @@ export type ShelfStatus = "read" | "want_to_read" | "reading" | "anhol";
 /** Полка как state: ключ книги (string — как во фронтовых Book.id) → статус */
 export type ShelfState = Record<string, ShelfStatus>;
 
-/** Маппинг slug → статус (для матчинга с книгами коллекций по slug) */
+/** Статусы по slug или составному ключу внешнего издания source:id. */
 export type SlugShelfState = Record<string, ShelfStatus>;
 
 /** Данные книги для find-or-create на сервере (для книг коллекций) */
@@ -25,6 +26,8 @@ export interface ShelfBookData {
 }
 
 interface ApiShelfEntry {
+  source?: string;
+  externalId?: string;
   bookId: number;
   status: ShelfStatus;
   slug: string | null;
@@ -67,18 +70,21 @@ function isNumericBookKey(bookKey: string): boolean {
   return Number.isInteger(parsed) && parsed > 0;
 }
 
-/** Получить полку авторизованного пользователя */
-export async function fetchShelf(): Promise<[ShelfState, SlugShelfState]> {
+export type ShelfCache = [statuses: ShelfState, aliases: Record<string, string>];
+
+export async function fetchShelf(): Promise<ShelfCache> {
   const entries = await apiClient.get<ApiShelfEntry[]>("/shelf");
   const state: ShelfState = {};
-  const slugState: SlugShelfState = {};
+  const aliases: Record<string, string> = {};
   for (const entry of entries) {
     state[String(entry.bookId)] = entry.status;
     if (entry.slug) {
-      slugState[entry.slug] = entry.status;
+      aliases[entry.slug] = String(entry.bookId);
     }
+    const edition = editionKey(entry);
+    if (edition) aliases[edition] = String(entry.bookId);
   }
-  return [state, slugState];
+  return [state, aliases];
 }
 
 /** Книга полки (снимок из таблицы Book) */

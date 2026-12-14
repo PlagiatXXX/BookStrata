@@ -4,6 +4,7 @@ import { createLogger } from './logger';
 const bookSearchLogger = createLogger('BookSearch', { color: 'yellow' });
 
 export interface OpenLibraryBook {
+  slug?: string | null;
   openLibraryKey: string;
   /** Источник внешнего ID книги (Фаза 2.1): google_books | open_library | livelib | bookstrata */
   source?: 'google_books' | 'open_library' | 'livelib' | 'bookstrata';

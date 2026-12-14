@@ -7,19 +7,13 @@ import { useBookshelf } from "@/hooks/useBookshelf";
 import { apiTrackEvent } from "@/lib/analyticsApi";
 import type { OpenLibraryBook } from "@/lib/bookSearchApi";
 import type { ShelfStatus } from "@/lib/shelfApi";
+import { shelfBookKey, shelfStatusFor } from "@/lib/shelfIdentity";
 import { sileo } from "sileo";
 
 interface ShelfBookSearchModalProps {
   isOpen: boolean;
   initialStatus: ShelfStatus;
   onClose: () => void;
-}
-
-function getBookShelfKey(book: OpenLibraryBook): string {
-  if (book.source === "bookstrata" && book.externalId) {
-    return String(book.externalId);
-  }
-  return book.openLibraryKey;
 }
 
 export function ShelfBookSearchModal({
@@ -32,7 +26,7 @@ export function ShelfBookSearchModal({
   const { search, results, isLoading, clearResults, searchFailed } = useBookSearch({
     cacheEnabled: true,
   });
-  const { shelf, setStatus } = useBookshelf();
+  const { shelf, slugShelf, setStatus, isLoading: shelfLoading } = useBookshelf();
 
   useEffect(() => {
     if (!isOpen) {
@@ -66,8 +60,9 @@ export function ShelfBookSearchModal({
   };
 
   const handleAdd = (book: OpenLibraryBook) => {
-    const key = getBookShelfKey(book);
+    const key = shelfBookKey(book);
     setStatus(key, initialStatus, {
+      slug: book.slug ?? undefined,
       title: book.title,
       author: book.author || undefined,
       coverImageUrl: book.coverUrlLarge || book.coverUrl || undefined,
@@ -154,8 +149,7 @@ export function ShelfBookSearchModal({
               const hasBoth = siteResults.length > 0 && externalResults.length > 0;
 
               const renderRow = (book: (typeof results)[number]) => {
-                const key = getBookShelfKey(book);
-                const currentStatus = shelf[key] ?? null;
+                const currentStatus = shelfStatusFor(shelf, slugShelf, shelfBookKey(book), book);
                 const cover = book.coverUrl || book.coverUrlLarge;
                 return (
                   <div
@@ -202,14 +196,15 @@ export function ShelfBookSearchModal({
                       <button
                         type="button"
                         onClick={() => handleAdd(book)}
-                        aria-label="Добавить на полку"
+                        disabled={shelfLoading || !!currentStatus}
+                        aria-label={currentStatus ? `Уже на полке — ${getStatusLabel(currentStatus)}` : "Добавить на полку"}
                         className={`clay-btn clay-btn-sm ${
-                          currentStatus === initialStatus
+                          currentStatus
                             ? "clay-btn-primary"
                             : "clay-btn-soft"
                         }`}
                       >
-                        {initialStatus === "read" ? (
+                        {currentStatus || initialStatus === "read" ? (
                           <Check size={13} />
                         ) : initialStatus === "want_to_read" ? (
                           <Heart size={13} />
@@ -217,8 +212,8 @@ export function ShelfBookSearchModal({
                           <BookOpen size={13} />
                         )}
                         <span>
-                          {currentStatus === initialStatus
-                            ? "Уже на полке"
+                          {currentStatus
+                            ? getStatusLabel(currentStatus)
                             : "На полку"}
                         </span>
                       </button>

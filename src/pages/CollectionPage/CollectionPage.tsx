@@ -14,6 +14,7 @@ import { CATEGORIES } from "@/data/categories";
 import { TAG_TO_CATEGORY } from "@/data/tag-to-category";
 import { buildCollectionSeoDesc, buildCollectionSeoTitle } from "./seo";
 import { useBookshelf } from "@/hooks/useBookshelf";
+import { collectionShelf } from "@/lib/shelfIdentity";
 import { useAuth } from "@/hooks/useAuthContext";
 import { getThemeById } from "@/themes/registry";
 import { ThemeProvider } from "@/themes/ThemeProvider";
@@ -35,7 +36,8 @@ export default function CollectionPage() {
   const isPreview = searchParams.get("preview") === "1";
   const navigate = useNavigate();
   const { collection, isLoading: loading, isError } = useCollection(slug, isPreview);
-  const { shelf } = useBookshelf();
+  const { shelf, slugShelf } = useBookshelf();
+  const statuses = collectionShelf(collection?.books as Record<string, Book>, shelf, slugShelf);
   const { user: authUser } = useAuth();
   const currentUserId = authUser?.userId ?? null;
 
@@ -208,7 +210,7 @@ export default function CollectionPage() {
                   filterGenre={filterGenre ?? undefined}
                   onFilterGenreChange={(g) => setFilterGenre(g)}
                   onViewBook={handleViewBook}
-                  statuses={shelf}
+                  statuses={statuses}
                   collectionSlug={collection.slug}
                   currentUserId={currentUserId}
                 />

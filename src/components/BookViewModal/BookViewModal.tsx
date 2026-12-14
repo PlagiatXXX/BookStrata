@@ -20,6 +20,7 @@ import { UNRANKED_AREA_ID } from "@/constants/dnd";
 import type { BookRatingsResult } from "@/lib/ratingsApi";
 import { getBookRatings } from "@/lib/ratingsApi";
 import { ShelfStatusControl } from "@/components/ShelfStatusControl/ShelfStatusControl";
+import { shelfBookKey } from "@/lib/shelfIdentity";
 import { proxyImageUrl } from "@/utils/imageProxy";
 import { BookCoverPlaceholder } from "@/components/BookCoverPlaceholder/BookCoverPlaceholder";
 import { rememberBookReturnScroll } from "@/utils/bookNavigation";
@@ -359,14 +360,17 @@ export const BookViewModal: React.FC<BookViewModalProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t-(--theme-border-width) border-(--theme-border) px-5 py-3">
-          {/* Кнопки статусов «Моей полки» (при клике по активному — снимают отметку) */}
+          {/* Статус на полке относится к книге каталога, а не к позиции в тир-листе. */}
           <div className="mr-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <span className="w-full text-[10px] font-bold uppercase tracking-[0.14em] text-(--theme-text-muted) sm:mr-1 sm:w-auto">
               Моя полка
             </span>
             <ShelfStatusControl
-              bookId={String(book.id)}
+              bookId={shelfBookKey(book)}
               bookData={{
+                ...(book.source && book.source !== "bookstrata" && book.source !== "local" && {
+                  source: book.source, externalId: book.externalId ?? book.openLibraryKey,
+                }),
                 title: book.title,
                 author: book.author || book.author_name,
                 coverImageUrl:

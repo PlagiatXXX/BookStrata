@@ -68,13 +68,13 @@ describe("Shelf Service", () => {
       const { prisma } = await import("../../lib/prisma.js");
       vi.mocked(prisma.bookStatus.findMany).mockResolvedValue([
         { bookId: 10, status: "read", plannedStartAt: null, book: { slug: "anna-karenina" } },
-        { bookId: 11, status: "want_to_read", plannedStartAt: null, book: { slug: null } },
+        { bookId: 11, status: "want_to_read", plannedStartAt: null, book: { slug: null, editionMatch: { source: "google_books", externalId: "abc" } } },
       ] as any);
 
       const shelf = await getShelf(1);
       expect(shelf).toEqual([
         { bookId: 10, status: "read", plannedStartAt: null, reason: null, slug: "anna-karenina" },
-        { bookId: 11, status: "want_to_read", plannedStartAt: null, reason: null, slug: null },
+        { bookId: 11, status: "want_to_read", plannedStartAt: null, reason: null, slug: null, source: "google_books", externalId: "abc" },
       ]);
     });
   });

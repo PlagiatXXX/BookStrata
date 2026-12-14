@@ -22,6 +22,7 @@ import { CollectionBooksGuide } from "./components/CollectionBooksGuide";
 import { CollectionCard } from "@/components/CommunityComponents/CollectionCard";
 import { useAuth } from "@/hooks/useAuthContext";
 import { useBookshelf } from "@/hooks/useBookshelf";
+import { collectionShelf, shelfBookKey } from "@/lib/shelfIdentity";
 import { sileo } from "sileo";
 import { getCollections } from "@/lib/collectionsApi";
 import type { CollectionItem } from "@/types/collection";
@@ -39,7 +40,9 @@ interface DefaultCollectionLayoutProps {
 export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutProps) {
   const navigate = useNavigate();
   const { user: authUser } = useAuth();
-  const { shelf, slugShelf, toggleStatus } = useBookshelf();
+  const { shelf: allStatuses, slugShelf, toggleStatus, isLoading: shelfLoading } = useBookshelf();
+  const shelf = useMemo(() => collectionShelf(collection.books as Record<string, Book>, allStatuses, slugShelf),
+    [collection.books, allStatuses, slugShelf]);
   const isHalloween = collection.theme === "halloween";
   const [viewedBook, setViewedBook] = useState<Book | null>(null);
   const [isAiOpen, setAiOpen] = useState(false);
@@ -64,7 +67,11 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
 
   const handleToggleShelf = useCallback(
     (book: Book, targetStatus: ShelfStatus) => {
-      toggleStatus(String(book.id), targetStatus, {
+      if (shelf[book.id]) {
+        setViewedBook(book);
+        return;
+      }
+      toggleStatus(shelfBookKey(book), targetStatus, {
         title: book.title,
         author: book.author ?? undefined,
         coverImageUrl: book.coverImageUrl || undefined,
@@ -86,7 +93,7 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
         });
       }
     },
-    [toggleStatus],
+    [toggleStatus, shelf],
   );
 
   const statuses = useMemo(() => {
@@ -97,7 +104,7 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
     return result;
   }, [shelf]);
 
-  const markedCount = Object.keys(statuses).length;
+  const markedCount = Object.keys(shelf).length;
 
   // Рождественская подборка: полка с фильтрами по настроению (только она)
   const isChristmasCollection = collection.slug === CHRISTMAS_COLLECTION_SLUG;
@@ -134,12 +141,12 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
     const result: Record<string, Book> = {};
     for (const [key, book] of Object.entries(collection.books)) {
       const b = book as Book;
-      if (b.slug && slugShelf[b.slug] === "want_to_read") {
+      if (shelf[b.id] === "want_to_read") {
         result[key] = b;
       }
     }
     return result;
-  }, [collection.books, shelfFilter, slugShelf]);
+  }, [collection.books, shelfFilter, shelf]);
 
   const { data: allCollections = [] } = useQuery({
     queryKey: ["all-collections"],
@@ -494,7 +501,7 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
             tierOrder={collection.tierOrder}
             books={collection.books as Record<string, import("@/types").Book>}
             shelfStatuses={shelf}
-            onToggleShelf={handleToggleShelf}
+            onToggleShelf={shelfLoading ? undefined : handleToggleShelf}
             unrankedBookIds={collection.unrankedBookIds}
             dimmedBookIds={dimmedBookIds}
           />
@@ -513,8 +520,7 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
                     Не согласны с этим рейтингом?
                   </p>
                   <p className="text-sm text-(--ink-2) mb-4">
-                    Вы добавили {markedCount} из {stats.totalBooks} книг этой подборки в свой план —{' '}
-                    соберите свой рейтинг из того, что планируете прочитать.
+                    На вашей полке {markedCount} из {stats.totalBooks} книг этой подборки. Соберите свой рейтинг.
                   </p>
                   <button
                     onClick={handleFork}

@@ -8,7 +8,7 @@ import { flyToShelf } from "@/lib/flyToShelf";
  * Статус ищется так же, как в проекте: shelf[key] ?? slugShelf[slug].
  */
 export function useQuickShelf() {
-  const { shelf, slugShelf, toggleStatus } = useBookshelf();
+  const { shelf, slugShelf, toggleStatus, isLoading } = useBookshelf();
 
   const getStatus = useCallback(
     (bookKey: string | null | undefined, slug?: string | null): ShelfStatus | null =>
@@ -23,13 +23,13 @@ export function useQuickShelf() {
    */
   const addToShelf = useCallback(
     (bookKey: string, bookData: Partial<ShelfBookData>, sourceEl?: HTMLElement | null): boolean => {
-      if (getStatus(bookKey, bookData.slug)) return false;
+      if (isLoading || getStatus(bookKey, bookData.slug)) return false;
       flyToShelf(sourceEl);
       toggleStatus(bookKey, "want_to_read", bookData, { pulse: true, source: "rankings" });
       return true;
     },
-    [getStatus, toggleStatus],
+    [getStatus, toggleStatus, isLoading],
   );
 
-  return { getStatus, addToShelf };
+  return { getStatus, addToShelf, isLoading };
 }

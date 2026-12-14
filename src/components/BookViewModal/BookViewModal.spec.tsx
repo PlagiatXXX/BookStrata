@@ -10,7 +10,7 @@ vi.mock("@/ui/Modal", () => ({
   Modal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("@/hooks/useBookshelf", () => ({
-  useBookshelf: () => ({ shelf: {}, slugShelf: {}, toggleStatus: vi.fn() }),
+  useBookshelf: () => ({ shelf: { "42": "reading" }, slugShelf: {}, toggleStatus: vi.fn() }),
 }));
 vi.mock("@/lib/ratingsApi", () => ({
   getBookRatings: vi.fn().mockResolvedValue(null),
@@ -31,6 +31,11 @@ const baseBook = {
 describe("BookViewModal: ссылка на страницу книги (единый каталог, 19.08)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it.each([{ source: "bookstrata", externalId: "42", openLibraryKey: "site-42" }, { id: "local-42", catalogId: 42 }])("находит книгу из поиска и редактора по каталожному ID %o", (identity) => {
+    render(<MemoryRouter><BookViewModal isOpen book={{ title: "Дюна", ...identity }} onClose={vi.fn()} /></MemoryRouter>);
+    expect(screen.getByRole("button", { name: "Читаю" })).toBeVisible();
   });
 
   it("published-книга с slug → кнопка «Страница книги» с ?from=tierListId", () => {

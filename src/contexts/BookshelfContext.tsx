@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuthContext";
 import { createLogger } from "@/lib/logger";
 import { reachYmGoal } from "@/lib/ym";
@@ -20,6 +20,7 @@ import {
   type ShelfStatus,
   type ShelfState,
   type SlugShelfState,
+  type ShelfCache,
   type ShelfBookData,
   type ShelfReadingSession,
   type ShelfReadingSessionUpdate,
@@ -38,6 +39,8 @@ import {
 
 export { BookshelfContext, type BookshelfContextType };
 
+import { editionKey } from "@/lib/shelfIdentity";
+
 const shelfLogger = createLogger("Shelf", { color: "cyan" });
 
 const STORAGE_KEY = "bs-shelf";
@@ -49,6 +52,14 @@ const LEGACY_STATUS_PREFIX = "read-status-";
 
 /** Ключ TanStack Query для серверной полки */
 const shelfQueryKey = ["shelf"] as const;
+const writeStatusKey = ["shelf", "setStatus"] as const;
+
+function withoutBooks([statuses, keys]: ShelfCache, removed: Set<string>): ShelfCache {
+  return [
+    Object.fromEntries(Object.entries(statuses).filter(([key]) => !removed.has(key))),
+    Object.fromEntries(Object.entries(keys).filter(([, key]) => !removed.has(key))),
+  ];
+}
 
 /** Данные книг гостевой полки (для find-or-create при импорте после входа) */
 type ShelfMeta = Record<string, ShelfBookData>;
@@ -385,7 +396,6 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
   });
 
   const serverShelf = useMemo(() => serverShelfData?.[0] ?? {}, [serverShelfData]);
-  const serverSlugShelf = useMemo(() => serverShelfData?.[1] ?? {}, [serverShelfData]);
 
   // Merge гостевой полки после входа: гость дополняет аккаунт один раз
   const mergedRef = useRef(false);
@@ -445,22 +455,39 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
     return localShelf;
   }, [isAuthenticated, serverShelf, localShelf]);
 
-  // Полка по slug: авторизованный → серверная, гость → из meta
-  const slugShelf: SlugShelfState = useMemo(() => {
-    if (isAuthenticated) return serverSlugShelf ?? {};
-    // Гость: строим slug → status из guestBookMeta (slug хранится в meta)
+  const aliases = useMemo(() => {
+    if (isAuthenticated) return serverShelfData?.[1] ?? {};
+    const keys: Record<string, string> = {};
+    for (const key of Object.keys(localShelf)) {
+      const slug = localShelfMeta[key]?.slug;
+      if (slug) keys[slug] = key;
+      const edition = editionKey(localShelfMeta[key]);
+      if (edition) keys[edition] = key;
+    }
+    return keys;
+  }, [isAuthenticated, serverShelfData, localShelf, localShelfMeta]);
+
+  const slugShelf = useMemo(() => {
     const result: SlugShelfState = {};
-    for (const [key, status] of Object.entries(localShelf)) {
-      const meta = localShelfMeta[key];
-      if (meta?.slug) {
-        result[meta.slug] = status;
-      }
+    for (const [slug, key] of Object.entries(aliases)) {
+      if (shelf[key]) result[slug] = shelf[key];
     }
     return result;
-  }, [isAuthenticated, serverSlugShelf, localShelf, localShelfMeta]);
+  }, [aliases, shelf]);
+
+  const resolveKey = useCallback((id: string, book?: Partial<ShelfBookData>) => {
+    if (shelf[id]) return id;
+    const edition = editionKey(book);
+    return (book?.slug && aliases[book.slug]) || (edition && aliases[edition]) || id;
+  }, [shelf, aliases]);
 
   // Мутации для авторизованного пользователя (optimistic update)
+  const pendingKeys = useMutationState({
+    filters: { mutationKey: writeStatusKey, status: "pending" },
+    select: (mutation) => (mutation.state.variables as { bookKey: string }).bookKey,
+  });
   const setStatusMutation = useMutation({
+    mutationKey: writeStatusKey,
     mutationFn: ({
       bookKey,
       status,
@@ -473,15 +500,17 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
       source?: ShelfAnalyticsSource;
     }) => apiSetShelfStatus(bookKey, status, bookData),
     onMutate: ({ bookKey, status, bookData }) => {
-      const prev = queryClient.getQueryData<[ShelfState, SlugShelfState]>(shelfQueryKey) ?? [{}, {}];
-      const next: [ShelfState, SlugShelfState] = [
+      const prev = queryClient.getQueryData<ShelfCache>(shelfQueryKey) ?? [{}, {}];
+      const next: ShelfCache = [
         { ...prev[0], [bookKey]: status },
         { ...prev[1] },
       ];
       // Обновить slug-кэш если есть slug
       if (bookData?.slug) {
-        next[1][bookData.slug] = status;
+        next[1][bookData.slug] = bookKey;
       }
+      const edition = editionKey(bookData);
+      if (edition) next[1][edition] = bookKey;
       queryClient.setQueryData(shelfQueryKey, next);
       return { prev };
     },
@@ -513,20 +542,19 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
       }
       // Пульс кнопки «Полка» — только для добавлений со страницы книги (opts.pulse)
       if (pulse) announceShelfAddition(bookData?.title, targetStatus);
-      if (serverKey === bookKey) return;
-      const current = queryClient.getQueryData<[ShelfState, SlugShelfState]>(shelfQueryKey) ?? [{}, {}];
+      const current = queryClient.getQueryData<ShelfCache>(shelfQueryKey) ?? [{}, {}];
       const status = current[0][bookKey];
       if (status === undefined) return;
-      const next: [ShelfState, SlugShelfState] = [
+      const next: ShelfCache = [
         { ...current[0] },
         { ...current[1] },
       ];
       delete next[0][bookKey];
       next[0][serverKey] = status;
-      // Обновить slug если сервер вернул slug
-      if (entry.slug) {
-        next[1][entry.slug] = status;
-      }
+      if (bookData?.slug) next[1][bookData.slug] = serverKey;
+      const edition = editionKey(bookData);
+      if (edition) next[1][edition] = serverKey;
+      if (entry.slug) next[1][entry.slug] = serverKey;
       queryClient.setQueryData(shelfQueryKey, next);
     },
     onError: (_err, _vars, ctx) => {
@@ -542,23 +570,8 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
     mutationFn: ({ bookKey }: { bookKey: string; source?: ShelfAnalyticsSource }) =>
       apiRemoveShelfStatus(bookKey),
     onMutate: ({ bookKey }) => {
-      const prev = queryClient.getQueryData<[ShelfState, SlugShelfState]>(shelfQueryKey) ?? [{}, {}];
-      const next: [ShelfState, SlugShelfState] = [
-        { ...prev[0] },
-        { ...prev[1] },
-      ];
-      delete next[0][bookKey];
-      // Удалить slug-запись: найти slug по значению статуса (приближённо)
-      const removedStatus = prev[0][bookKey];
-      if (removedStatus) {
-        for (const [slug, status] of Object.entries(next[1])) {
-          if (status === removedStatus) {
-            delete next[1][slug];
-            break; // удаляем первое совпадение
-          }
-        }
-      }
-      queryClient.setQueryData(shelfQueryKey, next);
+      const prev = queryClient.getQueryData<ShelfCache>(shelfQueryKey) ?? [{}, {}];
+      queryClient.setQueryData(shelfQueryKey, withoutBooks(prev, new Set([bookKey])));
       return { prev, previousStatus: prev[0][bookKey] };
     },
     onSuccess: (_result, { bookKey, source }, context) => {
@@ -583,28 +596,8 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
   const removeBooksMutation = useMutation({
     mutationFn: (bookIds: string[]) => apiRemoveShelfBooks(bookIds),
     onMutate: (bookIds) => {
-      const prev = queryClient.getQueryData<[ShelfState, SlugShelfState]>(shelfQueryKey) ?? [{}, {}];
-      const idSet = new Set(bookIds);
-      // Собрать статусы удаляемых книг для очистки slugShelf
-      const removedStatuses = new Set<ShelfStatus>();
-      for (const bookId of bookIds) {
-        const s = prev[0][bookId];
-        if (s) removedStatuses.add(s);
-      }
-      const next: [ShelfState, SlugShelfState] = [
-        {},
-        {},
-      ];
-      for (const [bookId, status] of Object.entries(prev[0])) {
-        if (!idSet.has(bookId)) next[0][bookId] = status;
-      }
-      // Сохранить slug-записи только для оставшихся книг (у которых bookId ещё в next[0])
-      for (const [slug, status] of Object.entries(prev[1])) {
-        if (!removedStatuses.has(status)) {
-          next[1][slug] = status;
-        }
-      }
-      queryClient.setQueryData(shelfQueryKey, next);
+      const prev = queryClient.getQueryData<ShelfCache>(shelfQueryKey) ?? [{}, {}];
+      queryClient.setQueryData(shelfQueryKey, withoutBooks(prev, new Set(bookIds)));
       return { prev };
     },
     onError: (_err, _bookIds, ctx) => {
@@ -618,11 +611,12 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
 
   const toggleStatus = useCallback(
     (
-      bookKey: string,
+      id: string,
       status: ShelfStatus,
       bookData?: Partial<ShelfBookData>,
       opts?: { pulse?: boolean; source?: ShelfAnalyticsSource },
     ) => {
+      const bookKey = resolveKey(id, bookData);
       if (isAuthenticated) {
         const current = serverShelf?.[bookKey];
         if (current === status) {
@@ -702,7 +696,7 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
       setLocalShelfMeta((prev) => {
         const book = toShelfBookData(bookData);
         if (!book) return prev;
-        return { ...prev, [bookKey]: book };
+        return { ...prev, [bookKey]: { ...prev[bookKey], ...book } };
       });
       if (status !== "anhol") {
         setLocalShelfReasons((prev) => {
@@ -717,6 +711,7 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
     [
       isAuthenticated,
       serverShelf,
+      resolveKey,
       localShelf,
       setStatusMutation,
       removeStatusMutation,
@@ -726,11 +721,12 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
 
   const setStatus = useCallback(
     (
-      bookKey: string,
+      id: string,
       status: ShelfStatus,
       bookData?: Partial<ShelfBookData>,
       opts?: { pulse?: boolean; source?: ShelfAnalyticsSource },
     ) => {
+      const bookKey = resolveKey(id, bookData);
       if (isAuthenticated) {
         setStatusMutation.mutate({ bookKey, status, bookData, pulse: opts?.pulse, source: opts?.source });
       } else {
@@ -764,7 +760,7 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
         }
         const book = toShelfBookData(bookData);
         if (book) {
-          setLocalShelfMeta((prev) => ({ ...prev, [bookKey]: book }));
+          setLocalShelfMeta((prev) => ({ ...prev, [bookKey]: { ...prev[bookKey], ...book } }));
         }
         if (status !== "anhol") {
           setLocalShelfReasons((prev) => {
@@ -777,7 +773,7 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
         if (opts?.pulse) announceShelfAddition(bookData?.title, status);
       }
     },
-    [isAuthenticated, localShelf, setStatusMutation, announceShelfAddition],
+    [isAuthenticated, localShelf, setStatusMutation, announceShelfAddition, resolveKey],
   );
 
   const saveGuestPlan = useCallback(
@@ -993,7 +989,7 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
           },
         });
       } else {
-        queryClient.setQueryData<[ShelfState, SlugShelfState]>(shelfQueryKey, [{}, {}]);
+        queryClient.setQueryData<ShelfCache>(shelfQueryKey, [{}, {}]);
       }
     } else {
       const count = Object.keys(localShelf).length;
@@ -1077,6 +1073,7 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
     guestPlannedStartDates: localPlannedStartDates,
     guestShelfReasons: localShelfReasons,
     isLoading: isAuthenticated ? isServerLoading : false,
+    isSaving: (id, book) => isAuthenticated && pendingKeys.includes(resolveKey(id, book)),
     totalCount: counts.totalCount,
     readCount: counts.readCount,
     wantToReadCount: counts.wantToReadCount,

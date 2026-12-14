@@ -45,7 +45,7 @@ export function QuickShelfButton({
   className = "",
 }: QuickShelfButtonProps) {
   const navigate = useNavigate();
-  const { getStatus, addToShelf } = useQuickShelf();
+  const { getStatus, addToShelf, isLoading } = useQuickShelf();
 
   const status = getStatus(bookKey, bookData.slug);
   const Icon = status ? SHELF_STATUS_ICONS[status] : BookmarkPlus;
@@ -72,6 +72,7 @@ export function QuickShelfButton({
     <button
       type="button"
       onClick={handleClick}
+      disabled={isLoading}
       aria-label={label}
       title={label}
       tabIndex={tabIndex}

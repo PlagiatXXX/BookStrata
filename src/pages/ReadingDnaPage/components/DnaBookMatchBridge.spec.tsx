@@ -133,7 +133,7 @@ describe("DnaBookMatchBridge", () => {
 
     const addButtons = await screen.findAllByRole("button", { name: /\+ На полку/i });
     expect(addButtons).toHaveLength(1);
-    expect(screen.getByRole("button", { name: /На полке/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /На полке.*Хочу прочитать/i })).toBeDisabled();
 
     await userEvent.click(addButtons[0]);
     expect(mocks.toggleStatus).toHaveBeenCalledWith(

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Sparkles, BookOpen, ArrowRight, Plus, Check } from "lucide-react";
 import { getMatchedBooks, matchedBooksKey } from "@/lib/matchApi";
 import { BookshelfContext } from "@/contexts/bookshelf.context";
+import { SHELF_STATUS_LABELS } from "@/lib/shelfStatusMeta";
 import { proxyImageUrl } from "@/utils/imageProxy";
 import type { DnaAxesData } from "@/lib/readingDnaApi";
 import type { DnaTheme } from "../ReadingDnaPage";
@@ -144,6 +145,7 @@ export function DnaBookMatchBridge({
                 {bookshelf && (
                   <button
                     type="button"
+                    disabled={isOnShelf || bookshelf.isLoading}
                     onClick={() =>
                       bookshelf.toggleStatus(bookKey, "want_to_read", {
                         title: book.title,
@@ -165,7 +167,7 @@ export function DnaBookMatchBridge({
                     {isOnShelf ? (
                       <>
                         <Check size={12} />
-                        <span>На полке</span>
+                        <span>На полке — {SHELF_STATUS_LABELS[shelfStatus]}</span>
                       </>
                     ) : (
                       <>

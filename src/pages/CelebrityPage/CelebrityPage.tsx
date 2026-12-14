@@ -11,6 +11,7 @@ import { BookViewModal } from "@/components/BookViewModal/BookViewModal";
 import { AiLibrarianModal } from "@/components/AiLibrarian/AiLibrarianModal";
 import { Spinner } from "@/components/Spinner";
 import { useBookshelf } from "@/hooks/useBookshelf";
+import { collectionShelf } from "@/lib/shelfIdentity";
 import { useAuth } from "@/hooks/useAuthContext";
 import { getCelebrityBySlug, CELEBRITY_CATEGORIES } from "@/lib/celebritiesApi";
 import { TAG_TO_CATEGORY } from "@/data/tag-to-category";
@@ -35,7 +36,9 @@ export default function CelebrityPage() {
   });
 
   const { user: authUser } = useAuth();
-  const { shelf } = useBookshelf();
+  const { shelf: allStatuses, slugShelf } = useBookshelf();
+  const shelf = useMemo(() => collectionShelf(celebrity?.books as Record<string, Book>, allStatuses, slugShelf),
+    [celebrity?.books, allStatuses, slugShelf]);
 
   // «Прочитал» — только статус read из полки (совместимость со старым кодом)
   const statuses = useMemo(() => {

@@ -121,6 +121,7 @@ export async function booksRoutes(fastify: FastifyInstance) {
         openLibraryKey: `site-${b.id}`,
         source: "bookstrata" as const,
         externalId: String(b.id),
+        slug: b.slug,
         title: b.title,
         author: b.author || "",
         coverUrl: b.coverImageUrl,
