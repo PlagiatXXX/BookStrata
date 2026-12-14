@@ -197,6 +197,10 @@ function ShelfPageContent({
     mutationFn: updateShelfVisibility,
     onSuccess: (visibility) => {
       queryClient.invalidateQueries({ queryKey: ["shelf", "visibility"] });
+      // Видимость полки видна в профиле (/api/users/:id) и на публичной
+      // странице полки — их кэш живёт дольше, сбрасываем сразу
+      queryClient.invalidateQueries({ queryKey: ["publicUser"] });
+      queryClient.invalidateQueries({ queryKey: ["public-shelf"] });
       sileo.success({
         title: visibility.isPublic
           ? "Полка открыта для просмотра"

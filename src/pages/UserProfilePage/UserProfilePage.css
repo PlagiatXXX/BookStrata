@@ -548,14 +548,19 @@ select.inp {
     background-color 0.15s ease;
 }
 
-.profile-shelf-card:hover {
+a.profile-shelf-card:hover {
   border-color: rgba(125, 211, 252, 0.5);
   background: #1d1d33;
 }
 
-.profile-shelf-card:focus-visible {
+a.profile-shelf-card:focus-visible {
   outline: 2px solid rgba(125, 211, 252, 0.8);
   outline-offset: 2px;
+}
+
+/* Приватная полка не у staff: карточка-состояние, не действие */
+.profile-shelf-card--locked {
+  cursor: default;
 }
 
 .profile-shelf-card__title {

@@ -108,10 +108,12 @@ const mockOwnerStats = {
   totalActiveMinutes: 0,
 }
 
+// Публичные по умолчанию: приватный бейдж проверяется отдельным тестом
 const mockTierLists = [
   {
     id: "tl-1",
     title: "Top Sci-Fi Books",
+    isPublic: true,
     likesCount: 3,
     booksCount: 2,
     updatedAt: "2024-06-01T00:00:00.000Z",
@@ -387,6 +389,62 @@ describe("UserProfilePage", () => {
     await waitFor(() => {
       expect(screen.getByText("Приватный")).toBeDefined()
     })
+  })
+
+  /* ── Карточка полки ── */
+
+  const privateShelf = {
+    isPublic: false,
+    total: 12,
+    read: 7,
+    reading: 2,
+    wantToRead: 3,
+  };
+
+  it("гость видит приватную полку как неактивную карточку без счётчиков", async () => {
+    setViewer(null)
+    m.apiGetPublicUser.mockResolvedValue({ ...mockPublicUser, shelf: privateShelf })
+    renderWithRoute(String(OWNER_ID))
+
+    await waitFor(() => {
+      expect(screen.getByText("Полка закрыта владельцем")).toBeDefined()
+    })
+    expect(screen.getByTestId("private-badge")).toBeDefined()
+    expect(screen.queryByRole("link", { name: /Книжная полка/ })).toBeNull()
+    expect(screen.queryByRole("link", { name: /Смотреть полку/ })).toBeNull()
+    expect(screen.queryByText(/12 книг/)).toBeNull()
+  })
+
+  it("staff-посетитель открывает приватную полку по ссылке", async () => {
+    setViewer(99, "admin")
+    m.apiGetPublicUser.mockResolvedValue({ ...mockPublicUser, shelf: privateShelf })
+    renderWithRoute(String(OWNER_ID))
+
+    const link = await screen.findByRole("link", { name: /Книжная полка/ })
+    expect(link.getAttribute("href")).toBe("/users/fedor/shelf")
+    expect(screen.getByTestId("private-badge")).toBeDefined()
+    expect(screen.queryByText(/12 книг/)).toBeNull()
+  })
+
+  it("владелец видит «Ваша полка закрыта» со ссылкой на настройки полки", async () => {
+    m.apiGetPublicUser.mockResolvedValue({ ...mockPublicUser, shelf: privateShelf })
+    renderWithRoute(String(OWNER_ID))
+
+    const link = await screen.findByRole("link", { name: /Ваша полка закрыта/ })
+    expect(link.getAttribute("href")).toBe("/shelf")
+  })
+
+  it("публичная полка доступна всем как ссылка со счётчиками", async () => {
+    setViewer(null)
+    m.apiGetPublicUser.mockResolvedValue({
+      ...mockPublicUser,
+      shelf: { ...privateShelf, isPublic: true },
+    })
+    renderWithRoute(String(OWNER_ID))
+
+    const link = await screen.findByRole("link", { name: /Книжная полка/ })
+    expect(link.getAttribute("href")).toBe("/users/fedor/shelf")
+    expect(screen.getByText(/12 книг/)).toBeDefined()
   })
 
   /* ── Взаимодействие ── */

@@ -19,6 +19,7 @@ import { useUserAchievements } from "@/hooks/useUserAchievements";
 import { useMyReadingDna } from "@/hooks/useMyReadingDna";
 import { useGenrePreferences } from "@/hooks/useGenrePreferences";
 import { Spinner } from "@/components/Spinner";
+import { PrivateBadge } from "@/components/PrivateBadge";
 import { SEOHead } from "@/components/SEO/SEOHead";
 import { Breadcrumbs } from "@/components/SEO/Breadcrumbs";
 import { AvatarSelector } from "@/components/Avatar";
@@ -447,51 +448,78 @@ export default function UserProfilePage() {
             {/* Статистика */}
             {statsNode && <div className="profile-page__section">{statsNode}</div>}
 
-            {/* Публичная полка: гостям — только когда открыта; владельцу — всегда */}
-            {publicUserQuery.data?.shelf &&
-              (publicUserQuery.data.shelf.isPublic || displayMode === "owner") && (
-                <div className="profile-page__section">
-                  {publicUserQuery.data.shelf.isPublic ? (
-                    <Link
-                      to={`/users/${publicUserQuery.data.username}/shelf`}
-                      className="card profile-shelf-card"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="profile-shelf-card__title">
-                          Книжная полка {publicUserQuery.data.username}
-                        </div>
-                        <div className="profile-shelf-card__meta">
-                          {publicUserQuery.data.shelf.total} книг ·{" "}
-                          {publicUserQuery.data.shelf.read} прочитано ·{" "}
-                          {publicUserQuery.data.shelf.reading} читаю ·{" "}
-                          {publicUserQuery.data.shelf.wantToRead} в планах
-                        </div>
+            {/* Полка: публичная — ссылка всем; приватная — замок всем, кликабельна
+                только staff (аудит-превью) и владельцу (настройки полки) */}
+            {publicUserQuery.data?.shelf && (
+              <div className="profile-page__section">
+                {publicUserQuery.data.shelf.isPublic ? (
+                  <Link
+                    to={`/users/${publicUserQuery.data.username}/shelf`}
+                    className="card profile-shelf-card"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="profile-shelf-card__title">
+                        Книжная полка {publicUserQuery.data.username}
                       </div>
-                      <span className="profile-shelf-card__action">
-                        Смотреть полку →
-                      </span>
-                    </Link>
-                  ) : (
-                    <Link
-                      to="/shelf"
-                      className="card profile-shelf-card"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="profile-shelf-card__title">
-                          Ваша полка закрыта для просмотра
-                        </div>
-                        <div className="profile-shelf-card__meta">
-                          Откройте её на странице полки, чтобы другие могли
-                          заглянуть в гости.
-                        </div>
+                      <div className="profile-shelf-card__meta">
+                        {publicUserQuery.data.shelf.total} книг ·{" "}
+                        {publicUserQuery.data.shelf.read} прочитано ·{" "}
+                        {publicUserQuery.data.shelf.reading} читаю ·{" "}
+                        {publicUserQuery.data.shelf.wantToRead} в планах
                       </div>
-                      <span className="profile-shelf-card__action">
-                        Настроить полку →
-                      </span>
-                    </Link>
-                  )}
-                </div>
-              )}
+                    </div>
+                    <span className="profile-shelf-card__action">
+                      Смотреть полку →
+                    </span>
+                  </Link>
+                ) : displayMode === "owner" ? (
+                  <Link to="/shelf" className="card profile-shelf-card">
+                    <div className="min-w-0 flex-1">
+                      <div className="profile-shelf-card__title">
+                        Ваша полка закрыта для просмотра
+                      </div>
+                      <div className="profile-shelf-card__meta">
+                        Откройте её на странице полки, чтобы другие могли
+                        заглянуть в гости.
+                      </div>
+                    </div>
+                    <span className="profile-shelf-card__action">
+                      Настроить полку →
+                    </span>
+                  </Link>
+                ) : isStaffVisitor ? (
+                  <Link
+                    to={`/users/${publicUserQuery.data.username}/shelf`}
+                    className="card profile-shelf-card"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="profile-shelf-card__title flex flex-wrap items-center gap-2">
+                        Книжная полка {publicUserQuery.data.username}
+                        <PrivateBadge />
+                      </div>
+                      <div className="profile-shelf-card__meta">
+                        Полка закрыта владельцем — доступно только модерации
+                      </div>
+                    </div>
+                    <span className="profile-shelf-card__action">
+                      Смотреть полку →
+                    </span>
+                  </Link>
+                ) : (
+                  <div className="card profile-shelf-card profile-shelf-card--locked">
+                    <div className="min-w-0 flex-1">
+                      <div className="profile-shelf-card__title flex flex-wrap items-center gap-2">
+                        Книжная полка {publicUserQuery.data.username}
+                        <PrivateBadge />
+                      </div>
+                      <div className="profile-shelf-card__meta">
+                        Полка закрыта владельцем
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Табы */}
             <div className="profile-page__tabs">

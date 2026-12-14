@@ -245,6 +245,35 @@ describe("ShelfPage — создание тир-листа", () => {
       } as unknown as ReturnType<typeof useBookshelf>);
     });
 
+    it("после смены видимости полки сбрасывает кэш профиля и публичной полки", async () => {
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+
+      render(<ShelfPage />, {
+        wrapper: ({ children }: { children: React.ReactNode }) => (
+          <MemoryRouter initialEntries={["/shelf"]}>
+            <QueryClientProvider client={queryClient}>
+              {children}
+            </QueryClientProvider>
+          </MemoryRouter>
+        ),
+      });
+
+      const toggle = await screen.findByRole("button", {
+        name: "Закрыть полку для просмотра другими",
+      });
+      fireEvent.click(toggle);
+
+      await waitFor(() => {
+        expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["publicUser"] });
+        expect(invalidateSpy).toHaveBeenCalledWith({
+          queryKey: ["public-shelf"],
+        });
+      });
+    });
+
     it("открывает модалку создания из активной вкладки", async () => {
       render(<ShelfPage />, { wrapper: createWrapper() });
 
