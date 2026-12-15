@@ -26,10 +26,14 @@ export interface UseDemoStorageResult {
   hasDraft: boolean
 }
 
-export function useDemoStorage(): UseDemoStorageResult {
+export function useDemoStorage(yearReview = false): UseDemoStorageResult {
+  const suffix = yearReview ? ':year-2026' : ''
+  const draftKey = DEMO_STORAGE_KEY + suffix
+  const themeKey = DEMO_THEME_STORAGE_KEY + suffix
+  const defaultTheme = yearReview ? 'winter-frost' : DEMO_DEFAULT_THEME
   const [hasDraft, setHasDraft] = useState(() => {
     try {
-      const raw = localStorage.getItem(DEMO_STORAGE_KEY)
+      const raw = localStorage.getItem(draftKey)
       if (!raw) return false
       const store = JSON.parse(raw) as DemoStore
       return store.version === DEMO_DATA_VERSION
@@ -40,54 +44,54 @@ export function useDemoStorage(): UseDemoStorageResult {
 
   const loadDemo = useCallback((): TierListData | null => {
     try {
-      const raw = localStorage.getItem(DEMO_STORAGE_KEY)
+      const raw = localStorage.getItem(draftKey)
       if (!raw) return null
       const store = JSON.parse(raw) as DemoStore
       if (store.version !== DEMO_DATA_VERSION) {
-        localStorage.removeItem(DEMO_STORAGE_KEY)
+        localStorage.removeItem(draftKey)
         return null
       }
       return store.data as TierListData
     } catch {
       return null
     }
-  }, [])
+  }, [draftKey])
 
   const saveDemo = useCallback((data: TierListData) => {
     try {
       const store: DemoStore = { version: DEMO_DATA_VERSION, data }
-      localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(store))
+      localStorage.setItem(draftKey, JSON.stringify(store))
       setHasDraft(true)
     } catch {
       // localStorage может быть переполнен — игнорируем
     }
-  }, [])
+  }, [draftKey])
 
   const getDemoTheme = useCallback((): string => {
     try {
-      return localStorage.getItem(DEMO_THEME_STORAGE_KEY) || DEMO_DEFAULT_THEME
+      return localStorage.getItem(themeKey) || defaultTheme
     } catch {
-      return DEMO_DEFAULT_THEME
+      return defaultTheme
     }
-  }, [])
+  }, [themeKey, defaultTheme])
 
   const saveDemoTheme = useCallback((theme: string) => {
     try {
-      localStorage.setItem(DEMO_THEME_STORAGE_KEY, theme)
+      localStorage.setItem(themeKey, theme)
     } catch {
       // ignore
     }
-  }, [])
+  }, [themeKey])
 
   const clearDemo = useCallback(() => {
     try {
-      localStorage.removeItem(DEMO_STORAGE_KEY)
-      localStorage.removeItem(DEMO_THEME_STORAGE_KEY)
+      localStorage.removeItem(draftKey)
+      localStorage.removeItem(themeKey)
       setHasDraft(false)
     } catch {
       // ignore
     }
-  }, [])
+  }, [draftKey, themeKey])
 
   return { loadDemo, saveDemo, clearDemo, getDemoTheme, saveDemoTheme, hasDraft }
 }

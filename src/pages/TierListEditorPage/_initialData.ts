@@ -86,6 +86,20 @@ export function getInitialData(id: string, title: string): TierListData {
   };
 }
 
+export function getYearReviewData(): TierListData {
+  return getTemplateInitialData('new', {
+    title: 'Мои книжные итоги 2026',
+    tiers: [
+      { id: 's', name: '🏆 Лучшие книги года', color: '#F6C453', order: 1 },
+      { id: 'a', name: '❤️ Очень понравились', color: '#50C9A7', order: 2 },
+      { id: 'b', name: '👍 Хорошие книги', color: '#8DD8F8', order: 3 },
+      { id: 'c', name: '😐 Ожидал большего', color: '#B7BFE6', order: 4 },
+      { id: 'd', name: '💔 Разочарования года', color: '#F98792', order: 5 },
+    ],
+    defaultBooks: [],
+  });
+}
+
 // Функция для создания начальных данных демо-тир-листа (с предзаполненными книгами)
 export function getDemoInitialData(id: string, title: string): TierListData {
   const books: Record<string, Book> = {};
@@ -145,7 +159,7 @@ interface ResolveDemoInitialDataParams {
 
 /**
  * Выбор начальных данных редактора в демо-режиме.
- * Приоритет: демо-черновик > книги полки (?from=shelf) > дефолтные демо-книги.
+ * Приоритет: демо-черновик > книги полки (?from=shelf) > пустой рейтинг.
  * Авторизованный / ?template= / ?fork= / существующий лист → fallback.
  */
 export function resolveDemoInitialData({
@@ -173,7 +187,9 @@ export function resolveDemoInitialData({
     );
   }
 
-  return getDemoInitialData(tierListId, "Новый тир-лист");
+  return fromShelf
+    ? getDemoInitialData(tierListId, "Новый тир-лист")
+    : getInitialData(tierListId, "Новый тир-лист");
 }
 
 /**

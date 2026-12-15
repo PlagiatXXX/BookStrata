@@ -37,6 +37,15 @@ describe("MobileToolbar — настройки полки по шестерён�
     setViewport(390);
   });
 
+  it('просит сохранить черновик вместо публикации ссылки на редактор', () => {
+    const onShareDraft = vi.fn();
+    render(<MobileToolbar {...defaultProps} onShareDraft={onShareDraft} />);
+    fireEvent.click(screen.getByLabelText('Ещё'));
+    fireEvent.click(screen.getByText('Поделиться'));
+    expect(onShareDraft).toHaveBeenCalledOnce();
+    expect(screen.queryByText(/копировать ссылку/i)).toBeNull();
+  });
+
   it("на мобильной ширине при появлении activeTier (клик по шестерёнке) панель открывается сразу", () => {
     const { rerender } = render(
       <MobileToolbar {...defaultProps} activeTier={undefined} />,

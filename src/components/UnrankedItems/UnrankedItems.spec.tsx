@@ -8,6 +8,16 @@ function renderWithDnd(ui: React.ReactElement) {
 }
 
 describe("UnrankedItems — пустое состояние и CTA добавления книг", () => {
+  it('предлагает поиск и импорт из LiveLib в пустом годовом рейтинге', () => {
+    const search = vi.fn();
+    const importBooks = vi.fn();
+    renderWithDnd(<UnrankedItems books={[]} onFindBook={search} onImportFromLiveLib={importBooks} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Найти книгу' }));
+    expect(search).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Импортировать из LiveLib' }));
+    expect(importBooks).toHaveBeenCalledOnce();
+  });
+
   it("при 0 книгах в режиме редактирования показывает заметный CTA «Найти и добавить книги»", () => {
     const onFindBook = vi.fn();
     renderWithDnd(

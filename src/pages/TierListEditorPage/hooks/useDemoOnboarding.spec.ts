@@ -5,6 +5,13 @@ import { useDemoOnboarding } from "./useDemoOnboarding";
 const SEEN_KEY = "bookstrata_demo_onboarding_seen";
 
 describe("useDemoOnboarding", () => {
+  it('запускает тур после выбора примера и не раньше', () => {
+    const { result, rerender } = renderHook((example: boolean) => useDemoOnboarding(example), { initialProps: false });
+    expect(result.current.step).toBeNull();
+    rerender(true);
+    expect(result.current.step).toBe(0);
+    expect(localStorage.getItem(SEEN_KEY)).toBe('1');
+  });
   beforeEach(() => {
     localStorage.clear();
   });

@@ -35,11 +35,13 @@ interface EditorMainContentProps {
   onDownloadImage: () => void;
   onRoast?: () => void;
   shareUrl?: string;
+  onShareDraft?: () => void;
   title?: string;
   isPublic: boolean;
   onTogglePublic?: (value: boolean) => void;
   isTogglingPublic: boolean;
   onFindBook?: () => void;
+  onImportFromLiveLib?: () => void;
   shelfBooksCount?: number;
   onImportFromShelf?: () => void;
   isImportingFromShelf?: boolean;
@@ -74,11 +76,13 @@ export const EditorMainContent = memo(
     onDownloadImage,
     onRoast,
     shareUrl,
+    onShareDraft,
     title,
     isPublic,
     onTogglePublic,
     isTogglingPublic,
     onFindBook,
+    onImportFromLiveLib,
     shelfBooksCount,
     onImportFromShelf,
     isImportingFromShelf,
@@ -208,6 +212,7 @@ export const EditorMainContent = memo(
                   onViewBook={isStreamMode ? undefined : onViewBook}
                   onQuickMoveBook={isReadOnly || isStreamMode ? undefined : onQuickMoveBook}
                   onFindBook={isReadOnly || isStreamMode ? undefined : onFindBook}
+                  onImportFromLiveLib={onImportFromLiveLib}
                   shelfBooksCount={isReadOnly || isStreamMode ? 0 : shelfBooksCount}
                   onImportFromShelf={isReadOnly || isStreamMode ? undefined : onImportFromShelf}
                   isImportingFromShelf={isImportingFromShelf}
@@ -237,6 +242,7 @@ export const EditorMainContent = memo(
                     onDownloadImage={onDownloadImage}
                     onRoast={isReadOnly ? undefined : onRoast}
                     shareUrl={shareUrl}
+                    onShareDraft={onShareDraft}
                     title={title}
                     isPublic={isPublic}
                     onTogglePublic={isReadOnly ? undefined : onTogglePublic}
@@ -296,6 +302,7 @@ export const EditorMainContent = memo(
             onDownloadImage={onDownloadImage}
             onRoast={isReadOnly ? undefined : onRoast}
             shareUrl={shareUrl}
+            onShareDraft={onShareDraft}
             title={title}
             onClearRows={() => onClearRows?.()}
             isPublic={isPublic}

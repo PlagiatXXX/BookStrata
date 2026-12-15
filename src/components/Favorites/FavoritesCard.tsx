@@ -72,7 +72,9 @@ export function FavoritesCard({ isGuest, onCreateClick, variant = "card" }: Favo
     onSuccess: (result, year) => {
       apiTrackEvent("favorites_collected", { year: year ?? "all", updated: !result.created });
       void queryClient.invalidateQueries({ queryKey: ["favoritesPreview"] });
-      navigate(`/tier-lists/${result.id}`);
+      const path = `/tier-lists/${result.id}`;
+      if (result.created) navigate(path, { state: { justCreated: true } });
+      else navigate(path);
     },
   });
 

@@ -34,6 +34,7 @@ interface MobileToolbarProps {
   onDownloadImage: () => void;
   onRoast?: () => void;
   shareUrl?: string;
+  onShareDraft?: () => void;
   title?: string;
   onClearRows?: () => void;
   isPublic: boolean;
@@ -80,6 +81,7 @@ export const MobileToolbar = memo(function MobileToolbar({
   onDownloadImage,
   onRoast,
   shareUrl,
+  onShareDraft,
   title,
   onClearRows,
   isPublic,
@@ -332,11 +334,12 @@ export const MobileToolbar = memo(function MobileToolbar({
             )}
 
             {/* Share */}
-            {shareUrl && (
+            {(shareUrl || onShareDraft) && (
               <button
                 type="button"
                 onClick={() => {
-                  setShowSharePopover(true);
+                  if (onShareDraft) onShareDraft();
+                  else setShowSharePopover(true);
                   setShowMore(false);
                 }}
                 className="flex items-center gap-3 rounded-xl border border-white/10 px-3 py-2.5 text-[11px] font-black uppercase tracking-wider text-white/60 transition-[transform,background] duration-100 ease-out hover:bg-white/5 active:scale-[0.97]"

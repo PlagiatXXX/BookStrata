@@ -225,12 +225,13 @@ export function useTierEditorDrag({
         const brandSpan = document.createElement("span");
         brandSpan.textContent = "bookstrata.ru";
 
-        const separator = document.createTextNode(" • ");
-
-        const userSpan = document.createElement("span");
-        userSpan.textContent = username || "user";
-
-        watermark.append(brandSpan, separator, userSpan);
+        watermark.append(brandSpan);
+        const author = username.trim();
+        if (author) {
+          const userSpan = document.createElement("span");
+          userSpan.textContent = author;
+          watermark.append(" • ", userSpan);
+        }
         element.appendChild(watermark);
 
         // 5. Ждем немного для применения стилей и шрифтов

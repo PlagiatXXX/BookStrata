@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { sileo } from "sileo";
 import { apiTrackEvent } from "@/lib/analyticsApi";
 
 export interface ShareUrls {
@@ -40,10 +41,24 @@ export function useShare() {
       el.value = url;
       el.style.position = "fixed";
       el.style.opacity = "0";
-      document.body.appendChild(el);
-      el.select();
-      document.execCommand("copy");
-      document.body.removeChild(el);
+      let success = false;
+      try {
+        document.body.appendChild(el);
+        el.select();
+        success = document.execCommand("copy");
+      } catch {
+        // Браузер может заблокировать и резервный способ копирования.
+      } finally {
+        el.remove();
+      }
+      if (!success) {
+        setCopied(false);
+        sileo.error({
+          title: "Не удалось скопировать ссылку",
+          description: "Выделите ссылку и скопируйте её вручную.",
+        });
+        return;
+      }
     }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);

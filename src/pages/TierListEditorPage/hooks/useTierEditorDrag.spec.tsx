@@ -390,6 +390,21 @@ describe('useTierEditorDrag', () => {
       return hook;
     }
 
+    it.each([
+      [undefined, 'bookstrata.ru'],
+      ['   ', 'bookstrata.ru'],
+      ['reader', 'bookstrata.ru • reader'],
+    ])('подписывает PNG для имени %j', async (username, expected) => {
+      const { result } = renderHookWithRef();
+      let signature: string | null | undefined;
+      mockToPng.mockImplementationOnce(async (element) => {
+        signature = element.querySelector('.export-watermark')?.textContent;
+        return 'data:image/png;base64,test';
+      });
+      await result.current.onDownloadImage(username);
+      expect(signature).toBe(expected);
+    });
+
     it('должен ничего не делать если tierGridRef.current = null', async () => {
       const { result } = renderHook(() =>
         useTierEditorDrag({

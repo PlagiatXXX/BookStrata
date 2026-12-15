@@ -303,7 +303,7 @@ describe("DashboardPage", () => {
       expect(tierListApiModule.createTierList).toHaveBeenCalledWith(
         "Мой рейтинг",
       );
-      expect(mockNavigate).toHaveBeenCalledWith("/tier-lists/1");
+      expect(mockNavigate).toHaveBeenCalledWith("/tier-lists/1", { state: { justCreated: true } });
     });
   });
 

@@ -14,6 +14,8 @@ import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 import { Spinner } from '@/components/Spinner';
 
 // Ленивый импорт модального окна поиска книг
+import type { BookAuthAction } from '@/components/BookSearchModal/BookSearchModal';
+
 const BookSearchModal = lazy(() =>
   import('@/components/BookSearchModal/BookSearchModal').then(module => ({
     default: module.BookSearchModal,
@@ -43,6 +45,7 @@ interface EditorModalsProps {
   bookToEdit: Book | null;
   bookToView: Book | null;
   isSearchModalOpen: boolean;
+  initialSearchTab?: 'search' | 'livelib';
   tierListId: string | undefined;
   onUploadBooks?: (files: File[]) => void;
   
@@ -67,6 +70,7 @@ interface EditorModalsProps {
   onSaveBook: (bookId: string, data: { title?: string; author?: string; description?: string; thoughts?: string; coverImageUrl?: string; genre?: string; tags?: string[] }) => void;
   /** В локальном режиме (демо) id может быть строкой с префиксом local- */
   localMode?: boolean;
+  isGuest?: boolean;
   onBookAdded: (books: Array<{
     id: string | number;
     title: string;
@@ -82,7 +86,8 @@ interface EditorModalsProps {
   isReadOnly?: boolean;
   tierListTheme?: string;
   /** Вместо тоста с переходом на /auth — открыть модалку регистрации на месте */
-  onRequireAuth?: () => void;
+  onRequireAuth?: (action: BookAuthAction) => void;
+  resumeAction?: BookAuthAction;
   /** Быстрый перенос книги в тир прямо из модалки просмотра */
   tiers?: Tier[];
   bookToViewTierId?: string | null;
@@ -100,6 +105,7 @@ export const EditorModals = ({
   bookToEdit,
   bookToView,
   isSearchModalOpen,
+  initialSearchTab,
   tierListId,
   listData,
   onCloseDeleteTier,
@@ -118,6 +124,7 @@ export const EditorModals = ({
   onSaveAndLeave,
   onSaveBook,
   localMode = false,
+  isGuest,
   onBookAdded,
   isSavingBeforeLeave = false,
   isUpdatingBook,
@@ -129,6 +136,7 @@ export const EditorModals = ({
   tierListTheme,
   onUploadBooks,
   onRequireAuth,
+  resumeAction,
   tiers,
   bookToViewTierId,
   onMoveBookToTier,
@@ -195,13 +203,17 @@ export const EditorModals = ({
 
       <Suspense fallback={<BookSearchModalLoader />}>
         <BookSearchModal
+          key={initialSearchTab}
+          initialTab={initialSearchTab}
           isOpen={isSearchModalOpen}
           onClose={onCloseSearch}
           tierListId={tierListId!}
           localMode={localMode}
+          isGuest={isGuest}
           onBookAdded={onBookAdded}
           onUploadBooks={onUploadBooks}
           onRequireAuth={onRequireAuth}
+          resumeAction={resumeAction}
         />
       </Suspense>
 

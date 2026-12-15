@@ -1,12 +1,14 @@
 import "./ExportThemes.css";
 import { useRef, useEffect, useState, useCallback, useMemo } from "react";
-import { useParams, useSearchParams, useNavigate } from "react-router-dom";
+import { useLocation, useParams, useSearchParams, useNavigate } from "react-router-dom";
 
 import { sileo } from "sileo";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { useTierList } from "@/hooks/useTierList";
 import type { Action } from "@/hooks/useTierList";
 import { useAuth } from "@/hooks/useAuthContext";
+import { reachYmGoal } from '@/lib/ym';
+import { YM_GOALS } from '@/lib/ym-goals';
 import { createLogger } from "@/lib/logger";
 import { resolveDisplayTheme } from "@/lib/tierListApi";
 import { EditorModals } from "./components/EditorModals";
@@ -28,7 +30,8 @@ import { LandedBookContext } from "@/components/SortableBookCover/LandedBookCont
 import { destroyBookSlam } from "@/utils/bookSlam";
 import { useTierEditorBlocker } from "./hooks/useTierEditorBlocker";
 import { useTierEditorSave } from "./hooks/useTierEditorSave";
-import { resolveDemoInitialData } from "./_initialData";
+import { getDemoInitialData, getYearReviewData, resolveDemoInitialData } from "./_initialData";
+import { GuestStartModal, type GuestStart } from './components/GuestStartModal';
 import {
   buildTierListSeoDescription,
   buildTierListSeoTitle,
@@ -52,6 +55,7 @@ import { SEOHead } from "@/components/SEO/SEOHead";
 import { useDemoStorage, DEMO_DEFAULT_THEME } from "./hooks/useDemoStorage";
 import { useDemoOnboarding } from "./hooks/useDemoOnboarding";
 import { AuthOnSaveModal } from "./components/AuthOnSaveModal";
+import type { BookAuthAction } from '@/components/BookSearchModal/BookSearchModal';
 import { ShareSuccessModal } from "./components/ShareSuccessModal";
 import { TierListRoastModal } from "./components/TierListRoastModal";
 import { findBookElement, triggerDustDisintegrate } from "@/components/DustDelete";
@@ -71,9 +75,10 @@ const isUuid = (value: string) =>
 const logger = createLogger("TierEditorPage", { color: "green" });
 
 // Внутренний компонент с ключом для автоматического сброса состояния
-const TierListEditorContent = () => {
+const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
   const { id: tierListId = "" } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
+  const { state } = useLocation();
   const fromBattle = searchParams.get("context") === "battle";
   const forkSlug = searchParams.get("fork");
   const templateId = searchParams.get("template");
@@ -163,7 +168,7 @@ const TierListEditorContent = () => {
 
   // ========== ДЕМО-РЕЖИМ (часть 1: инициализация) ==========
   const isDemo = tierListId === "new" && !isAuthenticated;
-  const { loadDemo, saveDemo, clearDemo, getDemoTheme, saveDemoTheme } = useDemoStorage();
+  const { loadDemo, saveDemo, clearDemo, getDemoTheme, saveDemoTheme } = useDemoStorage(yearReview);
 
   // Переопределения от пользователя (null = не менял, берём из apiData)
   const [userCoverOverride, setUserCoverOverride] = useState<string | null>(
@@ -172,7 +177,7 @@ const TierListEditorContent = () => {
   const [userThemeOverride, setUserThemeOverride] = useState<string | null>(() => {
     // В демо-режиме (или при создании нового списка без авторизации):
     // восстанавливаем тему из localStorage или используем "autumn-rain" по умолчанию
-    if (tierListId === "new" && !isAuthenticated) {
+    if (yearReview || (tierListId === "new" && !isAuthenticated)) {
       return getDemoTheme();
     }
     return null;
@@ -231,7 +236,8 @@ const TierListEditorContent = () => {
 
   // Режим просмотра (если не владелец). Чужой приватный список видит
   // только staff (admin/moderator) — для него тоже read-only.
-  const isReadOnly = !isOwner && (isPublic || !!apiData);
+  // У локального черновика ещё нет владельца в API, даже после регистрации.
+  const isReadOnly = effectiveTierListId !== "new" && !isOwner && (isPublic || !!apiData);
 
   // ========== ДЕМО-РЕЖИМ (часть 1: книги гостевой полки) ==========
 
@@ -269,8 +275,12 @@ const TierListEditorContent = () => {
     return null;
   });
 
-  // Приоритет: демо-черновик > книги полки (?from=shelf) > дефолтные демо-книги
-  const effectiveInitialData = resolveDemoInitialData({
+  const [guestStart, setGuestStart] = useState<GuestStart | null>(null);
+  const needsStart = isDemo && !yearReview && !guestStart && !demoInitialData && !fromShelf &&
+    !templateId && !forkSlug && !celebrityForkSlug && !fromBattle;
+  const [initialSearchTab, setInitialSearchTab] = useState<'search' | 'livelib'>('search');
+  const [yearData] = useState(() => yearReview ? demoInitialData ?? getYearReviewData() : null);
+  const effectiveInitialData = yearData ?? resolveDemoInitialData({
     tierListId,
     isAuthenticated,
     templateId,
@@ -296,9 +306,16 @@ const TierListEditorContent = () => {
   }, [fromShelf, isDemo, shelfBooks, shelfSection]);
 
   // Состояние для модалки регистрации (используется в части 2)
-  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authRequest, setAuthRequest] = useState<
+    | { intent: 'save' } | { intent: 'share' }
+    | BookAuthAction
+    | null
+  >(null);
+  const [resumeAction, setResumeAction] = useState<BookAuthAction>();
+  const [continuedDraft, setContinuedDraft] = useState(false);
+  const isLocalDraft = continuedDraft && effectiveTierListId === 'new';
   const [demoTitle, setDemoTitle] = useState(
-    initialDataForHook.title || "Новый тир-лист",
+    effectiveInitialData.title || "Новый тир-лист",
   );
 
   // ========== ОНБОРДИНГ ДЕМО-РЕЖИМА ==========
@@ -307,7 +324,7 @@ const TierListEditorContent = () => {
     step: onboardingStep,
     next: handleOnboardingNext,
     skip: handleOnboardingSkip,
-  } = useDemoOnboarding(isDemo);
+  } = useDemoOnboarding(isDemo && guestStart === 'example');
   // ========== КОНЕЦ ОНБОРДИНГА ==========
 
   // ========== КОНЕЦ ДЕМО-РЕЖИМ (часть 1) ==========
@@ -328,6 +345,30 @@ const TierListEditorContent = () => {
     moveBookToContainer,
   } = useTierList(effectiveInitialData, !hasUnsavedChanges);
 
+  const chooseStart = (choice: GuestStart) => {
+    setGuestStart(choice);
+    if (choice === 'example') {
+      dispatch({ type: 'SET_STATE', payload: getDemoInitialData('new', 'Новый тир-лист') });
+    } else if (choice === 'search' || choice === 'livelib') {
+      setInitialSearchTab(choice);
+      setIsSearchModalOpen(true);
+    }
+  };
+  const personalBookCount = Object.keys(listData.books).filter(id => !id.startsWith('demo-')).length;
+
+  const guestProgress = useRef<number | null>(null);
+  useEffect(() => {
+    if (!isDemo || isAuthLoading) return;
+    const count = Object.keys(listData.books).filter(id => id.startsWith('local-catalog-')).length;
+    const previous = guestProgress.current;
+    if (previous === null) reachYmGoal(YM_GOALS.GUEST_EDITOR);
+    else {
+      if (previous < 1 && count >= 1) reachYmGoal(YM_GOALS.GUEST_FIRST_BOOK);
+      if (previous < 5 && count >= 5) reachYmGoal(YM_GOALS.GUEST_FIVE_BOOKS);
+    }
+    guestProgress.current = Math.max(previous ?? 0, count);
+  }, [isDemo, isAuthLoading, listData.books]);
+
   // ========== ДЕМО-РЕЖИМ (часть 2: автосохранение и сохранение на сервер) ==========
   const saveDemoRef = useRef(saveDemo);
   useEffect(() => {
@@ -347,12 +388,12 @@ const TierListEditorContent = () => {
 
   // Автосохранение демо-черновика в localStorage (с debounce)
   useEffect(() => {
-    if (!isDemo) return;
+    if (needsStart || isAuthLoading || (!isDemo && !isLocalDraft)) return;
     const timer = setTimeout(() => {
       saveDemoRef.current(listData);
     }, 800);
     return () => clearTimeout(timer);
-  }, [isDemo, listData]);
+  }, [isDemo, isLocalDraft, listData, needsStart, isAuthLoading]);
 
   // ========== КОНЕЦ ДЕМО-РЕЖИМ (часть 2) ==========
 
@@ -413,8 +454,14 @@ const TierListEditorContent = () => {
     hasNonLayoutChangesRef.current = false;
   }, [listData.id]);
 
+  const pendingGuestSave = useRef<'login' | 'register' | null>(null);
   const handleSaveSuccess = useCallback(() => {
     hasNonLayoutChangesRef.current = false;
+    const mode = pendingGuestSave.current;
+    if (!mode) return;
+    pendingGuestSave.current = null;
+    reachYmGoal(YM_GOALS.GUEST_SAVED);
+    if (mode === 'register') reachYmGoal(YM_GOALS.GUEST_REGISTERED_SAVED);
   }, []);
 
   const handleNonLayoutChange = useCallback(() => {
@@ -461,29 +508,33 @@ const TierListEditorContent = () => {
   // 1. Применяем название, которое пользователь ввёл в модалке
   // 2. Закрываем модалку
   // 3. Автоматически сохраняем тир-лист на сервер
-  const handleDemoSaveSuccess = useCallback(async () => {
+  const handleDemoAuthSuccess = async (mode: 'login' | 'register') => {
+    if (!authRequest) return;
+    pendingGuestSave.current = mode;
+    if (mode === 'register') reachYmGoal(YM_GOALS.GUEST_REGISTER);
+    setAuthRequest(null);
+    if (authRequest.intent !== 'save' && authRequest.intent !== 'share') {
+      setContinuedDraft(true);
+      setResumeAction(authRequest);
+      return;
+    }
     // Шаг 1: применяем название к данным редактора
     dispatch({ type: "SET_TITLE", payload: demoTitle });
 
-    // Шаг 2: закрываем модалку
-    setShowAuthModal(false);
-
-    // Шаг 3: сохраняем на сервер, передавая название напрямую (без setTimeout),
+    // Сохраняем на сервер, передавая название напрямую (без setTimeout),
     // чтобы не зависеть от того, успел ли React обновить listData.title.
     const saved = await handleSaveRef.current(demoTitle);
-    if (saved) {
-      clearDemo();
-    }
-  }, [demoTitle, dispatch, clearDemo]);
+    if (saved) clearDemo();
+  };
 
-  const openDemoAuthModal = useCallback(() => {
+  const openDemoAuthModal = useCallback((intent: 'save' | 'share') => {
     setDemoTitle(listData.title === "Новый тир-лист" ? "" : listData.title);
-    setShowAuthModal(true);
+    setAuthRequest({ intent });
   }, [listData.title]);
 
   // Автосохранение по таймеру (каждые 30 сек) — не в демо-режиме
   useEffect(() => {
-    if (isReadOnly || !tierListId || isDemo || autoSavePaused) return;
+    if (isReadOnly || !tierListId || isDemo || isLocalDraft || autoSavePaused) return;
 
     const interval = setInterval(() => {
       if (hasUnsavedChanges && saveStatus !== "saving") {
@@ -495,6 +546,7 @@ const TierListEditorContent = () => {
   }, [
     handleSave,
     autoSavePaused,
+    isLocalDraft,
     isReadOnly,
     hasUnsavedChanges,
     saveStatus,
@@ -506,7 +558,8 @@ const TierListEditorContent = () => {
   // Перехват сохранения: в демо-режиме открываем регистрацию, иначе стандартный save
   const handleSaveOrRegister = useCallback(async () => {
     if (isDemo) {
-      openDemoAuthModal();
+      reachYmGoal(YM_GOALS.GUEST_SAVE);
+      openDemoAuthModal('save');
     } else {
       // При сохранении с "new" на сервер — чистим localStorage от демо-данных
       const saved = await handleSave();
@@ -557,7 +610,7 @@ const TierListEditorContent = () => {
     setHasUnsavedChanges,
     setDeletedTierIds,
     navigate,
-    onRequireAuth: openDemoAuthModal,
+    onRequireAuth: handleSaveOrRegister,
     onNonLayoutChange: handleNonLayoutChange,
   });
 
@@ -965,14 +1018,15 @@ const TierListEditorContent = () => {
   const modals = (
     <>
       {conflict && <SaveConflictDialog conflict={conflict} list={listData} onChoice={resolveConflict} />}
-      {/* Модалка регистрации при сохранении в демо-режиме */}
-      <AuthOnSaveModal
-        isOpen={showAuthModal}
-        onClose={() => setShowAuthModal(false)}
-        onSuccess={handleDemoSaveSuccess}
+      {needsStart && !isAuthLoading && <GuestStartModal onChoose={chooseStart} />}
+      {authRequest && <AuthOnSaveModal
+        isOpen
+        intent={authRequest.intent}
+        onClose={() => setAuthRequest(null)}
+        onSuccess={handleDemoAuthSuccess}
         initialTitle={demoTitle}
         onTitleChange={setDemoTitle}
-      />
+      />}
 
       {/* Модалка шеринга при первом успешном сохранении тир-листа */}
       <ShareSuccessModal
@@ -1010,6 +1064,7 @@ const TierListEditorContent = () => {
         bookToEdit={bookToEdit}
         bookToView={bookToView}
         isSearchModalOpen={isSearchModalOpen}
+        initialSearchTab={initialSearchTab}
         tierListId={effectiveTierListId}
         listData={listData}
         onCloseDeleteTier={() => setTierToDelete(null)}
@@ -1019,7 +1074,11 @@ const TierListEditorContent = () => {
         onCloseDeleteRating={() => setShowDeleteRatingModal(false)}
         onCloseEditBook={() => setBookToEdit(null)}
         onCloseViewBook={() => setBookToView(null)}
-        onCloseSearch={() => setIsSearchModalOpen(false)}
+        onCloseSearch={() => {
+          setInitialSearchTab('search');
+          setResumeAction(undefined);
+          setIsSearchModalOpen(false);
+        }}
         onConfirmDeleteTier={handleConfirmDelete}
         onConfirmDeleteBook={handleConfirmDeleteBook}
         onConfirmClearAll={handleConfirmClearAll}
@@ -1034,7 +1093,7 @@ const TierListEditorContent = () => {
         isExportModalOpen={isExportModalOpen}
         onCloseExport={() => setIsExportModalOpen(false)}
         onConfirmExport={async (options) => {
-          if (hasUnsavedChanges && !isDemo) {
+          if (hasUnsavedChanges && !isDemo && !isLocalDraft) {
             try {
               await handleSave();
             } catch {
@@ -1046,8 +1105,10 @@ const TierListEditorContent = () => {
         username={authUser?.username || "user"}
         isReadOnly={isReadOnly}
         localMode={!createdTierListId && tierListId === "new"}
+        isGuest={isDemo}
         tierListTheme={displayTheme}
-        onRequireAuth={openDemoAuthModal}
+        onRequireAuth={setAuthRequest}
+        resumeAction={resumeAction}
         tiers={orderedTiers}
         bookToViewTierId={bookToViewCurrentContainer}
         onMoveBookToTier={handleMoveBookToTier}
@@ -1165,6 +1226,7 @@ const TierListEditorContent = () => {
       >
         <LandedBookContext.Provider value={landedBook}>
         <EditorLayout
+          justCreated={state?.justCreated === true || tierListId === 'new'}
           modals={modals}
           activeItem={activeItem}
           onDragStart={wrappedHandleDragStart}
@@ -1203,9 +1265,9 @@ const TierListEditorContent = () => {
               />
 
               {/* Приветственный промпт AI — один раз при добавлении 3+ книг */}
-              {!isReadOnly && Object.keys(listData.books).length >= 3 && (
+              {!yearReview && !isReadOnly && personalBookCount >= 3 && (
                 <AiRecommendationPrompt
-                  totalBooks={Object.keys(listData.books).length}
+                  totalBooks={personalBookCount}
                   onOpenAiLibrarian={handleAiLibrarianOpen}
                 />
               )}
@@ -1221,6 +1283,7 @@ const TierListEditorContent = () => {
             </div>
           )}
           <EditorMainContent
+            onImportFromLiveLib={yearReview ? () => chooseStart('livelib') : undefined}
             listData={listData}
             isReadOnly={isReadOnly}
             isDemo={isDemo}
@@ -1245,7 +1308,15 @@ const TierListEditorContent = () => {
             onClearRows={() => setIsClearAllModalOpen(true)}
             onDownloadImage={() => setIsExportModalOpen(true)}
             onRoast={!isReadOnly ? handleRoastClick : undefined}
-            shareUrl={shareUrl}
+            shareUrl={pageUrl === 'new' ? undefined : shareUrl}
+            onShareDraft={pageUrl === 'new' ? () => {
+              if (isDemo) {
+                reachYmGoal(YM_GOALS.GUEST_SHARE);
+                openDemoAuthModal('share');
+              } else {
+                void handleSaveOrRegister();
+              }
+            } : undefined}
             title={listData.title}
             isPublic={isPublic}
             onTogglePublic={togglePublic}
@@ -1313,5 +1384,9 @@ const TierListEditorContent = () => {
 // Главный компонент с key для сброса состояния при смене tierListId
 export default function TierListEditorPage() {
   const { id: tierListId = "" } = useParams<{ id: string }>();
-  return <TierListEditorContent key={tierListId} />;
+  const [params] = useSearchParams();
+  const yearReview = tierListId === 'new' && params.get('mode') === 'year-2026' &&
+    !params.get('template') && !params.get('fork') && !params.get('celebrityFork') &&
+    params.get('from') !== 'shelf' && params.get('context') !== 'battle';
+  return <TierListEditorContent key={yearReview ? 'new:year-2026' : tierListId} yearReview={yearReview} />;
 }

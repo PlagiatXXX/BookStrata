@@ -53,6 +53,7 @@ interface EditorLayoutProps {
   isReadOnly: boolean;
   isStreamMode?: boolean;
   tierListId?: string;
+  justCreated?: boolean;
   coverImageUrl?: string | null;
   hideCover?: boolean;
   theme?: string;
@@ -83,6 +84,7 @@ export const EditorLayout = ({
   isReadOnly,
   isStreamMode = false,
   tierListId,
+  justCreated = false,
   coverImageUrl,
   hideCover = false,
   theme = "default",
@@ -98,7 +100,9 @@ export const EditorLayout = ({
   breadcrumbItems,
   modals,
 }: EditorLayoutProps) => {
+  const isNewList = tierListId === 'new' || justCreated;
   const [isTopCollapsed, setIsTopCollapsed] = useState(() => {
+    if (isNewList) return true;
     // Сохранённое пользователем состояние переживает перезагрузку
     // и имеет приоритет над мобильным дефолтом ниже
     try {
@@ -119,6 +123,7 @@ export const EditorLayout = ({
   });
 
   useEffect(() => {
+    if (isNewList) return;
     try {
       localStorage.setItem(
         "tier-editor-top-collapsed",
@@ -127,7 +132,7 @@ export const EditorLayout = ({
     } catch {
       // localStorage недоступен — состояние просто не сохранится
     }
-  }, [isTopCollapsed]);
+  }, [isTopCollapsed, isNewList]);
   const [effectsEnabled, setEffectsEnabled] = useState(() => {
     try {
       return (

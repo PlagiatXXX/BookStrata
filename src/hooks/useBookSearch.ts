@@ -48,6 +48,7 @@ function getCachedResult(query: string): OpenLibraryBook[] | null {
 }
 
 interface UseBookSearchOptions {
+  siteOnly?: boolean;
   cacheEnabled?: boolean;
   requireCover?: boolean;
 }
@@ -68,7 +69,9 @@ interface UseBookSearchReturn {
 export function useBookSearch(
   options: UseBookSearchOptions = {},
 ): UseBookSearchReturn {
-  const { cacheEnabled = true, requireCover = true } = options;
+  const { siteOnly = false, requireCover = true } = options;
+  // Общий кэш может содержать результаты Google Books из предыдущей сессии.
+  const cacheEnabled = !siteOnly && (options.cacheEnabled ?? true);
 
   const [results, setResults] = useState<OpenLibraryBook[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -130,11 +133,11 @@ export function useBookSearch(
       try {
         // Параллельный поиск: site (приоритет) + Google Books
         const [site, google] = await Promise.allSettled([
-          searchSiteBooks(query.trim(), 10),
-          searchGoogleBooks(query.trim(), 0),
+          searchSiteBooks(query.trim(), siteOnly ? 20 : 10),
+          siteOnly ? [] : searchGoogleBooks(query.trim(), 0),
         ]);
         if (signal.aborted) return null;
-        if (site.status === "rejected" && google.status === "rejected") {
+        if (site.status === "rejected" && (siteOnly || google.status === "rejected")) {
           setResults([]);
           setTotalResults(0);
           setSearchFailed(true);
@@ -182,12 +185,12 @@ export function useBookSearch(
         if (!signal.aborted) setIsLoading(false);
       }
     },
-    [cacheEnabled, requireCover, clearResults],
+    [cacheEnabled, requireCover, clearResults, siteOnly],
   );
 
   const loadMore = useCallback(async () => {
     const signal = abortControllerRef.current?.signal;
-    if (!signal || signal.aborted || !currentQuery || isLoadingMore || !hasMore) return;
+    if (siteOnly || !signal || signal.aborted || !currentQuery || isLoadingMore || !hasMore) return;
 
     setIsLoadingMore(true);
     const nextStartIndex = startIndex + 20;
@@ -237,7 +240,7 @@ export function useBookSearch(
     } finally {
       if (!signal.aborted) setIsLoadingMore(false);
     }
-  }, [currentQuery, isLoadingMore, hasMore, startIndex, requireCover]);
+  }, [currentQuery, isLoadingMore, hasMore, startIndex, requireCover, siteOnly]);
 
   // Intersection Observer для автоматической загрузки при скролле
   useEffect(() => {

@@ -58,6 +58,7 @@ interface SettingsSidebarProps {
   onDownloadImage?: () => void;
   onRoast?: () => void;
   shareUrl?: string;
+  onShareDraft?: () => void;
   title?: string;
   isPublic?: boolean;
   onTogglePublic?: (isPublic: boolean) => void;
@@ -80,6 +81,7 @@ export const SettingsSidebar = memo(({
   onDownloadImage = () => {},
   onRoast,
   shareUrl,
+  onShareDraft,
   title,
   isPublic = false,
   onTogglePublic,
@@ -434,10 +436,10 @@ export const SettingsSidebar = memo(({
             </div>
           )}
 
-          {shareUrl && (
+          {(shareUrl || onShareDraft) && (
             <div className="relative" ref={shareRef}>
               <button
-                onClick={() => setShowSharePopover((v) => !v)}
+                onClick={onShareDraft ?? (() => setShowSharePopover((v) => !v))}
                 className={primaryActionButtonClass}
               >
                 {copied ? (
@@ -448,7 +450,7 @@ export const SettingsSidebar = memo(({
                 {copied ? "Скопировано" : "Поделиться"}
               </button>
 
-              {showSharePopover && (
+              {showSharePopover && shareUrl && (
                 <div className="absolute bottom-full left-0 right-0 mb-2 z-50 nb-heavy-border bg-(--theme-bg) p-3 shadow-(--theme-shadow)">
                   <div className="grid grid-cols-2 gap-2">
                     {/* Telegram */}

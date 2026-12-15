@@ -23,6 +23,27 @@ vi.mock("sileo", () => ({
 }));
 
 describe("AuthOnSaveModal", () => {
+  it.each([
+    ['upload', 'Загрузите свою обложку'],
+    ['livelib', 'Перенесите свою библиотеку'],
+    ['search', 'Найдите больше книг'],
+  ] as const)('для %s сразу предлагает регистрацию или вход без сохранения', (intent, heading) => {
+    render(<AuthOnSaveModal isOpen intent={intent} initialTitle="Черновик" onTitleChange={vi.fn()}
+      onClose={vi.fn()} onSuccess={vi.fn()} />);
+    expect(screen.getByRole('heading').textContent).toBe(heading);
+    expect(screen.getByRole('button', { name: 'Зарегистрироваться' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Уже есть аккаунт' }));
+    expect(screen.getByRole('button', { name: 'Войти' })).toBeInTheDocument();
+    expect(screen.queryByText(/сохранить|названию|ссылк/i)).not.toBeInTheDocument();
+  });
+
+  it.each([['save', 'Сохраните свой тир-лист'], ['share', 'Поделитесь своим рейтингом']] as const)(
+    'для %s запрашивает название', (intent, heading) => {
+      render(<AuthOnSaveModal isOpen intent={intent} initialTitle="Черновик" onTitleChange={vi.fn()}
+        onClose={vi.fn()} onSuccess={vi.fn()} />);
+      expect(screen.getByRole('heading').textContent).toBe(heading);
+      expect(screen.getByRole('textbox')).toHaveValue('Черновик');
+    });
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
@@ -88,7 +109,7 @@ describe("AuthOnSaveModal", () => {
         username: "reader42",
         role: "user",
       });
-      expect(onSuccess).toHaveBeenCalledTimes(1);
+      expect(onSuccess).toHaveBeenCalledWith('login');
     });
   });
 
@@ -130,7 +151,7 @@ describe("AuthOnSaveModal", () => {
         password: "password123",
         acceptedTerms: true,
       });
-      expect(onSuccess).toHaveBeenCalledTimes(1);
+      expect(onSuccess).toHaveBeenCalledWith('register');
     });
   });
 });

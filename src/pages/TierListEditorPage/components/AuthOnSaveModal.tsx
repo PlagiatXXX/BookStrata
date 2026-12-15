@@ -6,14 +6,39 @@ import { StorageService } from "@/lib/storage";
 import { useAuth } from "@/hooks/useAuthContext";
 import { sileo } from "sileo";
 import { createLogger } from "@/lib/logger";
+import type { BookAuthAction } from '@/components/BookSearchModal/BookSearchModal';
 
 const logger = createLogger("AuthOnSaveModal", { color: "purple" });
 
+const prompts = {
+  upload: {
+    heading: 'Загрузите свою обложку',
+    description: 'Войдите или зарегистрируйтесь, чтобы добавить изображения с устройства. Ваш тир-лист останется на месте.',
+  },
+  livelib: {
+    heading: 'Перенесите свою библиотеку',
+    description: 'После входа мы загрузим список прочитанного из LiveLib. Вы сможете выбрать книги для тир-листа.',
+  },
+  search: {
+    heading: 'Найдите больше книг',
+    description: 'После входа мы повторим ваш запрос в Google Books. Вводить его заново не придётся.',
+  },
+  save: {
+    heading: 'Сохраните свой тир-лист',
+    description: 'Дайте тир-листу название. После входа мы сохраним его в вашем профиле.',
+  },
+  share: {
+    heading: 'Поделитесь своим рейтингом',
+    description: 'Дайте тир-листу название для красивой ссылки. После входа мы сохраним рейтинг и покажем, как им поделиться.',
+  },
+};
+
 interface AuthOnSaveModalProps {
+  intent?: BookAuthAction['intent'] | 'save' | 'share';
   isOpen: boolean;
   onClose: () => void;
   /** Вызывается после успешной регистрации или входа */
-  onSuccess: () => void;
+  onSuccess: (mode: AuthMode) => void;
   /** Предзаполненное название тир-листа */
   initialTitle: string;
   /** Обновить название перед сохранением */
@@ -23,6 +48,7 @@ interface AuthOnSaveModalProps {
 type AuthMode = "register" | "login";
 
 export function AuthOnSaveModal({
+  intent = 'save',
   isOpen,
   onClose,
   onSuccess,
@@ -30,6 +56,8 @@ export function AuthOnSaveModal({
   onTitleChange,
 }: AuthOnSaveModalProps) {
   const { loginWithData } = useAuth();
+  const savesList = intent === 'save' || intent === 'share';
+  const prompt = prompts[intent];
   const [step, setStep] = useState<"title" | "auth">("title");
   const [authMode, setAuthMode] = useState<AuthMode>("register");
   const [title, setTitle] = useState(initialTitle);
@@ -89,9 +117,9 @@ export function AuthOnSaveModal({
         });
         sileo.success({
           title: "Вход выполнен!",
-          description: "Сохраняем ваш тир-лист...",
+          description: savesList ? "Сохраняем ваш тир-лист..." : undefined,
         });
-        onSuccess();
+        onSuccess('login');
       } catch (err) {
         logger.error(err instanceof Error ? err : new Error(String(err)), {
           action: "login",
@@ -133,9 +161,9 @@ export function AuthOnSaveModal({
       });
       sileo.success({
         title: "Аккаунт создан!",
-        description: "Сохраняем ваш тир-лист...",
+        description: savesList ? "Сохраняем ваш тир-лист..." : undefined,
       });
-      onSuccess();
+      onSuccess('register');
     } catch (err) {
       logger.error(err instanceof Error ? err : new Error(String(err)), {
         action: "register",
@@ -157,12 +185,8 @@ export function AuthOnSaveModal({
 
   if (!isOpen) return null;
 
-  const modalTitle =
-    step === "title"
-      ? "Назовите тир-лист"
-      : authMode === "register"
-        ? "Сохранить в профиль"
-        : "Войти и сохранить";
+  const registerLabel = savesList ? 'Создать аккаунт и сохранить' : 'Зарегистрироваться';
+  const loginLabel = savesList ? 'Войти и сохранить' : 'Войти';
 
   return (
     <div className="fixed inset-0 z-70 flex items-center justify-center">
@@ -175,12 +199,12 @@ export function AuthOnSaveModal({
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.2 }}
-        className="relative mx-4 w-full max-w-md nb-heavy-border bg-(--theme-surface-3) text-(--theme-text) shadow-(--theme-shadow-lg)"
+        className="relative mx-4 max-h-[95dvh] overflow-y-auto w-full max-w-md nb-heavy-border bg-(--theme-surface-3) text-(--theme-text) shadow-(--theme-shadow-lg)"
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b-(--theme-border-width) border-(--theme-border) bg-(--theme-surface-2) p-5">
           <h2 className="text-lg font-black tracking-[-0.02em]">
-            {modalTitle}
+            {prompt.heading}
           </h2>
           <button
             type="button"
@@ -195,12 +219,10 @@ export function AuthOnSaveModal({
 
         {/* Body */}
         <div className="p-6">
-          {step === "title" ? (
+          {savesList && step === "title" ? (
             <div className="space-y-4">
               <p className="text-sm text-(--theme-text-muted)">
-                Ваш тир-лист пока хранится в браузере. Дайте ему название — и
-                после входа мы сохраним его в профиль с красивой ссылкой для
-                друзей.
+                {prompt.description}
               </p>
               <input
                 type="text"
@@ -225,7 +247,7 @@ export function AuthOnSaveModal({
               <div
                 className="grid grid-cols-2 gap-2"
                 role="tablist"
-                aria-label="Способ сохранения"
+                aria-label="Способ авторизации"
               >
                 <button
                   type="button"
@@ -258,7 +280,7 @@ export function AuthOnSaveModal({
               </div>
 
               <p className="text-sm text-(--theme-text-muted)">
-                {authMode === "register"
+                {!savesList ? prompt.description : authMode === "register"
                   ? `Создайте аккаунт, чтобы сохранить тир-лист «${title}» и получить ссылку.`
                   : `Войдите в свой профиль — тир-лист «${title}» сразу сохранится в вашу коллекцию.`}
               </p>
@@ -288,7 +310,7 @@ export function AuthOnSaveModal({
                     }
                     autoComplete="username"
                     autoFocus
-                    className="nb-input w-full py-3 pl-10 pr-4 text-sm placeholder:text-(--theme-text-muted) focus-within:ring-2 focus-within:ring-(--theme-focus)"
+                    className="nb-input w-full py-3 pl-10! pr-4 text-sm placeholder:text-(--theme-text-muted) focus-within:ring-2 focus-within:ring-(--theme-focus)"
                   />
                 </div>
               </div>
@@ -310,7 +332,7 @@ export function AuthOnSaveModal({
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@example.com"
                       autoComplete="email"
-                      className="nb-input w-full py-3 pl-10 pr-4 text-sm placeholder:text-(--theme-text-muted) focus-within:ring-2 focus-within:ring-(--theme-focus)"
+                      className="nb-input w-full py-3 pl-10! pr-4 text-sm placeholder:text-(--theme-text-muted) focus-within:ring-2 focus-within:ring-(--theme-focus)"
                     />
                   </div>
                 </div>
@@ -340,7 +362,7 @@ export function AuthOnSaveModal({
                         ? "new-password"
                         : "current-password"
                     }
-                    className="nb-input w-full py-3 pl-10 pr-4 text-sm placeholder:text-(--theme-text-muted) focus-within:ring-2 focus-within:ring-(--theme-focus)"
+                    className="nb-input w-full py-3 pl-10! pr-4 text-sm placeholder:text-(--theme-text-muted) focus-within:ring-2 focus-within:ring-(--theme-focus)"
                   />
                 </div>
                 {authMode === "login" && (
@@ -365,18 +387,18 @@ export function AuthOnSaveModal({
                 {isSubmitting ? (
                   <>
                     <Loader className="h-4 w-4 animate-spin" />
-                    <span>Сохранение...</span>
+                    <span>{authMode === 'register' ? 'Регистрация...' : 'Вход...'}</span>
                   </>
                 ) : authMode === "register" ? (
-                  "Создать аккаунт и сохранить"
+                  registerLabel
                 ) : (
-                  "Войти и сохранить"
+                  loginLabel
                 )}
               </button>
 
               {authMode === "register" && (
                 <p className="text-xs text-center text-(--theme-text-muted) leading-relaxed">
-                  Нажимая «Создать аккаунт и сохранить», вы принимаете{" "}
+                  Нажимая «{registerLabel}», вы принимаете{" "}
                   <a
                     href="/terms"
                     target="_blank"
@@ -397,7 +419,7 @@ export function AuthOnSaveModal({
                 </p>
               )}
 
-              <button
+              {savesList && <button
                 type="button"
                 onClick={() => {
                   setStep("title");
@@ -407,7 +429,7 @@ export function AuthOnSaveModal({
                 className="w-full cursor-pointer text-center text-xs text-(--theme-text-muted) underline transition-colors hover:text-(--theme-text) disabled:opacity-50"
               >
                 ← Назад к названию
-              </button>
+              </button>}
             </form>
           )}
         </div>

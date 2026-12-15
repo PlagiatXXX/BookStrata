@@ -147,7 +147,7 @@ describe("FavoritesCard", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Создать подборку" }));
     await waitFor(() => expect(favoritesApi.collectFavorites).toHaveBeenCalledWith(2024));
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/tier-lists/fav-1"));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/tier-lists/fav-1", { state: { justCreated: true } }));
     expect(analytics.apiTrackEvent).toHaveBeenCalledWith("favorites_collected", {
       year: 2024,
       updated: false,
@@ -164,7 +164,7 @@ describe("FavoritesCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Создать подборку" }));
 
     await waitFor(() => expect(favoritesApi.collectFavorites).toHaveBeenCalledWith(undefined));
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/tier-lists/fav-1"));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/tier-lists/fav-1", { state: { justCreated: true } }));
     expect(analytics.apiTrackEvent).toHaveBeenCalledWith("favorites_collected", {
       year: "all",
       updated: false,
@@ -411,7 +411,7 @@ describe("FavoritesCard (variant=tile)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Создать подборку" }));
 
     await waitFor(() => expect(favoritesApi.collectFavorites).toHaveBeenCalledWith(undefined));
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/tier-lists/fav-1"));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/tier-lists/fav-1", { state: { justCreated: true } }));
   });
 
   it("при существующей подборке — подтверждение «Да»/«Отмена» перед сборкой", async () => {

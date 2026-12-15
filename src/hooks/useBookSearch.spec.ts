@@ -8,6 +8,24 @@ vi.mock("@/lib/bookSearchApi", () => ({ searchGoogleBooks: vi.fn(), searchSiteBo
 describe("useBookSearch — результат поиска для аналитики", () => {
   const book = { openLibraryKey: "1", title: "Дюна", author: "Герберт", coverUrl: "/cover", coverUrlLarge: null };
 
+  it('изолирует каталог гостя от общего кэша и не подгружает Google Books', async () => {
+    vi.mocked(searchSiteBooks).mockResolvedValue([]);
+    vi.mocked(searchGoogleBooks).mockResolvedValue([book]);
+    const { result, rerender } = renderHook((siteOnly) => useBookSearch({ siteOnly }), { initialProps: false });
+    await act(async () => { await result.current.search('Дюна 2026'); });
+    rerender(true);
+    vi.mocked(searchGoogleBooks).mockClear();
+    await act(async () => { expect(await result.current.search('Дюна 2026')).toBe(0); });
+    vi.mocked(searchSiteBooks).mockResolvedValueOnce([book]);
+    await act(async () => { await result.current.search('Герберт'); });
+    await act(async () => { await result.current.loadMore(); });
+    expect(result.current.results).toEqual([book]);
+    expect(searchGoogleBooks).not.toHaveBeenCalled();
+    vi.mocked(searchSiteBooks).mockRejectedValueOnce(new Error('offline'));
+    await act(async () => { expect(await result.current.search('Сбой')).toBeNull(); });
+    expect(result.current.searchFailed).toBe(true);
+  });
+
   it("показывает книги второго источника при сбое первого", async () => {
     vi.mocked(searchSiteBooks).mockRejectedValueOnce(new Error("offline"));
     vi.mocked(searchGoogleBooks).mockResolvedValueOnce([book]);

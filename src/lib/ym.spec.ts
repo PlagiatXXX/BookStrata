@@ -138,6 +138,10 @@ describe("getYmCounterId & reachYmGoal", () => {
 describe("YM_GOALS (цели счётчика 109755750)", () => {
   it("передаёт ключи action, а не ID из Management API", () => {
     expect(YM_GOALS).toEqual({
+      GUEST_EDITOR: 'guest_editor_open', GUEST_SEARCH: 'guest_search', GUEST_EMPTY: 'guest_search_empty',
+      GUEST_FIRST_BOOK: 'guest_first_book', GUEST_FIVE_BOOKS: 'guest_five_books',
+      GUEST_SAVE: 'guest_save_attempt', GUEST_SHARE: 'guest_share_attempt', GUEST_EXPAND: 'guest_search_expand',
+      GUEST_REGISTER: 'guest_register', GUEST_SAVED: 'guest_saved', GUEST_REGISTERED_SAVED: 'guest_registered_saved',
       TIERLIST_CREATE: "tierlist_create", LOGIN: "login", REGISTER: "register",
       LIKE: "like", BOOK_SEARCH: "book_search", EXPORT_PNG: "export_png",
       AI_LIBRARIAN: "ai_librarian", AI_AVATAR: "ai_avatar", DONATE_COPY: "donate_copy",

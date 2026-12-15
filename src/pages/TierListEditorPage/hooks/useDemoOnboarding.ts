@@ -24,12 +24,12 @@ function hasSeenOnboarding(): boolean {
  * Онбординг демо-режима: показывается ОДИН раз на браузер.
  * Состоит из 2 неблокирующих шагов, чтобы не мешать первому перетаскиванию.
  */
-export function useDemoOnboarding(isDemo: boolean): UseDemoOnboardingResult {
-  const [step, setStep] = useState<0 | 1 | null>(() => {
-    if (!isDemo) return null;
+export function useDemoOnboarding(enabled: boolean): UseDemoOnboardingResult {
+  const [currentStep, setStep] = useState<0 | 1 | null>(() => {
     if (hasSeenOnboarding()) return null;
     return 0;
   });
+  const step = enabled ? currentStep : null;
 
   const markSeen = useCallback(() => {
     try {

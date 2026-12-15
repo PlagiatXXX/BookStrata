@@ -236,16 +236,30 @@ describe("EditorLayout — сворачивание панели оформле�
     expect(toggle).toHaveTextContent("Оформление и описание");
   });
 
-  it("на десктопе в демо-режиме панель развёрнута по умолчанию", () => {
+  it.each([390, 1280])('новый список при ширине %i начинается со свёрнутой панели', (width) => {
+    setViewport(width);
+    localStorage.setItem('tier-editor-top-collapsed', 'false');
+    const { getByRole } = render(
+      <EditorLayout {...baseProps} tierListId="new" isReadOnly={false} booksCount={8}>
+        <div>Контент</div>
+      </EditorLayout>,
+    );
+    const toggle = getByRole('button', { name: 'Развернуть панель обложки и темы' });
+    expect(localStorage.getItem('tier-editor-top-collapsed')).toBe('false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it("при создании с серверным ID панель свёрнута", () => {
     setViewport(1280);
     const { getByRole } = render(
-      <EditorLayout {...baseProps} isReadOnly={false} isDemo booksCount={8}>
+      <EditorLayout {...baseProps} tierListId="tl-1" justCreated isReadOnly={false} booksCount={8}>
         <div>Контент</div>
       </EditorLayout>,
     );
 
-    const toggle = getByRole("button", { name: "Свернуть панель обложки и темы" });
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const toggle = getByRole("button", { name: "Развернуть панель обложки и темы" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
 
   it("на десктопе (>= 1024px) даже при 0 книгах панель развёрнута по умолчанию", () => {

@@ -134,14 +134,14 @@ describe("resolveDemoInitialData", () => {
     expect(data.unrankedBookIds).toEqual(["42"]);
   });
 
-  it("полка без from=shelf не используется — дефолтные демо-книги", () => {
+  it("до выбора примера новый рейтинг пуст, чужие книги не добавляются", () => {
     const data = resolveDemoInitialData({
       ...base,
       shelfBooks: [shelfBook],
     });
 
-    expect(data.unrankedBookIds.length).toBeGreaterThan(0);
-    expect(data.unrankedBookIds).not.toContain("42");
+    expect(data.unrankedBookIds).toEqual([]);
+    expect(data.books).toEqual({});
     expect(data.title).toBe("Новый тир-лист");
   });
 

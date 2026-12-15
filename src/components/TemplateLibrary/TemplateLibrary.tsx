@@ -128,7 +128,7 @@ const TemplateLibrary: React.FC = () => {
   const handleCreateSuccess = useCallback((tierListId?: string) => {
     closeModal();
     if (tierListId) {
-      navigate(`/tier-lists/${tierListId}`);
+      navigate(`/tier-lists/${tierListId}`, { state: { justCreated: true } });
     }
   }, [closeModal, navigate]);
 

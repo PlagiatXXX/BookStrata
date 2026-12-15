@@ -315,7 +315,7 @@ describe("ShelfPage — создание тир-листа", () => {
       expect(mockNavigate).not.toHaveBeenCalled();
       expect(apiTrackEvent).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole("button", { name: "Создать и открыть" }));
-      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/tier-lists/new-list"));
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/tier-lists/new-list", { state: { justCreated: true } }));
       expect(apiTrackEvent).toHaveBeenCalledExactlyOnceWith("shelf_open_tierlist", {
         status: "all", count: 3, source: "shelf_page", pageType: "own",
       });
@@ -327,7 +327,7 @@ describe("ShelfPage — создание тир-листа", () => {
       render(<ShelfPage />, { wrapper: createWrapper() });
       fireEvent.click(await screen.findByText("Создать тир-лист"));
       fireEvent.click(await screen.findByRole("button", { name: "Создать и открыть" }));
-      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/tier-lists/new-list"));
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/tier-lists/new-list", { state: { justCreated: true } }));
       expect(addBooksToTierList).toHaveBeenCalledWith("new-list", expect.arrayContaining([
         expect.objectContaining({ shelfBookId: expect.any(Number) }),
       ]));

@@ -7,6 +7,16 @@
   display: none !important;
 }
 
+.neo-brutalist-editor .is-exporting .nb-rank-box {
+  width: clamp(128px, 22vw, 184px);
+}
+
+.is-exporting .nb-rank-box .nb-label-text {
+  font-size: clamp(12px, 2vw, 17px);
+  hyphens: none;
+  text-wrap: balance;
+}
+
 /* Title Bar Styles */
 .export-title-bar {
   padding: 18px 24px;

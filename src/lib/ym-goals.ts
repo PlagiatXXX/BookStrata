@@ -4,6 +4,17 @@
  */
 
 export const YM_GOALS = {
+  GUEST_EDITOR: 'guest_editor_open',
+  GUEST_SEARCH: 'guest_search',
+  GUEST_EMPTY: 'guest_search_empty',
+  GUEST_FIRST_BOOK: 'guest_first_book',
+  GUEST_FIVE_BOOKS: 'guest_five_books',
+  GUEST_SAVE: 'guest_save_attempt',
+  GUEST_SHARE: 'guest_share_attempt',
+  GUEST_EXPAND: 'guest_search_expand',
+  GUEST_REGISTER: 'guest_register',
+  GUEST_SAVED: 'guest_saved',
+  GUEST_REGISTERED_SAVED: 'guest_registered_saved',
   /** Создание тир-листа (action) */
   TIERLIST_CREATE: "tierlist_create",
 

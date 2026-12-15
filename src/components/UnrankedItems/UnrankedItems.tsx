@@ -16,6 +16,7 @@ interface UnrankedItemsProps {
   onViewBook?: (book: Book) => void;
   onQuickMoveBook?: (book: Book) => void;
   onFindBook?: () => void;
+  onImportFromLiveLib?: () => void;
   shelfBooksCount?: number;
   onImportFromShelf?: () => void;
   isImportingFromShelf?: boolean;
@@ -26,7 +27,7 @@ interface UnrankedItemsProps {
 }
 
 export const UnrankedItems = memo(
-  ({ books, booksCount, onDeleteBook, onEditBook, onViewBook, onQuickMoveBook, onFindBook, shelfBooksCount = 0, onImportFromShelf, isImportingFromShelf = false, linkToBook = false, hideHeader = false }: UnrankedItemsProps) => {
+  ({ books, booksCount, onDeleteBook, onEditBook, onViewBook, onQuickMoveBook, onFindBook, onImportFromLiveLib, shelfBooksCount = 0, onImportFromShelf, isImportingFromShelf = false, linkToBook = false, hideHeader = false }: UnrankedItemsProps) => {
     const { over } = useDndContext();
     const { setNodeRef, isOver, active } = useDroppable({
       id: UNRANKED_AREA_ID,
@@ -75,8 +76,17 @@ export const UnrankedItems = memo(
                       className="nb-btn-primary inline-flex min-h-11 w-full items-center justify-center gap-2 px-5 py-2.5 sm:w-auto"
                     >
                       <Search size={18} />
-                      <span>Найти и добавить книги</span>
+                      <span>{onImportFromLiveLib ? 'Найти книгу' : 'Найти и добавить книги'}</span>
                     </button>
+                    {onImportFromLiveLib && (
+                      <button
+                        type="button"
+                        onClick={onImportFromLiveLib}
+                        className="nb-btn-secondary inline-flex min-h-11 w-full items-center justify-center px-5 py-2.5 sm:w-auto"
+                      >
+                        Импортировать из LiveLib
+                      </button>
+                    )}
                     {shelfBooksCount > 0 && onImportFromShelf && (
                       <button
                         type="button"

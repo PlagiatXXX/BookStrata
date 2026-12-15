@@ -218,7 +218,7 @@ export default function LandingPage() {
           <div className="lp-container lp-hero__grid">
             <div>
               {theme === "newyear" && (
-                <Link to="/tier-lists/new" className="lp-ny-ribbon" data-analytics="cta.landing.ny_results">
+                <Link to="/tier-lists/new?mode=year-2026" className="lp-ny-ribbon" data-analytics="cta.landing.ny_results">
                   🎄 Книжные итоги 2026: соберите тир-лист прочитанного за&nbsp;год →
                 </Link>
               )}

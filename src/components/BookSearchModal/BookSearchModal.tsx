@@ -7,6 +7,7 @@ import { batchAddBooksFromSearch, addBookFromGoogleBooks, linkSiteBooksToTierLis
 import { createLogger } from "@/lib/logger";
 import { sileo } from 'sileo';
 import { YM_GOALS } from "@/lib/ym-goals";
+import { reachYmGoal } from "@/lib/ym";
 import { BookViewModal } from "@/components/BookViewModal/BookViewModal";
 import { ImageUploader } from "@/components/ImageUploader/ImageUploader";
 import { useBookSearch } from "@/hooks/useBookSearch";
@@ -20,12 +21,19 @@ import { notifyBooksAdded } from "@/lib/notifyBooksAdded";
 // Логгер для компонента поиска книг
 const logger = createLogger('BookSearchModal', { color: 'green' });
 
+export type BookAuthAction =
+  | { intent: 'upload' }
+  | { intent: 'livelib'; username: string }
+  | { intent: 'search'; query: string };
+
 interface BookSearchModalProps {
+  initialTab?: 'search' | 'livelib';
   isOpen: boolean;
   onClose: () => void;
   tierListId: string;
   /** В локальном режиме книги не добавляются на сервер, а возвращаются через onBookAdded с временными ID */
   localMode?: boolean;
+  isGuest?: boolean;
   onBookAdded?: (
     books: Array<{
       /** В обычном режиме — числовой ID от сервера, в localMode — строка с префиксом local- */
@@ -37,7 +45,8 @@ interface BookSearchModalProps {
   ) => void;
   onUploadBooks?: (files: File[]) => void;
   /** Вместо тоста с переходом на /auth — вызвать этот колбэк (для открытия модалки регистрации на месте) */
-  onRequireAuth?: () => void;
+  onRequireAuth?: (action: BookAuthAction) => void;
+  resumeAction?: BookAuthAction;
 }
 
 function localSearchBook(book: OpenLibraryBook) {
@@ -280,9 +289,12 @@ export const BookSearchModal = ({
   onClose,
   tierListId,
   localMode = false,
+  initialTab = 'search',
+  isGuest = false,
   onBookAdded,
   onUploadBooks,
   onRequireAuth,
+  resumeAction,
 }: BookSearchModalProps) => {
   useBodyScrollLock(isOpen)
   const navigate = useNavigate();
@@ -294,7 +306,7 @@ export const BookSearchModal = ({
   const [isRequestFormOpen, setIsRequestFormOpen] = useState(false);
 
   // LiveLib import state
-  const [activeTab, setActiveTab] = useState<"search" | "livelib" | "upload">("search");
+  const [activeTab, setActiveTab] = useState<"search" | "livelib" | "upload">(initialTab);
   const [liveLibUsername, setLiveLibUsername] = useState("");
   const [liveLibResults, setLiveLibResults] = useState<LiveLibBook[]>([]);
   const [liveLibLoading, setLiveLibLoading] = useState(false);
@@ -310,7 +322,8 @@ export const BookSearchModal = ({
     hasMore,
     totalResults,
     clearResults,
-  } = useBookSearch({ cacheEnabled: true });
+  } = useBookSearch({ siteOnly: isGuest });
+  const resumed = useRef<BookAuthAction | undefined>(undefined);
 
   const handleClose = useCallback(() => {
     dispatch({ type: "RESET_SEARCH" });
@@ -330,33 +343,21 @@ export const BookSearchModal = ({
 
   // Модалка закрывается ТОЛЬКО по кнопке X или "Отмена" (overlay и Esc не закрывают)
 
-  const handleSearch = useCallback(async () => {
-    if (!state.query.trim() || state.query.length < 2) return;
-
-    if (localMode) {
-      if (onRequireAuth) {
-        onRequireAuth();
-      } else {
-        sileo.action({
-          title: 'Требуется регистрация',
-          description: 'Зарегистрируйтесь, чтобы искать книги в каталоге',
-          duration: 10000,
-          button: {
-            title: 'Создать аккаунт',
-            onClick: () => navigate('/auth?mode=register&redirect=/tier-lists/new'),
-          },
-        });
-      }
-      return;
-    }
+  const runSearch = useCallback(async (query: string) => {
+    if (query.trim().length < 2) return;
 
     dispatch({ type: "SET_SEARCHED" });
     setIsRequestFormOpen(false);
-    const resultsCount = await search(state.query);
+    const resultsCount = await search(query);
     if (resultsCount == null) return;
-    window.ym?.(109755750, 'reachGoal', YM_GOALS.BOOK_SEARCH);
-    apiTrackEvent('book_search', { query: state.query, resultsCount });
-  }, [state.query, search, localMode, onRequireAuth, navigate]);
+    if (isGuest) {
+      reachYmGoal(YM_GOALS.GUEST_SEARCH);
+      if (!resultsCount) reachYmGoal(YM_GOALS.GUEST_EMPTY);
+    }
+    reachYmGoal(YM_GOALS.BOOK_SEARCH);
+    apiTrackEvent('book_search', { query, resultsCount });
+  }, [search, isGuest]);
+  const handleSearch = () => runSearch(state.query);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter") {
@@ -373,13 +374,13 @@ export const BookSearchModal = ({
     setViewBook(book);
   }, []);
 
-  const handleLiveLibImport = async () => {
+  const handleLiveLibImport = () => {
     const username = liveLibUsername.trim();
     if (!username) return;
 
-    if (localMode) {
+    if (isGuest) {
       if (onRequireAuth) {
-        onRequireAuth();
+        onRequireAuth({ intent: 'livelib', username });
       } else {
         sileo.action({
           title: 'Требуется регистрация',
@@ -394,6 +395,10 @@ export const BookSearchModal = ({
       return;
     }
 
+    void loadLiveLib(username);
+  };
+
+  const loadLiveLib = async (username: string) => {
     setLiveLibLoading(true);
     setLiveLibError(null);
     setLiveLibResults([]);
@@ -418,6 +423,19 @@ export const BookSearchModal = ({
       setLiveLibLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!isOpen || isGuest || !resumeAction || resumed.current === resumeAction) return;
+    resumed.current = resumeAction;
+    setActiveTab(resumeAction.intent);
+    if (resumeAction.intent === 'search') {
+      dispatch({ type: 'SET_QUERY', query: resumeAction.query });
+      void runSearch(resumeAction.query);
+    } else if (resumeAction.intent === 'livelib') {
+      setLiveLibUsername(resumeAction.username);
+      void loadLiveLib(resumeAction.username);
+    }
+  }, [isOpen, isGuest, resumeAction, runSearch]);
 
   const handleLiveLibToggleBook = useCallback((book: OpenLibraryBook | LiveLibBook) => {
     const key = book.openLibraryKey;
@@ -661,7 +679,7 @@ export const BookSearchModal = ({
             {onUploadBooks && (
               <button
                 type="button"
-                onClick={() => setActiveTab("upload")}
+                onClick={() => isGuest ? onRequireAuth?.({ intent: 'upload' }) : setActiveTab('upload')}
                 className={`flex cursor-pointer items-center gap-1.5 rounded px-3 py-1.5 text-xs font-bold uppercase tracking-widest transition-colors focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus:outline-none ${
                   activeTab === "upload"
                     ? "bg-(--theme-accent-primary) text-(--theme-on-accent)"
@@ -861,7 +879,15 @@ export const BookSearchModal = ({
                           Проверьте правильность названия или попробуйте другой
                           запрос
                         </p>
-                        {isRequestFormOpen ? (
+                        {isGuest ? (
+                          <button type="button" onClick={() => {
+                            reachYmGoal(YM_GOALS.GUEST_EXPAND);
+                            onRequireAuth?.({ intent: 'search', query: state.query });
+                          }}
+                            className="mt-4 cursor-pointer nb-heavy-border bg-(--theme-accent-primary) px-5 py-2 text-sm font-black text-(--theme-on-accent)">
+                            Войти и расширить поиск через Google Books
+                          </button>
+                        ) : isRequestFormOpen ? (
                           <BookRequestForm
                             onCancel={() => setIsRequestFormOpen(false)}
                           />
@@ -882,7 +908,7 @@ export const BookSearchModal = ({
                       <div className="border-2 border-dashed border-(--theme-border) bg-(--theme-surface-2) py-12 text-center">
                         <Search className="mx-auto mb-3 h-12 w-12 text-(--theme-text-muted)" />
                         <p className="text-(--theme-text)">
-                          Введите название книги или автора
+                          {isGuest ? 'Поиск по каталогу BookStrata. Введите название книги или автора' : 'Введите название книги или автора'}
                         </p>
                       </div>
                     )}

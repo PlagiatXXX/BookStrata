@@ -24,6 +24,13 @@ const activeTier: Tier = {
 };
 
 describe("SettingsSidebar", () => {
+  it('для черновика предлагает сохранение вместо копирования адреса редактора', () => {
+    const onShareDraft = vi.fn();
+    render(<SettingsSidebar onShareDraft={onShareDraft} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Поделиться' }));
+    expect(onShareDraft).toHaveBeenCalledOnce();
+    expect(screen.queryByText(/копировать ссылку/i)).toBeNull();
+  });
   it("выносит кнопку сохранения в закреплённый футер вне скроллящейся области", () => {
     const onSave = vi.fn();
     render(

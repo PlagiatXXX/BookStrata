@@ -78,7 +78,7 @@ export const EditorHeader = ({
           title: "Версия создана",
           description: "Теперь вы можете редактировать этот список под себя",
         });
-        navigate(`/tier-lists/${newTierList.slug ?? newTierList.id}`);
+        navigate(`/tier-lists/${newTierList.slug ?? newTierList.id}`, { state: { justCreated: true } });
       }
     } catch (error) {
       console.error(error);

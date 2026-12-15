@@ -179,7 +179,7 @@ export default function DashboardPage() {
       setCreateTitle("");
       setCreateDescription("");
       if (tierListId) {
-        navigate(`/tier-lists/${tierListId}`);
+        navigate(`/tier-lists/${tierListId}`, { state: { justCreated: true } });
       }
     },
     [navigate],

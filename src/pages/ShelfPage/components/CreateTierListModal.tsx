@@ -72,7 +72,7 @@ export function CreateTierListModal({
     onSuccess: ({ tierList, count }) => {
       if (count < payload.length) notifyBooksAdded(count, payload.length);
       onOpenEditor(count);
-      navigate(`/tier-lists/${tierList.id}`);
+      navigate(`/tier-lists/${tierList.id}`, { state: { justCreated: true } });
     },
     onError: () => {
       sileo.error({
