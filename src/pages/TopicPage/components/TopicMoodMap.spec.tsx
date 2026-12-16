@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import type { TopicBook } from "@/types/topic";
 
 vi.mock("../hooks/useDnaPoint", () => ({
@@ -31,8 +31,9 @@ describe("TopicMoodMap", () => {
     render(<TopicMoodMap books={books} label="Тёмное фэнтези" />);
     const nearestSection = screen.getByText(/Ближе всего к вашему Книжному ДНК/);
     expect(nearestSection).toBeInTheDocument();
-    // «Ближняя по 6D» ближе по всем осям, хотя по двум видимым дальше соседки
-    const items = screen.getAllByText(/Ближняя по/);
+    // «Ближняя по 6D» ближе по всем осям, хотя по двум видимым дальше соседки.
+    // Скоупим в секцию ближайших: тултипы карты тоже содержат эти названия.
+    const items = within(screen.getByTestId("nearest-books")).getAllByText(/Ближняя по/);
     expect(items[0]?.textContent).toContain("Ближняя по 6D");
   });
 

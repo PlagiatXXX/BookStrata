@@ -54,9 +54,11 @@ export function TopicMoodMap({ books, label }: TopicMoodMapProps) {
   const dnaPoint = useDnaPoint();
   const [xAxis, setXAxis] = useState<SliderAxis>("darkness");
   const [yAxis, setYAxis] = useState<SliderAxis>("emotionalWeight");
-  const [hoveredId, setHoveredId] = useState<number | null>(null);
 
-  const moodBooks = books.filter((b): b is MoodBook => b.mood !== null);
+  const moodBooks = useMemo(
+    () => books.filter((b): b is MoodBook => b.mood !== null),
+    [books],
+  );
 
   const nearest = useMemo(() => {
     if (!dnaPoint) return [];
@@ -155,8 +157,6 @@ export function TopicMoodMap({ books, label }: TopicMoodMapProps) {
                   left: `${book.mood[xAxis]}%`,
                   bottom: `${book.mood[yAxis]}%`,
                 }}
-                onMouseEnter={() => setHoveredId(book.id)}
-                onMouseLeave={() => setHoveredId((id) => (id === book.id ? null : id))}
               >
                 <span className="block transition-transform group-hover/pt:scale-150 group-focus-within/pt:scale-150">
                   <BookCover
@@ -165,11 +165,9 @@ export function TopicMoodMap({ books, label }: TopicMoodMapProps) {
                     className="w-7 h-10.5 sm:w-8 sm:h-12 rounded-[3px] ring-1 ring-white/20 shadow-md"
                   />
                 </span>
-                {hoveredId === book.id && (
-                  <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1 whitespace-nowrap rounded bg-black/85 px-2 py-1 text-xs text-white z-20">
-                    {book.title}
-                  </span>
-                )}
+                <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1 whitespace-nowrap rounded bg-black/85 px-2 py-1 text-xs text-white opacity-0 group-hover/pt:opacity-100 group-focus-within/pt:opacity-100 z-20">
+                  {book.title}
+                </span>
               </span>
             ))}
 
@@ -190,7 +188,7 @@ export function TopicMoodMap({ books, label }: TopicMoodMapProps) {
 
         {dnaPoint ? (
           nearest.length > 0 && (
-            <div className="border-t border-(--line-soft) mt-4 pt-4">
+            <div data-testid="nearest-books" className="border-t border-(--line-soft) mt-4 pt-4">
               <p className="text-sm font-semibold text-(--ink-0) mb-1">
                 Ближе всего к вашему Книжному ДНК
               </p>

@@ -62,7 +62,7 @@ export function BookMatch({
   const navigate = useNavigate();
 
   // Персональный ДНК пользователя (если есть сохранённый билет)
-  const { dna } = useMyReadingDna();
+  const { dna, isLoading } = useMyReadingDna();
 
   // Режим оверрайда (отклонение от ДНК под текущее настроение)
   const [isOverridden, setIsOverridden] = useState(false);
@@ -181,7 +181,7 @@ export function BookMatch({
         : undefined;
     const score = matchScore(currentMood, book, genreSim);
     const level = matchLevel(score);
-    const explanation = explainMatch(currentMood, book);
+    const explanation = explainMatch(currentMood, book, genreSim);
     return { score, level, activeAxesCount, ...explanation };
   }, [
     currentMood,
@@ -214,7 +214,7 @@ export function BookMatch({
           <div className="w-40 h-px bg-(--bp-primary) mx-auto mt-3" />
         </div>
 
-        {!dna && (
+        {!dna && !isLoading && (
           <div
             data-testid="dna-cta-banner"
             className="mb-8 rounded-2xl border border-(--bp-primary)/30 bg-white/5 p-5 flex flex-col md:flex-row items-center justify-between gap-4"
@@ -265,7 +265,7 @@ export function BookMatch({
           {/* Управление и объяснения */}
           <div>
           {/* Слайдеры или свернутая карточка ДНК */}
-          {dna && !isOverridden ? (
+          {isLoading ? null : dna && !isOverridden ? (
             <div className="rounded-2xl border border-white/10 bg-white/5 p-6 flex flex-col items-center justify-center text-center min-h-55 space-y-4">
               <div className="space-y-1">
                 <p className="text-sm font-medium text-white">

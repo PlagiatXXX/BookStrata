@@ -24,10 +24,11 @@ import type { ReadingDnaResponseData } from "@/lib/readingDnaApi";
 // Стейт моков ДНК
 const dnaMock = vi.hoisted(() => ({
   dna: null as ReadingDnaResponseData | null,
+  loading: false,
 }));
 
 vi.mock("@/hooks/useMyReadingDna", () => ({
-  useMyReadingDna: () => ({ dna: dnaMock.dna }),
+  useMyReadingDna: () => ({ dna: dnaMock.dna, isLoading: dnaMock.loading }),
 }));
 
 // Стейт моков жанров — управляем per-test через vi.hoisted
@@ -155,6 +156,7 @@ describe("BookMatch — persistance mood", () => {
     localStorage.clear();
     mockNavigate.mockReset();
     dnaMock.dna = null;
+    dnaMock.loading = false;
   });
   afterEach(() => localStorage.clear());
 
@@ -207,6 +209,7 @@ describe("BookMatch — жанры профиля (7-я ось)", () => {
     localStorage.clear();
     mockNavigate.mockReset();
     dnaMock.dna = null;
+    dnaMock.loading = false;
     localStorage.setItem("bookstrata:mood", JSON.stringify({ darkness: 70 }));
     genreState.authenticated = true;
     genreState.genres = [];
@@ -287,6 +290,7 @@ describe("BookMatch — Режим Книжного ДНК и Guest Sandbox", ()
     localStorage.clear();
     mockNavigate.mockReset();
     dnaMock.dna = null;
+    dnaMock.loading = false;
   });
   afterEach(() => localStorage.clear());
 
@@ -384,6 +388,15 @@ describe("BookMatch — Режим Книжного ДНК и Guest Sandbox", ()
 
     // localStorage гостя не должен быть затронут
     expect(localStorage.getItem("bookstrata:mood")).toBeNull();
+  });
+
+  it("пока ДНК грузится, гостевой баннер и слайдеры не мелькают", () => {
+    dnaMock.dna = null;
+    dnaMock.loading = true;
+    renderUi();
+
+    expect(screen.queryByTestId("dna-cta-banner")).toBeNull();
+    expect(screen.queryByTestId("slider-darkness")).toBeNull();
   });
 
   it("гость без ДНК видит баннер до любого ползунка", () => {
