@@ -14,6 +14,16 @@ export interface TopicBookStats {
   dropped: number;
 }
 
+/** Настроение книги топика по шести осям Книжного ДНК (0–100). */
+export interface TopicMoodAxes {
+  storyFocus: number;
+  emotionalWeight: number;
+  pace: number;
+  darkness: number;
+  scope: number;
+  complexity: number;
+}
+
 export interface TopicBook {
   id: number;
   slug: string | null;
@@ -26,7 +36,7 @@ export interface TopicBook {
   tags: string[];
   editorialRating: number | null;
   collectionsCount: number;
-  mood: { darkness: number; emotionalWeight: number } | null;
+  mood: TopicMoodAxes | null;
   stats: TopicBookStats;
 }
 

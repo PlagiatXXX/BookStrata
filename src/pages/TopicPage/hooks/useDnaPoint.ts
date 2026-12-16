@@ -8,39 +8,42 @@ import { useMyReadingDna } from "@/hooks/useMyReadingDna";
 import type { DnaAxesData } from "@/lib/readingDnaApi";
 import { getDnaTicketStorageKey } from "@/pages/ReadingDnaPage/utils/dnaStorage";
 
-export interface DnaPoint {
-  darkness: number;
-  emotionalWeight: number;
-}
+const AXIS_KEYS: Array<keyof DnaAxesData> = [
+  "storyFocus",
+  "emotionalWeight",
+  "pace",
+  "darkness",
+  "scope",
+  "complexity",
+];
 
-function validPoint(axes: unknown): DnaPoint | null {
+/** Полные шесть осей с клампом 0–100; любая отсутствующая/битая ось → null. */
+function validAxes(axes: unknown): DnaAxesData | null {
   if (typeof axes !== "object" || axes === null) return null;
-  const { darkness, emotionalWeight } = axes as Partial<DnaAxesData>;
-  if (
-    typeof darkness !== "number" ||
-    typeof emotionalWeight !== "number" ||
-    !Number.isFinite(darkness) ||
-    !Number.isFinite(emotionalWeight)
-  ) {
-    return null;
-  }
+  const source = axes as Record<string, unknown>;
   const clamp = (n: number) => Math.min(100, Math.max(0, n));
-  return { darkness: clamp(darkness), emotionalWeight: clamp(emotionalWeight) };
+  const result = {} as DnaAxesData;
+  for (const key of AXIS_KEYS) {
+    const value = source[key];
+    if (typeof value !== "number" || !Number.isFinite(value)) return null;
+    result[key] = clamp(value);
+  }
+  return result;
 }
 
-export function useDnaPoint(): DnaPoint | null {
+export function useDnaPoint(): DnaAxesData | null {
   const auth = useContext(AuthContext);
   const userId = auth?.user?.userId ?? null;
   const { dna } = useMyReadingDna();
 
   return useMemo(() => {
-    const fromServer = validPoint(dna?.axes);
+    const fromServer = validAxes(dna?.axes);
     if (fromServer) return fromServer;
     if (typeof window === "undefined") return null;
     try {
       const raw = window.localStorage.getItem(getDnaTicketStorageKey(userId));
       if (!raw) return null;
-      return validPoint((JSON.parse(raw) as { axes?: unknown })?.axes);
+      return validAxes((JSON.parse(raw) as { axes?: unknown })?.axes);
     } catch {
       return null;
     }
