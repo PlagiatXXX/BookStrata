@@ -2,7 +2,7 @@
 // Explain Match — детерминированное объяснение совпадения/расхождения по осям.
 
 import type { ReadingProfile, UserMood, SliderAxis, AxisDiff } from "./types";
-import { AXIS_LABELS } from "./types";
+import { AXIS_LABELS, AXIS_ZONE_SHORT } from "./types";
 
 /** Все оси совместимости. */
 const ALL_AXES: SliderAxis[] = ["storyFocus", "emotionalWeight", "pace", "darkness", "scope", "complexity"];
@@ -120,3 +120,33 @@ export function explainMatch(user: UserMood, book: ReadingProfile, genreSim?: nu
 
 /** Экспортируем describeDiff для использования в UI. */
 export { describeDiff };
+
+/** Индекс зоны 0–4 по значению 0–100. */
+export function zoneIndex(axis: SliderAxis, value: number): number {
+  const clamped = Math.min(100, Math.max(0, value));
+  return Math.min(4, Math.floor(clamped / 20));
+}
+
+/** Короткое название зоны оси для значения. */
+export function zoneShortLabel(axis: SliderAxis, value: number): string {
+  return AXIS_ZONE_SHORT[axis][zoneIndex(axis, value)] ?? AXIS_ZONE_SHORT[axis][4]!;
+}
+
+/** Вердикт строки объяснения: совпадение — коротко, расхождение — зоны владельца и книги. */
+export function describeAxisVerdict(diff: AxisDiff): string {
+  if (diff.axis === "genre") return diff.direction;
+  if (diff.absDiff < DIFF_THRESHOLDS.GOOD) return "почти как у вас";
+  const axis = diff.axis as SliderAxis;
+  return `ваша зона — ${zoneShortLabel(axis, diff.userValue)}, у книги — ${zoneShortLabel(axis, diff.bookValue)}`;
+}
+
+/** Порядок строк UI: совпадения, затем расхождения по убыванию, genre — последним. */
+export function sortDiffsForDisplay(diffs: AxisDiff[]): AxisDiff[] {
+  const genre = diffs.filter((d) => d.axis === "genre");
+  const rest = diffs.filter((d) => d.axis !== "genre");
+  const matches = rest.filter((d) => d.absDiff < DIFF_THRESHOLDS.GOOD);
+  const mismatches = rest
+    .filter((d) => d.absDiff >= DIFF_THRESHOLDS.GOOD)
+    .sort((a, b) => b.absDiff - a.absDiff);
+  return [...matches, ...mismatches, ...genre];
+}

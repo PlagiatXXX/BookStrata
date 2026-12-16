@@ -1,6 +1,7 @@
 // src/features/book-match/domain/__tests__/explainMatch.test.ts
 import { describe, it, expect } from "vitest";
 import { explainMatch } from "../explainMatch";
+import { describeAxisVerdict, sortDiffsForDisplay, zoneShortLabel } from "../explainMatch";
 import type { ReadingProfile } from "../types";
 
 const HARRY_POTTER: ReadingProfile = {
@@ -127,5 +128,43 @@ describe("explainMatch — genreSim", () => {
     const result = explainMatch({}, HARRY_POTTER, 90);
     expect(result.diffs).toHaveLength(1);
     expect(result.diffs[0].axis).toBe("genre");
+  });
+});
+
+describe("zoneShortLabel", () => {
+  it("возвращает зону по границам 20/40/60/80", () => {
+    expect(zoneShortLabel("pace", 0)).toBe("стремительное");
+    expect(zoneShortLabel("pace", 19)).toBe("стремительное");
+    expect(zoneShortLabel("pace", 20)).toBe("быстрое");
+    expect(zoneShortLabel("pace", 55)).toBe("размеренное");
+    expect(zoneShortLabel("pace", 79)).toBe("неторопливое");
+    expect(zoneShortLabel("pace", 100)).toBe("медитативное");
+  });
+});
+
+describe("describeAxisVerdict", () => {
+  const base = { axis: "pace" as const, label: "Быстро ↔ Погружение" };
+
+  it("совпадение — короткая фраза без зон", () => {
+    expect(describeAxisVerdict({ ...base, userValue: 60, bookValue: 70, diff: 10, absDiff: 10, direction: "медленнее" }))
+      .toBe("почти как у вас");
+  });
+
+  it("расхождение — зоны владельца и книги", () => {
+    expect(describeAxisVerdict({ ...base, userValue: 72, bookValue: 28, diff: -44, absDiff: 44, direction: "быстрее" }))
+      .toBe("ваша зона — неторопливое, у книги — быстрое");
+  });
+});
+
+describe("sortDiffsForDisplay", () => {
+  const mk = (axis: string, absDiff: number) => ({
+    axis: axis as never, label: axis, userValue: 50, bookValue: 50 + absDiff, diff: absDiff, absDiff, direction: "",
+  });
+
+  it("совпадения первыми, расхождения по убыванию, genre последним", () => {
+    const sorted = sortDiffsForDisplay([
+      mk("pace", 44), mk("darkness", 5), mk("genre", 10), mk("scope", 30), mk("storyFocus", 12),
+    ]);
+    expect(sorted.map((d) => d.axis)).toEqual(["darkness", "storyFocus", "pace", "scope", "genre"]);
   });
 });
