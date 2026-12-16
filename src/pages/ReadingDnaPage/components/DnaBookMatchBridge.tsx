@@ -14,6 +14,7 @@ interface DnaBookMatchBridgeProps {
   excludeBookIds?: number[];
   theme: DnaTheme;
   onOpenBukstrazh: () => void;
+  adjustmentNote?: string;
 }
 
 /**
@@ -26,6 +27,7 @@ export function DnaBookMatchBridge({
   excludeBookIds,
   theme,
   onOpenBukstrazh,
+  adjustmentNote,
 }: DnaBookMatchBridgeProps) {
   const isDark = theme === "dark";
   const bookshelf = useContext(BookshelfContext);
@@ -61,6 +63,9 @@ export function DnaBookMatchBridge({
           <h3 className="text-sm sm:text-base font-bold mt-0.5">
             3 книги с максимальным совпадением
           </h3>
+          {adjustmentNote && (
+            <p className="text-[11px] sm:text-xs opacity-60 mt-0.5">{adjustmentNote}</p>
+          )}
         </div>
 
         <button

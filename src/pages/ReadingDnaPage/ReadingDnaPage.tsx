@@ -1,4 +1,4 @@
-import { useContext, useState, useCallback, useEffect, useRef } from "react";
+import { useContext, useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { ArrowLeft, Loader2, Swords, Copy, Compass } from "lucide-react";
 import { motion } from "motion/react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -14,6 +14,8 @@ import { DuelSection } from "./components/DuelSection";
 import { HubSection } from "./components/HubSection";
 import { DnaIntroSection } from "./components/DnaIntroSection";
 import { DnaBookMatchBridge } from "./components/DnaBookMatchBridge";
+import { DailyDnaCard } from "./components/DailyDnaCard";
+import { useDailyDna } from "@/hooks/useDailyDna";
 import { DnaDuelsJournal } from "./components/DnaDuelsJournal";
 import { DnaTwinsSection } from "./components/DnaTwinsSection";
 import { StoryTicketCard } from "./components/StoryTicketCard";
@@ -374,6 +376,28 @@ export default function ReadingDnaPage() {
 
   const myTicket = user ? (myDna || currentTicket) : currentTicket;
   const hasMySealedTicket = Boolean(myTicket);
+
+  const isOwnerSealedTicketView = Boolean(activeTicket) && !isViewingOtherTicket;
+  const daily = useDailyDna(isOwnerSealedTicketView);
+  const adjustedAxes = useMemo(() => {
+    const baseAxes = activeTicket?.axes ?? INITIAL_AXES;
+    if (!isOwnerSealedTicketView || !daily.data || daily.data.status === "unavailable") {
+      return baseAxes;
+    }
+    const adjustment = daily.data.adjustment;
+    const axes = { ...baseAxes };
+    (Object.keys(adjustment) as Array<keyof DnaAxesData>).forEach((axis) => {
+      axes[axis] = Math.max(0, Math.min(100, axes[axis] + (adjustment[axis] ?? 0)));
+    });
+    return axes;
+  }, [activeTicket, daily.data, isOwnerSealedTicketView]);
+
+  const hasAdjustment =
+    isOwnerSealedTicketView &&
+    Boolean(daily.data) &&
+    daily.data !== undefined &&
+    daily.data.status !== "unavailable" &&
+    Object.keys(daily.data.adjustment).length > 0;
 
   const [isRetesting, setIsRetesting] = useState(false);
 
@@ -1391,9 +1415,24 @@ export default function ReadingDnaPage() {
                         </div>
                       </div>
 
+                      {/* Срез дня: только владелец запечатанного билета */}
+                      {isOwnerSealedTicketView && daily.data && (
+                        <DailyDnaCard
+                          state={daily.data}
+                          onAnswer={(templateId, optionIndex) =>
+                            daily.answerMutation.mutate({ templateId, optionIndex })
+                          }
+                          onReplace={() => daily.replaceMutation.mutate()}
+                          isAnswering={daily.answerMutation.isPending}
+                          isReplacing={daily.replaceMutation.isPending}
+                          theme={theme}
+                        />
+                      )}
+
                       {/* Мост в каталог (Book Match) + Букстраж */}
                       <DnaBookMatchBridge
-                        axes={activeTicket.axes}
+                        axes={adjustedAxes}
+                        adjustmentNote={hasAdjustment ? "Подстроено по срезам дня" : undefined}
                         excludeBookIds={[
                           ...(activeTicket.favoriteBooks ?? [])
                             .map((b) => b.bookId)
