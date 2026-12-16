@@ -22,7 +22,12 @@ describe("DailyDnaCard", () => {
     expect(screen.getByRole("button", { name: /другой вариант/i })).toBeInTheDocument();
   });
 
-  it("cooldown: выбранный вариант, effectText и строка про завтра", () => {
+  it("pending: объясняет, зачем отвечать, до ответа", () => {
+    render(<DailyDnaCard state={pending} onAnswer={vi.fn()} onReplace={vi.fn()} />);
+    expect(screen.getByText(/уточняет подборку книг и ваших книжных близнецов/i)).toBeInTheDocument();
+  });
+
+  it("cooldown: выбранный вариант, effectText, зачем это и строка про завтра", () => {
     render(
       <DailyDnaCard
         state={{
@@ -35,7 +40,25 @@ describe("DailyDnaCard", () => {
       />,
     );
     expect(screen.getByText(/Отмечаем: разгадывать текст/)).toBeInTheDocument();
+    expect(screen.getByText(/Зачем это/)).toBeInTheDocument();
+    expect(screen.getByText(/подстроится после нескольких ответов/)).toBeInTheDocument();
     expect(screen.getByText(/завтра/i)).toBeInTheDocument();
+  });
+
+  it("cooldown: при непустом adjustment говорит, что подборка уже подстроена", () => {
+    render(
+      <DailyDnaCard
+        state={{
+          status: "cooldown",
+          lastOption: { label: "Кайф", effectText: "Отмечаем: текст." },
+          adjustment: { pace: 4 },
+        }}
+        onAnswer={vi.fn()}
+        onReplace={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/уже подстроили подборку/i)).toBeInTheDocument();
+    expect(screen.queryByText(/подстроится после нескольких ответов/)).toBeNull();
   });
 
   it("unavailable: ничего не рендерит", () => {

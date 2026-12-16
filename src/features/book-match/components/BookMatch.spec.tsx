@@ -418,6 +418,15 @@ describe("BookMatch — Режим Книжного ДНК и Guest Sandbox", ()
     expect(screen.queryByTestId("dna-cta-banner")).toBeNull();
   });
 
+  it("под диаграммой легенда объясняет точку и обложки на лучах", () => {
+    dnaMock.dna = SAMPLE_DNA;
+    renderUi({ bookTitle: "Степной волк", bookCoverUrl: "/cover.jpg" });
+
+    expect(screen.getByText(/Вы — ваши значения по осям/)).toBeInTheDocument();
+    expect(screen.getByText(/Книга — обложки на лучах/)).toBeInTheDocument();
+    expect(screen.getByText(/Луч — ось вкуса/)).toBeInTheDocument();
+  });
+
   it("для гостя при настроенном настроении отображается баннер «Создать Книжный ДНК», клик сохраняет черновик и редиректит", () => {
     dnaMock.dna = null;
     localStorage.setItem("bookstrata:mood", JSON.stringify({ darkness: 70 }));

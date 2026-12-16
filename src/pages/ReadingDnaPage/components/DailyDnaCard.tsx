@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Check } from "lucide-react";
 import type { DailyStateData } from "@/lib/readingDnaApi";
 import { apiTrackEvent } from "@/lib/analyticsQueue";
 import type { DnaTheme } from "../ReadingDnaPage";
@@ -39,12 +40,27 @@ export function DailyDnaCard({
   }`;
 
   if (state.status === "cooldown") {
+    const hasAdjustment = Object.keys(state.adjustment ?? {}).length > 0;
     return (
       <section aria-label="Срез дня" className={sectionClassName}>
-        <p className="text-xs uppercase opacity-60">Срез дня · отвечено</p>
-        <p className="mt-1 font-semibold">{state.lastOption.label}</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs uppercase opacity-60">Срез дня · сегодня отвечено</p>
+          <Check size={14} aria-hidden className="opacity-60" />
+        </div>
+        <p className="mt-2 font-semibold">«{state.lastOption.label}»</p>
         <p className="mt-1 text-sm opacity-80">{state.lastOption.effectText}</p>
-        <p className="mt-2 text-xs opacity-60">Следующий срез — завтра.</p>
+        <div className="mt-3 border-t border-current/10 pt-3 space-y-1">
+          <p className="text-xs opacity-70">
+            Зачем это: каждый срез уточняет ваш профиль вкуса — подборка книг и
+            книжные близнецы становятся точнее.
+          </p>
+          <p className="text-xs opacity-60">
+            {hasAdjustment
+              ? "Ваши срезы уже подстроили подборку книг ниже."
+              : "Подборка подстроится после нескольких ответов."}
+          </p>
+          <p className="text-xs opacity-60">Следующий вопрос откроется завтра.</p>
+        </div>
       </section>
     );
   }
@@ -54,6 +70,10 @@ export function DailyDnaCard({
     <section aria-label="Срез дня" className={sectionClassName}>
       <p className="text-xs uppercase opacity-60">Срез дня</p>
       <p className="mt-1 font-semibold">{question.text}</p>
+      <p className="mt-1 text-xs opacity-60">
+        Один короткий вопрос в день уточняет подборку книг и ваших книжных
+        близнецов.
+      </p>
       <div className="mt-3 flex flex-col gap-2">
         {question.options.map((option, index) => (
           <button

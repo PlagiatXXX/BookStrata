@@ -242,6 +242,17 @@ export function BookMatch({
           {/* Диаграмма + счёт */}
           <div>
             <DnaRaysChart userAxes={currentMood} book={book} bookTitle={bookTitle} coverUrl={bookCoverUrl} />
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-white/50">
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                Вы — ваши значения по осям
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden className="h-3.5 w-2.5 rounded-[2px] border border-white/60 bg-[#3b2d22]" />
+                Книга — обложки на лучах
+              </span>
+              <span>Луч — ось вкуса: центр 0, край 100</span>
+            </div>
             {result && (
               <div className="text-center mt-2">
                 <span className={`text-5xl md:text-6xl font-bold tabular-nums transition-colors duration-300 ${levelColor(result.level.color)}`}>
