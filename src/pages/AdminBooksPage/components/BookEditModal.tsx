@@ -62,6 +62,22 @@ const GUIDE_REQUIRED_KEYS = [
   "key_takeaways",
 ] as const;
 
+/** Минимум готовых блоков contextChain в редакторе (чаще всего админ заполняет 5). */
+const MIN_CHAIN_ITEMS = 5;
+
+/** Добивает список блоков пустыми до минимума; больше минимума не трогает. */
+function padChain(items: ContextChainItem[]): ContextChainItem[] {
+  if (items.length >= MIN_CHAIN_ITEMS) return items;
+  return [
+    ...items,
+    ...Array.from({ length: MIN_CHAIN_ITEMS - items.length }, () => ({
+      icon: "menu_book",
+      title: "",
+      text: "",
+    })),
+  ];
+}
+
 /** Парсит JSON из чата ИИ → объект паспорта | null (битый JSON) */
 function parseGuideJson(raw: string): ReadingGuide | null {
   try {
@@ -155,8 +171,10 @@ export function BookEditModal({
   onClose,
 }: Props) {
   const [form, setForm] = useState<BookUpdateInput>({});
-  const [chain, setChain] = useState<ContextChainItem[]>(
-    book.contextChain ?? [],
+  // Всегда минимум 5 готовых блоков: чаще всего админ заполняет именно 5.
+  // Пустые блоки не сохраняются в книгу (см. patch при сохранении).
+  const [chain, setChain] = useState<ContextChainItem[]>(() =>
+    padChain(book.contextChain ?? []),
   );
   const [characters, setCharacters] = useState<BookCharacterInput[]>(() =>
     toCharacterInputs(book.characters),
@@ -1457,7 +1475,9 @@ export function BookEditModal({
                   .split(",")
                   .map((t) => t.trim())
                   .filter(Boolean),
-                contextChain: chain,
+                contextChain: chain.filter(
+                  (item) => item.title.trim() || item.text.trim(),
+                ),
               };
               try {
                 if (charactersDirty) {

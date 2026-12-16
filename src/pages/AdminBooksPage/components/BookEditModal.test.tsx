@@ -290,9 +290,9 @@ describe("BookEditModal — readingGuide", () => {
 
   it("подставляет «Цитата» только в пустой заголовок при выборе иконки", () => {
     renderModal();
-    fireEvent.click(screen.getByRole("button", { name: /^Добавить$/ }));
-    const icon = screen.getByRole("option", { name: /Цитата \(format_quote\)/ }).closest("select")!;
-    const title = screen.getByPlaceholderText("Заголовок");
+    // В редакторе минимум 5 готовых блоков — работаем с первым
+    const icon = screen.getAllByRole("option", { name: /Цитата \(format_quote\)/ })[0]!.closest("select")!;
+    const title = screen.getAllByPlaceholderText("Заголовок")[0]!;
     expect(title).toHaveValue("");
     fireEvent.change(icon, { target: { value: "format_quote" } });
     expect(title).toHaveValue("Цитата");
@@ -913,7 +913,7 @@ describe("BookEditModal — иконки contextChain", () => {
         onClose={vi.fn()}
       />,
     );
-    const select = screen.getByDisplayValue(/Книга \(menu_book\)/);
+    const select = screen.getAllByDisplayValue(/Книга \(menu_book\)/)[0]!;
     const values = Array.from(select.querySelectorAll("option")).map(
       (o) => o.value,
     );
@@ -939,9 +939,77 @@ describe("BookEditModal — иконки contextChain", () => {
       "emoji_objects",
     ]);
     expect(values).not.toContain("star");
-    expect(screen.getByText(/Автор \(person\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Художники \(palette\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Музыка \(music_note\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Театр \(theater_comedy\)/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Автор \(person\)/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Художники \(palette\)/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Музыка \(music_note\)/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Театр \(theater_comedy\)/).length).toBeGreaterThan(0);
+  });
+});
+
+describe("BookEditModal — contextChain: пять готовых блоков", () => {
+  const renderModal = (overrides: Record<string, unknown> = {}, onSave = vi.fn()) =>
+    render(
+      <BookEditModal
+        book={{ ...baseBook, ...overrides }}
+        saving={false}
+        publishing={false}
+        unpublishing={false}
+        enriching={false}
+        enrichResult={null}
+        onSave={onSave}
+        onPublish={vi.fn()}
+        onUnpublish={vi.fn()}
+        onEnrich={vi.fn()}
+        onMerge={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+  it("при пустом contextChain сразу готово 5 блоков", () => {
+    renderModal();
+    expect(screen.getAllByPlaceholderText("Заголовок")).toHaveLength(5);
+  });
+
+  it("существующие блоки сохраняются, список добивается до 5", () => {
+    renderModal({
+      contextChain: [
+        { icon: "menu_book", title: "Первый", text: "А" },
+        { icon: "flag", title: "Второй", text: "Б" },
+      ],
+    });
+    const titles = screen
+      .getAllByPlaceholderText("Заголовок")
+      .map((input) => (input as HTMLInputElement).value);
+    expect(titles).toEqual(["Первый", "Второй", "", "", ""]);
+  });
+
+  it("больше пяти блоков не обрезается", () => {
+    renderModal({
+      contextChain: Array.from({ length: 7 }, (_, i) => ({
+        icon: "menu_book",
+        title: `Блок ${i + 1}`,
+        text: "Текст",
+      })),
+    });
+    expect(screen.getAllByPlaceholderText("Заголовок")).toHaveLength(7);
+  });
+
+  it("пустые блоки не сохраняются в книгу", async () => {
+    const onSave = vi.fn();
+    renderModal({}, onSave);
+
+    fireEvent.change(screen.getAllByPlaceholderText("Заголовок")[0]!, {
+      target: { value: "Факт" },
+    });
+    fireEvent.change(screen.getAllByPlaceholderText("Текст")[0]!, {
+      target: { value: "Текст факта" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Сохранить$/ }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const patch = onSave.mock.calls[0]![0] as BookUpdateInput;
+    expect(patch.contextChain).toEqual([
+      { icon: "menu_book", title: "Факт", text: "Текст факта" },
+    ]);
   });
 });
