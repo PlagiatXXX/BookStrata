@@ -331,3 +331,65 @@ export async function conductCelebrityDuel(
     payload
   );
 }
+
+export type DailyAdjustment = Partial<Record<keyof DnaAxesData, number>>;
+
+export interface DailyPendingData {
+  status: "pending";
+  question: { templateId: string; text: string; options: Array<{ label: string }> };
+  adjustment: DailyAdjustment;
+}
+
+export interface DailyCooldownData {
+  status: "cooldown";
+  lastOption: { label: string; effectText: string };
+  adjustment: DailyAdjustment;
+}
+
+export interface DailyUnavailableData {
+  status: "unavailable";
+}
+
+export type DailyStateData = DailyPendingData | DailyCooldownData | DailyUnavailableData;
+
+export function dailyKey(localDate: string) {
+  return ["reading-dna-daily", localDate] as const;
+}
+
+/**
+ * Состояние дневного среза ДНК на локальную дату пользователя.
+ */
+export async function getDailyDna(
+  localDate: string,
+  guestToken?: string | null
+): Promise<DailyStateData> {
+  return apiClient.get<DailyStateData>("/reading-dna/daily", {
+    localDate,
+    guestToken: guestToken ?? undefined,
+  });
+}
+
+/**
+ * Ответ на активный вопрос дневного среза.
+ */
+export async function answerDaily(input: {
+  templateId: string;
+  optionIndex: number;
+  localDate: string;
+  guestToken?: string | null;
+}): Promise<DailyStateData> {
+  return apiClient.post<DailyStateData>("/reading-dna/daily/answer", input);
+}
+
+/**
+ * Замена активного вопроса дневного среза (перевыпуск pending-вопроса).
+ */
+export async function replaceDaily(
+  localDate: string,
+  guestToken?: string | null
+): Promise<DailyStateData> {
+  return apiClient.post<DailyStateData>("/reading-dna/daily/replace", {
+    localDate,
+    guestToken: guestToken ?? undefined,
+  });
+}
