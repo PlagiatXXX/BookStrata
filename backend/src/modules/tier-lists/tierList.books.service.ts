@@ -193,7 +193,10 @@ export async function addBooksToTierList(
   const ownerId = tierList.userId;
 
   // Batch: находим или создаём всех авторов за один проход
-  const authorNames = books.filter((b) => b.shelfBookId == null).map((b) => b.author).filter(Boolean) as string[];
+  const authorNames = books
+    .filter((b) => b.shelfBookId == null)
+    .map((b) => b.author)
+    .filter(Boolean) as string[];
   const authorMap =
     authorNames.length > 0
       ? await authorService.findOrCreateMany(authorNames)
@@ -205,51 +208,74 @@ export async function addBooksToTierList(
       : null,
   }));
 
-  const placements = await prisma.$transaction(async (tx) => {
-    const shelfIds = [...new Set(books.flatMap((book) => book.shelfBookId == null ? [] : [book.shelfBookId]))];
-    if (shelfIds.length) {
-      const available = await tx.book.findMany({
-        where: { id: { in: shelfIds }, mergedIntoId: null, statuses: { some: { userId: ownerId } } },
-        select: { id: true },
-      });
-      if (available.length !== shelfIds.length) {
-        throw new ValidationError("Книга больше не найдена на полке. Обновите страницу.");
+  const placements = await prisma.$transaction(
+    async (tx) => {
+      const shelfIds = [
+        ...new Set(
+          books.flatMap((book) =>
+            book.shelfBookId == null ? [] : [book.shelfBookId],
+          ),
+        ),
+      ];
+      if (shelfIds.length) {
+        const available = await tx.book.findMany({
+          where: {
+            id: { in: shelfIds },
+            mergedIntoId: null,
+            statuses: { some: { userId: ownerId } },
+          },
+          select: { id: true },
+        });
+        if (available.length !== shelfIds.length) {
+          throw new ValidationError(
+            "Книга больше не найдена на полке. Обновите страницу.",
+          );
+        }
       }
-    }
-    // Следующий поиск видит книги, созданные ранее в этой транзакции.
-    const resolved = new Map<number, (typeof books)[number]>();
-    for (const bookData of booksWithAuthors) {
-      const id = bookData.shelfBookId ?? (await resolveSharedBook(tx, ownerId, bookData)).id;
-      if (!resolved.has(id)) resolved.set(id, bookData);
-    }
+      // Следующий поиск видит книги, созданные ранее в этой транзакции.
+      const resolved = new Map<number, (typeof books)[number]>();
+      for (const bookData of booksWithAuthors) {
+        const id =
+          bookData.shelfBookId ??
+          (await resolveSharedBook(tx, ownerId, bookData)).id;
+        if (!resolved.has(id)) resolved.set(id, bookData);
+      }
 
-    const existing = await tx.bookPlacement.findMany({
-      where: { tierListId: realTierListId },
-      select: { bookId: true, rank: true },
-    });
-    const existingBookIds = new Set(existing.map((p) => p.bookId));
-    const startRank = Math.max(
-      existing.length,
-      ...existing.map((p) => p.rank + 1),
-    );
-    const created: PlacementWithBook[] = [];
-    for (const [bookId, bookData] of resolved) {
-      if (existingBookIds.has(bookId)) continue;
-      const data = {
-        rank: startRank + created.length,
-        ...(bookData.thoughts ? { thoughts: sanitize(bookData.thoughts) } : {}),
-        ...(bookData.shelfBookId == null && bookData.coverImageUrl
-          ? { coverImageUrl: bookData.coverImageUrl }
-          : {}),
-      };
-      const placement = await tx.bookPlacement.create({
-        data: { tierListId: realTierListId, bookId, ...data },
-        include: placementInclude,
+      const existing = await tx.bookPlacement.findMany({
+        where: { tierListId: realTierListId },
+        select: { bookId: true, rank: true },
       });
-      created.push(placement);
-    }
-    return created;
-  });
+      const existingBookIds = new Set(existing.map((p) => p.bookId));
+      const startRank = Math.max(
+        existing.length,
+        ...existing.map((p) => p.rank + 1),
+      );
+      const created: PlacementWithBook[] = [];
+      for (const [bookId, bookData] of resolved) {
+        if (existingBookIds.has(bookId)) continue;
+        const data = {
+          rank: startRank + created.length,
+          ...(bookData.thoughts
+            ? { thoughts: sanitize(bookData.thoughts) }
+            : {}),
+          ...(bookData.shelfBookId == null && bookData.coverImageUrl
+            ? { coverImageUrl: bookData.coverImageUrl }
+            : {}),
+        };
+        const placement = await tx.bookPlacement.create({
+          data: { tierListId: realTierListId, bookId, ...data },
+          include: placementInclude,
+        });
+        created.push(placement);
+      }
+      return created;
+    },
+    {
+      // Пакетный импорт (сотни книг) не укладывается в дефолтные 5 с транзакции Prisma
+      timeout: 30000,
+      maxWait: 10000,
+    },
+  );
 
   // Обложки новых книг переводим на наш CDN после коммита: сетевой fetch
   // внутри транзакции держал бы коннект и мог исчерпать пул.
@@ -280,45 +306,55 @@ export async function linkBooksToTierList(
   });
   if (!tierList) throw new NotFoundError("Tier list not found");
 
-  return prisma.$transaction(async (tx) => {
-    const uniqueIds = [...new Set(bookIds)];
-    const books = await tx.book.findMany({
-      where: { id: { in: uniqueIds }, status: "published", mergedIntoId: null },
-      select: { id: true },
-    });
-    const validBookIds = new Set(books.map((b) => b.id));
-    const invalidIds = uniqueIds.filter((id) => !validBookIds.has(id));
-    if (invalidIds.length > 0) {
-      throw new ValidationError(
-        `Books not found or not published: ${invalidIds.join(", ")}`,
-      );
-    }
-
-    const existing = await tx.bookPlacement.findMany({
-      where: { tierListId: realTierListId },
-      select: { bookId: true, rank: true },
-    });
-    const existingBookIds = new Set(existing.map((p) => p.bookId));
-    const startRank = Math.max(
-      existing.length,
-      ...existing.map((p) => p.rank + 1),
-    );
-
-    const placements: PlacementWithBook[] = [];
-    for (const bookId of uniqueIds) {
-      if (existingBookIds.has(bookId)) continue;
-      const placement = await tx.bookPlacement.create({
-        data: {
-          tierListId: realTierListId,
-          bookId,
-          rank: startRank + placements.length,
+  return prisma.$transaction(
+    async (tx) => {
+      const uniqueIds = [...new Set(bookIds)];
+      const books = await tx.book.findMany({
+        where: {
+          id: { in: uniqueIds },
+          status: "published",
+          mergedIntoId: null,
         },
-        include: placementInclude,
+        select: { id: true },
       });
-      placements.push(placement);
-    }
-    return placements;
-  });
+      const validBookIds = new Set(books.map((b) => b.id));
+      const invalidIds = uniqueIds.filter((id) => !validBookIds.has(id));
+      if (invalidIds.length > 0) {
+        throw new ValidationError(
+          `Books not found or not published: ${invalidIds.join(", ")}`,
+        );
+      }
+
+      const existing = await tx.bookPlacement.findMany({
+        where: { tierListId: realTierListId },
+        select: { bookId: true, rank: true },
+      });
+      const existingBookIds = new Set(existing.map((p) => p.bookId));
+      const startRank = Math.max(
+        existing.length,
+        ...existing.map((p) => p.rank + 1),
+      );
+
+      const placements: PlacementWithBook[] = [];
+      for (const bookId of uniqueIds) {
+        if (existingBookIds.has(bookId)) continue;
+        const placement = await tx.bookPlacement.create({
+          data: {
+            tierListId: realTierListId,
+            bookId,
+            rank: startRank + placements.length,
+          },
+          include: placementInclude,
+        });
+        placements.push(placement);
+      }
+      return placements;
+    },
+    {
+      timeout: 30000,
+      maxWait: 10000,
+    },
+  );
 }
 
 /**

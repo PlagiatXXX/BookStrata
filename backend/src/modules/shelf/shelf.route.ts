@@ -70,7 +70,10 @@ export async function shelfRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       const userId = (request as FastifyRequest).user!.userId;
-      const visibility = await setShelfVisibility(userId, request.body.isPublic);
+      const visibility = await setShelfVisibility(
+        userId,
+        request.body.isPublic,
+      );
       return reply.send(createSuccessResponse(visibility));
     },
   );
@@ -112,21 +115,20 @@ export async function shelfRoutes(fastify: FastifyInstance) {
       return reply
         .code(status)
         .header("Content-Type", "text/html; charset=utf-8")
-        .header("Cache-Control", "public, max-age=60, stale-while-revalidate=86400")
+        .header(
+          "Cache-Control",
+          "public, max-age=60, stale-while-revalidate=86400",
+        )
         .send(html);
     },
   );
 
   // GET /api/shelf — вся полка текущего пользователя
-  fastify.get(
-    "/",
-    { preHandler: [authMiddleware] },
-    async (request, reply) => {
-      const userId = (request as FastifyRequest).user!.userId;
-      const shelf = await getShelf(userId);
-      return reply.send(createSuccessResponse(shelf));
-    },
-  );
+  fastify.get("/", { preHandler: [authMiddleware] }, async (request, reply) => {
+    const userId = (request as FastifyRequest).user!.userId;
+    const shelf = await getShelf(userId);
+    return reply.send(createSuccessResponse(shelf));
+  });
 
   // GET /api/shelf/books — полка с данными книг (для страницы «Полка»)
   fastify.get(
@@ -178,12 +180,7 @@ export async function shelfRoutes(fastify: FastifyInstance) {
       if (bookId === null || !Number.isInteger(sessionId) || sessionId <= 0) {
         return reply.code(404).send();
       }
-      await updateReadingSession(
-        userId,
-        bookId,
-        sessionId,
-        request.body,
-      );
+      await updateReadingSession(userId, bookId, sessionId, request.body);
       return reply.code(204).send();
     },
   );
@@ -201,11 +198,7 @@ export async function shelfRoutes(fastify: FastifyInstance) {
       const userId = (request as FastifyRequest).user!.userId;
       const bookId = resolveBookId(request.params.bookId);
       if (bookId === null) return reply.code(404).send();
-      const session = await createReadingSession(
-        userId,
-        bookId,
-        request.body,
-      );
+      const session = await createReadingSession(userId, bookId, request.body);
       return reply.code(201).send(createSuccessResponse(session));
     },
   );
@@ -252,11 +245,7 @@ export async function shelfRoutes(fastify: FastifyInstance) {
       const userId = (request as FastifyRequest).user!.userId;
       const bookId = resolveBookId(request.params.bookId);
       if (bookId === null) return reply.code(404).send();
-      await updatePlannedStartDate(
-        userId,
-        bookId,
-        request.body.plannedStartAt,
-      );
+      await updatePlannedStartDate(userId, bookId, request.body.plannedStartAt);
       return reply.code(204).send();
     },
   );
@@ -302,7 +291,9 @@ export async function shelfRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       const userId = (request as FastifyRequest).user!.userId;
-      const result = await importShelf(userId, request.body.items);
+      const result = await importShelf(userId, request.body.items, {
+        skipExisting: request.body.skipExisting,
+      });
       return reply.send(createSuccessResponse(result));
     },
   );

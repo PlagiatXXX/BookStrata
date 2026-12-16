@@ -50,10 +50,13 @@ export async function livelibRoutes(fastify: FastifyInstance) {
       const { username, forceRefresh } = request.body;
 
       try {
-        const books = await fetchUserBooks(username, forceRefresh);
+        const { books, truncated } = await fetchUserBooks(
+          username,
+          forceRefresh,
+        );
         return reply
           .code(200)
-          .send(createSuccessResponse({ books, username }));
+          .send(createSuccessResponse({ books, username, truncated }));
       } catch (error) {
         if (error instanceof Error) {
           if (
@@ -73,10 +76,7 @@ export async function livelibRoutes(fastify: FastifyInstance) {
             return reply
               .code(429)
               .send(
-                createApiError(
-                  ErrorCodes.RATE_LIMIT_EXCEEDED,
-                  error.message,
-                ),
+                createApiError(ErrorCodes.RATE_LIMIT_EXCEEDED, error.message),
               );
           }
           fastify.log.warn(error, "LiveLib import failed");

@@ -68,6 +68,8 @@ export interface BookSearchResult {
   publishYear?: number;
   numberOfPages?: number;
   subjects?: string[];
+  /** Статус книги в источнике (только LiveLib-импорт): read → «Прочитано», want_to_read → «Хочу прочитать» */
+  shelfStatus?: "read" | "want_to_read";
 }
 
 /**

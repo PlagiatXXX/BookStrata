@@ -11,7 +11,10 @@ vi.mock("../../lib/cache.js", () => ({
 
 // Мокаем глобальный fetch — по умолчанию мгновенный пустой ответ
 const fetchMock = vi.fn().mockResolvedValue(
-  new Response("{}", { status: 200, headers: { "content-type": "text/plain" } }),
+  new Response("{}", {
+    status: 200,
+    headers: { "content-type": "text/plain" },
+  }),
 );
 vi.stubGlobal("fetch", fetchMock);
 
@@ -32,14 +35,35 @@ const cacheMock = {
   releaseLock: vi.mocked(releaseLock),
 };
 
+/** Страница RSC-ответа с count уникальными книгами */
+function pageWithBooks(prefix: string, count = 1): string {
+  return JSON.stringify({
+    items: Array.from({ length: count }, (_, i) => ({
+      id: i + 1,
+      art_edition: {
+        id: i + 1,
+        title: `${prefix} ${i + 1}`,
+        authors: [{ full_name: "Автор" }],
+        cover_url: "https://img.livelib.ru/cover.jpg",
+        url: `/book/${prefix}-${i + 1}`,
+      },
+    })),
+  });
+}
+
+function redirectToUser(): Response {
+  return new Response(null, {
+    status: 302,
+    headers: { location: "https://livelib.ru/users/123" },
+  });
+}
+
 describe("livelib: защита от зависания и кэширование пустых результатов", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     cacheMock.getFromCache.mockResolvedValue(null);
     cacheMock.acquireLock.mockResolvedValue(true);
-    fetchMock.mockResolvedValue(
-      new Response("{}", { status: 200 }),
-    );
+    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
   });
 
   it("НЕ кэширует только непустые результаты: пустой список тоже попадает в кэш (короткий TTL)", async () => {
@@ -55,15 +79,193 @@ describe("livelib: защита от зависания и кэшировани�
       return new Response("no books here", { status: 200 });
     });
 
-    const books = await fetchUserBooks("testuser");
+    const { books, truncated } = await fetchUserBooks("testuser");
     expect(books).toEqual([]);
+    expect(truncated).toBe(false);
 
     // Пустой результат ДОЛЖЕН быть закэширован (иначе каждый запрос = полный проход по LiveLib)
     expect(cacheMock.setToCache).toHaveBeenCalledWith(
       "livelib:user:testuser",
-      [],
+      { books: [], truncated: false },
       expect.any(Number),
     );
+  });
+
+  it("кэш-хит с неполным результатом сохраняет truncated=true", async () => {
+    cacheMock.getFromCache.mockResolvedValueOnce({
+      books: [
+        {
+          openLibraryKey: "livelib:/book/1",
+          title: "Дюна",
+          author: "Герберт",
+          coverUrl: null,
+          coverUrlLarge: null,
+          shelfStatus: "read",
+        },
+      ],
+      truncated: true,
+    });
+
+    const { books, truncated } = await fetchUserBooks("testuser");
+
+    expect(books).toHaveLength(1);
+    expect(truncated).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("кэш-хит старого формата (массив книг) работает как полный результат", async () => {
+    cacheMock.getFromCache.mockResolvedValueOnce([
+      {
+        openLibraryKey: "livelib:/book/1",
+        title: "Дюна",
+        author: "Герберт",
+        coverUrl: null,
+        coverUrlLarge: null,
+      },
+    ]);
+
+    const { books, truncated } = await fetchUserBooks("testuser");
+
+    expect(books).toHaveLength(1);
+    expect(truncated).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("ошибка страницы (429/500) помечает результат truncated и не мешает собрать второй список", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/reader/")) return redirectToUser();
+      const u = String(url);
+      if (u.includes("/books/read") && u.includes("page=2")) {
+        return new Response("Too Many Requests", { status: 429 });
+      }
+      if (u.includes("/books/read")) {
+        return new Response(pageWithBooks("read"), { status: 200 });
+      }
+      if (u.includes("/books/wish")) {
+        return new Response(pageWithBooks("wish"), { status: 200 });
+      }
+      return new Response("", { status: 200 });
+    });
+
+    const { books, truncated } = await fetchUserBooks("testuser");
+
+    expect(truncated).toBe(true);
+    // Книга со страницы до ошибки сохранена, wish-список тоже собран
+    expect(books.map((b) => b.title)).toEqual(["read 1", "wish 1"]);
+    // Частичный результат кэшируется с коротким TTL (60 с) и флагом truncated
+    expect(cacheMock.setToCache).toHaveBeenCalledWith(
+      "livelib:user:testuser",
+      { books, truncated: true },
+      60,
+    );
+  });
+
+  it("упор в лимит 30 страниц помечает результат truncated", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/reader/")) return redirectToUser();
+      const u = String(url);
+      if (u.includes("/books/read")) {
+        const match = u.match(/page=(\d+)/);
+        const page = match ? Number(match[1]) : 1;
+        return new Response(pageWithBooks(`read-${page}`), { status: 200 });
+      }
+      return new Response("no books", { status: 200 });
+    });
+
+    const { books, truncated } = await fetchUserBooks("testuser");
+
+    expect(truncated).toBe(true);
+    expect(books).toHaveLength(30);
+    expect(cacheMock.setToCache).toHaveBeenCalledWith(
+      "livelib:user:testuser",
+      { books, truncated: true },
+      60,
+    );
+  });
+
+  it("истёк общий дедлайн — возвращает собранное с truncated=true и коротким TTL", async () => {
+    let now = 1_000_000;
+    const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      fetchMock.mockImplementation(async (url: string) => {
+        if (String(url).includes("/reader/")) return redirectToUser();
+        const u = String(url);
+        if (u.includes("/books/read") && !u.includes("page=")) {
+          now += 100_000; // после первой страницы дедлайн (90 с) уже истёк
+          return new Response(pageWithBooks("read"), { status: 200 });
+        }
+        return new Response(pageWithBooks("other"), { status: 200 });
+      });
+
+      const { books, truncated } = await fetchUserBooks("testuser");
+
+      expect(truncated).toBe(true);
+      expect(books).toHaveLength(1);
+      expect(cacheMock.setToCache).toHaveBeenCalledWith(
+        "livelib:user:testuser",
+        { books, truncated: true },
+        60,
+      );
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it("полный результат кэшируется на 300 с и truncated=false", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/reader/")) return redirectToUser();
+      const u = String(url);
+      if (u.includes("/books/read") && !u.includes("page=")) {
+        return new Response(pageWithBooks("read"), { status: 200 });
+      }
+      if (u.includes("/books/wish") && !u.includes("page=")) {
+        return new Response(pageWithBooks("wish"), { status: 200 });
+      }
+      return new Response("no books", { status: 200 });
+    });
+
+    const { books, truncated } = await fetchUserBooks("testuser");
+
+    expect(truncated).toBe(false);
+    expect(books).toHaveLength(2);
+    expect(cacheMock.setToCache).toHaveBeenCalledWith(
+      "livelib:user:testuser",
+      { books, truncated: false },
+      300,
+    );
+  });
+
+  it("проставляет статус полки: read → read, wish → want_to_read", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/reader/")) return redirectToUser();
+      const u = String(url);
+      if (u.includes("/books/read") && !u.includes("page=")) {
+        return new Response(pageWithBooks("read"), { status: 200 });
+      }
+      if (u.includes("/books/wish") && !u.includes("page=")) {
+        return new Response(pageWithBooks("wish"), { status: 200 });
+      }
+      return new Response("no books", { status: 200 });
+    });
+
+    const { books } = await fetchUserBooks("testuser");
+
+    const read = books.find((b) => b.title === "read 1");
+    const wish = books.find((b) => b.title === "wish 1");
+    expect(read?.shelfStatus).toBe("read");
+    expect(wish?.shelfStatus).toBe("want_to_read");
+  });
+
+  it("404 страницы списка — конец списка, а не ошибка", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/reader/")) return redirectToUser();
+      return new Response("Not Found", { status: 404 });
+    });
+
+    const { books, truncated } = await fetchUserBooks("testuser");
+
+    expect(truncated).toBe(false);
+    expect(books).toEqual([]);
   });
 
   it("таймаут fetch покрывает и чтение тела, а не только заголовки", async () => {
@@ -76,7 +278,8 @@ describe("livelib: защита от зависания и кэшировани�
         });
       }
       // Проверяем, что AbortController передан — паттерн таймаута сохранён
-      if (!init?.signal) throw new Error("fetch без AbortSignal — таймаут не защищает запрос");
+      if (!init?.signal)
+        throw new Error("fetch без AbortSignal — таймаут не защищает запрос");
       return new Response("{}", { status: 200 });
     });
 
@@ -94,10 +297,9 @@ describe("livelib: защита от зависания и кэшировани�
         });
       }
       // Каждая страница возвращает «книги», чтобы пагинация не заканчивалась
-      return new Response(
-        JSON.stringify({ props: { bookList: [] } }),
-        { status: 200 },
-      );
+      return new Response(JSON.stringify({ props: { bookList: [] } }), {
+        status: 200,
+      });
     });
 
     await fetchUserBooks("testuser");
@@ -132,7 +334,9 @@ describe("livelib: защита от зависания и кэшировани�
 
     await fetchUserBooks("testuser", true);
 
-    expect(cacheMock.deleteFromCache).toHaveBeenCalledWith("livelib:user:testuser");
+    expect(cacheMock.deleteFromCache).toHaveBeenCalledWith(
+      "livelib:user:testuser",
+    );
     // При успехе лок НЕ снимается — живёт 5 минут по TTL, чтобы защитить
     // от повторных forceRefresh. releaseLock вызывается только при ошибке.
     expect(cacheMock.releaseLock).not.toHaveBeenCalled();

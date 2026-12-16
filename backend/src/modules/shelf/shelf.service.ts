@@ -75,17 +75,23 @@ export async function getShelf(userId: number): Promise<ShelfEntry[]> {
       status: true,
       plannedStartAt: true,
       reason: true,
-      book: { select: {
-        slug: true, source: true, externalId: true,
-        editionMatch: { select: { source: true, externalId: true } },
-      } },
+      book: {
+        select: {
+          slug: true,
+          source: true,
+          externalId: true,
+          editionMatch: { select: { source: true, externalId: true } },
+        },
+      },
     },
     orderBy: { createdAt: "asc" },
   });
   return rows.map((row) => {
     const edition = row.book.externalId ? row.book : row.book.editionMatch;
     return {
-      ...(edition?.source && edition.externalId ? { source: edition.source, externalId: edition.externalId } : {}),
+      ...(edition?.source && edition.externalId
+        ? { source: edition.source, externalId: edition.externalId }
+        : {}),
       bookId: row.bookId,
       status: row.status as ShelfStatus,
       plannedStartAt: row.plannedStartAt ?? null,
@@ -572,8 +578,9 @@ export async function importShelf(
       rating: number | null;
     }>;
   }>,
-): Promise<{ imported: number }> {
-  if (items.length === 0) return { imported: 0 };
+  opts?: { skipExisting?: boolean },
+): Promise<{ imported: number; skipped: number }> {
+  if (items.length === 0) return { imported: 0, skipped: 0 };
 
   const numericIds = items
     .map(({ bookKey }) => resolveBookId(bookKey))
@@ -586,7 +593,21 @@ export async function importShelf(
     : [];
   const activeIds = new Set(activeBooks.map(({ id }) => id));
 
+  // Существующие статусы полки — для skipExisting (LiveLib-импорт не
+  // перезаписывает статусы, которые пользователь уже выставил сам)
+  const existingStatuses = new Map<number, ShelfStatus>();
+  if (opts?.skipExisting) {
+    const rows = await prisma.bookStatus.findMany({
+      where: { userId },
+      select: { bookId: true, status: true },
+    });
+    for (const row of rows) {
+      existingStatuses.set(row.bookId, row.status as ShelfStatus);
+    }
+  }
+
   let imported = 0;
+  let skipped = 0;
   for (const item of items) {
     let bookId = resolveBookId(item.bookKey);
 
@@ -594,6 +615,11 @@ export async function importShelf(
       if (!item.book?.title) continue; // нет данных для создания — пропускаем
       bookId = await findOrCreateBook(userId, item.book);
     } else if (!activeIds.has(bookId)) {
+      continue;
+    }
+
+    if (opts?.skipExisting && existingStatuses.has(bookId)) {
+      skipped += 1;
       continue;
     }
 
@@ -651,5 +677,5 @@ export async function importShelf(
     imported += 1;
   }
 
-  return { imported };
+  return { imported, skipped };
 }

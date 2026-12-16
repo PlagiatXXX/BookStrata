@@ -1,6 +1,12 @@
 import * as cheerio from "cheerio";
 import { createLogger } from "../../lib/logger.js";
-import { getFromCache, setToCache, deleteFromCache, acquireLock, releaseLock } from "../../lib/cache.js";
+import {
+  getFromCache,
+  setToCache,
+  deleteFromCache,
+  acquireLock,
+  releaseLock,
+} from "../../lib/cache.js";
 import type { BookSearchResult } from "../books/books.service.js";
 
 const logger = createLogger("LiveLib", { color: "magenta" });
@@ -95,10 +101,7 @@ const BROWSER_HEADERS: Record<string, string> = {
  * Строит корректный Next-Router-State-Tree для страницы коллекции пользователя.
  * Next.js использует это дерево для определения, какой кусок страницы отрендерить.
  */
-function makeRscStateTree(
-  userId: number,
-  collectionType: string,
-): string {
+function makeRscStateTree(userId: number, collectionType: string): string {
   const tree = [
     "",
     {
@@ -111,10 +114,7 @@ function makeRscStateTree(
               children: [
                 "books",
                 {
-                  children: [
-                    collectionType,
-                    { children: ["__PAGE__", {}] },
-                  ],
+                  children: [collectionType, { children: ["__PAGE__", {}] }],
                 },
               ],
             },
@@ -156,10 +156,16 @@ function extractAllBooksFromRsc(rscText: string): LiveLibApiBook[] {
       if (rscText[bookStart] === "{") break;
       bookStart--;
     }
-    if (bookStart < 0) { pos += searchKey.length; continue; }
+    if (bookStart < 0) {
+      pos += searchKey.length;
+      continue;
+    }
 
     const parentObj = extractBalanced(rscText, bookStart);
-    if (!parentObj) { pos += searchKey.length; continue; }
+    if (!parentObj) {
+      pos += searchKey.length;
+      continue;
+    }
 
     try {
       const parsed = JSON.parse(parentObj) as LiveLibApiBook;
@@ -210,9 +216,7 @@ async function resolveUserId(username: string): Promise<number> {
 
       const match = location.match(/\/users\/(\d+)/);
       if (match) {
-        logger.info(
-          `Пользователь "${username}" → userId ${match[1]}`,
-        );
+        logger.info(`Пользователь "${username}" → userId ${match[1]}`);
         return Number(match[1]);
       }
 
@@ -262,7 +266,8 @@ function extractBalanced(text: string, openPos: number): string | null {
   while (i < text.length && depth > 0) {
     const ch = text[i]!;
     if (inString) {
-      if (ch === "\\") i++; // skip escaped
+      if (ch === "\\")
+        i++; // skip escaped
       else if (ch === '"') inString = false;
     } else {
       if (ch === '"') inString = true;
@@ -283,7 +288,7 @@ async function fetchRscListPage(
   userId: number,
   list: string,
   page: number,
-): Promise<LiveLibApiBook[]> {
+): Promise<{ books: LiveLibApiBook[]; error: boolean }> {
   const collectionType = list === "read" ? "read" : "wish";
   const baseUrl = `${LIVELIB_BASE}/users/${userId}/books/${collectionType}`;
   const url = page === 1 ? baseUrl : `${baseUrl}?page=${page}`;
@@ -300,22 +305,24 @@ async function fetchRscListPage(
 
     if (!response.ok) {
       if (response.status === 404) {
+        // Список не найден (например, у пользователя нет wish-списка) — это конец списка
         logger.warn(`Список ${list} не найден для userId ${userId}`);
-        return [];
+        return { books: [], error: false };
       }
+      // 429/403/5xx — это сбой, а не конец списка: помечаем результат как неполный
       logger.warn(`RSC запрос вернул ${response.status} для ${url}`);
-      return [];
+      return { books: [], error: true };
     }
 
     // Читаем тело ПОД таймаутом: медленный trickle-ответ не может
     // держать соединение бесконечно после быстрых заголовков
     const text = await response.text();
-    return extractAllBooksFromRsc(text);
+    return { books: extractAllBooksFromRsc(text), error: false };
   } catch (err) {
     logger.warn(
       `Ошибка при загрузке RSC списка ${list}: ${(err as Error).message}`,
     );
-    return [];
+    return { books: [], error: true };
   } finally {
     clearTimeout(timeout);
   }
@@ -331,20 +338,33 @@ async function fetchListWithPagination(
   userId: number,
   list: string,
   deadline: number,
-): Promise<BookSearchResult[]> {
+): Promise<{ books: BookSearchResult[]; truncated: boolean }> {
   const seenUrls = new Set<string>();
   const allBooks: BookSearchResult[] = [];
+  let truncated = false;
+  let page = 1;
 
-  for (let page = 1; page <= MAX_PAGES_PER_LIST; page++) {
+  for (; page <= MAX_PAGES_PER_LIST; page++) {
     // Общий дедлайн импорта истёк — не начинаем новую страницу
     if (Date.now() > deadline) {
       logger.warn(
         `Дедлайн импорта истёк на странице ${page} списка ${list} для userId ${userId}`,
       );
+      truncated = true;
       break;
     }
 
-    const apiBooks = await fetchRscListPage(userId, list, page);
+    const { books: apiBooks, error } = await fetchRscListPage(
+      userId,
+      list,
+      page,
+    );
+
+    if (error) {
+      // Ошибка страницы не равна концу списка — результат неполный
+      truncated = true;
+      break;
+    }
 
     if (apiBooks.length === 0) {
       logger.info(
@@ -360,9 +380,10 @@ async function fetchListWithPagination(
       seenUrls.add(key);
       newCount++;
 
-      const author = b.art_edition.authors
-        ?.map((a: { full_name: string }) => a.full_name)
-        .join(", ") || "Неизвестен";
+      const author =
+        b.art_edition.authors
+          ?.map((a: { full_name: string }) => a.full_name)
+          .join(", ") || "Неизвестен";
 
       allBooks.push({
         openLibraryKey: `livelib:${b.art_edition.url}`,
@@ -370,6 +391,8 @@ async function fetchListWithPagination(
         author,
         coverUrl: b.art_edition.cover_url,
         coverUrlLarge: b.art_edition.cover_url,
+        // Список LiveLib → статус полки BookStrata
+        shelfStatus: list === "read" ? "read" : "want_to_read",
       });
     }
 
@@ -381,7 +404,10 @@ async function fetchListWithPagination(
     if (newCount === 0) break;
   }
 
-  return allBooks;
+  // Цикл исчерпал лимит страниц, не дойдя до конца списка
+  if (page > MAX_PAGES_PER_LIST) truncated = true;
+
+  return { books: allBooks, truncated };
 }
 
 /**
@@ -398,10 +424,15 @@ const FORCE_REFRESH_LOCK_TTL = 5 * 60; // 5 минут
 // не заставлял каждый запрос снова ходить по всем страницам LiveLib.
 const EMPTY_RESULT_TTL = 60;
 
+export interface LiveLibImportResult {
+  books: BookSearchResult[];
+  truncated: boolean;
+}
+
 export async function fetchUserBooks(
   username: string,
   forceRefresh?: boolean,
-): Promise<BookSearchResult[]> {
+): Promise<LiveLibImportResult> {
   const cacheKey = `livelib:user:${username.toLowerCase()}`;
   const lockKey = `livelib:lock:${username.toLowerCase()}`;
 
@@ -415,7 +446,9 @@ export async function fetchUserBooks(
       );
     }
     try {
-      logger.info(`Force refresh for LiveLib user "${username}" — clearing cache`);
+      logger.info(
+        `Force refresh for LiveLib user "${username}" — clearing cache`,
+      );
       await deleteFromCache(cacheKey);
       return await fetchUserBooksWithDeadline(username, cacheKey);
     } catch (err) {
@@ -429,18 +462,31 @@ export async function fetchUserBooks(
   return fetchUserBooksWithDeadline(username, cacheKey);
 }
 
+/** Результат импорта, который хранится в кэше — вместе с признаком неполноты */
+interface CachedLiveLibResult {
+  books: BookSearchResult[];
+  truncated: boolean;
+}
+
 async function fetchUserBooksWithDeadline(
   username: string,
   cacheKey: string,
-): Promise<BookSearchResult[]> {
+): Promise<LiveLibImportResult> {
   const deadline = Date.now() + IMPORT_DEADLINE_MS;
 
-  const cached = await getFromCache<BookSearchResult[]>(cacheKey);
+  // Старые записи кэша — просто массив книг; новые — объект с truncated,
+  // чтобы неполный результат при кэш-хите не терял предупреждение
+  const cached = await getFromCache<CachedLiveLibResult | BookSearchResult[]>(
+    cacheKey,
+  );
   if (cached) {
+    const books = Array.isArray(cached) ? cached : cached.books;
+    const truncated = Array.isArray(cached) ? false : cached.truncated === true;
     logger.info(
-      `Cache HIT for LiveLib user "${username}": ${cached.length} books`,
+      `Cache HIT for LiveLib user "${username}": ${books.length} books` +
+        (truncated ? " (неполный)" : ""),
     );
-    return cached;
+    return { books, truncated };
   }
 
   // Получаем userId через редирект
@@ -449,10 +495,12 @@ async function fetchUserBooksWithDeadline(
   // Собираем книги из обоих списков с пагинацией
   const seenKeys = new Set<string>();
   const allResults: BookSearchResult[] = [];
+  let truncated = false;
 
   for (const list of ["read", "wish"]) {
-    const books = await fetchListWithPagination(userId, list, deadline);
-    for (const b of books) {
+    const result = await fetchListWithPagination(userId, list, deadline);
+    if (result.truncated) truncated = true;
+    for (const b of result.books) {
       const key = b.openLibraryKey;
       if (seenKeys.has(key)) continue;
       seenKeys.add(key);
@@ -460,17 +508,18 @@ async function fetchUserBooksWithDeadline(
     }
   }
 
-  // Кэшируем ЛЮБОЙ результат, включая пустой (с коротким TTL):
-  // пустой профиль без кэша = полный проход по LiveLib на каждый запрос
+  // Кэшируем ЛЮБОЙ результат: полный — на 300 с, пустой или неполный — на 60 с,
+  // чтобы повтор быстрее мог дочитать хвост списка. Флаг truncated храним
+  // в кэше — иначе кэш-хит «прячет» предупреждение о неполных книгах
   await setToCache(
     cacheKey,
-    allResults,
-    allResults.length > 0 ? CACHE_TTL : EMPTY_RESULT_TTL,
+    { books: allResults, truncated } satisfies CachedLiveLibResult,
+    allResults.length > 0 && !truncated ? CACHE_TTL : EMPTY_RESULT_TTL,
   );
 
   logger.info(
-    `Загружено всего ${allResults.length} книг для "${username}"`,
+    `Загружено всего ${allResults.length} книг для "${username}"` +
+      (truncated ? " (результат неполный)" : ""),
   );
-  return allResults;
+  return { books: allResults, truncated };
 }
-

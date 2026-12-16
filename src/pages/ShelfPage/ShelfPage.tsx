@@ -914,6 +914,7 @@ function ShelfPageContent({
         isOpen={isSearchOpen}
         initialStatus={activeStatus === "all" ? "want_to_read" : activeStatus}
         onClose={() => setSearchOpen(false)}
+        isAuthenticated={isAuthenticated}
       />
     </>
   );

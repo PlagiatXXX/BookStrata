@@ -1,7 +1,12 @@
 import { z } from "zod";
 
 /** Статусы книги в «Моей полке» */
-export const shelfStatusSchema = z.enum(["read", "want_to_read", "reading", "anhol"]);
+export const shelfStatusSchema = z.enum([
+  "read",
+  "want_to_read",
+  "reading",
+  "anhol",
+]);
 export type ShelfStatus = z.infer<typeof shelfStatusSchema>;
 
 // Используется только для вывода типа UpdateReadingSessionBody; body валидируется JSON Schema ниже
@@ -85,6 +90,9 @@ const importBodySchema = z.object({
       }),
     )
     .max(1000, "Слишком много книг в полке"),
+  // Пропускать книги, которые уже стоят на полке (LiveLib-импорт: существующие
+  // статусы пользователя не перезаписываем)
+  skipExisting: z.boolean().optional(),
 });
 
 // Используется только для вывода типов (ShelfRemoveBooksBody) — body валидируется JSON Schema ниже
@@ -105,7 +113,10 @@ export const setShelfStatusSchema = {
     type: "object",
     required: ["status"],
     properties: {
-      status: { type: "string", enum: ["read", "want_to_read", "reading", "anhol"] },
+      status: {
+        type: "string",
+        enum: ["read", "want_to_read", "reading", "anhol"],
+      },
       reason: { type: "string", maxLength: 500 },
       book: {
         type: "object",
@@ -138,10 +149,18 @@ export const updateReadingSessionSchema = {
     type: "object",
     minProperties: 1,
     properties: {
-      currentPage: { anyOf: [{ type: "integer", minimum: 0 }, { type: "null" }] },
-      startedAt: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
-      finishedAt: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
-      rating: { anyOf: [{ type: "number", minimum: 1, maximum: 10 }, { type: "null" }] },
+      currentPage: {
+        anyOf: [{ type: "integer", minimum: 0 }, { type: "null" }],
+      },
+      startedAt: {
+        anyOf: [{ type: "string", format: "date-time" }, { type: "null" }],
+      },
+      finishedAt: {
+        anyOf: [{ type: "string", format: "date-time" }, { type: "null" }],
+      },
+      rating: {
+        anyOf: [{ type: "number", minimum: 1, maximum: 10 }, { type: "null" }],
+      },
     },
     additionalProperties: false,
   },
@@ -190,9 +209,15 @@ export const importShelfSchema = {
           required: ["bookKey", "status"],
           properties: {
             bookKey: { type: "string", minLength: 1, maxLength: 300 },
-            status: { type: "string", enum: ["read", "want_to_read", "reading", "anhol"] },
+            status: {
+              type: "string",
+              enum: ["read", "want_to_read", "reading", "anhol"],
+            },
             plannedStartAt: {
-              anyOf: [{ type: "string", format: "date-time" }, { type: "null" }],
+              anyOf: [
+                { type: "string", format: "date-time" },
+                { type: "null" },
+              ],
             },
             reason: { type: "string", maxLength: 500 },
             readingSessions: {
@@ -203,10 +228,27 @@ export const importShelfSchema = {
                 required: ["startedAt", "finishedAt", "currentPage", "rating"],
                 properties: {
                   clientId: { type: "string", minLength: 1, maxLength: 100 },
-                  startedAt: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
-                  finishedAt: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
-                  currentPage: { anyOf: [{ type: "integer", minimum: 0 }, { type: "null" }] },
-                  rating: { anyOf: [{ type: "number", minimum: 1, maximum: 10 }, { type: "null" }] },
+                  startedAt: {
+                    anyOf: [
+                      { type: "string", format: "date-time" },
+                      { type: "null" },
+                    ],
+                  },
+                  finishedAt: {
+                    anyOf: [
+                      { type: "string", format: "date-time" },
+                      { type: "null" },
+                    ],
+                  },
+                  currentPage: {
+                    anyOf: [{ type: "integer", minimum: 0 }, { type: "null" }],
+                  },
+                  rating: {
+                    anyOf: [
+                      { type: "integer", minimum: 1, maximum: 10 },
+                      { type: "null" },
+                    ],
+                  },
                 },
                 additionalProperties: false,
               },
@@ -233,6 +275,11 @@ export const importShelfSchema = {
           },
           additionalProperties: false,
         },
+      },
+      skipExisting: {
+        type: "boolean",
+        description:
+          "Пропускать книги, уже стоящие на полке (существующие статусы не перезаписывать)",
       },
     },
     additionalProperties: false,

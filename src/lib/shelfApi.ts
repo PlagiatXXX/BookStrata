@@ -35,6 +35,17 @@ interface ApiShelfEntry {
 
 interface ApiImportResponse {
   imported: number;
+  skipped?: number;
+}
+
+export interface ShelfImportResult {
+  imported: number;
+  skipped: number;
+}
+
+export interface ShelfImportOptions {
+  /** Не перезаписывать книги, которые уже есть на полке (LiveLib-импорт) */
+  skipExisting?: boolean;
 }
 
 interface ApiRemoveResponse {
@@ -47,7 +58,9 @@ interface ApiRemoveResponse {
  * иначе Fastify отвечает 400 ещё до хендлера. coverImageUrl длиннее 500
  * не режем (обрезанный URL бесполезен) — просто не отправляем поле.
  */
-function toApiBookData(book: Partial<ShelfBookData>): ShelfBookData | undefined {
+function toApiBookData(
+  book: Partial<ShelfBookData>,
+): ShelfBookData | undefined {
   if (!book?.title) return undefined;
   const data: ShelfBookData = { title: book.title.slice(0, 500) };
   if (book.author) data.author = book.author.slice(0, 300);
@@ -70,7 +83,10 @@ function isNumericBookKey(bookKey: string): boolean {
   return Number.isInteger(parsed) && parsed > 0;
 }
 
-export type ShelfCache = [statuses: ShelfState, aliases: Record<string, string>];
+export type ShelfCache = [
+  statuses: ShelfState,
+  aliases: Record<string, string>,
+];
 
 export async function fetchShelf(): Promise<ShelfCache> {
   const entries = await apiClient.get<ApiShelfEntry[]>("/shelf");
@@ -273,11 +289,14 @@ export async function apiImportShelf(
   readingSessions: Record<string, ShelfReadingSession[]> = {},
   plannedStartDates: Record<string, string> = {},
   reasons: Record<string, string> = {},
-): Promise<number> {
+  options?: ShelfImportOptions,
+): Promise<ShelfImportResult> {
   const items = Object.entries(state).map(([bookKey, status]) => {
     const book = toApiBookData(meta[bookKey] ?? {});
     const sessions = (readingSessions[bookKey] ?? []).map((session) => ({
-      clientId: session.clientId ?? (typeof session.id === "string" ? session.id : undefined),
+      clientId:
+        session.clientId ??
+        (typeof session.id === "string" ? session.id : undefined),
       startedAt: session.startedAt,
       finishedAt: session.finishedAt,
       currentPage: session.currentPage,
@@ -286,7 +305,9 @@ export async function apiImportShelf(
     return {
       bookKey,
       status,
-      ...(status === "anhol" && reasons[bookKey] ? { reason: reasons[bookKey] } : {}),
+      ...(status === "anhol" && reasons[bookKey]
+        ? { reason: reasons[bookKey] }
+        : {}),
       ...(status === "want_to_read" && plannedStartDates[bookKey]
         ? { plannedStartAt: plannedStartDates[bookKey] }
         : {}),
@@ -296,6 +317,10 @@ export async function apiImportShelf(
   });
   const result = await apiClient.post<ApiImportResponse>("/shelf/import", {
     items,
+    ...(options?.skipExisting ? { skipExisting: true } : {}),
   });
-  return result.imported;
+  return {
+    imported: result.imported ?? 0,
+    skipped: result.skipped ?? 0,
+  };
 }

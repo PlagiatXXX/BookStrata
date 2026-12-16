@@ -1,7 +1,36 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { sileo } from "sileo";
 import { apiTrackEvent } from "@/lib/analyticsApi";
+import { importFromLiveLib, type LiveLibBook } from "@/lib/bookSearchApi";
+import {
+  importLiveLibBooksToShelf,
+  LiveLibShelfImportError,
+} from "@/lib/liveLibShelfImport";
+
 vi.mock("@/lib/analyticsApi", () => ({ apiTrackEvent: vi.fn() }));
+
+const { mockInvalidateQueries } = vi.hoisted(() => ({
+  mockInvalidateQueries: vi.fn(),
+}));
+vi.mock("@tanstack/react-query", () => ({
+  useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
+}));
+
+vi.mock("@/lib/bookSearchApi", () => ({
+  importFromLiveLib: vi.fn(),
+}));
+
+vi.mock("@/lib/liveLibShelfImport", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/lib/liveLibShelfImport")>();
+  return {
+    ...actual,
+    importLiveLibBooksToShelf: vi.fn(),
+  };
+});
+
 import { ShelfBookSearchModal } from "./ShelfBookSearchModal";
 import { useBookSearch } from "@/hooks/useBookSearch";
 import { useBookshelf } from "@/hooks/useBookshelf";
@@ -133,5 +162,212 @@ describe("ShelfBookSearchModal", () => {
       { source: "shelf_search" },
     );
 
+  });
+
+  describe("импорт из LiveLib", () => {
+    const readBook: LiveLibBook = {
+      openLibraryKey: "livelib:/book/1",
+      title: "Дюна",
+      author: "Фрэнк Герберт",
+      coverUrl: null,
+      coverUrlLarge: null,
+      shelfStatus: "read",
+    };
+    const wishBook: LiveLibBook = {
+      openLibraryKey: "livelib:/book/2",
+      title: "Ведьмак",
+      author: "Анджей Сапковский",
+      coverUrl: null,
+      coverUrlLarge: null,
+      shelfStatus: "want_to_read",
+    };
+
+    const renderModal = (isAuthenticated = true, onClose = vi.fn()) =>
+      render(
+        <MemoryRouter>
+          <ShelfBookSearchModal
+            isOpen
+            initialStatus="reading"
+            onClose={onClose}
+            isAuthenticated={isAuthenticated}
+          />
+        </MemoryRouter>,
+      );
+
+    const openLiveLibTab = () => {
+      fireEvent.click(screen.getByRole("tab", { name: "Импорт из LiveLib" }));
+    };
+
+    const loadBooks = async () => {
+      openLiveLibTab();
+      fireEvent.change(screen.getByPlaceholderText(/ник на LiveLib/i), {
+        target: { value: "reader" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Загрузить" }));
+    };
+
+    it("показывает правила импорта до загрузки", () => {
+      renderModal();
+      openLiveLibTab();
+
+      expect(
+        screen.getByText(/«Прочитано» → статус «Прочитано»/i),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/«Хочу прочитать» → статус «Хочу прочитать»/i),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/другие разделы LiveLib.*не переносятся/i),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/уже есть на полке, пропускаются/i),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/до 30 страниц каждого списка.*примерно 600 книг/i),
+      ).toBeInTheDocument();
+    });
+
+    it("гостю показывает предложение войти вместо формы импорта", () => {
+      renderModal(false);
+      openLiveLibTab();
+
+      expect(
+        screen.getByText(/доступен после входа в аккаунт/i),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Войти" })).toHaveAttribute(
+        "href",
+        "/auth?mode=login&redirect=/shelf",
+      );
+      expect(screen.queryByPlaceholderText(/ник на LiveLib/i)).toBeNull();
+    });
+
+    it("загружает книги и показывает сводку по спискам", async () => {
+      vi.mocked(importFromLiveLib).mockResolvedValueOnce({
+        books: [readBook, wishBook],
+        truncated: false,
+      });
+      renderModal();
+      await loadBooks();
+
+      expect(importFromLiveLib).toHaveBeenCalledWith("reader", false);
+      expect(await screen.findByText("Прочитано: 1")).toBeInTheDocument();
+      expect(screen.getByText("Хочу прочитать: 1")).toBeInTheDocument();
+      // При выданном результате правила скрываются — списку книг больше места
+      expect(screen.queryByText(/Что перенесётся на полку/i)).toBeNull();
+      expect(
+        screen.getByRole("button", { name: "Добавить на полку (0)" }),
+      ).toBeDisabled();
+
+      fireEvent.click(screen.getByRole("button", { name: "Выбрать всё" }));
+      expect(
+        screen.getByRole("button", { name: "Добавить на полку (2)" }),
+      ).toBeEnabled();
+    });
+
+    it("добавляет выбранные книги на полку и показывает итог", async () => {
+      vi.mocked(importFromLiveLib).mockResolvedValueOnce({
+        books: [readBook, wishBook],
+        truncated: false,
+      });
+      vi.mocked(importLiveLibBooksToShelf).mockResolvedValueOnce({
+        imported: 1,
+        skipped: 1,
+      });
+      const onClose = vi.fn();
+      renderModal(true, onClose);
+      await loadBooks();
+      fireEvent.click(await screen.findByRole("button", { name: "Выбрать всё" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Добавить на полку (2)" }),
+      );
+
+      await waitFor(() =>
+        expect(importLiveLibBooksToShelf).toHaveBeenCalledWith(
+          [readBook, wishBook],
+          expect.objectContaining({ onProgress: expect.any(Function) }),
+        ),
+      );
+      expect(mockInvalidateQueries).toHaveBeenCalledWith({
+        queryKey: ["shelf"],
+      });
+      expect(sileo.success).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Добавлено на полку: 1",
+          description: "Уже были на полке: 1",
+        }),
+      );
+      // Модалка остаётся открытой — можно продолжить добавлять книги
+      expect(onClose).not.toHaveBeenCalled();
+      expect(
+        await screen.findByText(/Добавлено на полку: 1 · уже были на полке: 1/),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Добавить на полку (0)" }),
+      ).toBeDisabled();
+    });
+
+    it("показывает понятную ошибку, если пользователь не найден", async () => {
+      vi.mocked(importFromLiveLib).mockRejectedValueOnce(
+        new Error("Пользователь не найден"),
+      );
+      renderModal();
+      await loadBooks();
+
+      expect(
+        await screen.findByText(/Пользователь не найден на LiveLib/i),
+      ).toBeInTheDocument();
+    });
+
+    it("при частичном сбое сообщает, сколько книг успело добавиться", async () => {
+      vi.mocked(importFromLiveLib).mockResolvedValueOnce({
+        books: [readBook, wishBook],
+        truncated: false,
+      });
+      vi.mocked(importLiveLibBooksToShelf).mockRejectedValueOnce(
+        new LiveLibShelfImportError("Сервер недоступен", {
+          imported: 1,
+          skipped: 0,
+        }),
+      );
+      renderModal();
+      await loadBooks();
+      fireEvent.click(await screen.findByRole("button", { name: "Выбрать всё" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Добавить на полку (2)" }),
+      );
+
+      expect(
+        await screen.findByRole("alert"),
+      ).toHaveTextContent(
+        /Добавлено на полку: 1 из 2.*Сервер недоступен/i,
+      );
+      expect(mockInvalidateQueries).toHaveBeenCalledWith({
+        queryKey: ["shelf"],
+      });
+    });
+
+    it("показывает плашку, если LiveLib отдал не все книги, и обновляет по кнопке", async () => {
+      vi.mocked(importFromLiveLib)
+        .mockResolvedValueOnce({ books: [readBook], truncated: true })
+        .mockResolvedValueOnce({ books: [readBook, wishBook], truncated: false });
+      renderModal();
+      await loadBooks();
+
+      expect(
+        await screen.findByText(/Показаны не все книги/i),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/Обновить список можно не чаще раза в 5 минут/i),
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /Обновить/i }));
+
+      await waitFor(() =>
+        expect(importFromLiveLib).toHaveBeenLastCalledWith("reader", true),
+      );
+      // После обновления кнопка блокируется на 5 минут (серверный лок forceRefresh)
+      expect(
+        await screen.findByRole("button", { name: /Повторить через \d:\d\d/i }),
+      ).toBeDisabled();
+    });
   });
 });

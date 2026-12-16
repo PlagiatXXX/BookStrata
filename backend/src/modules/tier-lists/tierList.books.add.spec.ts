@@ -60,13 +60,21 @@ describe("addBooksToTierList", () => {
     const added = await addBooksToTierList("1", [{ ...book, shelfBookId: 12 }]);
     expect(added).toMatchObject([{ bookId: 12 }]);
     expect(resolveSharedBook).not.toHaveBeenCalled();
-    expect(db.book.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: { in: [12] }, mergedIntoId: null, statuses: { some: { userId: 105 } } },
-    }));
+    expect(db.book.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: { in: [12] },
+          mergedIntoId: null,
+          statuses: { some: { userId: 105 } },
+        },
+      }),
+    );
   });
 
   it("отклоняет книгу, которая больше не на полке", async () => {
-    await expect(addBooksToTierList("1", [{ ...book, shelfBookId: 12 }])).rejects.toThrow(/полке/);
+    await expect(
+      addBooksToTierList("1", [{ ...book, shelfBookId: 12 }]),
+    ).rejects.toThrow(/полке/);
     expect(db.bookPlacement.create).not.toHaveBeenCalled();
   });
   it("передаёт владельца и данные издания в общий поиск внутри транзакции", async () => {
@@ -138,8 +146,13 @@ describe("addBooksToTierList", () => {
 
   it("возвращает только новое издание без пропуска позиции после дубля", async () => {
     db.bookPlacement.findMany.mockResolvedValue([{ bookId: 7, rank: 5 }]);
-    resolveSharedBook.mockResolvedValueOnce({ id: 7 }).mockResolvedValueOnce({ id: 8 });
-    const added = await addBooksToTierList("1", [book, { ...book, externalId: "other" }]);
+    resolveSharedBook
+      .mockResolvedValueOnce({ id: 7 })
+      .mockResolvedValueOnce({ id: 8 });
+    const added = await addBooksToTierList("1", [
+      book,
+      { ...book, externalId: "other" },
+    ]);
     expect(added).toMatchObject([{ bookId: 8, rank: 6 }]);
     expect(db.bookPlacement.update).not.toHaveBeenCalled();
   });
@@ -151,6 +164,14 @@ describe("addBooksToTierList", () => {
     );
     expect(db.bookPlacement.create).not.toHaveBeenCalled();
     expect(db.book.create).not.toHaveBeenCalled();
+  });
+
+  it("передаёт увеличенный таймаут интерактивной транзакции (пакет на сотни книг)", async () => {
+    await addBooksToTierList("1", [book]);
+    expect(db.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      timeout: 30000,
+      maxWait: 10000,
+    });
   });
 });
 
@@ -183,5 +204,14 @@ describe("linkBooksToTierList", () => {
     const { select } = db.bookPlacement.create.mock.calls[0]![0].include.book;
     expect(select).toMatchObject({ id: true, title: true });
     expect(select).not.toHaveProperty("createdById");
+  });
+
+  it("передаёт увеличенный таймаут интерактивной транзакции", async () => {
+    db.book.findMany.mockResolvedValue([{ id: 7 }]);
+    await linkBooksToTierList("1", [7]);
+    expect(db.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      timeout: 30000,
+      maxWait: 10000,
+    });
   });
 });

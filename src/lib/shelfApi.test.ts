@@ -101,5 +101,33 @@ describe("shelfApi", () => {
       };
       expect(body.items[0].book).toEqual({ title: "Книга" });
     });
+
+    it("возвращает imported и skipped", async () => {
+      mockedPost.mockResolvedValueOnce({ imported: 2, skipped: 3 } as never);
+
+      const result = await apiImportShelf(
+        { a: "read", b: "want_to_read" },
+        { a: { title: "A" }, b: { title: "B" } },
+      );
+
+      expect(result).toEqual({ imported: 2, skipped: 3 });
+    });
+
+    it("передаёт skipExisting в тело запроса только когда опция включена", async () => {
+      await apiImportShelf(
+        { a: "read" },
+        { a: { title: "A" } },
+        {},
+        {},
+        {},
+        { skipExisting: true },
+      );
+      expect(mockedPost.mock.calls[0][1]).toMatchObject({ skipExisting: true });
+
+      mockedPost.mockClear();
+      await apiImportShelf({ a: "read" }, { a: { title: "A" } });
+      const body = mockedPost.mock.calls[0][1] as Record<string, unknown>;
+      expect(body).not.toHaveProperty("skipExisting");
+    });
   });
 });
