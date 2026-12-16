@@ -25,6 +25,12 @@ export interface BookCharactersEditorProps {
   description: string | null;
   value: BookCharacterInput[];
   onChange: (next: BookCharacterInput[]) => void;
+  /** Ожидаемый universeSlug (null = книга без цикла). Если не передан — импорт без проверки slug. */
+  expectedUniverseSlug?: string | null;
+  /** Название цикла для промпта */
+  seriesName?: string | null;
+  /** Существующие в БД slug вселенных для автоподбора в диалоге расхождения */
+  universeSlugSuggestions?: string[];
 }
 
 export function BookCharactersEditor({
@@ -34,10 +40,15 @@ export function BookCharactersEditor({
   description,
   value,
   onChange,
+  expectedUniverseSlug,
+  seriesName,
+  universeSlugSuggestions = [],
 }: BookCharactersEditorProps) {
   const [jsonOpen, setJsonOpen] = useState(false);
   const [jsonInput, setJsonInput] = useState("");
   const [jsonError, setJsonError] = useState<string | null>(null);
+  const [pendingImport, setPendingImport] = useState<BookCharacterInput[] | null>(null);
+  const [pickedUniverseSlug, setPickedUniverseSlug] = useState("");
   const [rowKeys, setRowKeys] = useState<string[]>(() =>
     value.map(() => createRowKey()),
   );
@@ -123,18 +134,37 @@ export function BookCharactersEditor({
     );
   };
 
+  const applyImportedItems = (items: BookCharacterInput[]) => {
+    setJsonError(null);
+    setJsonInput("");
+    setJsonOpen(false);
+    setPendingImport(null);
+    setPickedUniverseSlug("");
+    setRowKeys(items.map(() => createRowKey()));
+    onChange(items);
+  };
+
   const handleApplyJson = () => {
     const result = parseAiCharactersJson(jsonInput);
     if (result.error || !result.items) {
       setJsonError(result.error ?? "Не удалось разобрать JSON");
       return;
     }
-    setJsonError(null);
-    setJsonInput("");
-    setJsonOpen(false);
-    setRowKeys(result.items.map(() => createRowKey()));
-    onChange(result.items);
+    // Расхождение slug с ожидаемым не импортируем молча: спрашиваем админа.
+    if (
+      expectedUniverseSlug !== undefined &&
+      result.items.some((item) => (item.universeSlug ?? null) !== expectedUniverseSlug)
+    ) {
+      setPendingImport(result.items);
+      setPickedUniverseSlug(universeSlugSuggestions[0] ?? "");
+      return;
+    }
+    applyImportedItems(result.items);
   };
+
+  const pendingSlugs = pendingImport
+    ? [...new Set(pendingImport.map((item) => item.universeSlug ?? "null"))]
+    : [];
 
   return (
     <div className="mt-5">
@@ -169,6 +199,8 @@ export function BookCharactersEditor({
         bookAuthor={bookAuthor}
         genre={genre}
         description={description}
+        seriesName={seriesName}
+        expectedUniverseSlug={expectedUniverseSlug}
       />
 
       {jsonOpen && (
@@ -199,12 +231,78 @@ export function BookCharactersEditor({
               onClick={() => {
                 setJsonOpen(false);
                 setJsonError(null);
+                setPendingImport(null);
               }}
               className="whitespace-nowrap rounded-lg border border-(--ink-3) px-3 py-1.5 text-xs text-(--ink-1) hover:bg-(--ink-3) cursor-pointer"
             >
               Отмена
             </button>
           </div>
+
+          {pendingImport && (
+            <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-(--ink-1)">
+              <p>
+                ИИ вернул universeSlug:{" "}
+                <strong>{pendingSlugs.join(", ")}</strong>, а ожидался{" "}
+                <strong>{expectedUniverseSlug ?? "null"}</strong>. Что сделать?
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => applyImportedItems(pendingImport)}
+                  className="whitespace-nowrap rounded-lg border border-(--ink-3) px-3 py-1.5 font-semibold hover:bg-(--bg-2) cursor-pointer"
+                >
+                  Оставить вариант ИИ
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    applyImportedItems(
+                      pendingImport.map((item) => ({
+                        ...item,
+                        universeSlug: expectedUniverseSlug ?? null,
+                      })),
+                    )
+                  }
+                  className="whitespace-nowrap rounded-lg bg-(--accent-main) px-3 py-1.5 font-semibold text-(--bg-0) hover:opacity-90 cursor-pointer"
+                >
+                  Заменить на ожидаемый: {expectedUniverseSlug ?? "null"}
+                </button>
+              </div>
+              {universeSlugSuggestions.length > 0 && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <label htmlFor="universe-slug-suggestion">Существующий slug вселенной:</label>
+                  <select
+                    id="universe-slug-suggestion"
+                    value={pickedUniverseSlug}
+                    onChange={(e) => setPickedUniverseSlug(e.target.value)}
+                    className="rounded-lg border border-(--ink-3) bg-(--bg-1) px-2 py-1.5"
+                  >
+                    {universeSlugSuggestions.map((slug) => (
+                      <option key={slug} value={slug}>
+                        {slug}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!pickedUniverseSlug}
+                    onClick={() =>
+                      applyImportedItems(
+                        pendingImport.map((item) => ({
+                          ...item,
+                          universeSlug: pickedUniverseSlug,
+                        })),
+                      )
+                    }
+                    className="whitespace-nowrap rounded-lg border border-(--ink-3) px-3 py-1.5 font-semibold hover:bg-(--bg-2) cursor-pointer disabled:opacity-50"
+                  >
+                    Применить выбранный slug
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 

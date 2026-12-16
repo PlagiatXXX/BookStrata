@@ -28,6 +28,7 @@ import type {
 } from "@/lib/adminBooksApi";
 import {
   searchAdminCharacters,
+  listAdminUniverseSlugs,
   uploadBookCover,
   uploadBookAnimatedCover,
 } from "@/lib/adminBooksApi";
@@ -45,6 +46,7 @@ import { BookCharactersEditor } from "./BookCharactersEditor";
 import {
   filterExactCharacterMatches,
   normalizeCharactersForSave,
+  resolveExpectedUniverseSlug,
   toCharacterInputs,
   validateBookCharacters,
 } from "./charactersEditorUtils";
@@ -214,6 +216,21 @@ export function BookEditModal({
   } | null>(book.series ?? null);
   const [seriesDirty, setSeriesDirty] = useState(false);
   const [seriesSuggestions, setSeriesSuggestions] = useState<SeriesSummary[]>([]);
+  // Существующие slug вселенных из БД — автоподбор для персонажей (не выдумывать каждый раз)
+  const [universeSlugSuggestions, setUniverseSlugSuggestions] = useState<string[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    listAdminUniverseSlugs()
+      .then((res) => {
+        if (!cancelled) setUniverseSlugSuggestions(res.items ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setUniverseSlugSuggestions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [seriesDropdownOpen, setSeriesDropdownOpen] = useState(false);
   const [seriesCreating, setSeriesCreating] = useState(false);
   const [seriesOrderInput, setSeriesOrderInput] = useState<string>(
@@ -1215,6 +1232,13 @@ export function BookEditModal({
         <BookCharactersEditor
           bookTitle={currentBookTitle}
           bookAuthor={currentBookAuthor}
+          seriesName={(selectedSeries?.name ?? seriesQuery.trim()) || null}
+          expectedUniverseSlug={resolveExpectedUniverseSlug({
+            selectedSeriesSlug: selectedSeries?.slug ?? null,
+            seriesQuery,
+            existingUniverseSlugs: characters.map((c) => c.universeSlug),
+          })}
+          universeSlugSuggestions={universeSlugSuggestions}
           genre={form.genre !== undefined ? form.genre : book.genre}
           description={
             form.description !== undefined ? form.description : book.description

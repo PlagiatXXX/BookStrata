@@ -332,6 +332,14 @@ export async function searchAdminCharacters(q: string) {
   );
 }
 
+export async function listAdminUniverseSlugs(q = "") {
+  const qs = new URLSearchParams(q ? { q } : {});
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiClient.get<{ items: string[] }>(
+    `/admin/characters/universe-slugs${suffix}`,
+  );
+}
+
 export async function replaceAdminBookCharacters(
   bookId: number,
   items: BookCharacterInput[],

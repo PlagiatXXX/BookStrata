@@ -27,6 +27,7 @@ vi.mock("@/lib/adminBooksApi", () => ({
   listAdminComments: vi.fn(),
   updateAdminComment: vi.fn(),
   deleteAdminComment: vi.fn(),
+  listAdminUniverseSlugs: vi.fn().mockResolvedValue({ items: [] }),
 }));
 
 const sileoMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));

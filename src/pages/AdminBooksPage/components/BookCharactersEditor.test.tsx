@@ -163,6 +163,111 @@ describe("BookCharactersEditor", () => {
     expect(imported[1].universeSlug).toBeNull();
   });
 
+  const importPayload = (universeSlug: string) =>
+    JSON.stringify([
+      {
+        name: "Пол Атрейдес",
+        aliases: [],
+        universeSlug,
+        role: "протагонист",
+        traits: ["лидер"],
+        summary: "Наследник герцога Лето, прибывающий на планету Арракис.",
+        relations: [],
+      },
+    ]);
+
+  it("промпт содержит обязательный universeSlug цикла", () => {
+    render(
+      <BookCharactersEditor
+        {...baseProps}
+        value={[]}
+        onChange={vi.fn()}
+        expectedUniverseSlug="dune"
+        seriesName="Дюна"
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /ai-промпт для списка персонажей/i }),
+    );
+    expect(screen.getByText(/строго.*dune/is)).toBeInTheDocument();
+  });
+
+  it("при расхождении slug ИИ предупреждает и по выбору заменяет на ожидаемый", () => {
+    const onChange = vi.fn();
+    render(
+      <BookCharactersEditor
+        {...baseProps}
+        value={[]}
+        onChange={onChange}
+        expectedUniverseSlug="cosmere"
+        universeSlugSuggestions={["cosmere", "dune"]}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /вставить json из ии/i }),
+    );
+    fireEvent.change(screen.getByLabelText(/json персонажей из ии/i), {
+      target: { value: importPayload("the-witcher") },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /применить json/i }));
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getAllByText(/the-witcher/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/cosmere/).length).toBeGreaterThan(0);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /заменить на ожидаемый/i }),
+    );
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0][0][0].universeSlug).toBe("cosmere");
+  });
+
+  it("при расхождении можно оставить вариант ИИ", () => {
+    const onChange = vi.fn();
+    render(
+      <BookCharactersEditor
+        {...baseProps}
+        value={[]}
+        onChange={onChange}
+        expectedUniverseSlug="cosmere"
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /вставить json из ии/i }),
+    );
+    fireEvent.change(screen.getByLabelText(/json персонажей из ии/i), {
+      target: { value: importPayload("the-witcher") },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /применить json/i }));
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /оставить вариант ии/i }),
+    );
+    expect(onChange.mock.calls[0][0][0].universeSlug).toBe("the-witcher");
+  });
+
+  it("при совпадении slug импорт проходит без предупреждения", () => {
+    const onChange = vi.fn();
+    render(
+      <BookCharactersEditor
+        {...baseProps}
+        value={[]}
+        onChange={onChange}
+        expectedUniverseSlug="dune"
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /вставить json из ии/i }),
+    );
+    fireEvent.change(screen.getByLabelText(/json персонажей из ии/i), {
+      target: { value: importPayload("dune") },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /применить json/i }));
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0][0][0].universeSlug).toBe("dune");
+  });
+
   it("показывает ошибку при невалидном JSON при импорте и не вызывает onChange", () => {
     const onChange = vi.fn();
     render(

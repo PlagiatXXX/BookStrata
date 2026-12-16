@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   uploadBookCover: vi.fn(),
   uploadBookAnimatedCover: vi.fn(),
   searchAdminCharacters: vi.fn(),
+  listAdminUniverseSlugs: vi.fn().mockResolvedValue({ items: [] }),
 }));
 
 vi.mock("@/lib/adminBooksApi", async (importOriginal) => ({
@@ -17,6 +18,7 @@ vi.mock("@/lib/adminBooksApi", async (importOriginal) => ({
   uploadBookCover: mocks.uploadBookCover,
   uploadBookAnimatedCover: mocks.uploadBookAnimatedCover,
   searchAdminCharacters: mocks.searchAdminCharacters,
+  listAdminUniverseSlugs: mocks.listAdminUniverseSlugs,
 }));
 
 const baseBook = {
@@ -670,11 +672,15 @@ describe("BookEditModal — подтверждение объединения п
       },
     });
     fireEvent.click(screen.getByRole("button", { name: /применить json/i }));
+    // Модалка предупреждает о расхождении universeSlug — для этих тестов оставляем вариант ИИ
+    const keepAiButton = screen.queryByRole("button", { name: /оставить вариант ии/i });
+    if (keepAiButton) fireEvent.click(keepAiButton);
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.searchAdminCharacters.mockResolvedValue({ items: [] });
+    mocks.listAdminUniverseSlugs.mockResolvedValue({ items: [] });
   });
 
   it("блокирует сохранение, пока для совпавшего имени не выбран вариант", async () => {

@@ -10,6 +10,10 @@ interface CharactersPromptProps {
   bookAuthor: string | null;
   genre: string | null;
   description: string | null;
+  /** Название цикла книги, если задан в редакторе */
+  seriesName?: string | null;
+  /** Каноничный universeSlug из редактора: ИИ обязан вернуть ровно его (или null без цикла) */
+  expectedUniverseSlug?: string | null;
 }
 
 function buildCharactersPrompt(book: {
@@ -17,6 +21,8 @@ function buildCharactersPrompt(book: {
   author: string | null;
   genre: string | null;
   description: string | null;
+  seriesName?: string | null;
+  expectedUniverseSlug?: string | null;
 }): string {
   return `# ЗАДАНИЕ: Ключевые персонажи книги для BookStrata
 
@@ -31,6 +37,8 @@ function buildCharactersPrompt(book: {
 Книга: «${book.title}»${book.author ? ` — ${book.author}` : ""}
 Жанр: ${book.genre ?? "не указан"}
 Описание: ${book.description?.slice(0, 500) ?? "нет"}
+Цикл книги: ${book.seriesName ?? "не указан"}
+universeSlug (ОБЯЗАТЕЛЬНОЕ значение из редактора каталога): ${book.expectedUniverseSlug ? `"${book.expectedUniverseSlug}"` : "null"}
 
 ## 1. ОБЯЗАТЕЛЬНОЕ ИССЛЕДОВАНИЕ ПЕРЕД НАПИСАНИЕМ
 
@@ -171,7 +179,8 @@ function buildCharactersPrompt(book: {
 - \`not-in-love\`
 
 Правила:
-- Все персонажи одной книги, входящей в цикл, должны иметь одинаковый slug.
+${book.expectedUniverseSlug ? `- Каноничный slug уже задан редактором каталога: \`universeSlug\` строго \`${book.expectedUniverseSlug}\` для КАЖДОГО персонажа. Не придумывай свой вариант и не заменяй его (ни на перевод, ни на транслит по-своему).
+` : ""}- Все персонажи одной книги, входящей в цикл, должны иметь одинаковый slug.
 - Не создавай новый slug для каждого персонажа.
 - Не используй название издательства или издательской серии.
 - Не придумывай slug по аналогии с другими книгами автора.
@@ -369,6 +378,8 @@ export function CharactersPrompt({
   bookAuthor,
   genre,
   description,
+  seriesName,
+  expectedUniverseSlug,
 }: CharactersPromptProps) {
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -387,6 +398,8 @@ export function CharactersPrompt({
     author: bookAuthor,
     genre,
     description,
+    seriesName,
+    expectedUniverseSlug,
   });
 
   const handleCopy = async () => {

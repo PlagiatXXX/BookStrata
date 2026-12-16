@@ -33,6 +33,63 @@ export const ROLE_NORMALIZE: Record<string, CharacterRole> = {
 
 export const UNIVERSE_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+const CYRILLIC_TO_LATIN: Record<string, string> = {
+  а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "yo",
+  ж: "zh", з: "z", и: "i", й: "j", к: "k", л: "l", м: "m",
+  н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u",
+  ф: "f", х: "h", ц: "c", ч: "ch", ш: "sh", щ: "shch",
+  ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya",
+};
+
+/**
+ * Фронтовый порт бэкового slugifySeriesName (series.schema.ts): тот же
+ * транслит и fallback "series" — чтобы предвычисленный slug ещё не созданной
+ * серии совпал с тем, что позже создаст бэкенд.
+ */
+export function slugifySeriesName(name: string): string {
+  const base = name
+    .toLowerCase()
+    .trim()
+    .split("")
+    .map((char) => CYRILLIC_TO_LATIN[char] || char)
+    .join("")
+    .replace(/\s+/g, "-")
+    .replace(/[^\w-]+/g, "")
+    .replace(/--+/g, "-")
+    .replace(/^-+/, "")
+    .replace(/-+$/, "");
+  return base || "series";
+}
+
+/**
+ * Ожидаемый universeSlug для книги: самый частый slug уже сохранённых
+ * персонажей → slug выбранной серии из БД → slugify набранного названия
+ * серии → null (книга без цикла).
+ */
+export function resolveExpectedUniverseSlug(params: {
+  selectedSeriesSlug?: string | null;
+  seriesQuery?: string;
+  existingUniverseSlugs?: Array<string | null | undefined>;
+}): string | null {
+  const counts = new Map<string, number>();
+  for (const slug of params.existingUniverseSlugs ?? []) {
+    const clean = slug?.trim();
+    if (clean) counts.set(clean, (counts.get(clean) ?? 0) + 1);
+  }
+  let best: string | null = null;
+  let bestCount = 0;
+  for (const [slug, count] of counts) {
+    if (count > bestCount) {
+      best = slug;
+      bestCount = count;
+    }
+  }
+  if (best) return best;
+  if (params.selectedSeriesSlug?.trim()) return params.selectedSeriesSlug.trim();
+  if (params.seriesQuery?.trim()) return slugifySeriesName(params.seriesQuery);
+  return null;
+}
+
 export function createEmptyCharacter(): BookCharacterInput {
   return {
     name: "",
