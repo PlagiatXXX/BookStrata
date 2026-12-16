@@ -5,7 +5,6 @@ import { ArrowRight, BarChart3, ChevronDown, FileText, Library, Menu, Moon, Snow
 
 import { useAuth } from "@/hooks/useAuthContext";
 import { Logo } from "@/ui/Logo";
-import { Footer } from "@/ui/Footer";
 import { Spinner } from "@/components/Spinner";
 import { SEOHead } from "@/components/SEO/SEOHead";
 import { hasSession } from "@/lib/authApi";
@@ -20,6 +19,10 @@ import "./LandingPage.css";
 
 // Секции ниже первого экрана — отдельным чанком (как и раньше)
 const LandingBody = lazy(() => import("./LandingBody"));
+// Подвал на главной не нужен до прокрутки вниз — грузим лениво
+const Footer = lazy(() =>
+  import("@/ui/Footer").then((m) => ({ default: m.Footer })),
+);
 
 const RATINGS_MENU = [
   { path: "/rankings", label: "Лучшие книги 2026", analytics: "nav.landing.ratings_books", Icon: BarChart3 },
@@ -166,6 +169,49 @@ export default function LandingPage() {
   const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
   const { theme, setTheme } = useLandingTheme();
 
+  // Монтируем тяжёлые секции ниже первого экрана после загрузки/idle,
+  // чтобы их рендер не блокировал главный поток в окне замера (TBT).
+  // При пререндере — сразу, иначе в SEO-снапшот контент не попадёт.
+  const [bodyReady, setBodyReady] = useState(
+    () => !!(window as Window & { __PRERENDER__?: boolean }).__PRERENDER__,
+  );
+  useEffect(() => {
+    if (bodyReady) return;
+    let cancelled = false;
+    const markReady = () => {
+      if (!cancelled) setBodyReady(true);
+    };
+    const onScroll = () => {
+      if (window.scrollY > 120) markReady();
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    const ric = (
+      window as Window & {
+        requestIdleCallback?: (
+          cb: IdleRequestCallback,
+          opts?: IdleRequestOptions,
+        ) => number;
+        cancelIdleCallback?: (id: number) => void;
+      }
+    ).requestIdleCallback;
+    let idleId: number | undefined;
+    let timer: number | undefined;
+    if (ric) {
+      idleId = ric(markReady, { timeout: 1500 });
+    } else {
+      timer = window.setTimeout(markReady, 300);
+    }
+    return () => {
+      cancelled = true;
+      window.removeEventListener("scroll", onScroll);
+      const cic = (
+        window as Window & { cancelIdleCallback?: (id: number) => void }
+      ).cancelIdleCallback;
+      if (idleId !== undefined) cic?.(idleId);
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [bodyReady]);
+
   const { data: tierListsData } = useQuery({
     queryKey: ["landing-tierlists", 8],
     queryFn: () => getPublicTierLists(1, 8, "likes"),
@@ -258,13 +304,19 @@ export default function LandingPage() {
 
         <StrataBands height={46} top={8} gap={11} amp={5} seed={1} />
 
-        <Suspense fallback={<BodySkeleton />}>
-          <LandingBody theme={theme} tierLists={tierListsData?.data} dnaTickets={dnaTickets} collections={collections} />
-        </Suspense>
+        {bodyReady ? (
+          <Suspense fallback={<BodySkeleton />}>
+            <LandingBody theme={theme} tierLists={tierListsData?.data} dnaTickets={dnaTickets} collections={collections} />
+          </Suspense>
+        ) : (
+          <BodySkeleton />
+        )}
       </main>
 
       <div className="lp-footer-wrap">
-        <Footer variant="landing" />
+        <Suspense fallback={<div aria-hidden="true" style={{ minHeight: 160 }} />}>
+          <Footer variant="landing" />
+        </Suspense>
       </div>
     </div>
   );

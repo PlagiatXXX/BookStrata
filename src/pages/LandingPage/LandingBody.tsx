@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import type { TierListShort } from "@/lib/tierListApi";
 import type { PublicReadingTicketData } from "@/lib/readingDnaApi";
 import type { CollectionItem } from "@/types/collection";
-import { TEMPLATES, type TemplateItem } from "@/data/mockData";
+import { TEMPLATES, type TemplateItem } from "@/data/templates";
 import { proxyImageUrl } from "@/utils/imageProxy";
 import { pluralize } from "@/lib/plural";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";

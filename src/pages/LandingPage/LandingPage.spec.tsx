@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
@@ -85,6 +85,58 @@ describe("LandingPage Hero", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    // LandingBody монтируется в idle-окне: в тестах idle наступает сразу
+    const w = window as unknown as {
+      requestIdleCallback?: (cb: IdleRequestCallback, opts?: IdleRequestOptions) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    w.requestIdleCallback = (cb) =>
+      window.setTimeout(() => cb({ didTimeout: false, timeRemaining: () => 50 } as IdleDeadline), 0) as unknown as number;
+    w.cancelIdleCallback = (id) => window.clearTimeout(id);
+  });
+
+  afterEach(() => {
+    delete (window as unknown as { __PRERENDER__?: boolean }).__PRERENDER__;
+  });
+
+  it("откладывает монтирование LandingBody до idle-окна (не блокирует загрузку главной)", async () => {
+    const idleCallbacks: IdleRequestCallback[] = [];
+    const w = window as unknown as {
+      requestIdleCallback: (cb: IdleRequestCallback) => number;
+      cancelIdleCallback: (id: number) => void;
+    };
+    w.requestIdleCallback = (cb) => {
+      idleCallbacks.push(cb);
+      return idleCallbacks.length;
+    };
+    w.cancelIdleCallback = () => {};
+
+    renderLanding();
+    expect(idleCallbacks.length).toBeGreaterThan(0);
+    expect(screen.queryByText(/все экраны bookstrata — вживую/i)).toBeNull();
+
+    await act(async () => {
+      idleCallbacks.forEach((cb) =>
+        cb({ didTimeout: false, timeRemaining: () => 50 } as IdleDeadline),
+      );
+    });
+
+    expect(await screen.findByText(/все экраны bookstrata — вживую/i)).toBeInTheDocument();
+  });
+
+  it("при пререндере монтирует LandingBody сразу (SEO-снапшот)", () => {
+    (window as unknown as { __PRERENDER__?: boolean }).__PRERENDER__ = true;
+    const idleCallbacks: IdleRequestCallback[] = [];
+    const w = window as unknown as {
+      requestIdleCallback: (cb: IdleRequestCallback) => number;
+    };
+    w.requestIdleCallback = (cb) => {
+      idleCallbacks.push(cb);
+      return idleCallbacks.length;
+    };
+
+    renderLanding();
+    expect(idleCallbacks).toHaveLength(0);
   });
 
   it("показывает две главные ссылки: 'Собрать свой тир-лист' и 'Узнать свой Книжный ДНК'", () => {
