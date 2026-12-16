@@ -9,6 +9,7 @@ import { BookMatchSlider } from "./BookMatchSlider";
 import { BookMatchResult } from "./BookMatchResult";
 import { BookRecommendations } from "./BookRecommendations";
 import { DnaSignalsList } from "./DnaSignalsList";
+import { DnaRaysChart } from "./DnaRaysChart";
 import { Icon } from "@/components/Icon";
 import type { MatchAxis, SliderAxis, ReadingProfile, UserMood } from "../domain/types";
 import { matchScore } from "../domain/matchScore";
@@ -36,6 +37,14 @@ interface BookMatchProps {
   /** Жанр и теги книги — вход для 7-й оси (genreSimilarity). */
   bookGenre?: string | null;
   bookTags?: string[];
+  bookCoverUrl?: string | null;
+}
+
+/** Цвет уровня → Tailwind класс. */
+function levelColor(color: ReturnType<typeof matchLevel>["color"]): string {
+  if (color === "emerald") return "text-emerald-400";
+  if (color === "amber") return "text-amber-400";
+  return "text-rose-400";
 }
 
 const AXES: SliderAxis[] = ["storyFocus", "emotionalWeight", "pace", "darkness", "scope", "complexity"];
@@ -48,6 +57,7 @@ export function BookMatch({
   bookSlug,
   bookGenre,
   bookTags,
+  bookCoverUrl,
 }: BookMatchProps) {
   const navigate = useNavigate();
 
@@ -204,7 +214,56 @@ export function BookMatch({
           <div className="w-40 h-px bg-(--bp-primary) mx-auto mt-3" />
         </div>
 
+        {!dna && (
+          <div
+            data-testid="dna-cta-banner"
+            className="mb-8 rounded-2xl border border-(--bp-primary)/30 bg-white/5 p-5 flex flex-col md:flex-row items-center justify-between gap-4"
+          >
+            <div className="space-y-1 text-center md:text-left">
+              <h3 className="text-base font-semibold text-white">
+                Пройди Книжный ДНК за 2 минуты
+              </h3>
+              <p className="text-sm text-white/70">
+                И совместимость будет считаться сама на каждой книге — или настройте шкалы разово ниже.
+              </p>
+            </div>
+            <button
+              type="button"
+              data-analytics="cta.book.dna_block"
+              onClick={handleCreateDnaCta}
+              className="shrink-0 px-5 py-2.5 rounded-xl bg-(--bp-primary) text-white font-medium text-sm hover:opacity-90 transition-opacity cursor-pointer"
+            >
+              Создать Книжный ДНК
+            </button>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+          {/* Диаграмма + счёт */}
+          <div>
+            <DnaRaysChart userAxes={currentMood} book={book} bookTitle={bookTitle} coverUrl={bookCoverUrl} />
+            {result && (
+              <div className="text-center mt-2">
+                <span className={`text-5xl md:text-6xl font-bold tabular-nums transition-colors duration-300 ${levelColor(result.level.color)}`}>
+                  {result.score}%
+                </span>
+                <span className={`mt-2 block text-sm font-semibold tracking-wider transition-colors duration-300 ${levelColor(result.level.color)}`}>
+                  {result.level.label}
+                </span>
+                {result.activeAxesCount < 6 && (
+                  <p className="mt-1 text-xs text-white/60">
+                    {result.activeAxesCount} из 6 параметров настроены
+                  </p>
+                )}
+                <p className="mt-2 text-[11px] text-white/25 leading-relaxed">
+                  Совпадение не оценивает качество книги — только соответствие вашему вкусу.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Управление и объяснения */}
+          <div>
           {/* Слайдеры или свернутая карточка ДНК */}
           {dna && !isOverridden ? (
             <div className="rounded-2xl border border-white/10 bg-white/5 p-6 flex flex-col items-center justify-center text-center min-h-55 space-y-4">
@@ -257,12 +316,6 @@ export function BookMatch({
                 />
               ))}
 
-              {/* Индикатор настроенных параметров */}
-              {activeAxesCount > 0 && activeAxesCount < 6 && (
-                <p className="text-center text-xs text-white/60 mt-4">
-                  {activeAxesCount} из 6 параметров настроены
-                </p>
-              )}
             </div>
           )}
 
@@ -297,10 +350,9 @@ export function BookMatch({
               )}
             </div>
           </div>
-        </div>
 
-        {/* Жанры профиля: чипы выбранных (клик снимает) + тумблер учёта */}
-        {showGenreBlock && (
+          {/* Жанры профиля: чипы выбранных (клик снимает) + тумблер учёта */}
+          {showGenreBlock && (
           <div className="mt-8 rounded-2xl border border-white/10 bg-white/5 p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs font-semibold uppercase tracking-wider text-white/70">
@@ -330,7 +382,9 @@ export function BookMatch({
               ))}
             </div>
           </div>
-        )}
+          )}
+          </div>
+        </div>
 
         {/* Рекомендации под настроенное настроение (скрывается сам, если mood пуст) */}
         <BookRecommendations
@@ -338,30 +392,6 @@ export function BookMatch({
           excludeSlug={bookSlug}
           genres={genresForMatch}
         />
-
-        {/* CTA для гостя без сохранённого ДНК, когда настроена хотя бы 1 шкала */}
-        {!dna && activeAxesCount > 0 && (
-          <div
-            data-testid="dna-cta-card"
-            className="mt-8 rounded-2xl border border-(--bp-primary)/30 bg-linear-to-r from-(--bp-primary)/10 via-white/5 to-transparent p-6 flex flex-col md:flex-row items-center justify-between gap-4"
-          >
-            <div className="space-y-1 text-center md:text-left">
-              <h3 className="text-base font-semibold text-white">
-                Хочешь узнавать совместимость со всеми книгами автоматически?
-              </h3>
-              <p className="text-sm text-white/70">
-                Создай свой Книжный ДНК за 2 минуты
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleCreateDnaCta}
-              className="shrink-0 px-5 py-2.5 rounded-xl bg-(--bp-primary) text-white font-medium text-sm hover:opacity-90 transition-opacity cursor-pointer shadow-lg shadow-(--bp-primary)/20 active:scale-95"
-            >
-              Создать Книжный ДНК
-            </button>
-          </div>
-        )}
       </div>
     </section>
   );

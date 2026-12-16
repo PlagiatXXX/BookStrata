@@ -546,6 +546,7 @@ export function BookPageClassic({
             bookGenre={book.genre}
             bookTags={book.tags}
             bookId={book.id}
+            bookCoverUrl={book.coverImageUrl}
           />
         )}
 

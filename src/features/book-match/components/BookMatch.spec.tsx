@@ -129,6 +129,7 @@ function renderUi(props: {
   bookSlug?: string;
   bookGenre?: string | null;
   bookTags?: string[];
+  bookCoverUrl?: string | null;
 } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -142,6 +143,7 @@ function renderUi(props: {
           bookSlug={props.bookSlug}
           bookGenre={props.bookGenre}
           bookTags={props.bookTags}
+          bookCoverUrl={props.bookCoverUrl}
         />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -298,7 +300,7 @@ describe("BookMatch — Режим Книжного ДНК и Guest Sandbox", ()
 
     // Score рассчитан от dna.axes (100%), заглушки нет
     expect(screen.queryByText(/настрой хотя бы одну шкалу/i)).toBeNull();
-    expect(screen.getByText("100")).toBeDefined();
+    expect(screen.getByText("100%")).toBeDefined();
     expect(screen.getByText(/ПОПАЛО В ТОЧКУ/i)).toBeDefined();
 
     // Отображается имя архетипа
@@ -384,16 +386,35 @@ describe("BookMatch — Режим Книжного ДНК и Guest Sandbox", ()
     expect(localStorage.getItem("bookstrata:mood")).toBeNull();
   });
 
-  it("для гостя при настроенном настроении отображается CTA-карточка «Создать Книжный ДНК», клик сохраняет черновик и редиректит", () => {
+  it("гость без ДНК видит баннер до любого ползунка", () => {
+    dnaMock.dna = null;
+    renderUi({ bookTitle: "Степной волк", bookCoverUrl: "/cover.jpg" });
+
+    expect(screen.getByTestId("dna-cta-banner")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /создать книжный днк/i })).toBeInTheDocument();
+    // диаграмма уже на месте: маркеры книги есть, точек владельца — ноль
+    expect(document.querySelectorAll("[data-book-marker]")).toHaveLength(6);
+    expect(document.querySelectorAll("[data-user-dot]")).toHaveLength(0);
+  });
+
+  it("владелец ДНК видит диаграмму с шестью точками и без баннера", () => {
+    dnaMock.dna = SAMPLE_DNA;
+    renderUi({ bookTitle: "Степной волк", bookCoverUrl: "/cover.jpg" });
+
+    expect(document.querySelectorAll("[data-user-dot]")).toHaveLength(6);
+    expect(screen.queryByTestId("dna-cta-banner")).toBeNull();
+  });
+
+  it("для гостя при настроенном настроении отображается баннер «Создать Книжный ДНК», клик сохраняет черновик и редиректит", () => {
     dnaMock.dna = null;
     localStorage.setItem("bookstrata:mood", JSON.stringify({ darkness: 70 }));
     renderUi();
 
-    // Отображается CTA
+    // Отображается баннер
+    expect(screen.getByTestId("dna-cta-banner")).toBeDefined();
     expect(
-      screen.getByText(/Хочешь узнавать совместимость со всеми книгами автоматически\?/i),
+      screen.getByText(/Пройди Книжный ДНК за 2 минуты/i),
     ).toBeDefined();
-    expect(screen.getByText(/Создай свой Книжный ДНК за 2 минуты/i)).toBeDefined();
 
     const ctaButton = screen.getByRole("button", { name: /Создать Книжный ДНК/i });
     fireEvent.click(ctaButton);
@@ -410,12 +431,11 @@ describe("BookMatch — Режим Книжного ДНК и Guest Sandbox", ()
     expect(draft.kryptonite).toBeNull();
   });
 
-  it("для гостя без настроенного настроения CTA-карточка не отображается", () => {
+  it("для гостя без настроенного настроения баннер всё равно отображается", () => {
     dnaMock.dna = null;
     renderUi();
 
-    expect(
-      screen.queryByText(/Хочешь узнавать совместимость со всеми книгами автоматически\?/i),
-    ).toBeNull();
+    expect(screen.getByTestId("dna-cta-banner")).toBeDefined();
+    expect(screen.queryByTestId("dna-cta-card")).toBeNull();
   });
 });
