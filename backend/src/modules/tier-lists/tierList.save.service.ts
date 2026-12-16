@@ -211,7 +211,10 @@ export async function saveAll(
       }
       const existingBookIds = [...requestedIds];
 
-      // Проверяем существование книг и фильтруем «призрачные» (удалённые из каталога)
+      // Проверяем существование книг и фильтруем «призрачные» (удалённые из каталога).
+      // Склеенные книги ремапим на канон: в открытом редакторе мог остаться
+      // старый bookId, и сохранение не должно падать или терять вхождение.
+      const mergedBookMap = new Map<number, number>();
       let validBookIds = new Set<number>();
       if (existingBookIds.length > 0) {
         const existingBooks = await tx.book.findMany({
@@ -223,23 +226,63 @@ export async function saveAll(
           (id) => !existingBookIdSet.has(id),
         );
         if (missingIds.length > 0) {
-          // После склейки в БД уже стоит другой bookId. Сохранение старого
-          // снимка удалило бы новое размещение как отсутствующее в редакторе.
           const archived = await tx.book.findMany({
-            where: { id: { in: missingIds }, mergedIntoId: { not: null } },
+            where: { id: { in: missingIds } },
             select: { id: true, mergedIntoId: true },
           });
-          if (archived.some((b) => b.mergedIntoId != null)) {
-            throw new ValidationError(
-              "Книги в каталоге объединены. Обновите страницу перед сохранением.",
-            );
-          }
-          logger.warn(
-            `Призрачные книги в tier list ${realTierListId}: ${missingIds.join(", ")} — пропускаем`,
+          const mergedByOldId = new Map(
+            archived
+              .filter((b) => b.mergedIntoId != null)
+              .map((b) => [b.id, b.mergedIntoId!]),
           );
-          missingBookIds = missingIds;
+          // Канон мог быть склеен дальше — разрешаем цепочку mergedIntoId.
+          const canonMergedInto = new Map<number, number | null>();
+          let frontier = new Set(mergedByOldId.values());
+          while (frontier.size > 0) {
+            const rows = await tx.book.findMany({
+              where: { id: { in: [...frontier] } },
+              select: { id: true, mergedIntoId: true },
+            });
+            const next = new Set<number>();
+            for (const row of rows) {
+              canonMergedInto.set(row.id, row.mergedIntoId);
+              if (
+                row.mergedIntoId != null &&
+                !canonMergedInto.has(row.mergedIntoId)
+              ) {
+                next.add(row.mergedIntoId);
+              }
+            }
+            frontier = next;
+          }
+          const resolveCanon = (oldId: number): number | null => {
+            let current: number | null = mergedByOldId.get(oldId) ?? null;
+            const seen = new Set<number>();
+            while (current != null && !seen.has(current)) {
+              seen.add(current);
+              if (!canonMergedInto.has(current)) return null;
+              const next = canonMergedInto.get(current);
+              if (next == null) return current;
+              current = next;
+            }
+            return null;
+          };
+          for (const oldId of mergedByOldId.keys()) {
+            const canonId = resolveCanon(oldId);
+            if (canonId != null) mergedBookMap.set(oldId, canonId);
+          }
+          const ghostIds = missingIds.filter((id) => !mergedBookMap.has(id));
+          if (ghostIds.length > 0) {
+            logger.warn(
+              `Призрачные книги в tier list ${realTierListId}: ${ghostIds.join(", ")} — пропускаем`,
+            );
+            missingBookIds = ghostIds;
+          }
         }
-        validBookIds = existingBookIdSet;
+        validBookIds = new Set([
+          ...existingBookIdSet,
+          ...mergedBookMap.values(),
+        ]);
       }
       // resolveSharedBook возвращает только активные книги.
       for (const book of resolvedBooks.values()) {
@@ -288,7 +331,8 @@ export async function saveAll(
             typeof p.bookId === "string"
               ? resolvedBooks.get(p.bookId)
               : undefined;
-          const finalBookId = newBook?.id ?? Number(p.bookId);
+          const rawBookId = Number(p.bookId);
+          const finalBookId = newBook?.id ?? mergedBookMap.get(rawBookId) ?? rawBookId;
 
           let finalTierId: number | null = null;
           if (p.tierId !== null) {

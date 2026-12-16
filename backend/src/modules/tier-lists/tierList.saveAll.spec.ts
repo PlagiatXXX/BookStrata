@@ -300,13 +300,46 @@ describe('tierList.service.saveAll', () => {
     });
   });
 
-  it('устаревший снимок после объединения не удаляет перенесённое размещение', async () => {
-    (prisma.book.findMany as any).mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 3394, mergedIntoId: 3422 }]);
+  it('устаревший снимок после объединения ремапится на канон и не удаляет перенесённое размещение', async () => {
+    (prisma.book.findMany as any).mockImplementation((args: any) => {
+      // active-книг нет: 3394 уже склеена
+      if (args.where?.mergedIntoId === null) return Promise.resolve([]);
+      const ids: number[] = args.where?.id?.in ?? [];
+      return Promise.resolve(ids.map((id) =>
+        id === 3394 ? { id, mergedIntoId: 3422 } : { id, mergedIntoId: null },
+      ));
+    });
     (prisma.bookPlacement.findMany as any).mockResolvedValue([{ bookId: 3422 }]);
-    await expect(service.saveAll(tierListId, userId, {
+
+    const result = await service.saveAll(tierListId, userId, {
       placements: [{ bookId: 3394, tierId: null, rank: 0 }],
-    })).rejects.toThrow(/обновите страницу/i);
+    });
+
+    expect(prisma.bookPlacement.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { tierListId_bookId: { tierListId, bookId: 3422 } },
+    }));
+    expect(prisma.bookPlacement.createMany).not.toHaveBeenCalled();
     expect(prisma.bookPlacement.deleteMany).not.toHaveBeenCalled();
+    expect(result.missingBookIds).toBeUndefined();
+  });
+
+  it('ремапит старый bookId на канон, которого ещё нет в листе', async () => {
+    (prisma.book.findMany as any).mockImplementation((args: any) => {
+      if (args.where?.mergedIntoId === null) return Promise.resolve([]);
+      const ids: number[] = args.where?.id?.in ?? [];
+      return Promise.resolve(ids.map((id) =>
+        id === 3394 ? { id, mergedIntoId: 3422 } : { id, mergedIntoId: null },
+      ));
+    });
+    (prisma.bookPlacement.findMany as any).mockResolvedValue([]);
+
+    await service.saveAll(tierListId, userId, {
+      placements: [{ bookId: 3394, tierId: 10, rank: 0 }],
+    });
+
+    expect(prisma.bookPlacement.createMany).toHaveBeenCalledWith({
+      data: [{ tierListId, bookId: 3422, tierId: 10, rank: 0 }],
+    });
   });
 
   it('пропускает отсутствующие книги и возвращает их ID как недоступные', async () => {
