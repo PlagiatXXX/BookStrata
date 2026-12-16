@@ -44,6 +44,7 @@ vi.mock("../../lib/prisma.js", () => ({
 
 import {
   getBookCharactersView,
+  listUniverseSlugs,
   replaceBookCharacters,
   searchCharacters,
   transferCharactersIfCanonEmpty,
@@ -278,6 +279,38 @@ describe("characters.service", () => {
       await searchCharacters("Геральт", 250);
       expect(mockPrisma.character.findMany).toHaveBeenLastCalledWith(
         expect.objectContaining({ take: 50 }),
+      );
+    });
+  });
+
+  describe("listUniverseSlugs", () => {
+    it("возвращает distinct непустые slug вселенных", async () => {
+      mockPrisma.character.findMany.mockResolvedValue([
+        { universeSlug: "cosmere" },
+        { universeSlug: "dune" },
+        { universeSlug: null },
+      ]);
+
+      await expect(listUniverseSlugs("")).resolves.toEqual(["cosmere", "dune"]);
+      expect(mockPrisma.character.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          distinct: ["universeSlug"],
+          where: { universeSlug: { not: null } },
+        }),
+      );
+    });
+
+    it("с запросом добавляет contains insensitive", async () => {
+      mockPrisma.character.findMany.mockResolvedValue([{ universeSlug: "cosmere" }]);
+
+      await listUniverseSlugs("  co ");
+
+      expect(mockPrisma.character.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            universeSlug: { not: null, contains: "co", mode: "insensitive" },
+          },
+        }),
       );
     });
   });

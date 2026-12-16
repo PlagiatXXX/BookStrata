@@ -4,10 +4,12 @@ import Fastify from "fastify";
 
 const mocks = vi.hoisted(() => ({
   searchCharacters: vi.fn(),
+  listUniverseSlugs: vi.fn(),
 }));
 
 vi.mock("./characters.service.js", () => ({
   searchCharacters: mocks.searchCharacters,
+  listUniverseSlugs: mocks.listUniverseSlugs,
 }));
 
 vi.mock("../auth/auth.middleware.js", () => ({
@@ -110,6 +112,27 @@ describe("Admin Characters Routes", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ data: { items: [] } });
     expect(mocks.searchCharacters).toHaveBeenCalledWith("");
+  });
+
+  it("GET /api/admin/characters/universe-slugs?q=co → 200 и вызывает listUniverseSlugs('co')", async () => {
+    mocks.listUniverseSlugs.mockResolvedValue(["cosmere"]);
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/admin/characters/universe-slugs?q=co",
+      headers: { authorization: "Bearer admin-token" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ data: { items: ["cosmere"] } });
+    expect(mocks.listUniverseSlugs).toHaveBeenCalledWith("co");
+  });
+
+  it("без токена universe-slugs → 401", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/admin/characters/universe-slugs",
+    });
+    expect(res.statusCode).toBe(401);
+    expect(mocks.listUniverseSlugs).not.toHaveBeenCalled();
   });
 
   it("GET /api/admin/characters?q=a&q=b → 400 validation_error", async () => {

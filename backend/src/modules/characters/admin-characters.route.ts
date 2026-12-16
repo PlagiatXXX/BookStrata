@@ -4,7 +4,7 @@ import { z } from "zod";
 import { authMiddleware } from "../auth/auth.middleware.js";
 import { requireRole } from "../../middleware/requireRole.js";
 import { createApiError, createSuccessResponse, ErrorCodes } from "../../lib/api-response.js";
-import { searchCharacters } from "./characters.service.js";
+import { searchCharacters, listUniverseSlugs } from "./characters.service.js";
 
 const querySchema = z.object({
   q: z.string().optional().default(""),
@@ -29,6 +29,23 @@ export const adminCharactersRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     const items = await searchCharacters(parsed.data.q);
+    return reply.send(createSuccessResponse({ items }));
+  });
+
+  // GET /api/admin/characters/universe-slugs?q= — существующие slug вселенных для автоподбора
+  fastify.get("/universe-slugs", async (request, reply) => {
+    const parsed = querySchema.safeParse(request.query);
+    if (!parsed.success) {
+      return reply.code(400).send(
+        createApiError(
+          ErrorCodes.VALIDATION_ERROR,
+          parsed.error.issues[0]?.message ?? "Некорректные параметры запроса",
+          parsed.error.issues,
+        ),
+      );
+    }
+
+    const items = await listUniverseSlugs(parsed.data.q);
     return reply.send(createSuccessResponse({ items }));
   });
 };

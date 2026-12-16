@@ -336,6 +336,30 @@ export async function searchCharacters(
   }));
 }
 
+/**
+ * Существующие universeSlug канонических персонажей — автоподбор каноничного
+ * slug вселенной в редакторе книги (чтобы ИИ не придумывал варианты каждый раз).
+ */
+export async function listUniverseSlugs(query: string, limit = 20): Promise<string[]> {
+  const trimmed = query.trim();
+  const safeLimit = Math.min(Math.max(1, limit), 50);
+  const rows = await prisma.character.findMany({
+    where: {
+      universeSlug: {
+        not: null,
+        ...(trimmed ? { contains: trimmed, mode: "insensitive" as const } : {}),
+      },
+    },
+    distinct: ["universeSlug"],
+    orderBy: { universeSlug: "asc" },
+    take: safeLimit,
+    select: { universeSlug: true },
+  });
+  return rows
+    .map((r) => r.universeSlug)
+    .filter((s): s is string => Boolean(s));
+}
+
 /** Полностью заменяет список персонажей книги и их связи в одной транзакции. */
 export async function replaceBookCharacters(
   bookId: number,
