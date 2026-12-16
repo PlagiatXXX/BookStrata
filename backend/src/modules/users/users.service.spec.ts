@@ -27,6 +27,9 @@ vi.mock("../../lib/prisma.js", () => ({
     bookComment: {
       count: vi.fn().mockResolvedValue(0),
     },
+    bookCommentLike: {
+      count: vi.fn(),
+    },
     bookStatus: {
       groupBy: vi.fn(),
     },
@@ -451,6 +454,7 @@ describe("users.service", () => {
       ;(prisma.bookPlacement.count as any).mockResolvedValue(20)
       ;(prisma.tierList.findFirst as any).mockResolvedValue({ updatedAt: new Date("2024-06-01") })
       ;(prisma.bookComment.count as any).mockResolvedValue(0)
+      ;(prisma.bookCommentLike.count as any).mockResolvedValue(0)
       ;(prisma.bookStatus.groupBy as any).mockResolvedValue([
         { status: "read", _count: { _all: 2 } },
         { status: "reading", _count: { _all: 1 } },
@@ -514,6 +518,18 @@ describe("users.service", () => {
           lastActivity: expect.any(String),
         },
       });
+    });
+
+    it("суммирует лайки тир-листов и лайки, полученные за отзывы", async () => {
+      (prisma.user.findUnique as any).mockResolvedValue(mockUser);
+      (prisma.bookCommentLike.count as any).mockResolvedValue(2);
+
+      const result = await userService.getUserById({ id: mockUserId });
+
+      expect(prisma.bookCommentLike.count).toHaveBeenCalledWith({
+        where: { comment: { userId: Number(mockUserId) } },
+      });
+      expect(result.stats.likesCount).toBe(12);
     });
 
     it("неизвестные id в genrePreferences отбрасываются", async () => {
@@ -647,7 +663,37 @@ describe("users.service", () => {
     beforeEach(() => {
       mockAggregateUserStats.mockReset()
       ;(prisma.bookComment.count as any).mockResolvedValue(0)
+      ;(prisma.bookCommentLike.count as any).mockResolvedValue(0)
     })
+
+    it("суммирует лайки отзывов с лайками тир-листов (всего и за сутки)", async () => {
+      mockAggregateUserStats.mockResolvedValue({
+        _count: { _all: 1 },
+        _sum: { likesCount: 10 },
+      });
+      (prisma.template.count as any).mockResolvedValue(0);
+      (prisma.tierListLike.count as any).mockResolvedValue(2);
+      (prisma.bookCommentLike.count as any).mockImplementation((args: any) =>
+        Promise.resolve(args.where?.createdAt ? 1 : 2),
+      );
+      (prisma.tierList.count as any).mockResolvedValue(0);
+      (prisma.bookPlacement.count as any).mockResolvedValue(0);
+      (prisma.tierList.findFirst as any).mockResolvedValue(null);
+
+      const result = await userService.getUserStats(mockUserId);
+
+      expect(result.likesCount).toBe(12);
+      expect(result.likesTodayCount).toBe(3);
+      expect(prisma.bookCommentLike.count).toHaveBeenCalledWith({
+        where: { comment: { userId: mockUserId } },
+      });
+      expect(prisma.bookCommentLike.count).toHaveBeenCalledWith({
+        where: {
+          comment: { userId: mockUserId },
+          createdAt: { gte: expect.any(Date) },
+        },
+      });
+    });
 
     it("должен вернуть статистику пользователя", async () => {
       mockAggregateUserStats.mockResolvedValue({

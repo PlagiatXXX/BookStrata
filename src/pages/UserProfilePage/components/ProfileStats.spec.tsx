@@ -41,7 +41,7 @@ describe("ProfileStats", () => {
     expect(screen.getByText("5")).toBeInTheDocument()
     expect(statCard("Тир-листов")).toBeInTheDocument()
     expect(statCard("Книг в тир-листах")).toBeInTheDocument()
-    expect(statCard("Лайка на тир-листах")).toBeInTheDocument()
+    expect(statCard("Лайка")).toBeInTheDocument()
     expect(statCard("Комментариев")).toBeInTheDocument()
   })
 
@@ -54,7 +54,7 @@ describe("ProfileStats", () => {
     expect(screen.getByText("5")).toBeInTheDocument()
     expect(statCard("Тир-листов")).toBeInTheDocument()
     expect(statCard("Книг в тир-листах")).toBeInTheDocument()
-    expect(statCard("Лайка на тир-листах")).toBeInTheDocument()
+    expect(statCard("Лайка")).toBeInTheDocument()
     expect(statCard("Комментариев")).toBeInTheDocument()
   })
 
@@ -71,14 +71,14 @@ describe("ProfileStats", () => {
 
     expect(statCard("Тир-лист")).toBeInTheDocument()
     expect(statCard("Книга в тир-листах")).toBeInTheDocument()
-    expect(statCard("Лайк на тир-листах")).toBeInTheDocument()
+    expect(statCard("Лайк")).toBeInTheDocument()
     expect(statCard("Комментарий")).toBeInTheDocument()
   })
 
   it("некликабельные карточки без cursor-pointer и без роли кнопки", () => {
     render(<ProfileStats mode="owner" stats={ownerStats} onOpenTierLists={vi.fn()} />)
 
-    for (const label of ["Книг в тир-листах", "Лайка на тир-листах", "Комментариев"]) {
+    for (const label of ["Книг в тир-листах", "Лайка", "Комментариев"]) {
       const card = statCard(label)
       expect(card).not.toHaveClass("cursor-pointer")
       expect(card).not.toHaveAttribute("role", "button")

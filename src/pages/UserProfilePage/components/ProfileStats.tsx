@@ -47,7 +47,7 @@ export function ProfileStats(props: ProfileStatsAllProps) {
       value: booksCount,
     },
     {
-      label: pluralize(likesCount, ["Лайк на тир-листах", "Лайка на тир-листах", "Лайков на тир-листах"]),
+      label: pluralize(likesCount, ["Лайк", "Лайка", "Лайков"]),
       value: likesCount,
     },
     {

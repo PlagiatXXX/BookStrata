@@ -230,6 +230,7 @@ export async function getUserById(params: { id: string }) {
     placementCount,
     lastUpdated,
     commentsCount,
+    commentLikesCount,
     shelfStatusCounts,
   ] = await Promise.all([
       tierListRepository.aggregateUserStats(userId),
@@ -241,6 +242,7 @@ export async function getUserById(params: { id: string }) {
         select: { updatedAt: true },
       }),
       prisma.bookComment.count({ where: { userId, deletedAt: null } }),
+      prisma.bookCommentLike.count({ where: { comment: { userId } } }),
       user.shelfIsPublic
         ? prisma.bookStatus.groupBy({
             by: ["status"],
@@ -298,7 +300,7 @@ export async function getUserById(params: { id: string }) {
     stats: {
       tierListsCount: tierListStats._count._all,
       publishedCount,
-      likesCount: tierListStats._sum.likesCount || 0,
+      likesCount: (tierListStats._sum.likesCount || 0) + commentLikesCount,
       totalBooks: placementCount,
       commentsCount,
       lastActivity: lastUpdated?.updatedAt.toISOString() ?? null,
@@ -327,6 +329,8 @@ export async function getUserStats(userId: number) {
     tierListStats,
     templatesCount,
     likesTodayCount,
+    commentLikesCount,
+    commentLikesTodayCount,
     publishedCount,
     placementCount,
     lastUpdated,
@@ -340,6 +344,10 @@ export async function getUserStats(userId: number) {
         tierList: { userId },
         createdAt: { gte: oneDayAgo },
       },
+    }),
+    prisma.bookCommentLike.count({ where: { comment: { userId } } }),
+    prisma.bookCommentLike.count({
+      where: { comment: { userId }, createdAt: { gte: oneDayAgo } },
     }),
     prisma.tierList.count({
       where: { userId, isPublic: true },
@@ -363,8 +371,8 @@ export async function getUserStats(userId: number) {
     tierListsCount: tierListStats._count._all,
     publishedCount,
     templatesCount,
-    likesCount: tierListStats._sum.likesCount || 0,
-    likesTodayCount,
+    likesCount: (tierListStats._sum.likesCount || 0) + commentLikesCount,
+    likesTodayCount: likesTodayCount + commentLikesTodayCount,
     totalBooks: placementCount,
     commentsCount,
     lastActivity: lastUpdated?.updatedAt.toISOString() ?? null,
