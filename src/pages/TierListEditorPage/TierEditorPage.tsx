@@ -514,7 +514,19 @@ const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
     if (mode === 'register') reachYmGoal(YM_GOALS.GUEST_REGISTER);
     setAuthRequest(null);
     if (authRequest.intent !== 'save' && authRequest.intent !== 'share') {
-      setContinuedDraft(true);
+      // После регистрации/логина из демо-режима черновик сразу сохраняем на сервер,
+      // чтобы он не остался только в localStorage (иначе теряется при смене браузера
+      // или очистке данных). В годовом обзоре черновик на сервер не отправляем.
+      let saved = false;
+      if (!yearReview) {
+        dispatch({ type: "SET_TITLE", payload: demoTitle });
+        saved = await handleSaveRef.current(demoTitle);
+      }
+      if (saved) {
+        clearDemo();
+      } else {
+        setContinuedDraft(true);
+      }
       setResumeAction(authRequest);
       return;
     }

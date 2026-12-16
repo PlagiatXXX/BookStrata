@@ -25,13 +25,13 @@ export const KNOWN_EVENT_LABELS: Record<string, string> = {
   export_png: 'Экспорт в PNG',
   share_clicked: 'Поделились тир-листом',
 
-  // Книги и полки
+  // Тир-листы: книги и тиры
   book_add: 'Добавление книг',
-  book_placed: 'Книга на полке',
+  book_placed: 'Книга на тире',
   book_unranked: 'Книга в пуле (без тира)',
   book_search: 'Поиск книг',
-  tier_create: 'Создание полки',
-  tier_rename: 'Настройка полки',
+  tier_create: 'Создание тира',
+  tier_rename: 'Настройка тира',
   ab_book_exposure: 'A/B тест книги: показ варианта',
   book_page_dwell: 'Время на странице книги',
   'cta.book.want_to_read': 'Книга: Хочу прочитать',

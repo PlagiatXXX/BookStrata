@@ -39,10 +39,10 @@ vi.mock('./hooks/useTierEditorSave', () => ({
   }),
 }));
 
-function renderEditor() {
+function renderEditor(yearReview = false) {
   const client = new QueryClient({ defaultOptions: { queries: { enabled: false, retry: false } } });
   const router = createMemoryRouter([{ path: '/tier-lists/:id', element: <TierListEditorPage /> }], {
-    initialEntries: ['/tier-lists/new?mode=year-2026'],
+    initialEntries: [yearReview ? '/tier-lists/new?mode=year-2026' : '/tier-lists/new'],
   });
   const editor = (userId: number | null) => (
     <QueryClientProvider client={client}>
@@ -54,7 +54,7 @@ function renderEditor() {
 }
 
 it('оставляет настройки итогов года после регистрации без сохранения черновика', () => {
-  const signIn = renderEditor();
+  const signIn = renderEditor(true);
   expect(screen.getByText(/Управление блоками/i)).toBeInTheDocument();
   signIn();
   expect(screen.getByText(/Управление блоками/i)).toBeInTheDocument();
@@ -68,13 +68,15 @@ it.each([['Регистрация', 1], ['Вход', 0]] as const)('%s чере�
   fireEvent.click(screen.getByText('Загрузить обложку'));
   fireEvent.click(screen.getByText(`${mode} для загрузки`));
   signIn();
+  // Черновик автоматически сохраняется на сервер сразу после регистрации/логина из демо
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(reachYmGoal).not.toHaveBeenCalledWith('guest_saved');
   const share = screen.getAllByText(/^Поделиться$/i)[0];
   const shareDraft = () => act(async () => { fireEvent.click(share); });
   await shareDraft();
-  expect(reachYmGoal).not.toHaveBeenCalledWith('guest_saved');
   await shareDraft();
   await shareDraft();
-  expect(save).toHaveBeenCalledTimes(3);
+  expect(save).toHaveBeenCalledTimes(4);
   const goals = vi.mocked(reachYmGoal).mock.calls.map(([goal]) => goal);
   expect(goals.filter(goal => goal === 'guest_saved')).toHaveLength(1);
   expect(goals.filter(goal => goal === 'guest_registered_saved')).toHaveLength(registrations);
