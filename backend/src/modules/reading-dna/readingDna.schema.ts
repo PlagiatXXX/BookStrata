@@ -159,6 +159,17 @@ export const dailyReplaceInputSchema = z.object({
 export type DailyReplaceInput = z.infer<typeof dailyReplaceInputSchema>;
 
 /**
+ * Query-параметры GET /daily. Повторяющийся параметр даёт массив в query
+ * и не проходит z.string() — ручка отвечает 400, а не падает в Prisma.
+ */
+export const dailyQuerySchema = z.object({
+  localDate: dailyLocalDateSchema,
+  guestToken: z.string().min(8).max(80).optional(),
+});
+
+export type DailyQuery = z.infer<typeof dailyQuerySchema>;
+
+/**
  * Схема ответа публичного / сохраненного билета Reading DNA.
  */
 export const readingDnaResponseSchema = z.object({

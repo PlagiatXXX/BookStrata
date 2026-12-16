@@ -7,6 +7,7 @@ import {
   readingDnaClaimInputSchema,
   dailyAnswerInputSchema,
   dailyReplaceInputSchema,
+  dailyQuerySchema,
 } from "./readingDna.schema.js";
 import {
   findTicketForDaily,
@@ -332,13 +333,18 @@ export async function readingDnaRoutes(fastify: FastifyInstance) {
    * GET /api/reading-dna/daily?localDate=YYYY-MM-DD&guestToken=...
    * Состояние среза дня для текущего пользователя или гостя.
    */
-  fastify.get("/daily", async (request, reply) => {
-    const localDate = (request.query as { localDate?: string }).localDate ?? "";
-    const guestToken = (request.query as { guestToken?: string }).guestToken ?? null;
+  fastify.get("/daily", {
+    config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+  }, async (request, reply) => {
+    const parsed = dailyQuerySchema.safeParse(request.query);
+    if (!parsed.success) {
+      return reply.status(400).send(createApiError(ErrorCodes.VALIDATION_ERROR, parsed.error.issues[0]?.message ?? "Некорректные данные"));
+    }
+    const { localDate, guestToken } = parsed.data;
     if (!isValidLocalDate(localDate, todayUtc())) {
       return reply.status(400).send(createApiError(ErrorCodes.VALIDATION_ERROR, "Некорректная дата"));
     }
-    const ticket = await findTicketForDaily(resolveDailyUserId(request), guestToken);
+    const ticket = await findTicketForDaily(resolveDailyUserId(request), guestToken ?? null);
     if (!ticket) return reply.send(createSuccessResponse({ status: "unavailable" }));
     const result = await getDailyForTicket(ticket, localDate);
     return reply.send(createSuccessResponse(result));

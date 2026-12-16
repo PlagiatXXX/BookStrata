@@ -495,6 +495,19 @@ describe("readingDna.route", () => {
       expect(res.json().error.code).toBe("validation_error");
     });
 
+    it("GET /daily с повторяющимся guestToken (массив в query) — 400, не 500, сервис не вызывается", async () => {
+      mockCurrentUser = null;
+      dailyMocks.findTicketForDaily.mockResolvedValue(null);
+
+      const res = await app.inject({
+        method: "GET",
+        url: `/api/reading-dna/daily?localDate=${today()}&guestToken=aaaaaaaa&guestToken=bbbbbbbb`,
+      });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.code).toBe("validation_error");
+      expect(dailyMocks.findTicketForDaily).not.toHaveBeenCalled();
+    });
+
     it("POST /daily/answer с чужим guestToken — 404", async () => {
       mockCurrentUser = null;
       dailyMocks.findTicketForDaily.mockResolvedValue(null);
