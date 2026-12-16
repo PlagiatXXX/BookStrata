@@ -6,6 +6,15 @@
 
 import { prisma } from "../../lib/prisma.js";
 
+export interface TopicMoodAxes {
+  storyFocus: number;
+  emotionalWeight: number;
+  pace: number;
+  darkness: number;
+  scope: number;
+  complexity: number;
+}
+
 export interface TopicBookStats {
   votes: number;
   overall: number | null;
@@ -29,7 +38,7 @@ export interface TopicBook {
   tags: string[];
   editorialRating: number | null;
   collectionsCount: number;
-  mood: { darkness: number; emotionalWeight: number } | null;
+  mood: TopicMoodAxes | null;
   stats: TopicBookStats;
 }
 
@@ -115,24 +124,24 @@ export function histogramOf(votes: number[]): number[] {
   return histogram;
 }
 
-/** Mood из Book.readingProfile (оси 0–100); невалидный профиль → null */
-export function readMood(
-  profile: unknown,
-): { darkness: number; emotionalWeight: number } | null {
+const MOOD_AXES = [
+  "storyFocus", "emotionalWeight", "pace", "darkness", "scope", "complexity",
+] as const;
+
+/** Mood из Book.readingProfile (все 6 осей 0–100); неполный/невалидный профиль → null */
+export function readMood(profile: unknown): TopicMoodAxes | null {
   if (typeof profile !== "object" || profile === null || Array.isArray(profile)) {
     return null;
   }
-  const { darkness, emotionalWeight } = profile as Record<string, unknown>;
-  if (
-    typeof darkness !== "number" ||
-    typeof emotionalWeight !== "number" ||
-    !Number.isFinite(darkness) ||
-    !Number.isFinite(emotionalWeight)
-  ) {
-    return null;
-  }
+  const source = profile as Record<string, unknown>;
   const clamp = (n: number) => Math.min(100, Math.max(0, n));
-  return { darkness: clamp(darkness), emotionalWeight: clamp(emotionalWeight) };
+  const mood = {} as TopicMoodAxes;
+  for (const axis of MOOD_AXES) {
+    const value = source[axis];
+    if (typeof value !== "number" || !Number.isFinite(value)) return null;
+    mood[axis] = clamp(value);
+  }
+  return mood;
 }
 
 /**

@@ -59,22 +59,34 @@ describe("stddevOf / bucketOf", () => {
 });
 
 describe("readMood", () => {
-  it("валидный профиль → обе оси", () => {
-    expect(readMood({ darkness: 80, emotionalWeight: 40 })).toEqual({
-      darkness: 80,
-      emotionalWeight: 40,
+  it("читает все шесть осей профиля", () => {
+    expect(readMood({
+      storyFocus: 20, emotionalWeight: 40, pace: 60,
+      darkness: 80, scope: 10, complexity: 30,
+    })).toEqual({
+      storyFocus: 20, emotionalWeight: 40, pace: 60,
+      darkness: 80, scope: 10, complexity: 30,
     });
   });
-  it("null / не-объект / строки вместо чисел / одна ось → null", () => {
-    expect(readMood(null)).toBeNull();
-    expect(readMood("profile")).toBeNull();
-    expect(readMood({ darkness: "80", emotionalWeight: 40 })).toBeNull();
-    expect(readMood({ darkness: 80 })).toBeNull();
+
+  it("неполный профиль → null", () => {
+    expect(readMood({ darkness: 80, emotionalWeight: 40 })).toBeNull();
   });
-  it("выход за 0–100 → кламп", () => {
-    expect(readMood({ darkness: 150, emotionalWeight: -5 })).toEqual({
-      darkness: 100,
-      emotionalWeight: 0,
+
+  it("строковое значение оси → null", () => {
+    expect(readMood({
+      storyFocus: "80", emotionalWeight: 40, pace: 60,
+      darkness: 80, scope: 10, complexity: 30,
+    })).toBeNull();
+  });
+
+  it("значения вне 0–100 клампятся", () => {
+    expect(readMood({
+      storyFocus: 150, emotionalWeight: -5, pace: 60,
+      darkness: 80, scope: 10, complexity: 30,
+    })).toEqual({
+      storyFocus: 100, emotionalWeight: 0, pace: 60,
+      darkness: 80, scope: 10, complexity: 30,
     });
   });
 });
@@ -164,7 +176,7 @@ describe("getTopicData (мок prisma)", () => {
       {
         id: 101, slug: "ono", title: "Оно", author: "Кинг",
         coverImageUrl: "https://cdn/ono.webp", publishedYear: 1986, tags: ["ужасы"],
-        rating: 8.4, readingProfile: { darkness: 90, emotionalWeight: 70 },
+        rating: 8.4, readingProfile: { storyFocus: 30, emotionalWeight: 70, pace: 50, darkness: 90, scope: 60, complexity: 40 },
         authorRel: { name: "Стивен Кинг", slug: "stiven-king" },
         series: null,
       },
@@ -203,7 +215,10 @@ describe("getTopicData (мок prisma)", () => {
     expect(ono.collectionsCount).toBe(2);
     expect(ono.stats.votes).toBe(2);
     expect(ono.stats.overall).toBe(8.8);
-    expect(ono.mood).toEqual({ darkness: 90, emotionalWeight: 70 });
+    expect(ono.mood).toEqual({
+      storyFocus: 30, emotionalWeight: 70, pace: 50,
+      darkness: 90, scope: 60, complexity: 40,
+    });
     expect(ono.stats).toMatchObject({ readers: 30, shelved: 34, dropped: 4 });
     expect(ono.authorRef).toEqual({ name: "Стивен Кинг", slug: "stiven-king" });
 
