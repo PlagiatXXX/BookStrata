@@ -122,7 +122,7 @@ export function explainMatch(user: UserMood, book: ReadingProfile, genreSim?: nu
 export { describeDiff };
 
 /** Индекс зоны 0–4 по значению 0–100. */
-export function zoneIndex(axis: SliderAxis, value: number): number {
+export function zoneIndex(_axis: SliderAxis, value: number): number {
   const clamped = Math.min(100, Math.max(0, value));
   return Math.min(4, Math.floor(clamped / 20));
 }

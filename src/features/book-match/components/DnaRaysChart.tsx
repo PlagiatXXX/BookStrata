@@ -26,7 +26,7 @@ interface DnaRaysChartProps {
   coverUrl?: string | null;
 }
 
-export function DnaRaysChart({ userAxes, book, bookTitle, coverUrl }: DnaRaysChartProps) {
+export function DnaRaysChart({ userAxes, book, coverUrl }: DnaRaysChartProps) {
   const clipId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const centerClip = `rays-center-${clipId}`;
   const markerClip = `rays-marker-${clipId}`;
