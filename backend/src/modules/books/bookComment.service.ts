@@ -250,14 +250,14 @@ export async function toggleBookCommentLike(commentId: number, userId: number) {
     await prisma.$transaction([
       prisma.bookCommentLike.delete({ where: { id: existing.id } }),
       prisma.$executeRaw`
-        UPDATE "BookComment" SET "likesCount" = GREATEST("likesCount" - 1, 0) WHERE "id" = ${commentId}
+        UPDATE "book_comments" SET "likesCount" = GREATEST("likesCount" - 1, 0) WHERE "id" = ${commentId}
       `,
     ]);
   } else {
     await prisma.$transaction([
       prisma.bookCommentLike.create({ data: { commentId, userId } }),
       prisma.$executeRaw`
-        UPDATE "BookComment" SET "likesCount" = "likesCount" + 1 WHERE "id" = ${commentId}
+        UPDATE "book_comments" SET "likesCount" = "likesCount" + 1 WHERE "id" = ${commentId}
       `,
     ]);
   }

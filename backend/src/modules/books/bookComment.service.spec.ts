@@ -239,6 +239,7 @@ describe("toggleBookCommentLike", () => {
     expect(result).toEqual({ liked: true, likesCount: 4 });
     expect(prisma.bookCommentLike.create).toHaveBeenCalledWith({ data: { commentId: 10, userId: 5 } });
     expect(String((prisma.$executeRaw as any).mock.calls[0][0])).toContain("likesCount");
+    expect(String((prisma.$executeRaw as any).mock.calls[0][0])).toContain('"book_comments"');
   });
 
   it("анлайк: удаляет и декрементирует", async () => {
@@ -253,6 +254,7 @@ describe("toggleBookCommentLike", () => {
     expect(result).toEqual({ liked: false, likesCount: 3 });
     expect(prisma.bookCommentLike.delete).toHaveBeenCalledWith({ where: { id: 99 } });
     expect(String((prisma.$executeRaw as any).mock.calls[0][0])).toContain("GREATEST");
+    expect(String((prisma.$executeRaw as any).mock.calls[0][0])).toContain('"book_comments"');
   });
 
   it("несуществующий комментарий → CommentNotFoundError", async () => {
