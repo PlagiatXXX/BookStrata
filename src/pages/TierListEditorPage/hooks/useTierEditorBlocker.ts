@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useBlocker } from 'react-router-dom';
+import { ApiRequestError } from '@/lib/api-client';
 import type { SaveStatus } from './useTierEditorSave';
 
 export interface UseTierEditorBlockerResult {
@@ -26,7 +27,12 @@ interface UseTierEditorBlockerParams {
     error: (error: Error, context: { action: string }) => void;
   };
   sileo: {
-    error: (options: { title: string; description: string; duration: number }) => void;
+    error: (options: {
+      title: string;
+      description: string;
+      duration: number | null;
+      button?: { title: string; onClick: () => void };
+    }) => void;
   };
 }
 
@@ -123,8 +129,15 @@ export function useTierEditorBlocker({
       });
       sileo.error({
         title: 'Не удалось сохранить',
-        description: 'Попробуйте выйти без сохранения',
-        duration: 3000,
+        description:
+          error instanceof ApiRequestError
+            ? error.message
+            : 'Попробуйте выйти без сохранения',
+        duration: 6000,
+        button: {
+          title: 'Обновить',
+          onClick: () => window.location.reload(),
+        },
       });
     } finally {
       setIsSavingBeforeLeave(false);

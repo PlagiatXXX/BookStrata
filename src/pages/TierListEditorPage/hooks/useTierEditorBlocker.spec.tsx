@@ -3,6 +3,7 @@
 import { renderHook, act } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useTierEditorBlocker } from "./useTierEditorBlocker";
+import { ApiRequestError } from "@/lib/api-client";
 
 const mockBlocker = {
   state: "blocked" as "blocked" | "unblocked" | "proceeding",
@@ -100,5 +101,43 @@ describe("useTierEditorBlocker", () => {
     expect(mockSetShowUnsavedModal).not.toHaveBeenCalledWith(false);
     expect(mockSetIgnoreUnsavedBlocker).not.toHaveBeenCalledWith(true);
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it("показывает текст ошибки API и предлагает обновить страницу", async () => {
+    const forceSave = vi.fn().mockRejectedValue(
+      new ApiRequestError(
+        "VALIDATION_ERROR",
+        "Книги в каталоге объединены. Обновите страницу перед сохранением.",
+        400,
+      ),
+    );
+
+    const { result } = renderHook(() =>
+      useTierEditorBlocker({
+        isReadOnly: false,
+        ignoreUnsavedBlocker: false,
+        hasUnsavedChanges: true,
+        saveStatus: "idle",
+        isUpdatingBook: false,
+        setShowUnsavedModal: mockSetShowUnsavedModal,
+        setIgnoreUnsavedBlocker: mockSetIgnoreUnsavedBlocker,
+        setDeletedTierIds: mockSetDeletedTierIds,
+        setIsSavingBeforeLeave: mockSetIsSavingBeforeLeave,
+        forceSave,
+        navigate: mockNavigate,
+        logger: mockLogger,
+        sileo: mockSileo,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.handleSaveBeforeLeave();
+    });
+
+    expect(mockSileo.error).toHaveBeenCalledWith(expect.objectContaining({
+      title: "Не удалось сохранить",
+      description: "Книги в каталоге объединены. Обновите страницу перед сохранением.",
+      button: expect.objectContaining({ title: "Обновить" }),
+    }));
   });
 });
