@@ -295,6 +295,67 @@ describe("readingDna.service", () => {
       );
     });
 
+    it("перекалибровка инкрементит profileVersion вместе с retestCount", async () => {
+      const existingRecord = {
+        id: 7,
+        userId: 42,
+        retestCount: 0,
+        profileVersion: 1,
+        ticketNumber: "BS-1111-Z",
+        customName: "Фёдор",
+        archetype: "ancient-chronicler",
+        archetypeName: "Летописец",
+        archetypeDesc: "Старое описание",
+        motto: "Старый девиз",
+        storyFocus: 50,
+        emotionalWeight: 50,
+        pace: 50,
+        darkness: 50,
+        scope: 50,
+        complexity: 50,
+        favoriteBooks: [],
+        kryptoniteBook: null,
+        favoriteBookIds: [],
+        kryptoniteBookId: null,
+        likedGenres: [],
+        dislikedGenres: [],
+        favoriteAuthors: [],
+        theme: "craft",
+        shareUrl: "https://bookstrata.ru/reading-dna?ticket=BS-1111-Z",
+        shortCode: "1111Z",
+        qrCodeUrl: null,
+        ticketImageUrl: null,
+        isPublic: true,
+        viewsCount: 10,
+        shareCount: 2,
+        duelsCount: 1,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+
+      (prisma.readingDna.findUnique as any).mockResolvedValue(existingRecord);
+      (prisma.readingDna.update as any).mockImplementation(({ data }: any) =>
+        Promise.resolve({
+          ...existingRecord,
+          ...data,
+          ticketNumber: existingRecord.ticketNumber,
+          shareUrl: existingRecord.shareUrl,
+          shortCode: existingRecord.shortCode,
+        }),
+      );
+
+      await saveDna(sampleInput, 42);
+
+      expect(prisma.readingDna.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            retestCount: { increment: 1 },
+            profileVersion: { increment: 1 },
+          }),
+        }),
+      );
+    });
+
     it("запрещает перекалибровку при исчерпании лимита 3 попыток на аккаунт", async () => {
       const existingRecord = {
         id: 77,

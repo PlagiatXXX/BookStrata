@@ -970,6 +970,9 @@ model ReadingDna {
   shareCount       Int              @default(0) @map("share_count")
   duelsCount       Int              @default(0) @map("duels_count")
   retestCount      Int              @default(0) @map("retest_count")
+  profileVersion   Int              @default(1) @map("profile_version")
+  dailyState       ReadingDnaDailyState?
+  dailyAnswers     ReadingDnaDailyAnswer[]
   receivedDuels    ReadingDnaDuel[] @relation("TargetDuels")
   initiatedDuels   ReadingDnaDuel[] @relation("ChallengerDuels")
   createdAt        DateTime         @default(now()) @map("created_at")
@@ -982,6 +985,40 @@ model ReadingDna {
   @@index([likedGenres], type: Gin)
   @@index([dislikedGenres], type: Gin)
   @@map("reading_dna")
+}
+
+// Состояние среза дня (одно на профиль ДНК)
+model ReadingDnaDailyState {
+  id                  Int      @id @default(autoincrement())
+  dnaId               Int      @unique @map("dna_id")
+  dna                 ReadingDna @relation(fields: [dnaId], references: [id], onDelete: Cascade)
+  currentTemplateId   String?  @map("current_template_id")
+  lastOptionIndex     Int?     @map("last_option_index")
+  status              String   @default("pending") // pending | answered
+  profileVersion      Int      @map("profile_version")
+  issuedCount         Int      @default(0) @map("issued_count")
+  lastAnswerLocalDate String?  @map("last_answer_local_date")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  @@map("reading_dna_daily_state")
+}
+
+// История ответов среза дня
+model ReadingDnaDailyAnswer {
+  id                  Int      @id @default(autoincrement())
+  dnaId               Int      @map("dna_id")
+  dna                 ReadingDna @relation(fields: [dnaId], references: [id], onDelete: Cascade)
+  profileVersion      Int      @map("profile_version")
+  templateId          String   @map("template_id")
+  selectedOptionIndex Int      @map("selected_option_index")
+  signals             Json
+  localDate           String   @map("local_date")
+  answeredAt          DateTime @default(now()) @map("answered_at")
+
+  @@unique([dnaId, profileVersion, localDate])
+  @@index([dnaId, profileVersion])
+  @@map("reading_dna_daily_answers")
 }
 
 // Дуэли читательских вкусов

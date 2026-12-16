@@ -404,6 +404,7 @@ export async function saveDna(
         data: {
           ...basePayload,
           retestCount: { increment: 1 },
+          profileVersion: { increment: 1 },
         },
       });
       return toEnrichedResponse(updated);
