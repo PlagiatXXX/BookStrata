@@ -378,7 +378,10 @@ export async function answerDaily(input: {
   localDate: string;
   guestToken?: string | null;
 }): Promise<DailyStateData> {
-  return apiClient.post<DailyStateData>("/reading-dna/daily/answer", input);
+  return apiClient.post<DailyStateData>("/reading-dna/daily/answer", {
+    ...input,
+    guestToken: input.guestToken ?? undefined,
+  });
 }
 
 /**

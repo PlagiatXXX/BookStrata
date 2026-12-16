@@ -10,7 +10,7 @@ vi.mock("@/lib/readingDnaApi", () => ({
   dailyKey: (localDate: string) => ["reading-dna-daily", localDate] as const,
 }));
 
-import { answerDaily, getDailyDna, dailyKey } from "@/lib/readingDnaApi";
+import { answerDaily, getDailyDna, replaceDaily, dailyKey } from "@/lib/readingDnaApi";
 import { useDailyDna } from "./useDailyDna";
 import { matchedBooksKey } from "@/lib/matchApi";
 
@@ -68,5 +68,28 @@ describe("useDailyDna", () => {
     expect(vi.mocked(answerDaily)).toHaveBeenCalledWith(
       expect.objectContaining({ templateId: "t1", optionIndex: 0, localDate: result.current.localDate }),
     );
+  });
+
+  it("replace инвалидирует daily-запрос и запросы book-match (matchedBooksKey)", async () => {
+    vi.mocked(getDailyDna).mockResolvedValue({ status: "unavailable" });
+    vi.mocked(replaceDaily).mockResolvedValue({ status: "unavailable" });
+    const { client, wrapper } = createWrapper();
+    const invalidateSpy = vi.spyOn(client, "invalidateQueries");
+    const matchedKey = matchedBooksKey({}, 3);
+    client.setQueryData(matchedKey, [{ id: 1 }]);
+
+    const { result } = renderHook(() => useDailyDna(true), { wrapper });
+    await waitFor(() => expect(result.current.data?.status).toBe("unavailable"));
+
+    await act(async () => {
+      await result.current.replaceMutation.mutateAsync();
+    });
+
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: dailyKey(result.current.localDate),
+    });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["book-match"] });
+    expect(client.getQueryState(matchedKey)?.isInvalidated).toBe(true);
+    expect(vi.mocked(replaceDaily).mock.calls[0]?.[0]).toBe(result.current.localDate);
   });
 });

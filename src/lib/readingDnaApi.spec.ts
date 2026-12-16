@@ -9,6 +9,7 @@ import {
   getMyReadingDna,
   shareReadingTicket,
   getPublicReadingTickets,
+  answerDaily,
   type ReadingDnaInputData,
 } from "./readingDnaApi";
 import { apiClient } from "./api-client";
@@ -128,6 +129,44 @@ describe("readingDnaApi", () => {
       ticketNumber: "BS-7492-X",
     });
     expect(result).toBe(7);
+  });
+
+  it("answerDaily нормализует guestToken:null в undefined (не уходит null на провод)", async () => {
+    vi.mocked(apiClient.post).mockResolvedValueOnce({ status: "cooldown" });
+
+    await answerDaily({
+      templateId: "t1",
+      optionIndex: 1,
+      localDate: "2026-12-16",
+      guestToken: null,
+    });
+
+    expect(apiClient.post).toHaveBeenCalledWith("/reading-dna/daily/answer", {
+      templateId: "t1",
+      optionIndex: 1,
+      localDate: "2026-12-16",
+      guestToken: undefined,
+    });
+    const payload = vi.mocked(apiClient.post).mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(JSON.stringify(payload)).not.toContain("guestToken");
+  });
+
+  it("answerDaily сохраняет строковый guestToken как есть", async () => {
+    vi.mocked(apiClient.post).mockResolvedValueOnce({ status: "cooldown" });
+
+    await answerDaily({
+      templateId: "t1",
+      optionIndex: 0,
+      localDate: "2026-12-16",
+      guestToken: "guest-token-123",
+    });
+
+    expect(apiClient.post).toHaveBeenCalledWith("/reading-dna/daily/answer", {
+      templateId: "t1",
+      optionIndex: 0,
+      localDate: "2026-12-16",
+      guestToken: "guest-token-123",
+    });
   });
 
   it("getPublicReadingTickets отправляет GET на /reading-dna/public с limit и возвращает tickets", async () => {
