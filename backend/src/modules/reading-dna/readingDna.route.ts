@@ -5,7 +5,17 @@ import {
   readingDnaDuelInputSchema,
   readingDnaShareInputSchema,
   readingDnaClaimInputSchema,
+  dailyAnswerInputSchema,
+  dailyReplaceInputSchema,
 } from "./readingDna.schema.js";
+import {
+  findTicketForDaily,
+  getDailyForTicket,
+  answerDailyForTicket,
+  replaceDailyForTicket,
+  DailyConflictError,
+} from "./readingDnaDaily.service.js";
+import { isValidLocalDate } from "./readingDnaDaily.logic.js";
 import {
   previewDna,
   saveDna,
@@ -295,6 +305,101 @@ export async function readingDnaRoutes(fastify: FastifyInstance) {
     const userId = (request as any).user?.userId ?? (request as any).user?.id;
     const dna = await getMyDna(userId);
     return reply.send(createSuccessResponse({ dna }));
+  });
+
+  function resolveDailyUserId(request: FastifyRequest): number | null {
+    const user = (request as any).user;
+    return user?.userId ?? user?.id ?? null;
+  }
+
+  function todayUtc(): string {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function isUniqueViolation(error: unknown): boolean {
+    return (
+      typeof error === "object" &&
+      error !== null &&
+      (error as { code?: unknown }).code === "P2002"
+    );
+  }
+
+  function dailyConflictMessage(error: unknown): string {
+    return error instanceof DailyConflictError ? error.message : "Вопрос уже неактуален";
+  }
+
+  /**
+   * GET /api/reading-dna/daily?localDate=YYYY-MM-DD&guestToken=...
+   * Состояние среза дня для текущего пользователя или гостя.
+   */
+  fastify.get("/daily", async (request, reply) => {
+    const localDate = (request.query as { localDate?: string }).localDate ?? "";
+    const guestToken = (request.query as { guestToken?: string }).guestToken ?? null;
+    if (!isValidLocalDate(localDate, todayUtc())) {
+      return reply.status(400).send(createApiError(ErrorCodes.VALIDATION_ERROR, "Некорректная дата"));
+    }
+    const ticket = await findTicketForDaily(resolveDailyUserId(request), guestToken);
+    if (!ticket) return reply.send(createSuccessResponse({ status: "unavailable" }));
+    const result = await getDailyForTicket(ticket, localDate);
+    return reply.send(createSuccessResponse(result));
+  });
+
+  /**
+   * POST /api/reading-dna/daily/answer
+   * Ответ на активный вопрос среза дня.
+   */
+  fastify.post("/daily/answer", {
+    config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+  }, async (request, reply) => {
+    const parsed = dailyAnswerInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send(createApiError(ErrorCodes.VALIDATION_ERROR, parsed.error.issues[0]?.message ?? "Некорректные данные"));
+    }
+    if (!isValidLocalDate(parsed.data.localDate, todayUtc())) {
+      return reply.status(400).send(createApiError(ErrorCodes.VALIDATION_ERROR, "Некорректная дата"));
+    }
+    const ticket = await findTicketForDaily(resolveDailyUserId(request), parsed.data.guestToken ?? null);
+    if (!ticket) {
+      return reply.status(404).send(createApiError(ErrorCodes.NOT_FOUND, "Читательский билет не найден"));
+    }
+    try {
+      const result = await answerDailyForTicket(ticket, parsed.data);
+      return reply.send(createSuccessResponse(result));
+    } catch (error) {
+      if (error instanceof DailyConflictError || isUniqueViolation(error)) {
+        return reply.status(409).send(createApiError(ErrorCodes.CONFLICT, dailyConflictMessage(error)));
+      }
+      throw error;
+    }
+  });
+
+  /**
+   * POST /api/reading-dna/daily/replace
+   * Замена активного вопроса среза дня на следующий.
+   */
+  fastify.post("/daily/replace", {
+    config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+  }, async (request, reply) => {
+    const parsed = dailyReplaceInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send(createApiError(ErrorCodes.VALIDATION_ERROR, parsed.error.issues[0]?.message ?? "Некорректные данные"));
+    }
+    if (!isValidLocalDate(parsed.data.localDate, todayUtc())) {
+      return reply.status(400).send(createApiError(ErrorCodes.VALIDATION_ERROR, "Некорректная дата"));
+    }
+    const ticket = await findTicketForDaily(resolveDailyUserId(request), parsed.data.guestToken ?? null);
+    if (!ticket) {
+      return reply.status(404).send(createApiError(ErrorCodes.NOT_FOUND, "Читательский билет не найден"));
+    }
+    try {
+      const result = await replaceDailyForTicket(ticket, parsed.data.localDate);
+      return reply.send(createSuccessResponse(result));
+    } catch (error) {
+      if (error instanceof DailyConflictError || isUniqueViolation(error)) {
+        return reply.status(409).send(createApiError(ErrorCodes.CONFLICT, dailyConflictMessage(error)));
+      }
+      throw error;
+    }
   });
 
   /**

@@ -130,6 +130,35 @@ export const readingDnaClaimInputSchema = z.object({
 export type ReadingDnaClaimInput = z.infer<typeof readingDnaClaimInputSchema>;
 
 /**
+ * Локальная дата среза дня в формате YYYY-MM-DD.
+ */
+export const dailyLocalDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Ожидается дата YYYY-MM-DD");
+
+/**
+ * Входные данные для ответа на вопрос среза дня.
+ */
+export const dailyAnswerInputSchema = z.object({
+  templateId: z.string().min(1).max(80),
+  optionIndex: z.number().int().min(0).max(3),
+  localDate: dailyLocalDateSchema,
+  guestToken: z.string().min(8).max(80).optional(),
+});
+
+export type DailyAnswerInput = z.infer<typeof dailyAnswerInputSchema>;
+
+/**
+ * Входные данные для замены вопроса среза дня.
+ */
+export const dailyReplaceInputSchema = z.object({
+  localDate: dailyLocalDateSchema,
+  guestToken: z.string().min(8).max(80).optional(),
+});
+
+export type DailyReplaceInput = z.infer<typeof dailyReplaceInputSchema>;
+
+/**
  * Схема ответа публичного / сохраненного билета Reading DNA.
  */
 export const readingDnaResponseSchema = z.object({

@@ -3,6 +3,7 @@ import {
   readingDnaInputSchema,
   readingDnaDuelInputSchema,
   readingDnaResponseSchema,
+  dailyAnswerInputSchema,
 } from "./readingDna.schema.js";
 
 describe("readingDna.schema", () => {
@@ -122,6 +123,15 @@ describe("readingDna.schema", () => {
         ],
       })
     ).toThrow(/Некорректный URL обложки/i);
+  });
+
+  it("dailyAnswer принимает валидный ввод и режет optionIndex вне 0..3", () => {
+    expect(dailyAnswerInputSchema.safeParse({
+      templateId: "half-page-sentence", optionIndex: 1, localDate: "2026-12-16",
+    }).success).toBe(true);
+    expect(dailyAnswerInputSchema.safeParse({
+      templateId: "half-page-sentence", optionIndex: 9, localDate: "2026-12-16",
+    }).success).toBe(false);
   });
 
   it("валидирует выходную схему ответа билета ReadingDna", () => {

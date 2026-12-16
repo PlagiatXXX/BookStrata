@@ -42,6 +42,30 @@ vi.mock("./celebrityDna.service.js", () => ({
   conductCelebrityDuel: celebrityMocks.conductCelebrityDuel,
 }));
 
+const dailyMocks = vi.hoisted(() => {
+  class DailyConflictError extends Error {
+    constructor(message: string) {
+      super(message);
+      this.name = "DailyConflictError";
+    }
+  }
+  return {
+    findTicketForDaily: vi.fn(),
+    getDailyForTicket: vi.fn(),
+    answerDailyForTicket: vi.fn(),
+    replaceDailyForTicket: vi.fn(),
+    DailyConflictError,
+  };
+});
+
+vi.mock("./readingDnaDaily.service.js", () => ({
+  findTicketForDaily: dailyMocks.findTicketForDaily,
+  getDailyForTicket: dailyMocks.getDailyForTicket,
+  answerDailyForTicket: dailyMocks.answerDailyForTicket,
+  replaceDailyForTicket: dailyMocks.replaceDailyForTicket,
+  DailyConflictError: dailyMocks.DailyConflictError,
+}));
+
 vi.mock("../auth/auth.middleware.js", () => ({
   authMiddleware: vi.fn(async (request: any, reply: any) => {
     if (!mockCurrentUser) {
@@ -444,6 +468,133 @@ describe("readingDna.route", () => {
       const json = response.json();
       expect(json.data.shareCount).toBe(5);
       expect(mocks.incrementShareCount).toHaveBeenCalledWith("BS-7492-X");
+    });
+  });
+
+  describe("daily (срез дня)", () => {
+    const today = () => new Date().toISOString().slice(0, 10);
+
+    it("GET /daily без токена и без юзера — unavailable, не ошибка", async () => {
+      mockCurrentUser = null;
+      dailyMocks.findTicketForDaily.mockResolvedValue(null);
+
+      const res = await app.inject({
+        method: "GET",
+        url: `/api/reading-dna/daily?localDate=${today()}`,
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().data).toEqual({ status: "unavailable" });
+    });
+
+    it("GET /daily с невалидной датой — 400", async () => {
+      const res = await app.inject({
+        method: "GET",
+        url: "/api/reading-dna/daily?localDate=2099-01-01",
+      });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.code).toBe("validation_error");
+    });
+
+    it("POST /daily/answer с чужим guestToken — 404", async () => {
+      mockCurrentUser = null;
+      dailyMocks.findTicketForDaily.mockResolvedValue(null);
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/reading-dna/daily/answer",
+        payload: {
+          templateId: "half-page-sentence",
+          optionIndex: 0,
+          localDate: today(),
+          guestToken: "foreign-token-123",
+        },
+      });
+      expect(res.statusCode).toBe(404);
+    });
+
+    it("POST /daily/answer с протухшим templateId — 409", async () => {
+      mockCurrentUser = null;
+      dailyMocks.findTicketForDaily.mockResolvedValue({ id: 1, profileVersion: 1 });
+      dailyMocks.answerDailyForTicket.mockRejectedValue(
+        new dailyMocks.DailyConflictError("Вопрос уже неактуален"),
+      );
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/reading-dna/daily/answer",
+        payload: {
+          templateId: "draining-book",
+          optionIndex: 0,
+          localDate: today(),
+          guestToken: "own-token-12345",
+        },
+      });
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error.code).toBe("conflict");
+    });
+
+    it("POST /daily/answer при гонке с P2002 — 409", async () => {
+      mockCurrentUser = null;
+      dailyMocks.findTicketForDaily.mockResolvedValue({ id: 1, profileVersion: 1 });
+      dailyMocks.answerDailyForTicket.mockRejectedValue(
+        Object.assign(new Error("Unique constraint failed"), { code: "P2002" }),
+      );
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/reading-dna/daily/answer",
+        payload: {
+          templateId: "half-page-sentence",
+          optionIndex: 0,
+          localDate: today(),
+          guestToken: "own-token-12345",
+        },
+      });
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error.code).toBe("conflict");
+    });
+
+    it("POST /daily/answer с невалидной localDate — 400, сервис не вызывается", async () => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/reading-dna/daily/answer",
+        payload: {
+          templateId: "half-page-sentence",
+          optionIndex: 0,
+          localDate: "2099-01-01",
+          guestToken: "own-token-12345",
+        },
+      });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.code).toBe("validation_error");
+      expect(dailyMocks.findTicketForDaily).not.toHaveBeenCalled();
+    });
+
+    it("POST /daily/replace при P2002 — 409", async () => {
+      mockCurrentUser = null;
+      dailyMocks.findTicketForDaily.mockResolvedValue({ id: 1, profileVersion: 1 });
+      dailyMocks.replaceDailyForTicket.mockRejectedValue(
+        Object.assign(new Error("Unique constraint failed"), { code: "P2002" }),
+      );
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/reading-dna/daily/replace",
+        payload: { localDate: today(), guestToken: "own-token-12345" },
+      });
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error.code).toBe("conflict");
+    });
+
+    it("POST /daily/replace с невалидной localDate — 400", async () => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/reading-dna/daily/replace",
+        payload: { localDate: "2099-01-01", guestToken: "own-token-12345" },
+      });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.code).toBe("validation_error");
+      expect(dailyMocks.findTicketForDaily).not.toHaveBeenCalled();
     });
   });
 });
