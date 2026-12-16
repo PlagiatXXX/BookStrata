@@ -1457,7 +1457,7 @@ export const TOPIC_CONTENT: Record<string, TopicContent> = {
         bookSlugs: [
           "maski-fumiko-enti",
           "melkiy-sneg-dzyunitiro-tanidzaki",
-          "krugi-na-vode-antologiya-sovremennoj-zhenskoj-prozy-yaponii-sbornik-kollektiv-avtorov",
+          "krugi-na-vode-antologiya-sovremennoj-zhenskoj-prozy-yaponii-kollektiv-avtorov",
           "sverstniki-povesti-higuti-itiyo",
           "portret-damy-s-zhemchugami-kan-kikuti",
           "shest-rasskazov-fumiko-hayasi",
