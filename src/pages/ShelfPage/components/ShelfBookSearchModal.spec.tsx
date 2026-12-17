@@ -118,14 +118,14 @@ describe("ShelfBookSearchModal", () => {
     expect(apiTrackEvent).not.toHaveBeenCalled();
   });
 
-  it("отправляет количество результатов поиска на полке без текста запроса", async () => {
+  it("отправляет текст запроса и количество результатов поиска на полке", async () => {
     mockSearch.mockResolvedValueOnce(0);
     render(<ShelfBookSearchModal isOpen initialStatus="reading" onClose={vi.fn()} />);
     const input = screen.getByPlaceholderText(/название книги или автора/i);
     fireEvent.change(input, { target: { value: "Секретный запрос" } });
     fireEvent.click(screen.getByRole("button", { name: "Найти" }));
     await waitFor(() => expect(apiTrackEvent).toHaveBeenCalledExactlyOnceWith("book_search", {
-      source: "shelf", pageType: "own", status: "reading", resultsCount: 0,
+      source: "shelf", pageType: "own", status: "reading", query: "Секретный запрос", resultsCount: 0,
     }));
   });
 

@@ -147,7 +147,9 @@ function renderMetaSummary(
       ? shelfStatuses[value as keyof typeof shelfStatuses] : "";
     const transition = [statusLabel(meta.fromStatus), statusLabel(meta.toStatus)].filter(Boolean).join(" → ");
     const details = [
-      source, transition || statusLabel(meta.status),
+      source,
+      typeof meta.query === "string" && meta.query && `«${meta.query}»`,
+      transition || statusLabel(meta.status),
       typeof meta.resultsCount === "number" && `Найдено ${meta.resultsCount}`,
       typeof meta.count === "number" && `Книг ${meta.count}`,
       typeof meta.isPublic === "boolean" && (meta.isPublic ? "Открыта" : "Закрыта"),

@@ -127,7 +127,7 @@ export function ShelfBookSearchModal({
     const resultsCount = await search(trimmed);
     if (resultsCount == null) return;
     void apiTrackEvent("book_search", {
-      source: "shelf", pageType: "own", status: initialStatus, resultsCount,
+      source: "shelf", pageType: "own", status: initialStatus, query: trimmed, resultsCount,
     });
   };
 
