@@ -57,6 +57,7 @@ export default function BlogArticlePage() {
         publishedTime={meta.date}
         dateModified={meta.updated}
         author={meta.author}
+        authorUrl={meta.authorUrl ?? "/about#author"}
         breadcrumbs={[
           { name: "Главная", url: "/" },
           { name: "Блог", url: "/blog" },
@@ -83,7 +84,9 @@ export default function BlogArticlePage() {
           <h1>{meta.title}</h1>
           <p className="blog-article__lede">{meta.description}</p>
           <div className="blog-meta">
-            <span>{`${meta.author}${meta.authorRole ? ` · ${meta.authorRole}` : ""}`}</span>
+            <Link to={meta.authorUrl ?? "/about#author"}>
+              {`${meta.author}${meta.authorRole ? ` · ${meta.authorRole}` : ""}`}
+            </Link>
             <span>
               <Calendar size={14} aria-hidden="true" />
               {formatArticleDate(meta.date)}

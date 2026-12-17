@@ -31,6 +31,8 @@ interface SEOHeadProps {
   /** Дата последнего изменения (article:modified_time, dateModified в JSON-LD) */
   dateModified?: string;
   author?: string;
+  /** Ссылка на профиль/страницу автора для Article JSON-LD */
+  authorUrl?: string;
   noindex?: boolean;
   breadcrumbs?: { name: string; url: string }[];
   /** Не добавлять «| BookStrata» к <title> (страницы книг: место в выдаче важнее бренда). og:title/twitter:title всё равно получают бренд. */
@@ -108,6 +110,7 @@ export function SEOHead({
   publishedTime,
   dateModified,
   author,
+  authorUrl,
   noindex,
   breadcrumbs,
   person,
@@ -215,7 +218,19 @@ export function SEOHead({
           headline: title,
           description,
           image: imageUrl,
-          author: author ? { "@type": "Person", name: author } : undefined,
+          author: author
+            ? {
+                "@type": "Person",
+                name: author,
+                ...(authorUrl
+                  ? {
+                      url: authorUrl.startsWith("http")
+                        ? authorUrl
+                        : `${SITE_URL}${authorUrl}`,
+                    }
+                  : {}),
+              }
+            : undefined,
           datePublished: publishedTime,
           ...(dateModified ? { dateModified } : {}),
           publisher: { "@type": "Organization", name: SITE_NAME },

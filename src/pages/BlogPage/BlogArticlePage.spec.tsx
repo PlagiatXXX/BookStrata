@@ -47,14 +47,21 @@ describe("BlogArticlePage — обработка 404", () => {
         name: "Почему мы не стали копировать Goodreads",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Фёдор · создатель BookStrata")).toBeInTheDocument();
+    const authorLink = screen.getByRole("link", {
+      name: "Фёдор · создатель BookStrata",
+    });
+    expect(authorLink).toHaveAttribute("href", "/about#author");
 
     const articleLd = Array.from(
       document.querySelectorAll('script[type="application/ld+json"]'),
     )
       .map((el) => JSON.parse(el.textContent || "{}"))
       .find((data) => data["@type"] === "Article");
-    expect(articleLd.author).toEqual({ "@type": "Person", name: "Фёдор" });
+    expect(articleLd.author).toEqual({
+      "@type": "Person",
+      name: "Фёдор",
+      url: "https://bookstrata.ru/about#author",
+    });
     expect(articleLd.dateModified).toBeUndefined();
   });
 

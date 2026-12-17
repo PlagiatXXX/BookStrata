@@ -124,7 +124,7 @@ export default function AboutPage() {
         breadcrumbs={[{ name: "Главная", url: "/" }, { name: "О проекте", url: "/about" }]}
       />
 
-      {/* AboutPage JSON-LD */}
+      {/* AboutPage + Person JSON-LD */}
       <Helmet>
         <script type="application/ld+json">
           {JSON.stringify({
@@ -137,6 +137,20 @@ export default function AboutPage() {
               "@type": "Organization",
               "@id": "https://bookstrata.ru#organization",
             },
+          })}
+        </script>
+        <script type="application/ld+json">
+          {JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Person",
+            "@id": "https://bookstrata.ru/about#author",
+            name: "Фёдор",
+            jobTitle: "создатель BookStrata",
+            url: "https://bookstrata.ru/about#author",
+            worksFor: {
+              "@id": "https://bookstrata.ru#organization",
+            },
+            sameAs: [COMMUNITY_LINKS.telegram, COMMUNITY_LINKS.vk],
           })}
         </script>
       </Helmet>
@@ -226,25 +240,60 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* ======== СТАТИСТИКА ======== */}
+      {/* ======== ЧТО УЖЕ ЕСТЬ ======== */}
       <section className="py-16 md:py-20 px-4 bg-white border-b border-slate-100">
         <div className="max-w-5xl mx-auto">
           <FadeIn>
-            <h2 className="text-2xl md:text-3xl font-bold text-slate-800 text-center mb-12">
-              BookStrata в цифрах
-            </h2>
+            <div className="text-center mb-12">
+              <h2 className="text-2xl md:text-3xl font-bold text-slate-800 mb-3">
+                Что уже есть на BookStrata
+              </h2>
+              <p className="text-slate-500 max-w-2xl mx-auto">
+                Публичный сервис для читателей: визуальные рейтинги книг, подборки,
+                читательский ДНК и материалы о книжном вкусе.
+              </p>
+            </div>
           </FadeIn>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-12">
-            {[1, 2, 3, 4].map((_, i) => (
-              <FadeIn key={i} delay={i * 0.1}>
-                <div className="text-center">
-                  <div className="text-4xl md:text-5xl font-black bg-linear-to-br from-violet-600/30 to-fuchsia-600/30 bg-clip-text text-transparent">
-                    &infin;
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[
+              {
+                icon: <Layers size={22} />,
+                title: "Тир-листы",
+                description: "Пользовательские рейтинги книг по уровням от S до D.",
+                to: "/templates?section=public",
+              },
+              {
+                icon: <BookOpen size={22} />,
+                title: "Рейтинги и коллекции",
+                description: "Подборки книг по жанрам и темам от команды проекта.",
+                to: "/collections",
+              },
+              {
+                icon: <Brain size={22} />,
+                title: "Книжный ДНК",
+                description: "Интерактивный тест о читательском вкусе и совместимости.",
+                to: "/reading-dna",
+              },
+              {
+                icon: <Pen size={22} />,
+                title: "Блог",
+                description: "Статьи о книжных рейтингах, читательском вкусе и проекте.",
+                to: "/blog",
+              },
+            ].map((item, i) => (
+              <FadeIn key={item.title} delay={i * 0.05}>
+                <Link
+                  to={item.to}
+                  className="group block h-full rounded-2xl border border-slate-200 bg-zinc-50 p-5 transition-colors hover:border-violet-300 hover:bg-violet-50/50"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center mb-4">
+                    {item.icon}
                   </div>
-                  <div className="text-sm text-slate-400 mt-1 italic">
-                    {["Это только начало", "Скоро", "В процессе", "Stay tuned"][i]}
-                  </div>
-                </div>
+                  <h3 className="text-base font-semibold text-slate-800 mb-2 group-hover:text-violet-700">
+                    {item.title}
+                  </h3>
+                  <p className="text-sm text-slate-500 leading-relaxed">{item.description}</p>
+                </Link>
               </FadeIn>
             ))}
           </div>
@@ -335,6 +384,82 @@ export default function AboutPage() {
               </FadeIn>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* ======== АВТОР ПРОЕКТА ======== */}
+      <section id="author" className="py-16 md:py-20 px-4 bg-white border-t border-slate-100">
+        <div className="max-w-4xl mx-auto">
+          <FadeIn>
+            <div className="rounded-2xl border border-slate-200 bg-zinc-50 p-6 md:p-8">
+              <h2 className="text-2xl md:text-3xl font-bold text-slate-800 mb-2">
+                Автор проекта
+              </h2>
+              <h3 className="text-xl font-bold text-slate-800 mb-1">
+                Фёдор
+              </h3>
+              <p className="text-sm font-medium text-slate-500 mb-4">
+                создатель BookStrata
+              </p>
+              <p className="text-slate-600 leading-relaxed mb-5">
+                Фёдор — автор и создатель BookStrata. Пишет статьи о книжных
+                рейтингах, читательском вкусе и устройстве платформы, развивает
+                сервис и отвечает за его содержание.
+              </p>
+              <div className="flex flex-wrap gap-3 text-sm">
+                <Link
+                  to="/blog"
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <Pen size={16} />
+                  Статьи автора
+                </Link>
+                <a
+                  href={COMMUNITY_LINKS.telegram}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <Send size={16} />
+                  Telegram
+                </a>
+                <a
+                  href="mailto:bookstrata@mail.ru"
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  bookstrata@mail.ru
+                </a>
+              </div>
+            </div>
+          </FadeIn>
+        </div>
+      </section>
+
+      {/* ======== РЕДАКЦИОННАЯ ПОЛИТИКА ======== */}
+      <section id="editorial" className="py-16 md:py-20 px-4 bg-zinc-50 border-t border-slate-100">
+        <div className="max-w-4xl mx-auto">
+          <FadeIn>
+            <h2 className="text-2xl md:text-3xl font-bold text-slate-800 mb-4">
+              Редакционная политика
+            </h2>
+            <div className="space-y-4 text-slate-600 leading-relaxed">
+              <p>
+                Материалы BookStrata готовит команда проекта. Мы опираемся на
+                читательские оценки, открытые данные о книгах и собственные
+                наблюдения, а в статьях указываем автора и источники.
+              </p>
+              <p>
+                Пользовательские тир-листы отражают мнение их авторов, а не
+                редакции BookStrata. Мы не выдаём пересказ чужих материалов за
+                собственный текст и стараемся отделять факты от субъективных
+                оценок.
+              </p>
+              <p>
+                Если при подготовке материала использовались инструменты
+                автоматизации или ИИ, мы сообщаем об этом в тексте.
+              </p>
+            </div>
+          </FadeIn>
         </div>
       </section>
 

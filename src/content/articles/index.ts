@@ -6,6 +6,8 @@ export interface ArticleMeta {
   readingTime: string
   /** Имя автора статьи (показывается в byline и уходит в Article JSON-LD) */
   author: string
+  /** Ссылка на страницу/блок автора (для byline и Person JSON-LD) */
+  authorUrl?: string
   /** Роль/специализация автора для byline, если есть */
   authorRole?: string
   /** Дата последнего содержательного обновления (YYYY-MM-DD), если была */
@@ -21,6 +23,7 @@ export const articlesMeta: ArticleMeta[] = [
     date: "2026-07-17",
     readingTime: "4 мин",
     author: "Фёдор",
+    authorUrl: "/about#author",
     authorRole: "создатель BookStrata",
   },
   {
@@ -30,6 +33,7 @@ export const articlesMeta: ArticleMeta[] = [
     date: "2026-07-17",
     readingTime: "5 мин",
     author: "Фёдор",
+    authorUrl: "/about#author",
     authorRole: "создатель BookStrata",
   },
   {
@@ -39,6 +43,7 @@ export const articlesMeta: ArticleMeta[] = [
     date: "2026-11-23",
     readingTime: "6 мин",
     author: "Фёдор",
+    authorUrl: "/about#author",
     authorRole: "создатель BookStrata",
     image: "/og-reading-dna.webp",
   },
@@ -49,6 +54,7 @@ export const articlesMeta: ArticleMeta[] = [
     date: "2026-11-23",
     readingTime: "8 мин",
     author: "Фёдор",
+    authorUrl: "/about#author",
     authorRole: "создатель BookStrata",
     image: "/og-reading-dna.webp",
   },
@@ -59,6 +65,7 @@ export const articlesMeta: ArticleMeta[] = [
     date: "2026-06-09",
     readingTime: "1 мин",
     author: "Фёдор",
+    authorUrl: "/about#author",
     authorRole: "создатель BookStrata",
   },
 ]

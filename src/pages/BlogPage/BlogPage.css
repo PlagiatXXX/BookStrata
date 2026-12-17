@@ -472,6 +472,7 @@
 
 .blog-meta,
 .blog-meta > span,
+.blog-meta > a,
 .blog-discovery-card__meta,
 .blog-likes {
   display: flex;
@@ -486,8 +487,19 @@
 }
 
 .blog-meta > span,
+.blog-meta > a,
 .blog-likes {
   gap: 0.4rem;
+}
+
+.blog-meta > a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+.blog-meta > a:hover {
+  color: var(--blog-ink);
+  text-decoration: underline;
 }
 
 .blog-story-card__copy .blog-text-link {
