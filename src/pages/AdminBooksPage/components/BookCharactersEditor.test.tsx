@@ -157,6 +157,7 @@ describe("BookCharactersEditor", () => {
       traits: ["проницательный", "лидер"],
       summary:
         "Наследник герцога Лето, вынужденный выживать среди песков Арракиса.",
+      quote: null,
       relations: [{ targetName: "Леди Джессика", label: "мать" }],
     });
     expect(imported[1].role).toBe("antagonist");

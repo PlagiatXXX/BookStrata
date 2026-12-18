@@ -16,6 +16,7 @@ import { Spinner } from "@/components/Spinner";
 import { Icon } from "@/components/Icon";
 import NotFoundPage from "@/pages/NotFoundPage/NotFoundPage";
 import { getSeries, type SeriesBookDnaAxes } from "@/lib/seriesApi";
+import { SERIES_ROLE_META } from "@/lib/seriesRoles";
 import { pluralize } from "@/lib/plural";
 import { AXIS_LABELS } from "@/features/book-match/domain/types";
 import {
@@ -394,16 +395,15 @@ export default function SeriesPage() {
                             №{formatSeriesOrder(book.seriesOrder)}
                           </div>
                         )}
-                        {book.seriesRole === "prequel" && (
-                          <span className="shrink-0 rounded-lg bg-sky-400/15 border border-sky-400/35 px-2.5 py-1 text-xs font-semibold text-sky-300">
-                            Приквел
-                          </span>
-                        )}
-                        {book.seriesRole === "spin_off" && (
-                          <span className="shrink-0 rounded-lg bg-violet-400/15 border border-violet-400/35 px-2.5 py-1 text-xs font-semibold text-violet-300">
-                            Спин-офф
-                          </span>
-                        )}
+                        {book.seriesRole &&
+                          book.seriesRole !== "main" &&
+                          SERIES_ROLE_META[book.seriesRole] && (
+                            <span
+                              className={`shrink-0 rounded-lg border px-2.5 py-1 text-xs font-semibold ${SERIES_ROLE_META[book.seriesRole].badgeClass}`}
+                            >
+                              {SERIES_ROLE_META[book.seriesRole].label}
+                            </span>
+                          )}
 
                         {/* Обложка */}
                         <div className="w-16 sm:w-20 aspect-2/3 rounded-lg overflow-hidden border border-white/10 shrink-0 bg-black/40">

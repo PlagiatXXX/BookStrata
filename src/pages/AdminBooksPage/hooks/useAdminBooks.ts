@@ -23,10 +23,12 @@ import {
   type BookUpdateInput,
 } from "@/lib/adminBooksApi";
 
+import type { SeriesRole } from "@/lib/seriesRoles";
+
 export type StatusFilter = "all" | "published" | "draft";
 
 export type OriginFilter = "all" | "tier-list" | "catalog";
-export type SeriesRoleFilter = "all" | "main" | "prequel" | "spin_off";
+export type SeriesRoleFilter = "all" | SeriesRole;
 
 export function useAdminBooks() {
   const queryClient = useQueryClient();

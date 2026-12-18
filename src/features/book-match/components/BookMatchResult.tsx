@@ -9,9 +9,11 @@ import type { MatchResult } from "../domain/types";
 interface BookMatchResultProps {
   result: MatchResult;
   onReset: () => void;
+  /** Показывать ли кнопку сброса (в базовом режиме ДНК сбрасывать нечего) */
+  canReset?: boolean;
 }
 
-export function BookMatchResult({ result, onReset }: BookMatchResultProps) {
+export function BookMatchResult({ result, onReset, canReset = true }: BookMatchResultProps) {
   const rows = sortDiffsForDisplay(result.diffs);
   return (
     <div className="space-y-2 mt-4">
@@ -36,16 +38,18 @@ export function BookMatchResult({ result, onReset }: BookMatchResultProps) {
           </div>
         );
       })}
-      <div className="text-center pt-2">
-        <button
-          type="button"
-          onClick={onReset}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-(--bp-primary)/30 px-3.5 py-2 text-xs font-medium text-(--bp-primary) transition-all duration-200 hover:bg-(--bp-primary)/10 hover:border-(--bp-primary)/50 hover:shadow-[0_0_15px_rgba(255,183,135,0.15)] active:scale-95 cursor-pointer"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          Сбросить настройки
-        </button>
-      </div>
+      {canReset && (
+        <div className="text-center pt-2">
+          <button
+            type="button"
+            onClick={onReset}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-(--bp-primary)/30 px-3.5 py-2 text-xs font-medium text-(--bp-primary) transition-all duration-200 hover:bg-(--bp-primary)/10 hover:border-(--bp-primary)/50 hover:shadow-[0_0_15px_rgba(255,183,135,0.15)] active:scale-95 cursor-pointer"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Сбросить настройки
+          </button>
+        </div>
+      )}
     </div>
   );
 }

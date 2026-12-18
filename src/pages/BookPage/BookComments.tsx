@@ -119,7 +119,9 @@ export function BookComments({ slug, initialItems, initialTotal }: BookCommentsP
   const renderCommentCard = (c: BookCommentType, isReply = false) => (
     <article
       key={c.id}
-      className={`bp-glass-panel ${isReply ? "p-3 sm:p-4 bg-black/20" : "p-4 sm:p-6"} rounded-none border border-primary/20 shadow-lg relative overflow-hidden`}
+      className={`rounded-[16px] border border-(--bp-outline-variant)/60 ${
+        isReply ? "bg-(--bp-surface-container-low)/50 p-3" : "bg-(--bp-surface-container-low)/75 p-4"
+      } min-w-0`}
     >
       {/* Геометрические уголки (арт-деко) для основных комментариев */}
       {!isReply && (
@@ -209,7 +211,7 @@ export function BookComments({ slug, initialItems, initialTotal }: BookCommentsP
               </div>
             </div>
           ) : (
-            <p className={`${c.isDeleted ? "text-white/40 italic" : "text-white/80"} leading-relaxed mb-4 text-sm whitespace-pre-wrap break-words [overflow-wrap:anywhere]`}>
+            <p className={`${c.isDeleted ? "text-white/40 italic" : "text-white/80"} mb-4 text-[15px] leading-[23px] whitespace-pre-wrap break-words [overflow-wrap:anywhere]`}>
               {c.content}
             </p>
           )}
@@ -350,20 +352,23 @@ export function BookComments({ slug, initialItems, initialTotal }: BookCommentsP
     <section
       id="discussion"
       aria-labelledby="book-discussion-heading"
-      className="relative py-10 md:py-16 bg-[var(--bp-background)] border-t border-primary/20 scroll-mt-20"
+      className="rounded-[24px] border border-(--bp-outline-variant)/60 bg-(--bp-surface-container)/60 p-4 backdrop-blur-xl scroll-mt-24 md:p-6"
     >
-      <div className="max-w-[1100px] mx-auto px-4 md:px-5">
-        <div className="flex items-center justify-between mb-6 md:mb-8 border-b border-primary/20 pb-4">
+      <div className="flex flex-col gap-5">
+        <div>
           <h2
             id="book-discussion-heading"
-            className="bp-display text-white tracking-widest uppercase text-xl md:text-2xl"
+            className="bp-font-headline text-[28px] font-semibold leading-[34px] text-(--bp-on-surface)"
           >
-            Обсуждение <span className="text-[var(--bp-primary)] text-base ml-2">{total}</span>
+            Обсуждение{" "}
+            <span className="ml-1 bp-font-mono text-[12px] font-semibold text-(--bp-primary) tabular-nums">
+              {total}
+            </span>
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8">
-          <div className="md:col-span-8 flex flex-col gap-4 sm:gap-6 min-w-0">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
+          <div className="flex min-w-0 flex-col gap-3 md:col-span-7">
             {rootComments.length === 0 && (
               <p className="text-white/50 text-sm leading-relaxed">
                 Пока нет обсуждений. Будьте первым, кто поделится впечатлением о книге.
@@ -385,9 +390,9 @@ export function BookComments({ slug, initialItems, initialTotal }: BookCommentsP
           </div>
 
           {/* Форма добавления — в правой колонке на десктопе, снизу под комментариями на мобильном */}
-          <div className="md:col-span-4 min-w-0">
-            <div className="bp-glass-panel p-4 sm:p-6 border border-primary/20 shadow-lg static md:sticky md:top-24">
-              <h3 className="bp-label-caps text-[var(--bp-primary)] tracking-widest uppercase mb-3 sm:mb-4 text-xs sm:text-sm">
+          <div className="min-w-0 md:col-span-5">
+            <div className="rounded-[16px] border border-(--bp-outline-variant)/60 bg-(--bp-surface-container-low)/75 p-4">
+              <h3 className="mb-3 bp-font-label text-[12px] font-bold uppercase tracking-[0.04em] text-(--bp-on-surface-variant)">
                 Ваше мнение
               </h3>
               {user ? (
@@ -395,18 +400,20 @@ export function BookComments({ slug, initialItems, initialTotal }: BookCommentsP
                   <textarea
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
-                    placeholder="Поделитесь впечатлением о книге..."
+                    placeholder="Поделитесь впечатлением или любимой цитатой..."
                     maxLength={2000}
                     rows={4}
-                    className="w-full min-w-0 bg-black/40 border border-primary/30 rounded-lg p-3 text-sm text-white/90 placeholder-white/30 outline-none focus:border-primary transition-colors resize-y"
+                    className="min-w-0 w-full resize-y rounded-[12px] border border-(--bp-outline-variant) bg-(--bp-surface-container-low)/80 p-3 bp-font-body text-[15px] leading-[22px] text-(--bp-on-surface) placeholder-(--bp-outline) outline-none transition-colors focus:border-(--bp-primary)"
                   />
-                  <div className="flex items-center justify-between mt-3">
-                    <span className="text-[10px] text-white/30">{draft.length}/2000</span>
+                  <div className="mt-3 flex items-center justify-between">
+                    <span className="bp-font-mono text-[12px] font-semibold text-(--bp-on-surface-variant) tabular-nums">
+                      {draft.length}/2000
+                    </span>
                     <button
                       type="button"
                       onClick={() => submitCreate()}
                       disabled={!draft.trim() || createComment.isPending}
-                      className="bp-label-caps bg-[var(--bp-primary)] hover:bg-[var(--bp-primary-container)] text-[var(--bp-on-primary)] px-4 sm:px-5 py-2.5 rounded-lg transition-colors disabled:opacity-40 text-xs sm:text-sm"
+                      className="rounded-[12px] bg-(--bp-primary) px-5 py-2.5 bp-font-label text-[14px] font-bold leading-5 text-(--bp-on-primary) transition-opacity hover:opacity-90 disabled:opacity-40"
                     >
                       {createComment.isPending ? "Отправка..." : "Отправить"}
                     </button>

@@ -19,43 +19,32 @@ export function BookSignUpCta({ redirectTo }: BookSignUpCtaProps) {
   const redirect = encodeURIComponent(redirectTo);
 
   return (
-    <section className="relative py-16 overflow-hidden">
-      {/* Фоновый градиент */}
-      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[var(--bp-primary)]/5 to-transparent pointer-events-none" />
-
-      <div className="relative z-10 max-w-[700px] mx-auto px-4 md:px-5">
-        <div className="bp-glass-panel p-8 md:p-10 rounded-2xl border border-[var(--bp-primary)]/20 shadow-[0_0_40px_rgba(255,183,135,0.08)] text-center relative overflow-hidden">
-          {/* Декоративные углы (арт-деко) */}
-          <div aria-hidden className="absolute top-3 left-3 w-4 h-4 border-t border-l border-[var(--bp-primary)]/40" />
-          <div aria-hidden className="absolute top-3 right-3 w-4 h-4 border-t border-r border-[var(--bp-primary)]/40" />
-          <div aria-hidden className="absolute bottom-3 left-3 w-4 h-4 border-b border-l border-[var(--bp-primary)]/40" />
-          <div aria-hidden className="absolute bottom-3 right-3 w-4 h-4 border-b border-r border-[var(--bp-primary)]/40" />
-
-          {/* Иконка */}
-          <div className="w-16 h-16 mx-auto mb-5 rounded-full bg-[var(--bp-primary)]/10 border border-[var(--bp-primary)]/30 flex items-center justify-center">
-            <Icon name="person_add" className="text-[var(--bp-primary)] text-3xl" />
+    <section className="relative overflow-hidden py-6 md:py-10">
+      <div className="relative z-10">
+        <div className="relative overflow-hidden rounded-[24px] border border-(--bp-primary)/30 bg-(--bp-surface-container)/60 p-8 text-center backdrop-blur-xl md:p-10">
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full border border-(--bp-primary)/30 bg-(--bp-primary)/10">
+            <Icon name="person_add" className="text-3xl text-(--bp-primary)" />
           </div>
 
-          <h2 className="bp-display text-white text-xl md:text-2xl mb-3 drop-shadow-lg">
+          <h2 className="bp-font-headline mb-3 text-[28px] font-semibold leading-[34px] text-(--bp-on-surface) md:text-[36px] md:leading-[42px]">
             Присоединяйтесь к BookStrata
           </h2>
-          <p className="text-white/60 text-sm md:text-base leading-relaxed mb-8 max-w-md mx-auto">
+          <p className="mx-auto mb-8 max-w-md bp-font-body text-[15px] leading-[22px] text-(--bp-on-surface-variant)">
             Оценивайте книги, составляйте тир-листы, делитесь впечатлениями
             с единомышленниками
           </p>
 
-          {/* Кнопки */}
-          <div className="flex items-center justify-center gap-4 flex-wrap">
+          <div className="flex flex-wrap items-center justify-center gap-4">
             <Link
               to={`/auth?mode=register&redirect=${redirect}`}
-              className="inline-flex items-center gap-2 bg-[var(--bp-primary)] hover:bg-[var(--bp-primary-container)] text-[var(--bp-on-primary)] bp-label-caps px-7 py-3 rounded-lg shadow-[0_0_20px_rgba(255,183,135,0.3)] hover:shadow-[0_0_30px_rgba(255,183,135,0.5)] transition-all"
+              className="inline-flex items-center gap-2 rounded-[12px] bg-(--bp-primary) px-7 py-3 bp-font-label text-[14px] font-bold leading-5 text-(--bp-on-primary) transition-opacity hover:opacity-90"
             >
               <Icon name="person_add" className="text-sm" />
               Создать аккаунт
             </Link>
             <Link
               to={`/auth?mode=login&redirect=${redirect}`}
-              className="bp-label-caps text-white/50 hover:text-white transition-colors tracking-widest text-sm"
+              className="bp-font-label text-[14px] font-bold leading-5 text-(--bp-on-surface-variant) transition-colors hover:text-(--bp-on-surface)"
             >
               Войти
             </Link>

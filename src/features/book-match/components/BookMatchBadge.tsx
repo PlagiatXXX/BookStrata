@@ -52,24 +52,36 @@ export function BookMatchBadge({ book }: BookMatchBadgeProps) {
     const isHigh = dnaResult.score >= 75;
     const isMedium = dnaResult.score >= 50 && dnaResult.score < 75;
     const colorClasses = isHigh
-      ? "text-emerald-400 bg-emerald-500/10 border-emerald-500/20 hover:bg-emerald-500/20"
+      ? "border-(--bp-success)/50 bg-(--bp-surface-container)/75 text-(--bp-success) hover:border-(--bp-success)"
       : isMedium
-      ? "text-amber-400 bg-amber-500/10 border-amber-500/20 hover:bg-amber-500/20"
-      : "text-white/60 bg-white/5 border-white/10 hover:bg-white/10";
+      ? "border-amber-400/50 bg-(--bp-surface-container)/75 text-amber-400 hover:border-amber-400"
+      : "border-white/10 bg-(--bp-surface-container)/60 text-white/60 hover:border-(--bp-outline)";
+    const dotClass = isHigh
+      ? "bg-(--bp-success)"
+      : isMedium
+      ? "bg-amber-400"
+      : "bg-white/40";
+    const scoreClass = isHigh
+      ? "text-(--bp-success)"
+      : isMedium
+      ? "text-amber-400"
+      : "text-white/70";
 
     return (
       <button
         type="button"
         onClick={handleScrollToMatch}
         aria-controls="book-match"
-        className={`mt-2 text-xs px-3 py-1.5 rounded-full border flex items-center gap-1.5 transition-colors cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${colorClasses}`}
+        className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-left backdrop-blur-md transition-colors cursor-pointer bp-font-label text-[12px] font-bold leading-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--bp-primary) ${colorClasses}`}
       >
-        <Icon name="dna" className="text-sm shrink-0" />
-        <span>
-          Совместимость с твоим ДНК · <strong>{dnaResult.score}%</strong>{" "}
-          <span className="opacity-80">({dnaResult.archetypeName})</span>
+        <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} aria-hidden="true" />
+        <span className="text-(--bp-on-surface)">
+          Совместимость с твоим ДНК ·{" "}
+          <strong className={`bp-font-mono ${scoreClass}`}>{dnaResult.score}%</strong>{" "}
+          <span className="font-normal text-(--bp-on-surface-variant)">
+            ({dnaResult.archetypeName})
+          </span>
         </span>
-        <Icon name="south" className="text-xs shrink-0 opacity-60 ml-0.5" />
       </button>
     );
   }
@@ -81,11 +93,13 @@ export function BookMatchBadge({ book }: BookMatchBadgeProps) {
         type="button"
         onClick={handleScrollToMatch}
         aria-controls="book-match"
-        className="mt-2 text-xs px-3 py-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+        className="inline-flex items-center gap-2 rounded-full border border-(--bp-success)/50 bg-(--bp-surface-container)/75 px-3.5 py-2 text-left backdrop-blur-md transition-colors cursor-pointer bp-font-label text-[12px] font-bold leading-4 text-(--bp-success) hover:border-(--bp-success) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--bp-primary)"
       >
-        <Icon name="tune" className="text-sm shrink-0" />
-        <span>Подходит под твоё настроение · <strong>{moodResult.score}%</strong></span>
-        <Icon name="south" className="text-xs shrink-0 opacity-60 ml-0.5" />
+        <span className="h-2 w-2 shrink-0 rounded-full bg-(--bp-success)" aria-hidden="true" />
+        <span className="text-(--bp-on-surface)">
+          Подходит под твоё настроение ·{" "}
+          <strong className="bp-font-mono text-(--bp-success)">{moodResult.score}%</strong>
+        </span>
       </button>
     );
   }
@@ -96,10 +110,10 @@ export function BookMatchBadge({ book }: BookMatchBadgeProps) {
       type="button"
       onClick={handleScrollToMatch}
       aria-controls="book-match"
-      className="mt-2 text-xs text-white/60 hover:text-white/90 flex items-center gap-1 transition-colors cursor-pointer py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded"
+      className="inline-flex items-center gap-2 rounded-full border border-(--bp-outline-variant)/60 bg-(--bp-surface-container)/50 px-3.5 py-2 bp-font-label text-[12px] font-bold leading-4 text-(--bp-on-surface-variant) transition-colors cursor-pointer hover:border-(--bp-primary) hover:text-(--bp-on-surface) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--bp-primary)"
     >
-      <Icon name="tune" className="text-sm" />
-      <span>Узнать совместимость с твоим вкусом ↓</span>
+      <Icon name="tune" className="text-sm text-(--bp-primary)" />
+      <span>Узнать совместимость с твоим вкусом</span>
     </button>
   );
 }

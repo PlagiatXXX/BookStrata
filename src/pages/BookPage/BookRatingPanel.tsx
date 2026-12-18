@@ -69,12 +69,18 @@ export function BookRatingPanel({ bookId, defaultRating }: BookRatingPanelProps)
   };
 
   return (
-    <div className="mb-8">
-      <h3 className="bp-label-caps text-white/80 tracking-widest mb-4">Оценить книгу</h3>
+    <div className="flex flex-col gap-3">
+      <h3 className="bp-font-label text-[12px] font-bold uppercase tracking-[0.04em] text-(--bp-on-surface-variant)">
+        Оценить книгу
+      </h3>
 
-      <div className="flex items-baseline justify-between mb-2">
-        <span className="text-sm text-white/60">Ваша оценка</span>
-        <span className="text-3xl font-bold text-[var(--bp-primary)] drop-shadow-md">{value.toFixed(1)}</span>
+      <div className="flex items-baseline justify-between">
+        <span className="bp-font-body text-[13px] leading-[18px] text-(--bp-on-surface-variant)">
+          Ваша оценка
+        </span>
+        <span className="bp-font-mono text-[20px] font-bold leading-7 text-(--bp-primary)">
+          {value.toFixed(1)}
+        </span>
       </div>
 
       <input
@@ -85,7 +91,7 @@ export function BookRatingPanel({ bookId, defaultRating }: BookRatingPanelProps)
         value={value}
         onChange={(e) => setValue(Number(e.target.value))}
         aria-label="Оценка книги от 0 до 10"
-        className="w-full accent-[var(--bp-primary)] mb-4"
+        className="w-full accent-(--bp-primary) cursor-pointer"
       />
 
       <button
@@ -93,15 +99,13 @@ export function BookRatingPanel({ bookId, defaultRating }: BookRatingPanelProps)
         onClick={handleSubmit}
         disabled={rateMutation.isPending}
         aria-disabled={!isAuthed}
-        className={`w-full h-11 whitespace-nowrap bp-label-caps px-4 rounded-lg transition-all flex items-center justify-center gap-2 ${
+        className={`flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-[12px] px-4 bp-font-label text-[14px] font-bold leading-5 transition-colors ${
           isAuthed
-            ? "bg-[var(--bp-primary)] hover:bg-[var(--bp-primary-container)] text-[var(--bp-on-primary)] shadow-[0_0_20px_rgba(255,183,135,0.3)] hover:shadow-[0_0_30px_rgba(255,183,135,0.5)]"
-            : "bg-white/5 border border-white/10 text-white/50 cursor-not-allowed"
+            ? "bg-(--bp-surface-container-high)/85 text-(--bp-on-surface) border border-(--bp-outline-variant)/60 hover:border-(--bp-primary)"
+            : "border border-(--bp-outline-variant)/60 bg-(--bp-surface-container-low) text-(--bp-on-surface-variant)/60 cursor-not-allowed"
         }`}
       >
-        {!isAuthed && (
-          <Icon name="lock" className="text-sm" />
-        )}
+        {!isAuthed && <Icon name="lock" className="text-sm" />}
         {rateMutation.isPending
           ? "Сохраняем..."
           : isAuthed
@@ -112,10 +116,10 @@ export function BookRatingPanel({ bookId, defaultRating }: BookRatingPanelProps)
       </button>
 
       {average !== null && votes > 0 && (
-        <p className="mt-4 text-sm text-white/70">
+        <p className="text-center bp-font-body text-[12px] leading-4 text-(--bp-on-surface-variant) tabular-nums">
           Средняя оценка:{" "}
-          <span className="text-white font-semibold">{average.toFixed(1)}</span>
-          <span className="text-white/50">
+          <strong className="text-(--bp-on-surface)">{average.toFixed(1)}</strong>
+          <span>
             {" "}· {votes} {votes === 1 ? "голос" : votes < 5 ? "голоса" : "голосов"}
           </span>
         </p>

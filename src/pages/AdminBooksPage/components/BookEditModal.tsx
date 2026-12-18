@@ -37,6 +37,7 @@ import {
   createAdminSeries,
   type SeriesSummary,
 } from "@/lib/seriesApi";
+import { SERIES_ROLE_OPTIONS, type SeriesRole } from "@/lib/seriesRoles";
 import { parseAnimatedCoverUrl, formatAnimatedCoverUrl } from "@/utils/animatedCover";
 import { buildBookAnimationPrompt, buildBookAnimationSpecs } from "./coverPromptHelper";
 import { ReadingProfilePrompt } from "./ReadingProfilePrompt";
@@ -253,14 +254,8 @@ export function BookEditModal({
   const [seriesOrderInput, setSeriesOrderInput] = useState<string>(
     book.seriesOrder != null ? String(book.seriesOrder) : "",
   );
-  const [seriesRoleInput, setSeriesRoleInput] = useState<
-    "main" | "prequel" | "spin_off"
-  >(
-    book.seriesRole === "prequel"
-      ? "prequel"
-      : book.seriesRole === "spin_off"
-        ? "spin_off"
-        : "main",
+  const [seriesRoleInput, setSeriesRoleInput] = useState<SeriesRole>(
+    book.seriesRole ?? "main",
   );
 
   useEffect(() => {
@@ -754,17 +749,17 @@ export function BookEditModal({
               aria-label="Тип в цикле"
               value={seriesRoleInput}
               onChange={(e) => {
-                setSeriesRoleInput(
-                  e.target.value as "main" | "prequel" | "spin_off",
-                );
+                setSeriesRoleInput(e.target.value as SeriesRole);
                 setSeriesDirty(true);
               }}
               disabled={!selectedSeries && !seriesQuery.trim()}
               className="w-full rounded-lg border border-(--ink-3) bg-(--bg-0) px-3 py-2 text-sm text-(--ink-0) outline-none focus:border-(--accent-main)"
             >
-              <option value="main">Основная книга</option>
-              <option value="prequel">Приквел</option>
-              <option value="spin_off">Спин-офф</option>
+              {SERIES_ROLE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
             </select>
           </label>
           <label className="block">

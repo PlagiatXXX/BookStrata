@@ -457,6 +457,33 @@ export function CharacterCard({
         />
       </div>
 
+      {/* Цитата персонажа (опционально) */}
+      <div>
+        <div className="mb-1 flex items-center justify-between">
+          <span className="text-xs text-(--ink-1)">
+            Цитата персонажа (опционально, до 300 симв.)
+          </span>
+          <span
+            className={`text-[11px] font-mono ${
+              (character.quote?.trim().length ?? 0) > 300
+                ? "text-red-400"
+                : "text-(--ink-2)"
+            }`}
+          >
+            {character.quote?.trim().length ?? 0} / 300
+          </span>
+        </div>
+        <textarea
+          aria-label="Цитата персонажа"
+          rows={2}
+          maxLength={300}
+          value={character.quote ?? ""}
+          onChange={(e) => onUpdate({ quote: e.target.value || null })}
+          placeholder="«В этом клубе правда стоит дороже жизни.»"
+          className="w-full resize-y rounded-lg border border-(--ink-3) bg-(--bg-1) px-2.5 py-1.5 text-sm text-(--ink-0) outline-none focus:border-(--accent-main)"
+        />
+      </div>
+
       {/* Связи в книге */}
       <div className="rounded-lg border border-(--ink-3)/60 bg-(--bg-1)/60 p-2.5 space-y-2">
         <div className="flex items-center gap-1.5 text-xs font-medium text-(--ink-1)">

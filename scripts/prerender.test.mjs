@@ -168,12 +168,19 @@ describe("stripDynamicModulepreloads (лишние preload из снимка DOM
 describe("tuneBookFontPreloads (шрифты на страницах книг)", () => {
   const page = `<head><link rel="preload" as="font" type="font/woff2" href="/fonts/space-grotesk-latin.woff2" crossorigin><link rel="stylesheet" href="/fonts.css" integrity="sha384-x"></head><body></body>`;
 
-  it("для /books/* убирает preload space-grotesk и добавляет Manrope", () => {
+  it("для /books/* убирает preload space-grotesk и добавляет шрифты Bento-страницы книги", () => {
     const result = tuneBookFontPreloads(page, "/books/otdelenie-d");
     expect(result).not.toContain("space-grotesk-latin.woff2");
-    expect(result).toContain('href="/fonts/manrope-cyrillic.woff2"');
+    for (const font of [
+      "cormorant-garamond-cyrillic",
+      "cormorant-garamond-latin",
+      "pt-sans-400-cyrillic",
+      "pt-sans-400-latin",
+    ]) {
+      expect(result).toContain(`href="/fonts/${font}.woff2"`);
+      expect(result.indexOf(`${font}.woff2`)).toBeLessThan(result.indexOf("</head>"));
+    }
     expect(result).toContain('rel="preload"');
-    expect(result.indexOf("manrope-cyrillic.woff2")).toBeLessThan(result.indexOf("</head>"));
   });
 
   it("на главной заранее загружает обе части Manrope для первого экрана и сохраняет Space Grotesk", () => {
@@ -189,13 +196,14 @@ describe("tuneBookFontPreloads (шрифты на страницах книг)",
     expect(tuneBookFontPreloads(page, "/collections/horror")).toBe(page);
   });
 
-  it("не дублирует Manrope, если он уже предзагружен", () => {
-    const withManrope = page.replace(
+  it("не дублирует шрифты, если они уже предзагружены", () => {
+    const withFonts = page.replace(
       "</head>",
-      `<link rel="preload" as="font" type="font/woff2" href="/fonts/manrope-cyrillic.woff2" crossorigin></head>`,
+      `<link rel="preload" as="font" type="font/woff2" href="/fonts/cormorant-garamond-cyrillic.woff2" crossorigin><link rel="preload" as="font" type="font/woff2" href="/fonts/cormorant-garamond-latin.woff2" crossorigin><link rel="preload" as="font" type="font/woff2" href="/fonts/pt-sans-400-cyrillic.woff2" crossorigin><link rel="preload" as="font" type="font/woff2" href="/fonts/pt-sans-400-latin.woff2" crossorigin></head>`,
     );
-    const result = tuneBookFontPreloads(withManrope, "/books/x");
-    expect(result.match(/manrope-cyrillic\.woff2/g)).toHaveLength(1);
+    const result = tuneBookFontPreloads(withFonts, "/books/x");
+    expect(result.match(/cormorant-garamond-cyrillic\.woff2/g)).toHaveLength(1);
+    expect(result.match(/pt-sans-400-cyrillic\.woff2/g)).toHaveLength(1);
   });
 
   it("обрабатывает пустой html и нестроковый путь", () => {

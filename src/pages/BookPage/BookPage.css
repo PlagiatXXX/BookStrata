@@ -6,33 +6,143 @@
    ============================================================ */
 
 .book-page {
-  /* ── Nocturne Editorial tokens ── */
-  --bp-background: #101418;
-  --bp-surface: #101418;
-  --bp-surface-container-lowest: #0b0f12;
-  --bp-surface-container-low: #181c20;
-  --bp-surface-container: #1c2024;
-  --bp-surface-container-high: #262a2f;
-  --bp-surface-container-highest: #31353a;
-  --bp-on-surface: #e0e3e8;
-  --bp-on-surface-variant: #dfc1af;
-  --bp-primary: #ffb787;
-  --bp-primary-container: #ff8000;
-  --bp-on-primary: #502400;
-  --bp-outline: #a68b7b;
-  --bp-outline-variant: #574235;
-  --bp-secondary: #42fc6c;
-  --bp-tertiary: #7ad0ff;
+  /* ── Nocturne Editorial Bento tokens (reference/stitch_book_page_ui_redesign) ── */
+  --bp-background: #0e0f13;
+  --bp-surface: #121318;
+  --bp-surface-dim: #0b0c10;
+  --bp-surface-container-lowest: #0d0e12;
+  --bp-surface-container-low: #17181e;
+  --bp-surface-container: #1c1e25;
+  --bp-surface-container-high: #252831;
+  --bp-surface-container-highest: #2f333e;
+  --bp-on-background: #ece0da;
+  --bp-on-surface: #f3efea;
+  --bp-on-surface-variant: #b8aea8;
+  --bp-primary: #f4b183;
+  --bp-on-primary: #301400;
+  --bp-primary-container: #693b17;
+  --bp-on-primary-container: #ffdcc6;
+  --bp-secondary: #e3bfa9;
+  --bp-on-secondary: #422b1c;
+  --bp-secondary-container: #5d4432;
+  --bp-on-secondary-container: #ffdcc6;
+  --bp-tertiary: #a6e6f4;
+  --bp-on-tertiary: #00363e;
+  --bp-tertiary-container: #004e59;
+  --bp-on-tertiary-container: #acedfa;
   --bp-error: #ffb4ab;
+  --bp-on-error: #690005;
+  --bp-error-container: #93000a;
+  --bp-on-error-container: #ffdad6;
+  --bp-outline: #8c847e;
+  --bp-outline-variant: #323540;
+  --bp-success: #34d399;
+  --bp-on-success: #052e16;
+  --bp-warning: #fbbf24;
+  --bp-on-warning: #451a03;
 
   /* ── Typography ── */
-  --bp-font-display: "Playfair Display", "EB Garamond", serif;
-  --bp-font-body: "Manrope", system-ui, sans-serif;
+  --bp-font-display: "Cormorant Garamond", serif;
+  --bp-font-headline: "Cormorant Garamond", serif;
+  --bp-font-title: "PT Sans", sans-serif;
+  --bp-font-body: "PT Sans", system-ui, sans-serif;
+  --bp-font-label: "PT Sans", sans-serif;
+  --bp-font-mono: "Spline Sans Mono", "JetBrains Mono", ui-monospace, monospace;
 
   background-color: var(--bp-background);
   color: var(--bp-on-surface);
   font-family: var(--bp-font-body);
   min-height: 100dvh;
+}
+
+/* Семейства шрифтов из дизайн-системы Bento */
+.bp-font-display { font-family: var(--bp-font-display); }
+.bp-font-headline { font-family: var(--bp-font-headline); }
+.bp-font-title { font-family: var(--bp-font-title); }
+.bp-font-body { font-family: var(--bp-font-body); }
+.bp-font-label { font-family: var(--bp-font-label); }
+.bp-font-mono { font-family: var(--bp-font-mono); }
+
+/* Фиксированный атмосферный фон: размытая обложка на всю страницу */
+.book-page-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.book-page-backdrop__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.6;
+  filter: blur(28px);
+  transform: scale(1.06);
+}
+.book-page-backdrop__overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--bp-background) 35%, transparent),
+    color-mix(in srgb, var(--bp-background) 50%, transparent),
+    color-mix(in srgb, var(--bp-background) 78%, transparent)
+  );
+}
+.book-page-content {
+  position: relative;
+  z-index: 10;
+}
+
+/* Плавающая обложка + блик живой обложки */
+@keyframes bp-cover-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-7px); }
+}
+.bp-cover-float {
+  animation: bp-cover-float 5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bp-cover-float { animation: none; }
+}
+
+/* Подсветка карточки героя при переходе по связи */
+@keyframes bp-hero-highlight {
+  0% { box-shadow: 0 0 0 0 rgba(244, 177, 131, 0.55); }
+  100% { box-shadow: 0 0 0 12px rgba(244, 177, 131, 0); }
+}
+.bp-hero-highlight {
+  animation: bp-hero-highlight 1.2s ease-out;
+  border-color: var(--bp-primary) !important;
+}
+
+/* Кнопка «На полку» в hero — primary-кнопка из референса */
+.book-page .shelf-status-control--glass .shelf-status-control__btn {
+  height: 44px;
+  min-height: 44px;
+  padding-inline: 16px;
+  gap: 8px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: var(--bp-primary);
+  color: var(--bp-on-primary);
+  box-shadow: none;
+  backdrop-filter: none;
+  font-family: var(--bp-font-label);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+.book-page .shelf-status-control--glass .shelf-status-control__btn:hover {
+  border-color: transparent;
+  color: var(--bp-on-primary);
+  opacity: 0.9;
+}
+.book-page .shelf-status-control--glass .shelf-status-control__btn.is-active {
+  background: var(--bp-surface-container-high);
+  color: var(--bp-on-surface);
+  border-color: var(--bp-outline-variant);
 }
 
 /* Заголовки и редакторский текст — антиква */
@@ -52,25 +162,6 @@
   cursor: not-allowed;
 }
 
-/* Иконки лонгрида — hover/тап без визуального «кнопочного» курсора */
-.book-page button.bp-btn-pulse:not(:disabled) {
-  cursor: default;
-}
-
-/* Центрирование иконки Material Symbols в круглой кнопке лонгрида */
-.book-page button.bp-btn-pulse {
-  padding: 0;
-}
-
-.book-page button.bp-btn-pulse .material-symbols-outlined {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 1em;
-  height: 1em;
-  line-height: 1;
-}
-
 /* Label-caps: мелкие подписи с трекингом */
 .bp-label-caps {
   font-family: var(--bp-font-body);
@@ -81,52 +172,18 @@
   text-transform: uppercase;
 }
 
-/* Кнопки действий: на узких экранах (<640px) компактнее, чтобы
-   «Хочу прочитать» + «В тир-лист» помещались в один ряд на 360px.
-   Должен идти после .bp-label-caps. */
-@media (max-width: 639.98px) {
-  .bp-label-caps-compact {
-    font-size: 11px;
-    letter-spacing: 0.05em;
-  }
-}
-
-/* Теги: мельче стандартного label-caps (должен идти после .bp-label-caps) */
-.bp-tag-caps {
-  font-size: 10px;
-}
-
-/* Мобильный заголовок тултипа лонгрида: чуть меньше (bp-label-caps = 12px) */
-@media (max-width: 767px) {
-  .bp-tip-title {
-    font-size: 10px;
-  }
-}
-
-/* ── Реплика героя в карточке (структура комикс-карточки, стиль Nocturne) ── */
+/* ── Реплика героя в карточке (Bento: левая акцентная линия) ── */
 .bp-speech-bubble {
   position: relative;
-  margin-top: 6px;
-  background: var(--bp-surface-container-high);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  padding: 12px 14px;
-  font-size: 13.5px;
-  line-height: 1.55;
+  background: color-mix(in srgb, var(--bp-surface-container-low) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--bp-outline-variant) 60%, transparent);
+  border-left: 2px solid var(--bp-primary);
+  border-radius: 16px;
+  padding: 8px 12px;
+  font-size: 15px;
+  line-height: 23px;
+  font-style: italic;
   color: var(--bp-on-surface);
-}
-
-.bp-speech-bubble::after {
-  content: "";
-  position: absolute;
-  top: -6px;
-  left: 20px;
-  width: 10px;
-  height: 10px;
-  background: var(--bp-surface-container-high);
-  border-left: 1px solid rgba(255, 255, 255, 0.08);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  transform: rotate(45deg);
 }
 
 
@@ -204,17 +261,6 @@
   animation: bp-dash 1s linear infinite;
 }
 
-/* Пульсирующее свечение активного звена цепочки */
-@keyframes bp-pulse-glow {
-  0% { box-shadow: 0 0 15px rgba(255, 183, 135, 0.2); }
-  50% { box-shadow: 0 0 30px rgba(255, 183, 135, 0.8); }
-  100% { box-shadow: 0 0 15px rgba(255, 183, 135, 0.2); }
-}
-
-.group:hover .bp-btn-pulse {
-  animation: bp-pulse-glow 1.5s infinite;
-}
-
 /* ── Карточки книг: lift-up при наведении ── */
 .bp-book-hover-lift {
   transition: transform 0.3s ease, box-shadow 0.3s ease;
@@ -234,200 +280,8 @@
   .bp-connecting-line {
     animation: none;
   }
-  .bp-btn-pulse {
-    animation: none !important;
-  }
   .bp-book-hover-lift:hover {
     transform: none;
-  }
-  .bp-vibe-ticket:hover {
-    transform: none;
-  }
-}
-
-/* ── Vibe Ticket — мягкая пастельная карточка (based on Uiverse.io) ── */
-.bp-vibe-ticket {
-  --vt-width: 190px;
-  --vt-height: 260px;
-  --vt-radius: 50px;
-
-  position: relative;
-  display: grid;
-  grid-template-rows: auto 1fr;
-  gap: 1rem;
-  grid-template-areas:
-    "header"
-    "body";
-
-  width: var(--vt-width);
-  height: var(--vt-height);
-  padding: 1.25rem 0.5rem;
-  overflow: hidden;
-
-  background: rgb(223, 225, 235);
-  border-radius: var(--vt-radius);
-  box-shadow:
-    rgba(0, 0, 0, 0.17) 0px -23px 25px 0px inset,
-    rgba(0, 0, 0, 0.15) 0px -36px 30px 0px inset,
-    rgba(0, 0, 0, 0.1) 0px -79px 40px 0px inset,
-    rgba(0, 0, 0, 0.06) 0px 2px 1px,
-    rgba(0, 0, 0, 0.09) 0px 4px 2px,
-    rgba(0, 0, 0, 0.09) 0px 8px 4px,
-    rgba(0, 0, 0, 0.09) 0px 16px 8px,
-    rgba(0, 0, 0, 0.09) 0px 32px 16px;
-
-  transition: transform 0.3s ease;
-  user-select: none;
-}
-
-.bp-vibe-ticket:hover {
-  transform: translateY(-4px);
-}
-
-/* ── Заголовок: "ВАЙБ" ── */
-.bp-vibe-ticket-header {
-  grid-area: header;
-  margin: 0 8px;
-  text-align: center;
-  font-family: "Impact", "Oswald", sans-serif;
-  font-size: 2rem;
-  letter-spacing: 4px;
-  color: #2b2d42;
-}
-
-/* ── Тело: теги ── */
-.bp-vibe-ticket-body {
-  grid-area: body;
-  margin: 0 1em;
-  padding: 0.5em;
-  font-weight: 200;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-}
-
-.bp-vibe-tag {
-  padding: 0.15rem 0.3rem;
-  font-size: 0.8rem;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  color: #2b2d42;
-  text-align: center;
-}
-
-/* ── Футер удалён: счётчик вайбов больше не нужен ── */
-
-/* ── Book Accordion — аккордеон-книги на полке ── */
-.bp-book-shelf {
-  display: flex;
-  gap: 12px;
-  height: 140px;
-}
-
-.bp-book-panel {
-  flex: 1;
-  position: relative;
-  overflow: hidden;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  cursor: pointer;
-  transition: flex 0.4s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.3s;
-}
-
-.bp-book-panel:hover {
-  flex: 5;
-  border-color: rgba(255, 255, 255, 0.15);
-}
-
-/* Номер — скрыт на десктопе */
-.bp-book-num {
-  display: none;
-}
-
-/* Текст тезиса (аккордеон) */
-.bp-book-text {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 120px;
-  margin: 0 auto;
-  transform: rotate(-90deg);
-  font-size: 0.7rem;
-  line-height: 1.4;
-  color: rgba(255, 255, 255, 0.35);
-  text-align: center;
-  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1),
-              color 0.3s,
-              padding 0.4s,
-              width 0.4s,
-              font-size 0.3s;
-}
-
-.bp-book-panel:hover .bp-book-text {
-  width: 100%;
-  transform: rotate(0);
-  justify-content: flex-start;
-  padding: 1rem;
-  color: rgba(255, 255, 255, 0.85);
-  text-align: left;
-  font-size: 0.875rem;
-  line-height: 1.6;
-}
-
-/* Мобильный текст — скрыт на десктопе */
-.bp-book-mobile-text {
-  display: none;
-}
-
-/* Мобилка — обычный список */
-@media (max-width: 767px) {
-  .bp-book-shelf {
-    flex-direction: column;
-    height: auto;
-    gap: 8px;
-  }
-
-  .bp-book-panel {
-    flex: none;
-    flex-direction: row;
-    align-items: flex-start;
-    gap: 0.75rem;
-    padding: 0.75rem 1rem;
-  }
-
-  /* Скрываем аккордеон-текст на мобилке */
-  .bp-book-text {
-    display: none;
-  }
-
-  /* Показываем номер */
-  .bp-book-num {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.75rem;
-    height: 1.75rem;
-    border-radius: 0.5rem;
-    background: rgba(249, 115, 22, 0.1);
-    font-family: "JetBrains Mono", monospace;
-    font-size: 0.7rem;
-    font-weight: 600;
-    color: rgb(251, 146, 60);
-    flex-shrink: 0;
-  }
-
-  /* Показываем мобильный текст */
-  .bp-book-mobile-text {
-    display: block;
-    font-size: 0.875rem;
-    line-height: 1.6;
-    color: rgba(255, 255, 255, 0.85);
-    padding-top: 0.2rem;
   }
 }
 
@@ -441,7 +295,7 @@
   padding: 0.3rem 0.65rem 0.35rem 0.55rem;
   background: linear-gradient(135deg, rgba(220, 38, 38, 0.95) 0%, rgba(153, 27, 27, 0.95) 100%);
   color: #ffffff;
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: var(--bp-font-mono);
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.05em;
@@ -459,7 +313,7 @@
   align-items: center;
   padding: 0.15rem 0.4rem;
   border-radius: 0.25rem;
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: var(--bp-font-mono);
   font-size: 0.6875rem;
   font-weight: 700;
   line-height: 1;

@@ -1,0 +1,72 @@
+.stt-btn {
+  position: fixed;
+  left: 1rem;
+  z-index: 40;
+  display: flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  backdrop-filter: blur(12px);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.stt-btn.is-visible {
+  opacity: 0.72;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.stt-btn.is-visible:hover {
+  opacity: 1;
+}
+
+.stt-btn--book {
+  bottom: 5.5rem;
+  border-color: color-mix(in srgb, var(--bp-outline-variant) 60%, transparent);
+  background: color-mix(in srgb, var(--bp-surface-container) 55%, transparent);
+  color: var(--bp-on-surface-variant);
+}
+
+.stt-btn--book:hover {
+  border-color: var(--bp-primary);
+  color: var(--bp-primary);
+}
+
+.stt-btn--landing {
+  bottom: 1rem;
+  border-color: var(--lp-line-strong, rgba(127, 127, 127, 0.4));
+  background: color-mix(in srgb, var(--lp-surface, #fff) 65%, transparent);
+  color: var(--lp-ink-2, #334155);
+}
+
+.stt-btn--landing:hover {
+  border-color: var(--lp-accent, #c2410c);
+  color: var(--lp-accent, #c2410c);
+}
+
+@media (min-width: 768px) {
+  .stt-btn--book,
+  .stt-btn--landing {
+    bottom: 1.5rem;
+    left: 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stt-btn {
+    transform: none;
+    transition: opacity 0.15s ease;
+  }
+}

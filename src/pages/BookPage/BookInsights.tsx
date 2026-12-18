@@ -18,6 +18,11 @@ export interface BookInsightsProps {
 const DISCLAIMER =
   "Материал носит информационный характер и не заменяет консультацию специалиста.";
 
+const CARD =
+  "rounded-[24px] border border-(--bp-outline-variant)/60 bg-(--bp-surface-container)/60 backdrop-blur-xl";
+const INNER =
+  "rounded-[16px] border border-(--bp-outline-variant)/60 bg-(--bp-surface-container-low)/75 p-4";
+
 export function BookInsights({ insights, className }: BookInsightsProps) {
   const [copied, setCopied] = useState(false);
   const [copiedQuestion, setCopiedQuestion] = useState<number | null>(null);
@@ -65,234 +70,233 @@ export function BookInsights({ insights, className }: BookInsightsProps) {
   };
 
   return (
-    <div className={`space-y-8 ${className ?? ""}`}>
-      {terms.length > 0 && (
-        <section id="terms" aria-labelledby="book-insights-terms-heading">
-          <h2
-            id="book-insights-terms-heading"
-            className="mb-4 flex items-center gap-2 bp-display text-white tracking-[0.15em] uppercase text-lg md:text-xl"
-          >
-            <BookOpen className="h-4 w-4 text-(--bp-primary)" aria-hidden="true" />
-            Глоссарий книги
-          </h2>
-          <div className="space-y-3">
-            {terms.map((item, idx) => (
-              <details
-                key={`${item.term}-${idx}`}
-                className="group rounded-xl border border-white/8 bg-black/40 p-4 backdrop-blur-xl transition-colors hover:border-white/20"
+    <div className={`flex flex-col gap-5 ${className ?? ""}`}>
+      {(terms.length > 0 || frameworks.length > 0) && (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          {terms.length > 0 && (
+            <section id="terms" aria-labelledby="book-insights-terms-heading" className={`${CARD} flex flex-col gap-4 p-4 md:p-6`}>
+              <h2
+                id="book-insights-terms-heading"
+                className="bp-font-headline text-[28px] font-semibold leading-[34px] text-(--bp-on-surface)"
               >
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-white/90">
-                  <span>{item.term}</span>
-                  <span className="text-xs text-white/40 transition-transform group-open:rotate-45" aria-hidden="true">
-                    +
-                  </span>
-                </summary>
-                <p className="mt-3 text-sm leading-relaxed text-white/75">{item.definition}</p>
-                {item.context && (
-                  <p className="mt-2 text-xs text-white/50">Контекст: {item.context}</p>
-                )}
-              </details>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {frameworks.length > 0 && (
-        <section id="frameworks" aria-labelledby="book-insights-frameworks-heading">
-          <h2
-            id="book-insights-frameworks-heading"
-            className="mb-4 flex items-center gap-2 bp-display text-white tracking-[0.15em] uppercase text-lg md:text-xl"
-          >
-            <Lightbulb className="h-4 w-4 text-(--bp-primary)" aria-hidden="true" />
-            Модели и схемы
-          </h2>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {frameworks.map((fw, idx) => (
-              <div
-                key={`${fw.name}-${idx}`}
-                className="rounded-xl border border-white/8 bg-black/40 p-5 backdrop-blur-xl transition-colors hover:border-white/20"
-              >
-                <div className="mb-2 flex items-start gap-3">
-                  <span className="text-xs font-semibold text-(--bp-primary)">
-                    {String(idx + 1).padStart(2, "0")}
-                  </span>
-                  <h3 className="text-sm font-semibold text-white/90">{fw.name}</h3>
-                </div>
-                <p className="mb-3 text-sm leading-relaxed text-white/75">{fw.essence}</p>
-                {fw.steps?.length > 0 && (
-                  <ol className="list-decimal space-y-1.5 pl-5 text-sm text-white/70">
-                    {fw.steps.map((step, stepIdx) => (
-                      <li key={stepIdx}>{step}</li>
-                    ))}
-                  </ol>
-                )}
-                {fw.useCase && (
-                  <p className="mt-3 text-xs text-white/50">Когда применить: {fw.useCase}</p>
-                )}
+                Глоссарий книги
+              </h2>
+              <div className="flex flex-col gap-2.5">
+                {terms.map((item, idx) => (
+                  <details
+                    key={`${item.term}-${idx}`}
+                    open={idx === 0}
+                    className={INNER}
+                  >
+                    <summary className="cursor-pointer bp-font-title text-[16px] font-bold leading-6 text-(--bp-primary)">
+                      {item.term}
+                    </summary>
+                    <p className="mt-2 bp-font-body text-[14px] leading-[21px] text-(--bp-on-surface)">
+                      {item.definition}
+                    </p>
+                    {item.context && (
+                      <p className="mt-1 bp-font-body text-[12px] leading-4 text-(--bp-on-surface-variant)">
+                        Контекст: {item.context}
+                      </p>
+                    )}
+                  </details>
+                ))}
               </div>
-            ))}
-          </div>
-        </section>
+            </section>
+          )}
+
+          {frameworks.length > 0 && (
+            <section id="frameworks" aria-labelledby="book-insights-frameworks-heading" className={`${CARD} flex flex-col gap-4 p-4 md:p-6`}>
+              <h2
+                id="book-insights-frameworks-heading"
+                className="flex items-center gap-2 bp-font-headline text-[28px] font-semibold leading-[34px] text-(--bp-on-surface)"
+              >
+                <Lightbulb className="h-5 w-5 text-(--bp-primary)" aria-hidden="true" />
+                Модели и схемы
+              </h2>
+              <div className="flex flex-col gap-3">
+                {frameworks.map((fw, idx) => (
+                  <div key={`${fw.name}-${idx}`} className={`${INNER} flex flex-col gap-2.5`}>
+                    <span className="bp-font-mono text-[12px] font-semibold text-(--bp-primary)">
+                      МОДЕЛЬ #{String(idx + 1).padStart(2, "0")}
+                    </span>
+                    <h3 className="bp-font-title text-[16px] font-bold leading-6 text-(--bp-on-surface)">
+                      {fw.name}
+                    </h3>
+                    <p className="bp-font-body text-[14px] leading-[21px] text-(--bp-on-surface-variant)">
+                      {fw.essence}
+                    </p>
+                    {fw.steps?.length > 0 && (
+                      <ul className="list-disc space-y-1 pl-4 bp-font-body text-[14px] leading-[21px] text-(--bp-on-surface-variant)">
+                        {fw.steps.map((step, stepIdx) => (
+                          <li key={stepIdx}>{step}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {fw.useCase && (
+                      <p className="pt-1 bp-font-body text-[12px] leading-4 text-(--bp-primary)">
+                        Когда применить: {fw.useCase}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
       )}
 
-      {practices.length > 0 && (
-        <section id="practices" aria-labelledby="book-insights-practices-heading">
-          <h2
-            id="book-insights-practices-heading"
-            className="mb-4 flex items-center gap-2 bp-display text-white tracking-[0.15em] uppercase text-lg md:text-xl"
-          >
-            <ListChecks className="h-4 w-4 text-(--bp-primary)" aria-hidden="true" />
-            Практикум
-          </h2>
-          <div className="space-y-4">
-            {practices.map((practice, idx) => (
-              <div
-                key={`${practice.title}-${idx}`}
-                className="rounded-xl border border-white/8 bg-black/40 p-5 backdrop-blur-xl transition-colors hover:border-white/20"
+      {(practices.length > 0 || evidence) && (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          {practices.length > 0 && (
+            <section id="practices" aria-labelledby="book-insights-practices-heading" className={`${CARD} flex flex-col gap-3 p-4 md:p-6`}>
+              <h2
+                id="book-insights-practices-heading"
+                className="flex items-center gap-2 bp-font-headline text-[28px] font-semibold leading-[34px] text-(--bp-on-surface)"
               >
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-white/90">{practice.title}</h3>
-                  {practice.duration && (
-                    <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/70">
-                      {practice.duration}
-                    </span>
+                <ListChecks className="h-5 w-5 text-(--bp-primary)" aria-hidden="true" />
+                Практикум
+              </h2>
+              {practices.map((practice, idx) => (
+                <div key={`${practice.title}-${idx}`} className="flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="bp-font-title text-[16px] font-bold leading-6 text-(--bp-primary)">
+                      {practice.title}
+                    </h3>
+                    {practice.duration && (
+                      <span className="rounded-full bg-(--bp-primary-container) px-2.5 py-0.5 bp-font-mono text-[12px] font-semibold text-(--bp-on-primary-container)">
+                        {practice.duration}
+                      </span>
+                    )}
+                  </div>
+                  {practice.steps?.length > 0 && (
+                    <ol className="list-decimal space-y-1.5 pl-5 bp-font-body text-[14px] leading-[21px] text-(--bp-on-surface-variant)">
+                      {practice.steps.map((step, stepIdx) => (
+                        <li key={stepIdx}>{step}</li>
+                      ))}
+                    </ol>
+                  )}
+                  {practice.effect && (
+                    <p className="bp-font-body text-[14px] leading-[21px] text-(--bp-success)">
+                      Эффект: {practice.effect}
+                    </p>
                   )}
                 </div>
-                {practice.steps?.length > 0 && (
-                  <ol className="list-decimal space-y-1.5 pl-5 text-sm text-white/70">
-                    {practice.steps.map((step, stepIdx) => (
-                      <li key={stepIdx}>{step}</li>
-                    ))}
-                  </ol>
-                )}
-                {practice.effect && (
-                  <p className="mt-3 text-sm text-white/60">Эффект: {practice.effect}</p>
+              ))}
+              <p className="bp-font-body text-[11px] leading-4 text-(--bp-outline)">
+                {DISCLAIMER}
+              </p>
+            </section>
+          )}
+
+          {evidence && (
+            <section id="evidence" aria-labelledby="book-insights-evidence-heading" className={`${CARD} flex flex-col gap-3 p-4 md:p-6`}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <h2
+                  id="book-insights-evidence-heading"
+                  className="flex items-center gap-2 bp-font-headline text-[28px] font-semibold leading-[34px] text-(--bp-on-surface)"
+                >
+                  <Scale className="h-5 w-5 text-(--bp-primary)" aria-hidden="true" />
+                  Насколько это доказательно
+                </h2>
+                {evidence.strength && (
+                  <span className="rounded-full bg-(--bp-surface-container-high) px-2.5 py-0.5 bp-font-label text-[12px] font-bold text-(--bp-warning)">
+                    {evidence.strength}
+                  </span>
                 )}
               </div>
-            ))}
-          </div>
-          <p className="mt-3 text-xs text-white/45">{DISCLAIMER}</p>
-        </section>
-      )}
-
-      {evidence && (
-        <section id="evidence" aria-labelledby="book-insights-evidence-heading">
-          <h2
-            id="book-insights-evidence-heading"
-            className="mb-4 flex items-center gap-2 bp-display text-white tracking-[0.15em] uppercase text-lg md:text-xl"
-          >
-            <Scale className="h-4 w-4 text-(--bp-primary)" aria-hidden="true" />
-            Насколько это доказательно
-          </h2>
-          <div className="rounded-xl border border-white/8 bg-black/40 p-5 backdrop-blur-xl">
-            <div className="mb-3 flex flex-wrap items-center gap-3">
-              {evidence.strength && (
-                <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-medium text-amber-300">
-                  {evidence.strength}
-                </span>
-              )}
               {evidence.checkedAt && (
-                <span className="text-xs text-white/50">Проверено: {evidence.checkedAt}</span>
+                <p className="bp-font-body text-[12px] leading-4 text-(--bp-on-surface-variant)">
+                  Дата проверки: {evidence.checkedAt}
+                </p>
               )}
-            </div>
-            {evidence.summary && (
-              <p className="mb-4 text-sm leading-relaxed text-white/80">{evidence.summary}</p>
-            )}
+              {evidence.summary && (
+                <p className="bp-font-body text-[14px] leading-[21px] text-(--bp-on-surface-variant)">
+                  {evidence.summary}
+                </p>
+              )}
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              {evidence.supports?.length > 0 && (
-                <div>
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-emerald-400">
-                    Подтверждает
-                  </h3>
-                  <ul className="list-disc space-y-1 pl-4 text-sm text-white/70">
-                    {evidence.supports.map((item, idx) => (
-                      <li key={idx}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {evidence.limitations?.length > 0 && (
-                <div>
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-amber-300">
-                    Ограничения
-                  </h3>
-                  <ul className="list-disc space-y-1 pl-4 text-sm text-white/70">
-                    {evidence.limitations.map((item, idx) => (
-                      <li key={idx}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {evidence.critique?.length > 0 && (
-                <div>
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-rose-400">
-                    Критика
-                  </h3>
-                  <ul className="list-disc space-y-1 pl-4 text-sm text-white/70">
-                    {evidence.critique.map((item, idx) => (
-                      <li key={idx}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-
-            {evidence.sources?.length > 0 && (
-              <div className="mt-4 border-t border-white/5 pt-4">
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-white/50">
-                  Источники
-                </h3>
-                <ul className="space-y-1.5">
-                  {evidence.sources.map((source, idx) => (
-                    <li key={idx}>
-                      <a
-                        href={source.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-sm text-(--bp-primary) underline-offset-4 hover:underline"
-                      >
-                        {source.title}
-                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                      </a>
-                    </li>
-                  ))}
-                </ul>
+              <div className="grid grid-cols-1 gap-2 text-[12px] sm:grid-cols-3">
+                {evidence.supports?.length > 0 && (
+                  <div className="rounded-[12px] bg-(--bp-surface-container-low)/70 p-2.5">
+                    <strong className="mb-1 block text-(--bp-success)">Подтверждает</strong>
+                    <span className="bp-font-body leading-4 text-(--bp-on-surface-variant)">
+                      {evidence.supports.join(" ")}
+                    </span>
+                  </div>
+                )}
+                {evidence.limitations?.length > 0 && (
+                  <div className="rounded-[12px] bg-(--bp-surface-container-low)/70 p-2.5">
+                    <strong className="mb-1 block text-(--bp-warning)">Ограничения</strong>
+                    <span className="bp-font-body leading-4 text-(--bp-on-surface-variant)">
+                      {evidence.limitations.join(" ")}
+                    </span>
+                  </div>
+                )}
+                {evidence.critique?.length > 0 && (
+                  <div className="rounded-[12px] bg-(--bp-surface-container-low)/70 p-2.5">
+                    <strong className="mb-1 block text-(--bp-error)">Критика</strong>
+                    <span className="bp-font-body leading-4 text-(--bp-on-surface-variant)">
+                      {evidence.critique.join(" ")}
+                    </span>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-          <p className="mt-3 text-xs text-white/45">{DISCLAIMER}</p>
-        </section>
+
+              {evidence.sources?.length > 0 && (
+                <div className="border-t border-(--bp-outline-variant)/60 pt-3">
+                  <h3 className="mb-2 bp-font-label text-[12px] font-bold uppercase tracking-[0.04em] text-(--bp-on-surface-variant)">
+                    Источники
+                  </h3>
+                  <ul className="space-y-1.5">
+                    {evidence.sources.map((source, idx) => (
+                      <li key={idx}>
+                        <a
+                          href={source.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 bp-font-body text-[13px] text-(--bp-primary) underline-offset-4 hover:underline"
+                        >
+                          {source.title}
+                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <p className="bp-font-body text-[11px] leading-4 text-(--bp-outline)">
+                {DISCLAIMER}
+              </p>
+            </section>
+          )}
+        </div>
       )}
 
       {questions.length > 0 && (
-        <section id="questions" aria-labelledby="book-insights-questions-heading">
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2
-                id="book-insights-questions-heading"
-                className="flex items-center gap-2 bp-display text-white tracking-[0.15em] uppercase text-lg md:text-xl"
-              >
-                Вопросы для размышления
-              </h2>
-              <p className="mt-1 text-xs text-white/50">
-                Три главных вопроса для обсуждения
-              </p>
-            </div>
+        <section id="questions" aria-labelledby="book-insights-questions-heading" className={`${CARD} flex flex-col gap-4 p-4 md:p-6`}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2
+              id="book-insights-questions-heading"
+              className="flex items-center gap-2 bp-font-headline text-[28px] font-semibold leading-[34px] text-(--bp-on-surface)"
+            >
+              <BookOpen className="h-5 w-5 text-(--bp-primary)" aria-hidden="true" />
+              Вопросы для размышления
+            </h2>
             <button
               type="button"
               onClick={handleCopyQuestions}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/75 transition-colors hover:border-white/25 hover:text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-[12px] border border-(--bp-outline-variant) bg-(--bp-surface-container-high) px-3 py-1.5 bp-font-label text-[12px] font-bold text-(--bp-on-surface) transition-colors hover:border-(--bp-primary)"
             >
               {copied ? (
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                <Check className="h-4 w-4" aria-hidden="true" />
               ) : (
-                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                <Copy className="h-4 w-4" aria-hidden="true" />
               )}
               {copied ? "Скопировано" : "Скопировать все"}
             </button>
           </div>
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {questions.map((question, idx) => {
               const isCopied = copiedQuestion === idx;
               return (
@@ -301,28 +305,16 @@ export function BookInsights({ insights, className }: BookInsightsProps) {
                   type="button"
                   onClick={() => void handleCopyQuestion(idx, question)}
                   aria-label={`Скопировать вопрос ${idx + 1}: ${question}`}
-                  className={`group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border p-5 text-left backdrop-blur-xl transition-all duration-300 cursor-pointer ${
+                  className={`flex h-full flex-col justify-between gap-3 rounded-[16px] border p-4 text-left transition-colors cursor-pointer ${
                     isCopied
-                      ? "border-(--bp-primary)/60 bg-(--bp-primary)/10 shadow-[0_0_30px_-10px_var(--bp-primary)]"
-                      : "border-white/8 bg-black/40 hover:-translate-y-1 hover:border-(--bp-primary)/40 hover:bg-white/[0.04]"
+                      ? "border-(--bp-primary) bg-(--bp-primary)/10"
+                      : "border-(--bp-outline-variant)/60 bg-(--bp-surface-container-low)/75 hover:border-(--bp-primary)"
                   }`}
                 >
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -right-2 -top-4 text-[5.5rem] font-black leading-none text-white/5 transition-colors group-hover:text-(--bp-primary)/10"
-                  >
-                    {String(idx + 1).padStart(2, "0")}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="mb-3 text-2xl leading-none text-(--bp-primary)/70"
-                  >
-                    «
-                  </span>
-                  <span className="relative z-10 text-sm leading-relaxed text-white/85">
+                  <span className="bp-font-body text-[14px] leading-[21px] text-(--bp-on-surface)">
                     {question}
                   </span>
-                  <span className="relative z-10 mt-5 inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-white/45 transition-colors group-hover:text-white/70">
+                  <span className="inline-flex items-center gap-1 self-end bp-font-label text-[12px] font-bold text-(--bp-primary)">
                     {isCopied ? (
                       <>
                         <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -331,7 +323,7 @@ export function BookInsights({ insights, className }: BookInsightsProps) {
                     ) : (
                       <>
                         <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                        Нажми, чтобы скопировать
+                        Копировать
                       </>
                     )}
                   </span>

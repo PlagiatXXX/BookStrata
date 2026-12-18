@@ -8,6 +8,12 @@ import { pluralize } from "@/lib/plural";
 import { CATEGORY_IDS } from "@/data/categories";
 import { parseBookGenre } from "@/data/genre-taxonomy";
 import { TAG_TO_CATEGORY } from "@/data/tag-to-category";
+import type { SeriesRole } from "@/lib/seriesRoles";
+
+/** Основная линия цикла: основная книга, сиквел или роль не задана. */
+function isMainLineSeriesRole(role?: SeriesRole | null): boolean {
+  return role == null || role === "main" || role === "sequel";
+}
 
 /** Мапит название жанра книги на существующий топик (/topics/:id) или null. */
 export function resolveGenreTopicHref(genre: string | null | undefined): string | null {
@@ -59,7 +65,7 @@ export function computeSeriesStats(series: SeriesDetail): SeriesStats {
   const totalBooks = books.length;
   const prequelsCount = books.filter((b) => b.seriesRole === "prequel").length;
   const spinOffsCount = books.filter((b) => b.seriesRole === "spin_off").length;
-  const mainBooksCount = totalBooks - prequelsCount - spinOffsCount;
+  const mainBooksCount = books.filter((b) => isMainLineSeriesRole(b.seriesRole)).length;
 
   const years = books
     .map((b) => b.publishedYear)
@@ -232,9 +238,7 @@ export function computeSeriesDnaProfile(
     complexity: Math.round(sums.complexity / analyzed.length),
   };
 
-  const mainAnalyzed = analyzed.filter(
-    (b) => b.seriesRole !== "prequel" && b.seriesRole !== "spin_off",
-  );
+  const mainAnalyzed = analyzed.filter((b) => isMainLineSeriesRole(b.seriesRole));
   const sequence = mainAnalyzed.length >= 2 ? mainAnalyzed : analyzed;
   const first = sequence[0]!.dnaAxes;
   const last = sequence[sequence.length - 1]!.dnaAxes;
@@ -276,9 +280,7 @@ export function buildSeriesFaq(series: SeriesDetail): SeriesFaqItem[] {
   const stats = computeSeriesStats(series);
   const prequels = series.books.filter((b) => b.seriesRole === "prequel");
   const spinOffs = series.books.filter((b) => b.seriesRole === "spin_off");
-  const mainBooks = series.books.filter(
-    (b) => b.seriesRole !== "prequel" && b.seriesRole !== "spin_off",
-  );
+  const mainBooks = series.books.filter((b) => isMainLineSeriesRole(b.seriesRole));
   const firstMain =
     mainBooks.find((b) => b.seriesOrder === 1) ?? mainBooks[0] ?? series.books[0]!;
 

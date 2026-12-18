@@ -95,7 +95,7 @@ describe("BookComments", () => {
       </MemoryRouter>,
     );
 
-    const textarea = screen.getByPlaceholderText(/Поделитесь впечатлением о книге.../i);
+    const textarea = screen.getByPlaceholderText(/Поделитесь впечатлением/i);
     const submitBtn = screen.getByRole("button", { name: "Отправить" });
 
     // Изначально кнопка неактивна для пустого ввода

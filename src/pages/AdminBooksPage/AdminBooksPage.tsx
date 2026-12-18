@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Search, MessageSquare, Pencil, Plus } from "lucide-react";
 import { DashboardLayout } from "@/layouts/DashboardLayout/DashboardLayout";
 import { listAdminBooks } from "@/lib/adminBooksApi";
+import { SERIES_ROLE_FILTER_OPTIONS } from "@/lib/seriesRoles";
 import { useAdminBooks } from "./hooks/useAdminBooks";
 import { BookEditModal } from "./components/BookEditModal";
 import { MergeModal } from "./components/MergeModal";
@@ -92,9 +93,11 @@ export default function AdminBooksPage() {
             className="rounded-lg border border-[var(--ink-3)] bg-[var(--bg-1)] px-3 py-2 text-sm text-[var(--ink-0)] outline-none"
           >
             <option value="all">Все роли</option>
-            <option value="main">Основные</option>
-            <option value="prequel">Приквелы</option>
-            <option value="spin_off">Спин-оффы</option>
+            {SERIES_ROLE_FILTER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
           </select>
           <select
             value={h.genre}

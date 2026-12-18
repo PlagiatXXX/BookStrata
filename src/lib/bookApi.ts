@@ -2,6 +2,7 @@
 // Сервис данных страницы книги (GET /api/books/:slug и связанные эндпоинты).
 // Паттерн: api-client.ts (HTTP) → bookApi.ts (DAO/типы) → хуки TanStack Query → компоненты.
 import { apiClient, ApiRequestError } from "./api-client";
+import type { SeriesRole } from "./seriesRoles";
 
 /** Элемент редакторского блока «Погружение в контекст» (Book.contextChain) */
 export interface BookContextChainItem {
@@ -92,7 +93,7 @@ export interface ReadingProfile {
   source: "ai" | "manual" | "calibrated";
 }
 
-/** Компактная карточка книги (similarBooks / otherBooksByAuthor) */
+/** Карточка книги (similarBooks / otherBooksByAuthor) */
 export interface BookCard {
   id: number;
   slug: string | null;
@@ -104,7 +105,19 @@ export interface BookCard {
   rating: number | null;
   publishedYear: number | null;
   ageRating?: string | null;
+  /** Совпадение с Книжным ДНК пользователя (0–100), только для авторизованных с ДНК */
+  matchScore?: number;
 }
+
+/** Накопительные голоса за книгу по статусам чтения */
+export interface ReadingStatusCounts {
+  wantToRead: number;
+  reading: number;
+  read: number;
+}
+
+/** Статусы, участвующие в голосовании (без «Анхола») */
+export type ReadingVoteStatus = "want_to_read" | "reading" | "read";
 
 export interface BookCommentAuthor {
   id: number;
@@ -151,6 +164,8 @@ export interface BookCharacterView {
   universeSlug: string | null;
   role: CharacterRole;
   summary: string;
+  /** Цитата персонажа (опционально; старые ответы могут её не содержать) */
+  quote?: string | null;
   traits: string[];
   relations: BookCharacterRelationView[];
   otherBooks: BookCharacterOtherBook[];
@@ -177,12 +192,14 @@ export interface BookPageData {
     ageRating: string | null;
     isbn: string | null;
     seriesOrder?: number | null;
-    seriesRole?: "main" | "prequel" | "spin_off" | null;
+    seriesRole?: SeriesRole | null;
     contextChain: BookContextChainItem[] | null;
     readingGuide: ReadingGuide | null;
     readingProfile: ReadingProfile | null;
     /** Смысловые блоки; optional для совместимости со старыми ответами/фикстурами */
     bookInsights?: BookInsights | null;
+    /** Накопительные голоса по статусам чтения (опционально для старых фикстур) */
+    readingStatusCounts?: ReadingStatusCounts;
   };
   author: { id: number; name: string; slug: string | null } | null;
   series?: { id: number; name: string; slug: string } | null;
@@ -274,6 +291,30 @@ export async function addBookToTierList(
   tierListId: string,
 ): Promise<BookPlacementResult> {
   return apiClient.post<BookPlacementResult>(`/books/${slug}/tier-lists`, { tierListId });
+}
+
+/** Голос за статус чтения (страница книги). Для гостя передаётся guestToken. */
+export async function castReadingStatusVote(
+  bookRef: string,
+  status: ReadingVoteStatus,
+  guestToken?: string,
+): Promise<{ counts: ReadingStatusCounts }> {
+  return apiClient.post<{ counts: ReadingStatusCounts }>(
+    `/books/${encodeURIComponent(bookRef)}/reading-status`,
+    {
+      status,
+      ...(guestToken ? { guestToken } : {}),
+    },
+  );
+}
+
+/** Перенести гостевые голоса в аккаунт после входа (auth). */
+export async function claimGuestReadingVotes(
+  guestToken: string,
+): Promise<{ moved: number }> {
+  return apiClient.post<{ moved: number }>("/books/reading-votes/claim-guest", {
+    guestToken,
+  });
 }
 
 /** Книга в блоке «Тренды недели» на /rankings */

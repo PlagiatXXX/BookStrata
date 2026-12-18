@@ -6,6 +6,7 @@ import { BookMatchBadge } from "@/features/book-match/components";
 import { pluralize } from "@/lib/plural";
 import { COMMUNITY_LINKS } from "@/lib/communityLinks";
 import { getAffiliateLinks } from "@/lib/affiliateLinks";
+import { SERIES_ROLE_META } from "@/lib/seriesRoles";
 import type { BookPageViewProps } from "../../BookPageTypes";
 import { ComicButton } from "../ui/ComicPrimitives";
 import { ShelfStatusControl } from "@/components/ShelfStatusControl/ShelfStatusControl";
@@ -128,8 +129,15 @@ export function ComicHero({
                       : String(book.seriesOrder).replace(".", ",")}
                   </span>
                 )}
-                {book.seriesRole === "prequel" && <span> · Приквел</span>}
-                {book.seriesRole === "spin_off" && <span> · Спин-офф</span>}
+                {book.seriesRole &&
+                  book.seriesRole !== "main" &&
+                  SERIES_ROLE_META[book.seriesRole] && (
+                    <span
+                      className={`ml-1 inline-block rounded border px-1.5 py-0.5 text-[10px] font-bold ${SERIES_ROLE_META[book.seriesRole].badgeClass}`}
+                    >
+                      {SERIES_ROLE_META[book.seriesRole].label}
+                    </span>
+                  )}
                 <span>·</span>
                 <Link
                   to={`/series/${series.slug}`}

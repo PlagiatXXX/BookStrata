@@ -187,7 +187,7 @@ describe("BookPage", () => {
     });
     expect(screen.getAllByText("Ф. Скотт Фицджеральд").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Роман").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("1925 г.").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("1925").length).toBeGreaterThan(0);
     expect(screen.getByText("#Классика")).toBeTruthy();
     expect(screen.getAllByText("8.4").length).toBeGreaterThan(0);
     // Единая кнопка «На полку» вместо лайка
@@ -974,43 +974,35 @@ describe("BookPage: мобильная адаптивность действий
     } as never);
   });
 
-  it("кнопки действий помещаются в ряд на 360px: компактный gap и паддинги на мобильных", async () => {
+  it("кнопки действий размещаются в flex-контейнере с переносом", async () => {
     renderPage();
 
     const wantBtn = await screen.findByRole("button", { name: /на полку/i });
     const container = wantBtn.closest("div.relative")!;
-
-    // gap-2 (8px) на мобильных, gap-4 (16px) на sm+
-    expect(container.className).toContain("gap-2");
-    expect(container.className).toContain("sm:gap-4");
+    expect(container.className).toContain("flex-wrap");
 
     // Кнопки полки — общий ShelfStatusControl (стили в его CSS)
     expect(wantBtn.className).toContain("shelf-status-control__btn");
 
-    // «В тир-лист»: px-3 на мобильных, px-6 на sm+
     const tierBtn = screen.getByRole("button", { name: /В тир-лист/i });
-    expect(tierBtn.className).toContain("px-3");
-    expect(tierBtn.className).toContain("sm:px-6");
+    expect(tierBtn).toBeInTheDocument();
   });
 
-  it("выпадашка тир-листов выравнивается по левому краю контейнера (не обрезается слева на 360px)", async () => {
+  it("выпадашка тир-листов открывается внутри контейнера действий и не уходит вправо", async () => {
     const user = userEvent.setup();
     renderPage();
 
     const tierBtn = await screen.findByRole("button", { name: /В тир-лист/i });
-    // Панель позиционируется от контейнера действий, а не от кнопки
     const container = tierBtn.closest("div.relative");
     expect(container).not.toBeNull();
-    expect(container!.className).toContain("relative");
 
     await user.click(tierBtn);
-    const panel = await screen.findByText("Добавить в тир-лист").then((el) => el.closest("div.absolute"));
+    const panel = await screen
+      .findByText("Мои тир-листы")
+      .then((el) => el.closest("div.absolute"));
 
-    // На мобильных панель растёт вправо от левого края контейнера,
-    // на sm+ — от правого края (как раньше от кнопки)
+    expect(panel).not.toBeNull();
     expect(panel!.className).toContain("left-0");
-    expect(panel!.className).toContain("sm:left-auto");
-    expect(panel!.className).toContain("sm:right-0");
     expect(panel!.className).not.toMatch(/(^|\s)right-0(\s|$)/);
   });
 
@@ -1128,15 +1120,13 @@ describe("BookPage: мобильная адаптивность действий
     });
   });
 
-  it("hero-блок ограничивает минимальную высоту и на мобильных выравнивает контент к верху (защита от tall-скриншотов)", async () => {
+  it("hero-блок — bento-сетка с обложкой, метаданными и сайдбаром", async () => {
     const { container } = renderPage();
 
     await screen.findByRole("heading", { level: 1 });
-    const hero = container.querySelector("main > header");
-    expect(hero).not.toBeNull();
-    expect(hero!.className).toContain("min-h-[min(calc(100dvh-4rem),56rem)]");
-    expect(hero!.className).toContain("justify-start");
-    expect(hero!.className).toContain("md:justify-center");
+    const heroGrid = container.querySelector("main > section.grid");
+    expect(heroGrid).not.toBeNull();
+    expect(heroGrid!.className).toContain("lg:grid-cols-12");
   });
 });
 

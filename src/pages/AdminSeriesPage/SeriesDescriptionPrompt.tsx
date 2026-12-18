@@ -1,10 +1,19 @@
 import { useState } from "react";
 import { Copy, Check, ChevronDown, ChevronUp, Sparkles } from "lucide-react";
+import type { SeriesRole } from "@/lib/seriesRoles";
+
+const PROMPT_ROLE_LABEL: Record<Exclude<SeriesRole, "main">, string> = {
+  sequel: "сиквел",
+  prequel: "приквел",
+  spin_off: "спин-офф",
+  standalone: "самостоятельная книга",
+  side_story: "побочная история",
+};
 
 export interface SeriesPromptBook {
   title: string;
   seriesOrder: number | null;
-  seriesRole?: "main" | "prequel" | "spin_off";
+  seriesRole?: SeriesRole;
   publishedYear: number | null;
   genre: string | null;
 }
@@ -36,11 +45,9 @@ export function buildSeriesDescriptionPrompt(params: {
             const num =
               book.seriesOrder != null ? `№${formatOrder(book.seriesOrder)}` : `${idx + 1}.`;
             const role =
-              book.seriesRole === "prequel"
-                ? " (приквел)"
-                : book.seriesRole === "spin_off"
-                  ? " (спин-офф)"
-                  : "";
+              book.seriesRole && book.seriesRole !== "main"
+                ? ` (${PROMPT_ROLE_LABEL[book.seriesRole]})`
+                : "";
             const meta = [
               book.publishedYear ? `${book.publishedYear} г.` : null,
               book.genre || null,

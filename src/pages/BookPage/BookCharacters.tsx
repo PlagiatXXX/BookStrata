@@ -1,5 +1,5 @@
 // src/pages/BookPage/BookCharacters.tsx
-// Секция «Ключевые герои» на странице книги (Nocturne Editorial).
+// Секция «Ключевые герои» на странице книги (Nocturne Editorial Bento).
 // Все карточки остаются в DOM (скрываются через hidden) для корректного SEO-пререндера.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -19,27 +19,27 @@ const ROLE_META: Record<
 > = {
   protagonist: {
     label: "Главный герой",
-    badgeClass:
-      "border-(--bp-primary)/40 bg-(--bp-primary)/12 text-(--bp-primary)",
+    badgeClass: "text-(--bp-primary)",
     avatarClass:
-      "border-(--bp-primary)/50 bg-(--bp-primary)/15 text-(--bp-primary)",
+      "bg-(--bp-primary-container) text-(--bp-on-primary-container)",
   },
   antagonist: {
     label: "Антагонист",
-    badgeClass: "border-rose-400/35 bg-rose-500/12 text-rose-300",
-    avatarClass: "border-rose-400/45 bg-rose-500/15 text-rose-300",
+    badgeClass: "text-(--bp-error)",
+    avatarClass:
+      "bg-(--bp-surface-container-high) text-(--bp-error)",
   },
   supporting: {
     label: "Ключевой",
-    badgeClass:
-      "border-(--bp-tertiary)/35 bg-(--bp-tertiary)/12 text-(--bp-tertiary)",
+    badgeClass: "text-(--bp-tertiary)",
     avatarClass:
-      "border-(--bp-tertiary)/45 bg-(--bp-tertiary)/15 text-(--bp-tertiary)",
+      "bg-(--bp-tertiary-container) text-(--bp-on-tertiary-container)",
   },
   minor: {
     label: "Второстепенный",
-    badgeClass: "border-white/15 bg-white/5 text-white/70",
-    avatarClass: "border-white/20 bg-white/8 text-white/80",
+    badgeClass: "text-(--bp-on-surface-variant)",
+    avatarClass:
+      "bg-(--bp-surface-container-high) text-(--bp-on-surface-variant)",
   },
 };
 
@@ -48,6 +48,16 @@ const ROLE_ORDER: CharacterRole[] = [
   "antagonist",
   "supporting",
   "minor",
+];
+
+/** Цветовые схемы тегов-характеристик (по кругу, до 4 видимых тегов) */
+const TRAIT_STYLES = [
+  "border-(--bp-primary)/35 bg-(--bp-primary)/12 text-(--bp-primary)",
+  "border-(--bp-tertiary)/35 bg-(--bp-tertiary)/12 text-(--bp-tertiary)",
+  "border-(--bp-success)/35 bg-(--bp-success)/12 text-(--bp-success)",
+  "border-(--bp-warning)/35 bg-(--bp-warning)/12 text-(--bp-warning)",
+  "border-(--bp-error)/35 bg-(--bp-error)/12 text-(--bp-error)",
+  "border-(--bp-secondary)/35 bg-(--bp-secondary)/12 text-(--bp-secondary)",
 ];
 
 function getInitials(name: string): string {
@@ -124,215 +134,206 @@ export function BookCharacters({ characters }: BookCharactersProps) {
     <section
       id="characters"
       aria-label="Ключевые герои"
-      className="relative py-12 border-t border-primary/20 bg-(--bp-surface-container-lowest)"
+      className="flex flex-col gap-4 md:gap-5"
     >
-      <div className="max-w-275 mx-auto px-4 md:px-5">
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="bp-display text-white text-xl md:text-2xl not-italic">
-              Ключевые герои
-            </h2>
-            <p className="mt-1 text-xs text-white/60">
-              Персонажи, их роли и связи в сюжете
-            </p>
-          </div>
-
-          {showFilters && (
-            <div
-              className="flex flex-wrap items-center gap-2"
-              role="group"
-              aria-label="Фильтр по ролям персонажей"
-            >
-              <button
-                type="button"
-                aria-pressed={roleFilter === "all"}
-                onClick={() => setRoleFilter("all")}
-                className={`whitespace-nowrap bp-label-caps bp-tag-caps px-3 py-1.5 rounded-full border transition-colors active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--bp-primary) ${
-                  roleFilter === "all"
-                    ? "border-(--bp-primary) bg-(--bp-primary)/15 text-(--bp-primary)"
-                    : "border-white/15 bg-white/5 text-white/70 hover:border-white/30 hover:text-white"
-                }`}
-              >
-                Все ({characters.length})
-              </button>
-
-              {ROLE_ORDER.map((role) => {
-                const count = roleCounts[role];
-                if (!count) return null;
-                const active = roleFilter === role;
-                return (
-                  <button
-                    key={role}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setRoleFilter(role)}
-                    className={`whitespace-nowrap bp-label-caps bp-tag-caps px-3 py-1.5 rounded-full border transition-colors active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--bp-primary) ${
-                      active
-                        ? "border-(--bp-primary) bg-(--bp-primary)/15 text-(--bp-primary)"
-                        : "border-white/15 bg-white/5 text-white/70 hover:border-white/30 hover:text-white"
-                    }`}
-                  >
-                    {ROLE_META[role].label} ({count})
-                  </button>
-                );
-              })}
-            </div>
-          )}
+      <div className="flex flex-col gap-4 border-b border-(--bp-outline-variant)/60 pb-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 className="bp-font-headline text-[28px] font-bold leading-[34px] text-(--bp-on-surface)">
+            Ключевые герои
+          </h2>
+          <p className="bp-font-body text-[14px] leading-[20px] text-(--bp-on-surface-variant)">
+            Фильтруйте по ролям и переходите по связям между персонажами
+          </p>
         </div>
 
-        <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {characters.map((char, index) => {
-            const roleMeta = ROLE_META[char.role] ?? ROLE_META.minor;
-            const matchesRole =
-              roleFilter === "all" || char.role === roleFilter;
-            const hiddenByCollapse =
-              roleFilter === "all" &&
-              !expanded &&
-              index >= INITIAL_VISIBLE_COUNT;
-            const isHidden = !matchesRole || hiddenByCollapse;
-            const isHighlighted = highlightTarget?.id === char.characterId;
-            const visibleTraits = char.traits.slice(0, 4);
-            const summaryParts = char.summary
-              ? splitSummaryForSpoiler(char.summary)
-              : null;
-
-            return (
-              <article
-                key={char.id}
-                id={`character-${char.characterId}`}
-                hidden={isHidden}
-                data-highlighted={isHighlighted ? "true" : undefined}
-                className={
-                  isHidden
-                    ? "hidden"
-                    : `min-w-0 flex flex-col justify-between overflow-hidden rounded-xl border bg-(--bp-surface-container-low) transition-all duration-300 ${
-                        isHighlighted
-                          ? "border-(--bp-primary) ring-2 ring-(--bp-primary)/40 shadow-[0_0_24px_rgba(255,183,135,0.2)]"
-                          : "border-white/10 hover:border-(--bp-primary)/35"
-                      }`
-                }
-              >
-                <div className="min-w-0">
-                  {/* Шапка карточки: градиент, монограмма, роль, имя/алиасы */}
-                  <div className="relative overflow-hidden border-b border-white/10 bg-linear-to-br from-(--bp-primary)/15 via-(--bp-surface-container-high) to-(--bp-tertiary)/10 px-4 pt-4 pb-5">
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute -right-2 -bottom-4 select-none bp-display text-[64px] leading-none font-bold text-white/5"
-                    >
-                      {getInitials(char.name)}
-                    </div>
-
-                    <div className="relative z-10 mb-3 flex items-start justify-between gap-2">
-                      <span
-                        className={`bp-label-caps bp-tag-caps px-2 py-0.5 rounded-full border shrink-0 ${roleMeta.badgeClass}`}
-                      >
-                        {roleMeta.label}
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg border bp-display text-xs font-semibold ${roleMeta.avatarClass}`}
-                      >
-                        {getInitials(char.name)}
-                      </span>
-                    </div>
-
-                    <h3 className="relative z-10 bp-display text-lg md:text-xl text-white leading-snug wrap-break-word">
-                      {char.name}
-                    </h3>
-
-                    {char.aliases.length > 0 && (
-                      <p className="relative z-10 mt-1 text-xs text-white/55 wrap-break-word">
-                        Также: {char.aliases.join(", ")}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Тело карточки: спичбабл, черты, спойлер */}
-                  <div className="min-w-0 space-y-3.5 p-4">
-                    {summaryParts?.lead && (
-                      <div className="bp-speech-bubble">
-                        {summaryParts.lead}
-                      </div>
-                    )}
-
-                    {visibleTraits.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 min-w-0">
-                        {visibleTraits.map((trait, idx) => (
-                          <span
-                            key={`${trait}-${idx}`}
-                            className="bp-label-caps bp-tag-caps px-2 py-1 rounded bg-white/5 border border-white/10 text-white/75 wrap-break-word"
-                          >
-                            {trait}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    {summaryParts && (
-                      <CharacterSpoiler text={summaryParts.spoiler} />
-                    )}
-                  </div>
-                </div>
-
-                {/* Нижний блок: связи и другие книги */}
-                {(char.relations.length > 0 || char.otherBooks.length > 0) && (
-                  <div className="min-w-0 space-y-2.5 border-t border-white/10 px-4 pt-3 pb-4">
-                    {char.relations.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 min-w-0">
-                        {char.relations.map((rel, relIdx) => (
-                          <button
-                            key={`${rel.targetCharacterId}-${rel.label}-${relIdx}`}
-                            type="button"
-                            onClick={() =>
-                              jumpToCharacter(rel.targetCharacterId)
-                            }
-                            className="text-left text-xs px-2.5 py-1 rounded-md border border-(--bp-primary)/25 bg-(--bp-primary)/8 text-(--bp-on-surface-variant) hover:border-(--bp-primary)/60 hover:bg-(--bp-primary)/15 hover:text-white active:scale-[0.98] transition-colors wrap-break-word focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--bp-primary)"
-                          >
-                            <span className="text-white/60">{rel.label}:</span>{" "}
-                            <span className="text-(--bp-primary) font-medium">
-                              {rel.targetName}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                    {char.otherBooks.length > 0 && (
-                      <div className="text-xs text-white/60 leading-relaxed wrap-break-word">
-                        <span>Также в книгах: </span>
-                        {char.otherBooks.map((ob, idx) => (
-                          <span key={ob.id}>
-                            {idx > 0 && ", "}
-                            <Link
-                              to={`/books/${ob.slug}`}
-                              onClick={rememberBookReturnScroll}
-                              className="text-(--bp-tertiary) hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--bp-primary) rounded-xs"
-                            >
-                              {ob.title}
-                            </Link>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </article>
-            );
-          })}
-        </div>
-
-        {hasCollapsedExtra && (
-          <div className="mt-6 flex justify-center">
+        {showFilters && (
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            role="group"
+            aria-label="Фильтр по ролям персонажей"
+          >
             <button
               type="button"
-              onClick={() => setExpanded(true)}
-              className="whitespace-nowrap px-5 py-2.5 rounded-lg border border-(--bp-primary)/40 bg-(--bp-primary)/10 text-sm font-medium text-(--bp-primary) hover:bg-(--bp-primary)/20 active:scale-[0.98] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--bp-primary)"
+              aria-pressed={roleFilter === "all"}
+              onClick={() => setRoleFilter("all")}
+              className={`whitespace-nowrap rounded-full px-3 py-1.5 bp-font-label text-[12px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--bp-primary) ${
+                roleFilter === "all"
+                  ? "bg-(--bp-primary) text-(--bp-on-primary)"
+                  : "border border-(--bp-outline-variant) bg-(--bp-surface-container) text-(--bp-on-surface-variant) hover:text-(--bp-on-surface)"
+              }`}
             >
-              Показать всех героев ({characters.length})
+              Все ({characters.length})
             </button>
+
+            {ROLE_ORDER.map((role) => {
+              const count = roleCounts[role];
+              if (!count) return null;
+              const active = roleFilter === role;
+              return (
+                <button
+                  key={role}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setRoleFilter(role)}
+                  className={`whitespace-nowrap rounded-full px-3 py-1.5 bp-font-label text-[12px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--bp-primary) ${
+                    active
+                      ? "bg-(--bp-primary) text-(--bp-on-primary)"
+                      : "border border-(--bp-outline-variant) bg-(--bp-surface-container) text-(--bp-on-surface-variant) hover:text-(--bp-on-surface)"
+                  }`}
+                >
+                  {ROLE_META[role].label} ({count})
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5 lg:grid-cols-3">
+        {characters.map((char, index) => {
+          const roleMeta = ROLE_META[char.role] ?? ROLE_META.minor;
+          const matchesRole =
+            roleFilter === "all" || char.role === roleFilter;
+          const hiddenByCollapse =
+            roleFilter === "all" &&
+            !expanded &&
+            index >= INITIAL_VISIBLE_COUNT;
+          const isHidden = !matchesRole || hiddenByCollapse;
+          const isHighlighted = highlightTarget?.id === char.characterId;
+          const visibleTraits = char.traits.slice(0, 4);
+          const summaryParts = char.summary
+            ? splitSummaryForSpoiler(char.summary)
+            : null;
+          const quoteText = char.quote?.trim() || summaryParts?.lead || null;
+          const spoilerText = char.quote?.trim()
+            ? char.summary
+            : (summaryParts?.spoiler ?? char.summary);
+
+          return (
+            <article
+              key={char.id}
+              id={`character-${char.characterId}`}
+              hidden={isHidden}
+              data-highlighted={isHighlighted ? "true" : undefined}
+              className={
+                isHidden
+                  ? "hidden"
+                  : `bp-hero-highlight-target min-w-0 rounded-[24px] border bg-(--bp-surface-container)/60 p-5 backdrop-blur-xl transition-colors ${
+                      isHighlighted
+                        ? "bp-hero-highlight border-(--bp-primary)"
+                        : "border-(--bp-outline-variant)/60 hover:border-(--bp-primary)/40"
+                    }`
+              }
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span
+                    className={`bp-font-label text-[12px] font-bold uppercase tracking-[0.04em] ${roleMeta.badgeClass}`}
+                  >
+                    {roleMeta.label}
+                  </span>
+                  <h3 className="mt-0.5 bp-font-title text-[20px] font-bold leading-7 text-(--bp-on-surface) wrap-break-word">
+                    {char.name}
+                  </h3>
+                  {char.aliases.length > 0 && (
+                    <span className="bp-font-body text-[13px] leading-[18px] text-(--bp-on-surface-variant) wrap-break-word">
+                      Также: {char.aliases.join(", ")}
+                    </span>
+                  )}
+                </div>
+                <span
+                  aria-hidden="true"
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bp-font-label text-[12px] font-bold ${roleMeta.avatarClass}`}
+                >
+                  {getInitials(char.name)}
+                </span>
+              </div>
+
+              <div className="mt-3 flex flex-col gap-3">
+                {quoteText && (
+                  <blockquote className="bp-speech-bubble rounded-[16px] border-l-2 border-(--bp-primary) bg-(--bp-surface-container-low)/80 px-3 py-2 bp-font-body text-[15px] italic leading-[23px] text-(--bp-on-surface)">
+                    {quoteText.startsWith("«") ? quoteText : `«${quoteText}»`}
+                  </blockquote>
+                )}
+
+                {visibleTraits.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {visibleTraits.map((trait, idx) => (
+                      <span
+                        key={`${trait}-${idx}`}
+                        className={`rounded-full border px-2.5 py-0.5 bp-font-label text-[12px] font-bold wrap-break-word ${TRAIT_STYLES[idx % TRAIT_STYLES.length]}`}
+                      >
+                        {trait}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {spoilerText && <CharacterSpoiler text={spoilerText} />}
+              </div>
+
+              {(char.relations.length > 0 || char.otherBooks.length > 0) && (
+                <div className="mt-auto flex flex-col gap-1 border-t border-(--bp-outline-variant)/60 pt-2.5 text-[13px] leading-[18px] text-(--bp-on-surface-variant)">
+                  {char.relations.length > 0 && (
+                    <div className="flex flex-col gap-1">
+                      <span>Связи:</span>
+                      <div className="flex flex-col gap-1">
+                        {char.relations.map((rel, relIdx) => (
+                          <span
+                            key={`${rel.targetCharacterId}-${rel.label}-${relIdx}`}
+                            className="inline-flex flex-wrap items-center gap-1 wrap-break-word"
+                          >
+                            <span>{rel.label}:</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                jumpToCharacter(rel.targetCharacterId)
+                              }
+                              className="text-left text-(--bp-primary) hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--bp-primary)"
+                            >
+                              {rel.targetName}
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {char.otherBooks.length > 0 && (
+                    <div className="wrap-break-word">
+                      <span>Также в книгах: </span>
+                      {char.otherBooks.map((ob, idx) => (
+                        <span key={ob.id}>
+                          {idx > 0 && ", "}
+                          <Link
+                            to={`/books/${ob.slug}`}
+                            onClick={rememberBookReturnScroll}
+                            className="text-(--bp-on-surface) hover:text-(--bp-primary) hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--bp-primary) rounded-xs"
+                          >
+                            {ob.title}
+                          </Link>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+
+      {hasCollapsedExtra && (
+        <div className="mt-2 flex justify-center">
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            className="whitespace-nowrap rounded-[12px] border border-(--bp-primary)/40 bg-(--bp-primary)/10 px-5 py-2.5 bp-font-label text-[12px] font-bold text-(--bp-primary) transition-colors hover:bg-(--bp-primary)/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--bp-primary)"
+          >
+            Показать всех героев ({characters.length})
+          </button>
+        </div>
+      )}
     </section>
   );
 }

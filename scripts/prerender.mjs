@@ -99,7 +99,8 @@ export function stripDynamicModulepreloads(html) {
 
 /**
  * На главной первый экран использует Space Grotesk и Manrope (включая S и D).
- * На страницах книг из них нужен только кириллический Manrope.
+ * Страница книги (вариант A, для пререндера и ботов) использует
+ * Cormorant Garamond и PT Sans — их и предзагружаем.
  */
 export function tuneBookFontPreloads(html, routePath) {
   if (!html) return "";
@@ -119,11 +120,17 @@ export function tuneBookFontPreloads(html, routePath) {
     "",
   );
 
-  if (!/manrope-cyrillic\.woff2/.test(result)) {
-    result = result.replace(
-      "</head>",
-      `    <link rel="preload" as="font" type="font/woff2" href="/fonts/manrope-cyrillic.woff2" crossorigin>\n  </head>`,
-    );
+  const fonts = [
+    "cormorant-garamond-cyrillic",
+    "cormorant-garamond-latin",
+    "pt-sans-400-cyrillic",
+    "pt-sans-400-latin",
+  ].filter((font) => !html.includes(`href="/fonts/${font}.woff2"`));
+  if (fonts.length > 0) {
+    const links = fonts
+      .map((font) => `<link rel="preload" as="font" type="font/woff2" href="/fonts/${font}.woff2" crossorigin>`)
+      .join("\n    ");
+    result = result.replace("</head>", `    ${links}\n  </head>`);
   }
 
   return result;

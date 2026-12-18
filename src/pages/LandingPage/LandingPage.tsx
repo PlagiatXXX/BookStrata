@@ -6,6 +6,7 @@ import { ArrowRight, BarChart3, ChevronDown, FileText, Library, Menu, Moon, Snow
 import { useAuth } from "@/hooks/useAuthContext";
 import { Logo } from "@/ui/Logo";
 import { Spinner } from "@/components/Spinner";
+import { ScrollToTopButton } from "@/components/ScrollToTopButton/ScrollToTopButton";
 import { SEOHead } from "@/components/SEO/SEOHead";
 import { hasSession } from "@/lib/authApi";
 import { getPublicTierLists } from "@/lib/tierListApi";
@@ -318,6 +319,8 @@ export default function LandingPage() {
           <Footer variant="landing" />
         </Suspense>
       </div>
+
+      <ScrollToTopButton variant="landing" />
     </div>
   );
 }

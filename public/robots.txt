@@ -23,6 +23,7 @@ Clean-param: template
 Clean-param: redirect
 Clean-param: context
 Clean-param: from
+Clean-param: ab_book
 Clean-param: section
 Clean-param: ticket&challenge&duel&tab /reading-dna
 
@@ -52,6 +53,7 @@ Clean-param: template
 Clean-param: redirect
 Clean-param: context
 Clean-param: from
+Clean-param: ab_book
 Clean-param: section
 Clean-param: ticket&challenge&duel&tab /reading-dna
 
@@ -81,6 +83,7 @@ Clean-param: template
 Clean-param: redirect
 Clean-param: context
 Clean-param: from
+Clean-param: ab_book
 Clean-param: section
 Clean-param: ticket&challenge&duel&tab /reading-dna
 
@@ -120,6 +123,7 @@ Clean-param: template
 Clean-param: redirect
 Clean-param: context
 Clean-param: from
+Clean-param: ab_book
 Clean-param: section
 Clean-param: ticket&challenge&duel&tab /reading-dna
 

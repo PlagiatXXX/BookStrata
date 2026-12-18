@@ -176,8 +176,8 @@ describe("BookCharacters", () => {
     await user.click(protagonistBtn);
     expect(document.getElementById("character-107")).not.toBeVisible();
 
-    // Кликаем по чипу связи «проводник: Вергилий»
-    const relBtn = screen.getByRole("button", { name: /проводник:\s*Вергилий/i });
+    // Кликабельно только имя в связи — «проводник:» остаётся текстом
+    const relBtn = screen.getByRole("button", { name: "Вергилий" });
     await user.click(relBtn);
 
     // Фильтр сбросился на «Все», список раскрылся, целевая карточка видна и подсвечена
@@ -291,7 +291,7 @@ describe("BookCharacters", () => {
 
     renderCharacters(characters);
 
-    const relBtn = screen.getByRole("button", { name: /проводник:\s*Вергилий/i });
+    const relBtn = screen.getByRole("button", { name: "Вергилий" });
     const targetCard = document.getElementById("character-402");
 
     // Первый клик

@@ -36,10 +36,20 @@ import {
   trackShelfEvent,
   type ShelfAnalyticsSource,
 } from "@/lib/shelfAnalytics";
+import {
+  castReadingStatusVote,
+  claimGuestReadingVotes,
+  type ReadingVoteStatus,
+} from "@/lib/bookApi";
+import { getAnonymousId } from "@/lib/analyticsIdentity";
 
 export { BookshelfContext, type BookshelfContextType };
 
 import { editionKey } from "@/lib/shelfIdentity";
+
+function isReadingVoteStatus(status: ShelfStatus): status is ReadingVoteStatus {
+  return status !== "anhol";
+}
 
 const shelfLogger = createLogger("Shelf", { color: "cyan" });
 
@@ -449,6 +459,50 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
     }
   }, [isAuthenticated, importMutation]);
 
+  // При входе переносим гостевые голоса за статусы чтения в аккаунт
+  // (если у аккаунта уже есть голос за книгу — гостевой остаётся отдельным).
+  const claimedVotesRef = useRef(false);
+  useEffect(() => {
+    if (isAuthenticated && !claimedVotesRef.current) {
+      claimedVotesRef.current = true;
+      const guestToken = getAnonymousId();
+      void claimGuestReadingVotes(guestToken)
+        .then(() => queryClient.invalidateQueries({ queryKey: ["book"] }))
+        .catch((err) => {
+          shelfLogger.warn("Не удалось перенести гостевые голоса", {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+    }
+    if (!isAuthenticated) {
+      claimedVotesRef.current = false;
+    }
+  }, [isAuthenticated, queryClient]);
+
+  // Гость: каждый статус (кроме «Анхола») двигает его накопительный голос.
+  // Статус меняется в localStorage, а голос — на сервере; после ответа
+  // инвалидируем книгу, чтобы счётчики пересчитались.
+  const pushGuestReadingVote = useCallback(
+    (
+      bookKey: string,
+      status: ShelfStatus,
+      bookData?: Partial<ShelfBookData>,
+    ) => {
+      if (!isReadingVoteStatus(status)) return;
+      const bookRef =
+        bookData?.slug ?? (/^\d+$/.test(bookKey) ? bookKey : null);
+      if (!bookRef) return;
+      void castReadingStatusVote(bookRef, status, getAnonymousId())
+        .then(() => queryClient.invalidateQueries({ queryKey: ["book"] }))
+        .catch((err) => {
+          shelfLogger.warn("Не удалось учесть гостевой голос", {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+    },
+    [queryClient],
+  );
+
   // Актуальная полка: авторизованный → серверная, гость → локальная
   const shelf: ShelfState = useMemo(() => {
     if (isAuthenticated) return serverShelf ?? {};
@@ -563,6 +617,7 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: shelfQueryKey });
       queryClient.invalidateQueries({ queryKey: ["shelf", "books"] });
+      queryClient.invalidateQueries({ queryKey: ["book"] });
     },
   });
 
@@ -691,6 +746,7 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
             return next;
           });
         }
+        pushGuestReadingVote(bookKey, status, bookData);
       }
       // Данные книги для будущего импорта (строка → Book в БД)
       setLocalShelfMeta((prev) => {
@@ -716,6 +772,7 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
       setStatusMutation,
       removeStatusMutation,
       announceShelfAddition,
+      pushGuestReadingVote,
     ],
   );
 
@@ -770,10 +827,20 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
             return next;
           });
         }
+        if (previousStatus !== status) {
+          pushGuestReadingVote(bookKey, status, bookData);
+        }
         if (opts?.pulse) announceShelfAddition(bookData?.title, status);
       }
     },
-    [isAuthenticated, localShelf, setStatusMutation, announceShelfAddition, resolveKey],
+    [
+      isAuthenticated,
+      localShelf,
+      setStatusMutation,
+      announceShelfAddition,
+      resolveKey,
+      pushGuestReadingVote,
+    ],
   );
 
   const saveGuestPlan = useCallback(

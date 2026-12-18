@@ -97,6 +97,7 @@ export function createEmptyCharacter(): BookCharacterInput {
     universeSlug: null,
     role: "supporting",
     summary: "",
+    quote: null,
     traits: [],
     relations: [],
   };
@@ -112,6 +113,7 @@ export function toCharacterInputs(
     universeSlug: c.universeSlug ?? null,
     role: c.role,
     summary: c.summary,
+    quote: c.quote ?? null,
     traits: c.traits ?? [],
     sortOrder: idx,
     relations: (c.relations ?? []).map((r) => ({
@@ -131,6 +133,7 @@ export function normalizeCharactersForSave(
     universeSlug: item.universeSlug?.trim() || null,
     role: item.role,
     summary: item.summary.trim(),
+    quote: item.quote?.trim() || null,
     traits: item.traits.map((t) => t.trim()).filter(Boolean),
     sortOrder: idx,
     relations: item.relations.map((r) => ({
@@ -185,6 +188,11 @@ export function validateBookCharacters(
     const summaryLen = item.summary.trim().length;
     if (summaryLen < 10 || summaryLen > 500) {
       return `${label}: описание должно содержать от 10 до 500 символов (сейчас ${summaryLen})`;
+    }
+
+    const quoteLen = item.quote?.trim().length ?? 0;
+    if (quoteLen > 300) {
+      return `${label}: цитата не должна превышать 300 символов (сейчас ${quoteLen})`;
     }
 
     const slug = item.universeSlug?.trim() ?? "";
@@ -291,6 +299,10 @@ export function parseAiCharactersJson(raw: string): {
     const rawSlug =
       typeof obj.universeSlug === "string" ? obj.universeSlug.trim() : "";
     const universeSlug = rawSlug || null;
+    const quote =
+      typeof obj.quote === "string" && obj.quote.trim()
+        ? obj.quote.trim()
+        : null;
 
     const relations: Array<{ targetName: string; label: string }> = [];
     if (Array.isArray(obj.relations)) {
@@ -318,6 +330,7 @@ export function parseAiCharactersJson(raw: string): {
       role,
       traits,
       summary: obj.summary.trim(),
+      quote,
       relations,
     });
   }

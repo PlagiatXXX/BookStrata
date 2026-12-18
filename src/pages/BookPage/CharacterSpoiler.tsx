@@ -47,7 +47,7 @@ export function CharacterSpoiler({
         {open ? "Спойлер · открыт" : "Спойлер · жми"}
       </span>
       <div
-        className={`text-sm leading-relaxed text-white/70 transition-[filter] duration-200 ${
+        className={`text-[15px] leading-[23px] text-(--bp-on-surface) transition-[filter] duration-200 ${
           open ? "blur-none select-text" : "blur-[6px] select-none"
         }`}
       >

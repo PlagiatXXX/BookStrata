@@ -197,21 +197,20 @@ export function BookMatch({
   return (
     <section
       id="book-match"
-      className="relative py-12 border-t border-primary/20"
+      className="rounded-[24px] border border-(--bp-outline-variant)/60 bg-(--bp-surface-container)/60 p-4 backdrop-blur-xl md:p-6"
       aria-label="Подбор книги по настроению и ДНК"
     >
-      <div className="max-w-275 mx-auto px-4 md:px-5">
+      <div className="flex flex-col gap-5">
         {/* Заголовок */}
-        <div className="mb-8 text-center">
-          <h2 className="bp-display text-white tracking-[0.2em] uppercase text-xl md:text-2xl mb-2">
+        <div>
+          <h2 className="bp-font-headline text-[28px] font-bold leading-[34px] text-(--bp-on-surface) md:text-[36px] md:leading-[42px]">
             Тебе зайдёт эта книга?
           </h2>
-          <p className="text-sm text-white/70">
+          <p className="bp-font-body text-[13px] leading-[18px] text-(--bp-on-surface-variant)">
             {dna
               ? `Расчёт на основе твоего персонального билета (${dna.archetypeName})`
               : "Настрой чтение под себя один раз и данные сохранятся"}
           </p>
-          <div className="w-40 h-px bg-(--bp-primary) mx-auto mt-3" />
         </div>
 
         {!dna && !isLoading && (
@@ -350,6 +349,7 @@ export function BookMatch({
                 <BookMatchResult
                   result={result}
                   onReset={handleReset}
+                  canReset={dna ? isOverridden : true}
                 />
               ) : (
                 <div className="flex flex-col items-center justify-center h-full min-h-50 text-center">

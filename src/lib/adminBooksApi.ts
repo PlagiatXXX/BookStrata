@@ -4,6 +4,7 @@
 // из Google Books, топ по просмотрам, модерация комментариев.
 import { apiClient } from "./api-client";
 import { type BookCharacterView, type BookInsights, type CharacterRole } from "./bookApi";
+import type { SeriesRole } from "./seriesRoles";
 
 export interface ContextChainItem {
   icon: string;
@@ -98,7 +99,7 @@ export interface AdminBookDetail extends AdminBookListItem {
   readingProfile: ReadingProfile | null;
   seriesId?: number | null;
   seriesOrder?: number | null;
-  seriesRole?: "main" | "prequel" | "spin_off" | null;
+  seriesRole?: SeriesRole | null;
   series?: { id: number; name: string; slug: string } | null;
   createdAt: string;
   authorRel: { name: string } | null;
@@ -125,6 +126,8 @@ export interface BookCharacterInput {
   universeSlug?: string | null;
   role: CharacterRole;
   summary: string;
+  /** Короткая цитата персонажа (опционально, до 300 символов) */
+  quote?: string | null;
   traits: string[];
   sortOrder?: number;
   relations: Array<{ targetName: string; label: string }>;
@@ -140,7 +143,7 @@ export interface BookListParams {
   /** Фильтр по автору (для выбора книг в админ-редакторе контента автора) */
   authorId?: number;
   /** Фильтр по роли книги в цикле */
-  seriesRole?: "main" | "prequel" | "spin_off";
+  seriesRole?: SeriesRole;
   sort?: string;
   offset?: number;
   limit?: number;
@@ -171,7 +174,7 @@ export interface BookUpdateInput {
   /** Номер книги в цикле */
   seriesOrder?: number | null;
   /** Роль книги в цикле (main/prequel/spin_off) */
-  seriesRole?: "main" | "prequel" | "spin_off" | null;
+  seriesRole?: SeriesRole | null;
 }
 
 export interface AdminComment {

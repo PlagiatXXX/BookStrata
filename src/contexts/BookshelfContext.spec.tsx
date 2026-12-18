@@ -19,9 +19,20 @@ vi.mock("@/lib/analyticsApi", () => ({
   apiTrackEvent: vi.fn(),
 }));
 
+vi.mock("@/lib/bookApi", () => ({
+  castReadingStatusVote: vi.fn().mockResolvedValue({
+    counts: { wantToRead: 0, reading: 0, read: 0 },
+  }),
+  claimGuestReadingVotes: vi.fn().mockResolvedValue({ moved: 0 }),
+}));
+
 import { useAuth } from "@/hooks/useAuthContext";
 import { fetchShelf, apiSetShelfStatus, apiRemoveShelfBooks } from "@/lib/shelfApi";
 import { apiTrackEvent } from "@/lib/analyticsApi";
+import {
+  castReadingStatusVote,
+  claimGuestReadingVotes,
+} from "@/lib/bookApi";
 import { BookshelfProvider } from "./BookshelfContext";
 import { useBookshelf } from "@/hooks/useBookshelf";
 import { YM_GOALS } from "@/lib/ym-goals";
@@ -64,6 +75,10 @@ describe("BookshelfContext — цель Метрики «Добавление н
     vi.clearAllMocks();
     localStorage.clear();
     delete window.ym;
+    vi.mocked(castReadingStatusVote).mockResolvedValue({
+      counts: { wantToRead: 0, reading: 0, read: 0 },
+    });
+    vi.mocked(claimGuestReadingVotes).mockResolvedValue({ moved: 0 });
   });
 
   it("гость: цель срабатывает при добавлении и не срабатывает при снятии", async () => {
@@ -188,5 +203,57 @@ describe("BookshelfContext — цель Метрики «Добавление н
         source: "unknown",
       });
     });
+  });
+
+  it("гость: установка статуса отправляет накопительный голос, снятие — не отправляет", async () => {
+    vi.mocked(useAuth).mockReturnValue({ isAuthenticated: false } as never);
+    const user = userEvent.setup();
+    renderProvider();
+
+    const button = await screen.findByRole("button", {
+      name: "Переключить полку",
+    });
+    await user.click(button);
+    await waitFor(() =>
+      expect(castReadingStatusVote).toHaveBeenCalledWith(
+        "5",
+        "want_to_read",
+        expect.any(String),
+      ),
+    );
+
+    vi.mocked(castReadingStatusVote).mockClear();
+    await user.click(button);
+    expect(castReadingStatusVote).not.toHaveBeenCalled();
+  });
+
+  it("гость: голос уходит по slug, если он известен", async () => {
+    vi.mocked(useAuth).mockReturnValue({ isAuthenticated: false } as never);
+    const user = userEvent.setup();
+    renderProvider();
+
+    await user.click(await screen.findByRole("button", { name: "Из поиска" }));
+    await waitFor(() =>
+      expect(castReadingStatusVote).toHaveBeenCalledWith(
+        "dune",
+        "reading",
+        expect.any(String),
+      ),
+    );
+  });
+
+  it("авторизованный: при входе переносит гостевые голоса и не вызывает гостевой голос при смене статуса", async () => {
+    vi.mocked(useAuth).mockReturnValue({ isAuthenticated: true } as never);
+    vi.mocked(fetchShelf).mockResolvedValue([{}, {}] as never);
+    vi.mocked(apiSetShelfStatus).mockResolvedValue({ bookId: 5 } as never);
+    const user = userEvent.setup();
+    renderProvider();
+
+    await waitFor(() =>
+      expect(claimGuestReadingVotes).toHaveBeenCalledWith(expect.any(String)),
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Из поиска" }));
+    expect(castReadingStatusVote).not.toHaveBeenCalled();
   });
 });

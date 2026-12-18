@@ -1,4 +1,5 @@
 import { apiClient, ApiRequestError } from "./api-client";
+import type { SeriesRole } from "./seriesRoles";
 
 export interface SeriesAuthor {
   id: number;
@@ -45,7 +46,7 @@ export interface SeriesBookItem {
   publishedYear: number | null;
   ageRating: string | null;
   seriesOrder: number | null;
-  seriesRole?: "main" | "prequel" | "spin_off";
+  seriesRole?: SeriesRole;
   summary?: string | null;
   summarySource?: "dna" | "hook" | "description" | null;
   dnaAxes?: SeriesBookDnaAxes | null;
