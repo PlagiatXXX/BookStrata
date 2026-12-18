@@ -530,7 +530,7 @@ describe("Shelf Routes", () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(res.json().data).toEqual({ imported: 2 });
+      expect(res.json().data).toEqual({ imported: 2, skipped: 0 });
       expect(prisma.bookStatus.upsert).toHaveBeenCalledTimes(2);
     });
 
@@ -555,7 +555,7 @@ describe("Shelf Routes", () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(res.json().data).toEqual({ imported: 1 });
+      expect(res.json().data).toEqual({ imported: 1, skipped: 0 });
       expect(resolveSharedBook).toHaveBeenCalledWith(
         expect.anything(), 1, expect.objectContaining({ title: "Цирцея", authorId: 23 }),
       );
@@ -579,7 +579,7 @@ describe("Shelf Routes", () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(res.json().data).toEqual({ imported: 1 });
+      expect(res.json().data).toEqual({ imported: 1, skipped: 0 });
       expect(prisma.bookStatus.upsert).toHaveBeenCalledTimes(1);
     });
 
@@ -592,7 +592,7 @@ describe("Shelf Routes", () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(res.json().data).toEqual({ imported: 0 });
+      expect(res.json().data).toEqual({ imported: 0, skipped: 0 });
     });
 
     it("должен вернуть 401 без авторизации", async () => {
