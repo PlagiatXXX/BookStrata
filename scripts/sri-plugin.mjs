@@ -63,7 +63,7 @@ function processScriptTag(match, attrs, outDir, publicPath) {
   const integrity = computeIntegrity(filePath);
   if (!integrity) return match;
 
-  let clean = removeSriAttrs(attrs);
+  const clean = stripTrailingSlash(removeSriAttrs(attrs));
   const crossorigin = isCrossOrigin(src) ? ' crossorigin="anonymous"' : "";
 
   return `<script ${clean} integrity="${integrity}"${crossorigin}></script>`;
@@ -74,14 +74,24 @@ function processLinkTag(match, attrs, outDir, publicPath) {
   const href = extractAttr(attrs, "href");
   if (rel !== "stylesheet" || !href) return match;
 
+  // /fonts.css лежит в public и не хешируется в имени. SRI на него ломает
+  // старые пререндеренные страницы после правки fonts.css (несовпадение
+  // хеша блокирует весь CSS, включая Material Symbols). Хешируемые ассеты
+  // Vite (/assets/*) защищаем как раньше.
+  if (href === "/fonts.css") return match;
+
   const filePath = resolvePath(href, publicPath, outDir);
   const integrity = computeIntegrity(filePath);
   if (!integrity) return match;
 
-  let clean = removeSriAttrs(attrs);
+  const clean = stripTrailingSlash(removeSriAttrs(attrs));
   const crossorigin = isCrossOrigin(href) ? ' crossorigin="anonymous"' : "";
 
   return `<link ${clean} integrity="${integrity}"${crossorigin}>`;
+}
+
+function stripTrailingSlash(attrs) {
+  return attrs.trim().replace(/\/\s*$/, "").trim();
 }
 
 function extractAttr(attrs, name) {
