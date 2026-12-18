@@ -57,6 +57,7 @@ function makeInput(overrides: Partial<BookCharacterInput> = {}): BookCharacterIn
     universeSlug: "the-witcher",
     role: "protagonist",
     summary: "Ведьмак-мутант, охотник на чудовищ и мастер меча из Ривии.",
+    quote: null,
     traits: ["стоический"],
     relations: [],
     ...overrides,
@@ -83,6 +84,7 @@ describe("characters.service", () => {
           characterId: 1,
           role: "protagonist",
           summary: "Главный герой саги, ведьмак из Школы Волка.",
+          quote: "«Зло — это зло. Меньшее, большее, среднее — всё едино.»",
           traits: ["хладнокровный", "верный"],
           sortOrder: 0,
           character: {
@@ -175,6 +177,7 @@ describe("characters.service", () => {
           universeSlug: "the-witcher",
           role: "protagonist",
           summary: "Главный герой саги, ведьмак из Школы Волка.",
+          quote: "«Зло — это зло. Меньшее, большее, среднее — всё едино.»",
           traits: ["хладнокровный", "верный"],
           relations: [
             {
@@ -200,6 +203,7 @@ describe("characters.service", () => {
           universeSlug: "the-witcher",
           role: "supporting",
           summary: "Странствующий бард, поэт и верный спутник ведьмака.",
+          quote: null,
           traits: ["остроумный"],
           relations: [],
           otherBooks: [],
@@ -213,6 +217,39 @@ describe("characters.service", () => {
       const result = await getBookCharactersView(99);
 
       expect(result).toEqual([]);
+    });
+  });
+
+  describe("quote персонажа", () => {
+    it("сохраняет quote при замене списка персонажей", async () => {
+      mockTx.character.findUnique.mockResolvedValue({
+        id: 7,
+        slug: "geralt",
+        name: "Геральт",
+        aliases: [],
+        universeSlug: "the-witcher",
+        traits: ["стоический"],
+      });
+      mockTx.bookCharacter.create.mockResolvedValue({
+        id: 501,
+        characterId: 7,
+      });
+      mockPrisma.bookCharacter.findMany.mockResolvedValue([]);
+
+      await replaceBookCharacters(10, [
+        makeInput({
+          characterId: 7,
+          quote: "«В этом клубе правда стоит дороже жизни.»",
+        }),
+      ]);
+
+      expect(mockTx.bookCharacter.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          bookId: 10,
+          characterId: 7,
+          quote: "«В этом клубе правда стоит дороже жизни.»",
+        }),
+      });
     });
   });
 

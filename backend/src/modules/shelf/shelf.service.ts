@@ -3,6 +3,10 @@ import { createLogger } from "../../lib/logger.js";
 import { isStaff } from "../../middleware/requireRole.js";
 import { createAuthorService } from "../authors/authors.service.js";
 import { resolveSharedBook } from "../books/sharedBook.service.js";
+import {
+  castUserReadingVote,
+  isReadingVoteBucket,
+} from "../books/bookReadingVotes.service.js";
 import { migrateBookCoversByIds } from "../../lib/external-covers.js";
 
 const logger = createLogger("ShelfService", { color: "cyan" });
@@ -351,6 +355,11 @@ export async function setShelfStatus(
     },
   });
 
+  // Накопительный голос: статус полки двигает голос пользователя (anhol — нет).
+  if (isReadingVoteBucket(status)) {
+    await castUserReadingVote(bookId, userId, status);
+  }
+
   // Обложка книги с внешнего источника переводится на наш CDN после записи
   // (сетевой fetch внутри транзакции держал бы коннект).
   if (existingId === null) void migrateBookCoversByIds([bookId]);
@@ -654,6 +663,9 @@ export async function importShelf(
             : null,
       },
     });
+    if (isReadingVoteBucket(item.status)) {
+      await castUserReadingVote(bookId, userId, item.status);
+    }
     for (const session of item.readingSessions ?? []) {
       if (!session.clientId) continue;
       const existingSession = await prisma.bookReadingSession.findFirst({

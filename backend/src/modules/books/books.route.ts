@@ -5,6 +5,13 @@ import { searchCatalogBooks } from "./catalogSearch.service.js";
 import { getTrendingBooks } from "./trending.service.js";
 import { getMatchedBooks, getUserDnaMood, type UserMood } from "./readingMatch.service.js";
 import { getBookPageData } from "./bookPage.service.js";
+import {
+  castGuestReadingVote,
+  castUserReadingVote,
+  claimGuestReadingVotes,
+  getReadingStatusCounts,
+  type ReadingVoteBucket,
+} from "./bookReadingVotes.service.js";
 import { toggleBookLike } from "./bookLike.service.js";
 import {
   getBookComments,
@@ -129,6 +136,122 @@ export async function booksRoutes(fastify: FastifyInstance) {
       }));
       return reply.code(200).send(createSuccessResponse({ books }));
     }
+  );
+
+  // POST /reading-votes/claim-guest — перенос гостевых голосов в аккаунт после входа.
+  // Если у аккаунта уже есть голос за книгу — гостевой остаётся отдельным.
+  fastify.post<{ Body: { guestToken: string } }>(
+    "/reading-votes/claim-guest",
+    {
+      preHandler: [authMiddleware],
+      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+      schema: {
+        body: {
+          type: "object",
+          required: ["guestToken"],
+          additionalProperties: false,
+          properties: {
+            guestToken: {
+              type: "string",
+              minLength: 8,
+              maxLength: 128,
+              pattern: "^[A-Za-z0-9_-]+$",
+            },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const userId = (request as { user?: { userId?: number } }).user?.userId;
+      if (!userId) {
+        return reply
+          .code(401)
+          .send(createApiError(ErrorCodes.UNAUTHORIZED, "Unauthorized"));
+      }
+      const result = await claimGuestReadingVotes(
+        userId,
+        request.body.guestToken,
+      );
+      return reply.send(createSuccessResponse(result));
+    },
+  );
+
+  // POST /:slug/reading-status — накопительный голос за статус чтения.
+  // Гость передаёт guestToken (постоянный анонимный id браузера), авторизованный — без него.
+  fastify.post<{
+    Params: { slug: string };
+    Body: { status: string; guestToken?: string };
+  }>(
+    "/:slug/reading-status",
+    {
+      config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+      schema: {
+        body: {
+          type: "object",
+          required: ["status"],
+          additionalProperties: false,
+          properties: {
+            status: {
+              type: "string",
+              enum: ["want_to_read", "reading", "read"],
+            },
+            guestToken: {
+              type: "string",
+              minLength: 8,
+              maxLength: 128,
+              pattern: "^[A-Za-z0-9_-]+$",
+            },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { slug } = request.params;
+      const userId = (request as { user?: { userId?: number } }).user?.userId;
+      const guestToken = request.body.guestToken?.trim();
+
+      if (!userId && !guestToken) {
+        return reply
+          .code(400)
+          .send(
+            createApiError(
+              ErrorCodes.VALIDATION_ERROR,
+              "guestToken обязателен для гостя",
+            ),
+          );
+      }
+
+      // bookRef — slug или числовой id (гостевая полка может быть ключом по id)
+      const isNumericRef = /^\d+$/.test(slug);
+      const book = isNumericRef
+        ? await prisma.book.findUnique({
+            where: { id: Number(slug) },
+            select: { id: true, status: true },
+          })
+        : await prisma.book.findUnique({
+            where: { slug },
+            select: { id: true, status: true },
+          });
+      if (!book || book.status !== "published") {
+        return reply
+          .code(404)
+          .send(createApiError(ErrorCodes.NOT_FOUND, "Книга не найдена"));
+      }
+
+      // Статус уже провалидирован JSON-схемой (enum из трёх bucket'ов).
+      const status = request.body.status as ReadingVoteBucket;
+
+      reply.header("Cache-Control", "no-store");
+
+      if (userId) {
+        await castUserReadingVote(book.id, userId, status);
+        const counts = await getReadingStatusCounts(book.id);
+        return reply.send(createSuccessResponse({ counts }));
+      }
+
+      const counts = await castGuestReadingVote(book.id, guestToken!, status);
+      return reply.send(createSuccessResponse({ counts }));
+    },
   );
 
   // GET /match — топ-N книг под настроение (Book Match recommendations).

@@ -21,6 +21,11 @@ vi.mock("../../lib/prisma.js", () => {
       update: vi.fn(),
       deleteMany: vi.fn(),
     },
+    bookReadingVote: {
+      upsert: vi.fn(),
+      deleteMany: vi.fn(),
+      updateMany: vi.fn(),
+    },
     bookReadingSession: {
       findFirst: vi.fn(),
       create: vi.fn(),
@@ -510,6 +515,59 @@ describe("Shelf Service", () => {
         }),
       );
     });
+
+    it("перемещает накопительный голос пользователя при смене статуса", async () => {
+      const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.book.findUnique).mockResolvedValue({ id: 10 } as any);
+      vi.mocked(prisma.bookStatus.findUnique).mockResolvedValue({
+        status: "want_to_read",
+      } as any);
+      vi.mocked(prisma.bookStatus.upsert).mockResolvedValue({
+        bookId: 10,
+        status: "reading",
+        book: { slug: null },
+      } as any);
+
+      await setShelfStatus(1, "10", "reading");
+
+      expect(prisma.bookReadingVote.upsert).toHaveBeenCalledWith({
+        where: {
+          bookId_sourceKey: {
+            bookId: 10,
+            sourceKey: "status:user:1",
+          },
+        },
+        create: {
+          bookId: 10,
+          sourceKey: "status:user:1",
+          bucket: "reading",
+          userId: 1,
+          guestToken: null,
+        },
+        update: { bucket: "reading" },
+      });
+    });
+
+    it("не двигает голос при переводе в «Анхол» и не удаляет его при снятии с полки", async () => {
+      const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.book.findUnique).mockResolvedValue({ id: 10 } as any);
+      vi.mocked(prisma.bookStatus.findUnique).mockResolvedValue({
+        status: "reading",
+      } as any);
+      vi.mocked(prisma.bookStatus.upsert).mockResolvedValue({
+        bookId: 10,
+        status: "anhol",
+        book: { slug: null },
+      } as any);
+
+      await setShelfStatus(1, "10", "anhol", undefined, "не зашло");
+      expect(prisma.bookReadingVote.upsert).not.toHaveBeenCalled();
+
+      vi.mocked(prisma.bookStatus.deleteMany).mockResolvedValue({ count: 1 } as any);
+      await removeShelfStatus(1, 10);
+      expect(prisma.bookReadingVote.deleteMany).not.toHaveBeenCalled();
+      expect(prisma.bookReadingVote.updateMany).not.toHaveBeenCalled();
+    });
   });
 
   describe("createReadingSession", () => {
@@ -623,6 +681,25 @@ describe("Shelf Service", () => {
 
       expect(result).toEqual({ imported: 2, skipped: 0 });
       expect(prisma.bookStatus.upsert).toHaveBeenCalledTimes(2);
+      expect(prisma.bookReadingVote.upsert).toHaveBeenCalledTimes(2);
+      expect(prisma.bookReadingVote.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            bookId_sourceKey: { bookId: 1, sourceKey: "status:user:1" },
+          },
+          create: expect.objectContaining({ bucket: "read", userId: 1 }),
+        }),
+      );
+    });
+
+    it("импорт не создаёт голос для статуса anhol", async () => {
+      const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.book.findMany).mockResolvedValueOnce([{ id: 1 }] as any);
+      vi.mocked(prisma.bookStatus.upsert).mockResolvedValue({} as any);
+
+      await importShelf(1, [{ bookKey: "1", status: "anhol", reason: "не моё" }]);
+
+      expect(prisma.bookReadingVote.upsert).not.toHaveBeenCalled();
     });
 
     it("импортирует только действующие ID и пропускает сессии архивных книг", async () => {

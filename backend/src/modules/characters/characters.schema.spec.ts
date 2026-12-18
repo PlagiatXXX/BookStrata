@@ -19,6 +19,19 @@ function makeCharacter(overrides: Record<string, unknown> = {}) {
 }
 
 describe("characters.schema", () => {
+  it("валидирует quote: тримит, пустую строку превращает в null, длинную отклоняет", () => {
+    expect(
+      bookCharacterInputSchema.parse(makeCharacter({ quote: "  «В этом клубе правда дороже жизни.»  " }))
+        .quote,
+    ).toBe("«В этом клубе правда дороже жизни.»");
+    expect(bookCharacterInputSchema.parse(makeCharacter({ quote: "   " })).quote).toBeNull();
+    expect(bookCharacterInputSchema.parse(makeCharacter({ quote: null })).quote).toBeNull();
+    expect(bookCharacterInputSchema.parse(makeCharacter()).quote).toBeNull();
+    expect(() =>
+      bookCharacterInputSchema.parse(makeCharacter({ quote: "а".repeat(301) })),
+    ).toThrow();
+  });
+
   it("нормализует русские синонимы ролей, регистр и пробелы к enum CharacterRole", () => {
     const parsed = bookCharactersListSchema.parse([
       makeCharacter({

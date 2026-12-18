@@ -25,6 +25,7 @@ export interface BookCharacterView {
   universeSlug: string | null;
   role: CharacterRoleValue;
   summary: string;
+  quote: string | null;
   traits: string[];
   relations: BookCharacterRelationView[];
   otherBooks: BookCharacterOtherBook[];
@@ -284,6 +285,7 @@ export async function getBookCharactersView(
       universeSlug: row.character.universeSlug,
       role: row.role,
       summary: row.summary,
+      quote: row.quote ?? null,
       traits: row.traits,
       relations,
       otherBooks,
@@ -400,6 +402,7 @@ export async function replaceBookCharacters(
           characterId: character.id,
           role: item.role,
           summary: item.summary,
+          quote: item.quote ?? null,
           traits: mergeUniqueStrings([], item.traits),
           sortOrder: item.sortOrder ?? createdOrder,
         },

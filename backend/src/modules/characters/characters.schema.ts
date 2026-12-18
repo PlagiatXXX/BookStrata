@@ -75,6 +75,12 @@ export const bookCharacterInputSchema = z.preprocess(
       .optional(),
     role: z.enum(CHARACTER_ROLE_VALUES),
     summary: z.string().trim().min(10).max(500),
+    quote: z
+      .string()
+      .trim()
+      .max(300)
+      .nullish()
+      .transform((v) => (v ? v : null)),
     traits: z
       .array(z.string().trim().min(1).max(40))
       .max(5)

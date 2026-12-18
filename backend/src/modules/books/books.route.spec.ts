@@ -25,6 +25,10 @@ const mocks = vi.hoisted(() => ({
   linkBooksToTierList: vi.fn(),
   assertOwner: vi.fn(),
   searchCatalogBooks: vi.fn(),
+  castGuestReadingVote: vi.fn(),
+  castUserReadingVote: vi.fn(),
+  getReadingStatusCounts: vi.fn(),
+  claimGuestReadingVotes: vi.fn(),
 }));
 
 vi.mock("../../lib/prisma.js", () => ({ prisma: mocks.prisma }));
@@ -43,6 +47,12 @@ vi.mock("../tier-lists/tierList.books.service.js", () => ({
 }));
 vi.mock("./catalogSearch.service.js", () => ({
   searchCatalogBooks: mocks.searchCatalogBooks,
+}));
+vi.mock("./bookReadingVotes.service.js", () => ({
+  castGuestReadingVote: mocks.castGuestReadingVote,
+  castUserReadingVote: mocks.castUserReadingVote,
+  getReadingStatusCounts: mocks.getReadingStatusCounts,
+  claimGuestReadingVotes: mocks.claimGuestReadingVotes,
 }));
 vi.mock("../tier-lists/tierList.utils.js", () => ({
   assertOwner: mocks.assertOwner,
@@ -89,6 +99,11 @@ describe("books.route.ts — request.user.userId (регресс user?.id → 40
       status: "published",
     });
     mocks.toggleBookLike.mockResolvedValue({ liked: true, likesCount: 6 });
+    mocks.getReadingStatusCounts.mockResolvedValue({
+      wantToRead: 1,
+      reading: 2,
+      read: 3,
+    });
     app = await buildApp();
   });
 
@@ -211,6 +226,138 @@ describe("books.route.ts — request.user.userId (регресс user?.id → 40
     });
     expect(res.statusCode).toBe(200);
     expect(res.json().data).toEqual({ placement: null });
+  });
+
+  it("POST /:slug/reading-status — гость голосует по guestToken", async () => {
+    mocks.castGuestReadingVote.mockResolvedValue({
+      wantToRead: 1,
+      reading: 2,
+      read: 3,
+    });
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/books/anna-karenina-lev-tolstoj/reading-status",
+      payload: { status: "reading", guestToken: "guest-token-123" },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(mocks.castGuestReadingVote).toHaveBeenCalledWith(
+      1,
+      "guest-token-123",
+      "reading",
+    );
+    expect(res.json().data).toEqual({
+      counts: { wantToRead: 1, reading: 2, read: 3 },
+    });
+  });
+
+  it("POST /:slug/reading-status — принимает числовой id книги как ссылку", async () => {
+    mocks.castGuestReadingVote.mockResolvedValue({
+      wantToRead: 1,
+      reading: 2,
+      read: 3,
+    });
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/books/42/reading-status",
+      payload: { status: "want_to_read", guestToken: "guest-token-123" },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(mocks.prisma.book.findUnique).toHaveBeenCalledWith({
+      where: { id: 42 },
+      select: { id: true, status: true },
+    });
+    expect(mocks.castGuestReadingVote).toHaveBeenCalledWith(
+      1,
+      "guest-token-123",
+      "want_to_read",
+    );
+  });
+
+  it("POST /:slug/reading-status — гость без guestToken → 400", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/books/anna-karenina-lev-tolstoj/reading-status",
+      payload: { status: "read" },
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(mocks.castGuestReadingVote).not.toHaveBeenCalled();
+  });
+
+  it("POST /:slug/reading-status — невалидный статус → 400", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/books/anna-karenina-lev-tolstoj/reading-status",
+      payload: { status: "anhol", guestToken: "guest-token-123" },
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(mocks.castGuestReadingVote).not.toHaveBeenCalled();
+  });
+
+  it("POST /:slug/reading-status — авторизованный двигает голос пользователя", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/books/anna-karenina-lev-tolstoj/reading-status",
+      headers: { authorization: "Bearer valid-token" },
+      payload: { status: "read" },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(mocks.castUserReadingVote).toHaveBeenCalledWith(1, 7, "read");
+    expect(mocks.getReadingStatusCounts).toHaveBeenCalledWith(1);
+    expect(res.json().data).toEqual({
+      counts: { wantToRead: 1, reading: 2, read: 3 },
+    });
+  });
+
+  it("POST /:slug/reading-status — черновик/неизвестная книга → 404", async () => {
+    mocks.prisma.book.findUnique.mockResolvedValueOnce({
+      id: 1,
+      status: "draft",
+    });
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/books/anna-karenina-lev-tolstoj/reading-status",
+      payload: { status: "read", guestToken: "guest-token-123" },
+    });
+
+    expect(res.statusCode).toBe(404);
+    expect(mocks.castGuestReadingVote).not.toHaveBeenCalled();
+  });
+
+  it("POST /reading-votes/claim-guest — переносит гостевой голос в аккаунт", async () => {
+    mocks.claimGuestReadingVotes.mockResolvedValue({ moved: 1 });
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/books/reading-votes/claim-guest",
+      headers: { authorization: "Bearer valid-token" },
+      payload: { guestToken: "guest-token-123" },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(mocks.claimGuestReadingVotes).toHaveBeenCalledWith(
+      7,
+      "guest-token-123",
+    );
+    expect(res.json().data).toEqual({ moved: 1 });
+  });
+
+  it("POST /reading-votes/claim-guest — без токена → 401", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/books/reading-votes/claim-guest",
+      payload: { guestToken: "guest-token-123" },
+    });
+
+    expect(res.statusCode).toBe(401);
+    expect(mocks.claimGuestReadingVotes).not.toHaveBeenCalled();
   });
 
   it("GET /catalog-search — публичный поиск каталога", async () => {

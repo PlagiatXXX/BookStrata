@@ -9,7 +9,11 @@ const { findUnique, getBookAdmin, listBooks } = vi.hoisted(() => ({
 }));
 
 vi.mock("../../lib/prisma.js", () => ({ prisma: { book: { findUnique } } }));
-vi.mock("./admin-books.service.js", () => ({ getBookAdmin, listBooks }));
+vi.mock("./admin-books.service.js", () => ({
+  getBookAdmin,
+  listBooks,
+  isSeriesRoleValue: (value: unknown) => typeof value === "string",
+}));
 vi.mock("../auth/auth.middleware.js", () => ({
   authMiddleware: async (request: FastifyRequest) => {
     const role = request.headers.authorization;

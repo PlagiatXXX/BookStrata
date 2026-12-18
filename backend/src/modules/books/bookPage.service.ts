@@ -4,7 +4,13 @@ import { prisma } from "../../lib/prisma.js";
 import { normTitleForSql } from "../tier-lists/tierList.books.service.js";
 import type { ReadingGuide } from "./readingGuide.schema.js";
 import type { BookInsights } from "./bookInsights.schema.js";
-import type { ReadingProfile } from "./readingProfile.schema.js";
+import { validateReadingProfile, type ReadingProfile } from "./readingProfile.schema.js";
+import {
+  getReadingStatusCounts,
+  syncBookReadingVotes,
+  type ReadingStatusCounts,
+} from "./bookReadingVotes.service.js";
+import { getUserDnaMood, matchScore, type UserMood } from "./readingMatch.service.js";
 import { formatBookComment, type FormattedBookComment } from "./bookComment.service.js";
 import {
   getBookCharactersView,
@@ -22,6 +28,12 @@ const bookCardSelect = {
   tags: true,
   rating: true,
   publishedYear: true,
+} satisfies Prisma.BookSelect;
+
+/** Для similarBooks дополнительно читаем readingProfile, чтобы посчитать matchScore. */
+const similarBookSelect = {
+  ...bookCardSelect,
+  readingProfile: true,
 } satisfies Prisma.BookSelect;
 
 export type BookPageComment = FormattedBookComment;
@@ -51,6 +63,7 @@ export interface BookPageData {
     readingGuide: ReadingGuide | null;
     bookInsights: BookInsights | null;
     readingProfile: ReadingProfile | null;
+    readingStatusCounts: ReadingStatusCounts;
   };
   author: { id: number; name: string; slug: string | null } | null;
   series: { id: number; name: string; slug: string } | null;
@@ -183,6 +196,17 @@ export async function getBookPageData(
     ];
   }
 
+  // Накопительные голоса: синхронизируем полку/тир-листы и читаем счётчики.
+  // Запускаем сразу, чтобы перекрыть по времени с остальными запросами.
+  const readingVotesPromise = (async () => {
+    await syncBookReadingVotes(id, { title: book.title, author: book.author });
+    return getReadingStatusCounts(id);
+  })();
+
+  const dnaMoodPromise: Promise<UserMood | null> = userId
+    ? getUserDnaMood(userId)
+    : Promise.resolve(null);
+
   const [
     tierLists,
     collections,
@@ -193,6 +217,8 @@ export async function getBookPageData(
     commentsTotal,
     characters,
     userLike,
+    readingStatusCounts,
+    dnaMood,
   ] = await Promise.all([
     // Тир-листы матчатся по НОРМАЛИЗОВАННЫМ (title, author), а не по bookId
     // (решение 17.08): в тир-листах книги пользовательские (draft-копии),
@@ -232,7 +258,7 @@ export async function getBookPageData(
     }),
     prisma.book.findMany({
       where: similarWhere,
-      select: bookCardSelect,
+      select: similarBookSelect,
       orderBy: [{ likesCount: "desc" }, { publishedAt: "desc" }],
       take: 8,
     }),
@@ -285,7 +311,22 @@ export async function getBookPageData(
           where: { bookId_userId: { bookId: id, userId } },
         })
       : Promise.resolve(null),
+    readingVotesPromise,
+    dnaMoodPromise,
   ]);
+
+  // Похожие книги: добавляем matchScore по Книжному ДНК, если он есть.
+  // readingProfile — служебное поле для расчёта, в ответ не отдаём.
+  const similarCards = (similarBooks as Array<Record<string, unknown>>).map((row) => {
+    const { readingProfile, ...card } = row;
+    if (!dnaMood || readingProfile == null) return card;
+    try {
+      const profile = validateReadingProfile(readingProfile);
+      return { ...card, matchScore: matchScore(dnaMood, profile) };
+    } catch {
+      return card;
+    }
+  });
 
   return {
     book: {
@@ -312,13 +353,14 @@ export async function getBookPageData(
       readingGuide: book.readingGuide as ReadingGuide | null,
       bookInsights: book.bookInsights as BookInsights | null,
       readingProfile: book.readingProfile as ReadingProfile | null,
+      readingStatusCounts,
     },
     author: book.authorRel,
     series: book.series,
     tierLists,
     collections,
     celebrities,
-    similarBooks,
+    similarBooks: similarCards,
     otherBooksByAuthor,
     comments: { items: comments.map(formatBookComment), total: commentsTotal },
     characters,

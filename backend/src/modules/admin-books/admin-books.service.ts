@@ -50,6 +50,23 @@ import type { BookCharacterInput } from "../characters/characters.schema.js";
 
 const authorService = createAuthorService(prisma);
 
+export const SERIES_ROLE_VALUES = [
+  "main",
+  "sequel",
+  "prequel",
+  "spin_off",
+  "standalone",
+  "side_story",
+] as const;
+export type SeriesRoleValue = (typeof SERIES_ROLE_VALUES)[number];
+
+export function isSeriesRoleValue(value: unknown): value is SeriesRoleValue {
+  return (
+    typeof value === "string" &&
+    (SERIES_ROLE_VALUES as readonly string[]).includes(value)
+  );
+}
+
 const MAX_COMMENT_LENGTH = 2000;
 
 export interface BookListParams {
@@ -63,7 +80,7 @@ export interface BookListParams {
   /** Фильтр по автору (для выбора книг в админ-редакторе контента автора) */
   authorId?: number;
   /** Фильтр по роли книги в цикле */
-  seriesRole?: "main" | "prequel" | "spin_off";
+  seriesRole?: SeriesRoleValue;
   sort?: string;
   offset?: number;
   limit?: number;
@@ -377,7 +394,7 @@ export async function listBooks(params: BookListParams) {
   if (params.status)
     where.status = params.status as Prisma.BookWhereInput["status"];
   if (params.genre) where.genre = params.genre;
-  if (params.seriesRole === "main" || params.seriesRole === "prequel" || params.seriesRole === "spin_off") {
+  if (isSeriesRoleValue(params.seriesRole)) {
     where.seriesRole = params.seriesRole;
   }
   if (params.authorId != null && Number.isFinite(params.authorId))
@@ -582,8 +599,8 @@ export interface BookUpdateInput {
   seriesId?: number | null;
   /** Номер книги в цикле (допускает дробные, напр. 1.5) */
   seriesOrder?: number | null;
-  /** Роль книги в цикле (main / prequel / spin_off) */
-  seriesRole?: "main" | "prequel" | "spin_off" | null;
+  /** Роль книги в цикле (main/sequel/prequel/spin_off/standalone/side_story) */
+  seriesRole?: SeriesRoleValue | null;
 }
 
 export interface BookCreateInput {
@@ -734,7 +751,7 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
   if (data.seriesRole !== undefined) {
     if (data.seriesRole === null) {
       updateData.seriesRole = "main";
-    } else if (data.seriesRole !== "main" && data.seriesRole !== "prequel" && data.seriesRole !== "spin_off") {
+    } else if (!isSeriesRoleValue(data.seriesRole)) {
       throw new ValidationError("Некорректная роль книги в цикле");
     } else {
       updateData.seriesRole = data.seriesRole;
@@ -1228,11 +1245,8 @@ export async function mergeBooksByIds(dupId: number, canonId: number) {
     if (canon.seriesOrder == null && dup.seriesOrder != null) {
       canonPatch.seriesOrder = dup.seriesOrder;
     }
-    if (canon.seriesRole === "main" && dup.seriesRole === "prequel") {
-      canonPatch.seriesRole = "prequel";
-    }
-    if (canon.seriesRole === "main" && dup.seriesRole === "spin_off") {
-      canonPatch.seriesRole = "spin_off";
+    if (canon.seriesRole === "main" && dup.seriesRole !== "main") {
+      canonPatch.seriesRole = dup.seriesRole;
     }
   }
   if (Object.keys(canonPatch).length > 0) {

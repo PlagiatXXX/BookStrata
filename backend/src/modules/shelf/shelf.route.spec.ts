@@ -18,6 +18,13 @@ vi.mock("../../lib/prisma.js", () => {
       update: vi.fn(),
       deleteMany: vi.fn(),
     },
+    bookReadingVote: {
+      upsert: vi.fn(),
+      findMany: vi.fn(),
+      updateMany: vi.fn(),
+      deleteMany: vi.fn(),
+      groupBy: vi.fn(),
+    },
     bookReadingSession: {
       findFirst: vi.fn(),
       create: vi.fn(),

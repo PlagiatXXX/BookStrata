@@ -2282,6 +2282,7 @@ describe("Admin Books Routes", () => {
               aliases: ["Поэт"],
               role: "главный герой",
               summary: "Странник, проходящий через круги Ада.",
+              quote: "«Оставь надежду, всяк сюда входящий.»",
               traits: ["созерцательность"],
             },
           ],
@@ -2297,6 +2298,7 @@ describe("Admin Books Routes", () => {
             name: "Данте",
             role: "protagonist",
             aliases: ["Поэт"],
+            quote: "«Оставь надежду, всяк сюда входящий.»",
           }),
         ]),
       );

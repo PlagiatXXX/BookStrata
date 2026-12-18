@@ -53,6 +53,7 @@ achievements         UserAchievement[]
   feedback             Feedback[]
   bookRatings          BookRating[]
   bookStatuses         BookStatus[]
+  readingVotes         BookReadingVote[]
   bookComments         BookComment[]
   bookCommentLikes     BookCommentLike[]
   bookLikes            BookLike[]
@@ -141,6 +142,7 @@ editionMatch    BookEditionMatch?
 placements      BookPlacement[]
 ratings         BookRating[]
 statuses        BookStatus[]
+readingVotes    BookReadingVote[]
 slugHistory     BookSlugHistory[]
 comments        BookComment[]
 likes           BookLike[]
@@ -198,8 +200,11 @@ model Series {
 // Роль книги в цикле (порядок чтения задаётся seriesOrder)
 enum SeriesRole {
   main
+  sequel
   prequel
   spin_off
+  standalone
+  side_story
 }
 
 // История slug: смена slug у published-книги не теряет проиндексированный URL (301)
@@ -294,6 +299,28 @@ model BookStatus {
   @@unique([bookId, userId])
   @@index([userId, status])
   @@map("book_statuses")
+}
+
+/// Накопительные голоса за книгу по статусам чтения.
+/// source_key: status:user:<id> | status:guest:<token> | tierlist:user:<id>.
+/// Голос перемещается между bucket'ами, но не удаляется при снятии с полки/тир-листа.
+model BookReadingVote {
+  id         Int      @id @default(autoincrement())
+  bookId     Int      @map("book_id")
+  sourceKey  String   @map("source_key")
+  bucket     String   // "want_to_read" | "reading" | "read"
+  userId     Int?     @map("user_id")
+  guestToken String?  @map("guest_token")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  book Book  @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([bookId, sourceKey])
+  @@index([bookId, bucket])
+  @@index([userId])
+  @@map("book_reading_votes")
 }
 
 model BookReadingSession {
@@ -1073,6 +1100,7 @@ model BookCharacter {
   characterId Int           @map("character_id")
   role        CharacterRole @default(supporting)
   summary     String
+  quote       String?
   traits      String[]      @default([])
   sortOrder   Int           @default(0) @map("sort_order")
 

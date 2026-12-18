@@ -9,6 +9,7 @@ import { validateImageSize } from "../../lib/validators.js";
 import { createApiError, createSuccessResponse, ErrorCodes, type ErrorCode } from "../../lib/api-response.js";
 import {
   AdminBookError,
+  isSeriesRoleValue,
   listBooks,
   getBookAdmin,
   updateBookAdmin,
@@ -111,12 +112,9 @@ export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
       duplicatesOnly: request.query.duplicatesOnly === "true",
       origin,
       authorId: request.query.authorId && Number.isInteger(authorId) ? authorId : undefined,
-      seriesRole:
-        request.query.seriesRole === "main" ||
-        request.query.seriesRole === "prequel" ||
-        request.query.seriesRole === "spin_off"
-          ? request.query.seriesRole
-          : undefined,
+      seriesRole: isSeriesRoleValue(request.query.seriesRole)
+        ? request.query.seriesRole
+        : undefined,
       sort: request.query.sort,
       offset: Number(request.query.offset ?? 0),
       limit: Number(request.query.limit ?? 50),
