@@ -329,3 +329,29 @@
   border-color: rgba(239, 68, 68, 0.45);
   box-shadow: 0 0 8px rgba(239, 68, 68, 0.15);
 }
+
+/* ── Адаптивный контейнер страницы книги ──
+   На больших экранах (iMac 24, 2K/4K) контент занимает больше ширины,
+   но не растягивается на весь монитор: max-width + плавные отступы. */
+.book-page-main {
+  max-width: 1840px;
+  padding-inline: 14px;
+}
+
+@media (min-width: 768px) {
+  .book-page-main {
+    padding-inline: 32px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .book-page-main {
+    padding-inline: 40px;
+  }
+}
+
+@media (min-width: 1600px) {
+  .book-page-main {
+    padding-inline: 56px;
+  }
+}

@@ -1,7 +1,7 @@
 /// <reference types="vitest/globals" />
 
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { render, screen, waitFor, fireEvent } from "@testing-library/react"
+import { render, screen, waitFor, fireEvent, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import UserProfilePage from "./UserProfilePage"
@@ -17,12 +17,18 @@ const m = vi.hoisted(() => ({
   useUserAchievements: vi.fn(),
   useMyReadingDna: vi.fn(),
   useGenrePreferences: vi.fn(),
+  fetchTierList: vi.fn(),
 }))
 
 vi.mock("@/lib/userApi", () => ({
   apiGetPublicUser: m.apiGetPublicUser,
   apiGetUserTierLists: m.apiGetUserTierLists,
   apiGetTasteMatch: m.apiGetTasteMatch,
+}))
+
+vi.mock("@/lib/tierListApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/tierListApi")>()),
+  fetchTierList: m.fetchTierList,
 }))
 
 vi.mock("@/hooks/useAuthContext", () => ({ useAuth: m.useAuth }))
@@ -177,6 +183,7 @@ describe("UserProfilePage", () => {
       meta: { totalItems: 1, itemCount: 1, itemsPerPage: 10, totalPages: 1, currentPage: 1 },
     })
     m.apiGetTasteMatch.mockResolvedValue(mockTasteMatch)
+    m.fetchTierList.mockResolvedValue({ tiers: [], unrankedBooks: [] })
   })
 
   /* ── Режим владельца ── */
@@ -196,6 +203,32 @@ describe("UserProfilePage", () => {
     // Публичный профиль грузится и владельцу — ради карточки полки
     expect(m.apiGetPublicUser).toHaveBeenCalledWith("2")
     expect(m.apiGetTasteMatch).not.toHaveBeenCalled()
+  })
+
+  it("«Редактировать профиль» открывает настройки и прокручивает к ним", async () => {
+    const scrollIntoView = vi.fn()
+    const originalScroll = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = scrollIntoView
+    try {
+      renderWithRoute(String(OWNER_ID))
+
+      await waitFor(() => {
+        expect(
+          screen.getByRole("button", { name: /Редактировать профиль/ }),
+        ).toBeDefined()
+      })
+      fireEvent.click(screen.getByRole("button", { name: /Редактировать профиль/ }))
+
+      await waitFor(() => {
+        expect(screen.getByRole("tab", { name: "Настройки" }).getAttribute("aria-selected")).toBe("true")
+        expect(screen.getByTestId("profile-settings")).toBeDefined()
+      })
+      await waitFor(() => {
+        expect(scrollIntoView).toHaveBeenCalledTimes(1)
+      })
+    } finally {
+      Element.prototype.scrollIntoView = originalScroll
+    }
   })
 
   it("переключает таб на «Настройки» по кнопке «+ Соцсеть»", async () => {
@@ -287,6 +320,95 @@ describe("UserProfilePage", () => {
   })
 
   /* ── Совпадение вкусов ── */
+
+  it("показывает недавние S-ранги: настоящее название тир-листа и книгу", async () => {
+    m.fetchTierList.mockResolvedValue({
+      id: "tl-1",
+      title: "Top Sci-Fi Books",
+      tiers: [
+        {
+          id: 1,
+          title: "A",
+          color: "#f59e0b",
+          rank: 1,
+          items: [],
+        },
+        {
+          id: 2,
+          title: "S",
+          color: "#ef4444",
+          rank: 0,
+          items: [
+            {
+              rank: 0,
+              book: { title: "Дюна", author: "Фрэнк Герберт", coverImageUrl: "" },
+            },
+          ],
+        },
+      ],
+      unrankedBooks: [],
+    })
+    setViewer(99)
+    renderWithRoute(String(OWNER_ID))
+
+    await waitFor(() => {
+      expect(screen.getByText(/Дюна/)).toBeDefined()
+    })
+    const picksRegion = screen.getByRole("region", {
+      name: "Недавние оценки S-ранга",
+    })
+    expect(within(picksRegion).getByText("Top Sci-Fi Books")).toBeDefined()
+    expect(within(picksRegion).getByText("ЛУЧШИЕ ОЦЕНКИ")).toBeDefined()
+  })
+
+  it("посетитель видит заглушку «Подписаться» с бейджем «Скоро»", async () => {
+    setViewer(99)
+    renderWithRoute(String(OWNER_ID))
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "fedor" })).toBeDefined()
+    })
+    const subscribe = screen.getByRole("button", { name: /Подписаться/ })
+    expect(subscribe).toBeDisabled()
+    expect(subscribe).toHaveTextContent("Скоро")
+  })
+
+  it("«Показать все» в достижениях чужого профиля открывает вкладку и прокручивает к ней", async () => {
+    const scrollIntoView = vi.fn()
+    const originalScroll = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = scrollIntoView
+    try {
+      m.useUserAchievements.mockReturnValue({
+        data: Array.from({ length: 4 }, (_, i) => ({
+          id: `a${i}`,
+          title: `Достижение ${i}`,
+          description: "Описание",
+          iconUrl: null,
+          xpValue: 10,
+          earnedAt: "2025-01-01T00:00:00.000Z",
+        })),
+        isLoading: false,
+      })
+      setViewer(99)
+      renderWithRoute(String(OWNER_ID))
+
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "Показать все" })).toBeDefined()
+      })
+      fireEvent.click(screen.getByRole("button", { name: "Показать все" }))
+
+      await waitFor(() => {
+        expect(
+          screen.getByRole("tab", { name: "Достижения" }).getAttribute("aria-selected"),
+        ).toBe("true")
+      })
+      await waitFor(() => {
+        expect(scrollIntoView).toHaveBeenCalled()
+      })
+    } finally {
+      Element.prototype.scrollIntoView = originalScroll
+    }
+  })
 
   it("показывает совпадение вкусов авторизованному посетителю", async () => {
     setViewer(99)

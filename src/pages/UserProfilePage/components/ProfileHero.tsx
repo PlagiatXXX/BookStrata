@@ -14,6 +14,9 @@ import {
   Share2,
   Copy,
   Check,
+  UserPlus,
+  Flame,
+  Flag,
   type LucideIcon,
 } from "lucide-react"
 import { sileo } from "sileo"
@@ -208,190 +211,236 @@ export function ProfileHero({
 
   return (
     <section className="card profile-hero-card" aria-label={`Профиль ${profile.username}`}>
-      {/* Аватар */}
-      <div className="profile-hero__avatar-box">
-        <div className="profile-hero__avatar-circle">
-          {profile.avatarUrl && !avatarFailed ? (
-            <img
-              key={profile.avatarUrl}
-              src={profile.avatarUrl}
-              alt={profile.username}
-              className="profile-hero__avatar-img"
-              onError={() => setAvatarFailed(true)}
-            />
-          ) : (
-            <span>{profile.username?.[0]?.toUpperCase() || "?"}</span>
+      <div className="profile-hero__main">
+        {/* Аватар */}
+        <div className="profile-hero__avatar-box">
+          <div className="profile-hero__avatar-circle">
+            {profile.avatarUrl && !avatarFailed ? (
+              <img
+                key={profile.avatarUrl}
+                src={profile.avatarUrl}
+                alt={profile.username}
+                className="profile-hero__avatar-img"
+                onError={() => setAvatarFailed(true)}
+              />
+            ) : (
+              <span>{profile.username?.[0]?.toUpperCase() || "?"}</span>
+            )}
+          </div>
+          {isOwner && !isPreview && onEditAvatar && (
+            <button
+              type="button"
+              className="profile-hero__camera-btn"
+              aria-label="Сменить аватар"
+              title="Сменить аватар"
+              onClick={onEditAvatar}
+            >
+              <Camera size={18} aria-hidden="true" />
+            </button>
           )}
         </div>
-        {isOwner && !isPreview && onEditAvatar && (
-          <button
-            type="button"
-            className="profile-hero__camera-btn"
-            aria-label="Сменить аватар"
-            title="Сменить аватар"
-            onClick={onEditAvatar}
-          >
-            <Camera size={18} aria-hidden="true" />
-          </button>
-        )}
-      </div>
 
-      {/* Центральная часть: звание, ник, дата, уровень */}
-      <div className="profile-hero__details">
-        {profile.title && (
-          <span className="profile-hero__badge-pill">
-            {profile.icon ? (
-              <span aria-hidden="true">{profile.icon}</span>
-            ) : (
-              <PawPrint size={13} aria-hidden="true" />
-            )}
-            <span>{profile.title}</span>
-          </span>
-        )}
+        {/* Центральная часть: звание, ник, дата, уровень */}
+        <div className="profile-hero__details">
+          {profile.title && (
+            <span className="profile-hero__badge-pill">
+              {profile.icon ? (
+                <span aria-hidden="true">{profile.icon}</span>
+              ) : (
+                <PawPrint size={13} aria-hidden="true" />
+              )}
+              <span>{profile.title}</span>
+            </span>
+          )}
 
-        <div className="profile-hero__username-row">
-          <h1 style={{ margin: 0, fontSize: "inherit", fontWeight: "inherit", color: "inherit", display: "inline" }}>
-            {profile.username}
-          </h1>
-          <RoleBadges role={profile.role} />
-          {profile.isDonor && <DonorBadge />}
-          {profile.badges?.map((badge) => (
-            <ProfileBadge key={badge.id} text={badge.text} color={badge.color} />
-          ))}
-        </div>
+          <div className="profile-hero__username-row">
+            <h1 style={{ margin: 0, fontSize: "inherit", fontWeight: "inherit", color: "inherit", display: "inline" }}>
+              {profile.username}
+            </h1>
+            <RoleBadges role={profile.role} />
+            {profile.isDonor && <DonorBadge />}
+            {profile.badges?.map((badge) => (
+              <ProfileBadge key={badge.id} text={badge.text} color={badge.color} />
+            ))}
+          </div>
 
-        <div className="m">
-          На сайте с {dateFormatter.format(new Date(profile.createdAt))}
-        </div>
+          <div className="profile-hero__meta">
+            <span>На сайте с {dateFormatter.format(new Date(profile.createdAt))}</span>
+            <span aria-hidden="true">·</span>
+            <span className="profile-serif" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, color: "var(--p-ink-muted)" }}>
+              #{profile.id}
+            </span>
+          </div>
 
-        <div className="profile-hero__level-wrap">
-          <ProfileLevel xp={profile.xp} showXpLabel={showXpLabel} />
+          <div className="profile-hero__level-wrap">
+            <ProfileLevel xp={profile.xp} showXpLabel={showXpLabel} />
+          </div>
         </div>
       </div>
 
       {/* Колонка действий справа */}
       <div className="profile-hero__actions-col">
-        {isOwner && !isPreview && (
-          <button
-            type="button"
-            className="btn pri"
-            onClick={handleStartEdit}
-          >
-            Редактировать профиль
-          </button>
-        )}
-        {isOwner && !isPreview && onPreview && (
-          <button type="button" className="btn" onClick={onPreview}>
-            Как видят другие
-          </button>
-        )}
-        <div ref={shareRef} style={{ position: "relative" }}>
-          <button
-            type="button"
-            className="btn"
-            style={{ width: "100%" }}
-            onClick={() => {
-              setShareOpen((prev) => !prev)
-              onShare()
-            }}
-            aria-expanded={shareOpen}
-            aria-haspopup="true"
-          >
-            <Share2 size={15} aria-hidden="true" />
-            Поделиться
-          </button>
-
-          {shareOpen && (
-            <div
-              className="card"
-              style={{
-                position: "absolute",
-                right: 0,
-                top: "calc(100% + 6px)",
-                zIndex: 60,
-                width: 210,
-                padding: 8,
-                display: "flex",
-                flexDirection: "column",
-                gap: 4,
-                boxShadow: "0 12px 32px rgba(0, 0, 0, 0.6)",
-                border: "1px solid rgba(255, 255, 255, 0.14)",
-                background: "#1c1c32",
-              }}
-              role="menu"
+        <div className="profile-hero__actions-row">
+          {isOwner && !isPreview && (
+            <button
+              type="button"
+              className="btn pri"
+              onClick={onEditProfile}
             >
-              <button
-                type="button"
-                className="btn"
+              <Pencil size={15} aria-hidden="true" />
+              Редактировать профиль
+            </button>
+          )}
+          {isOwner && !isPreview && onPreview && (
+            <button type="button" className="btn" onClick={onPreview}>
+              Как видят другие
+            </button>
+          )}
+          {mode === "visitor" && (
+            <button
+              type="button"
+              className="btn"
+              disabled
+              aria-label="Подписаться — скоро"
+              title="Подписки появятся позже"
+            >
+              <UserPlus size={15} aria-hidden="true" />
+              Подписаться
+              <span className="profile-soon-badge">Скоро</span>
+            </button>
+          )}
+          <div ref={shareRef} style={{ position: "relative" }}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setShareOpen((prev) => !prev)
+                onShare()
+              }}
+              aria-expanded={shareOpen}
+              aria-haspopup="true"
+            >
+              <Share2 size={15} aria-hidden="true" />
+              Поделиться
+            </button>
+
+            {shareOpen && (
+              <div
+                className="card"
                 style={{
-                  justifyContent: "flex-start",
-                  border: "none",
-                  padding: "8px 12px",
-                  fontSize: 13,
-                  gap: 10,
-                  width: "100%",
+                  position: "absolute",
+                  right: 0,
+                  top: "calc(100% + 6px)",
+                  zIndex: 60,
+                  width: 210,
+                  padding: 8,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 4,
+                  boxShadow: "0 12px 32px rgba(0, 0, 0, 0.6)",
+                  border: "1px solid rgba(255, 255, 255, 0.14)",
+                  background: "#181B26",
                 }}
-                onClick={() => handleShareSocial("telegram")}
+                role="menu"
               >
-                <Send size={15} color="#38bdf8" />
-                Telegram
-              </button>
-              <button
-                type="button"
-                className="btn"
-                style={{
-                  justifyContent: "flex-start",
-                  border: "none",
-                  padding: "8px 12px",
-                  fontSize: 13,
-                  gap: 10,
-                  width: "100%",
-                }}
-                onClick={() => handleShareSocial("vk")}
-              >
-                <Share2 size={15} color="#60a5fa" />
-                ВКонтакте
-              </button>
-              <div style={{ height: 1, background: "rgba(255, 255, 255, 0.08)", margin: "4px 0" }} />
-              <button
-                type="button"
-                className="btn"
-                style={{
-                  justifyContent: "flex-start",
-                  border: "none",
-                  padding: "8px 12px",
-                  fontSize: 13,
-                  gap: 10,
-                  width: "100%",
-                }}
-                onClick={() => void handleCopyLink()}
-              >
-                {copiedLink ? <Check size={15} color="#34d399" /> : <Copy size={15} />}
-                {copiedLink ? "Скопировано" : "Копировать ссылку"}
-              </button>
-            </div>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{
+                    justifyContent: "flex-start",
+                    border: "none",
+                    padding: "8px 12px",
+                    fontSize: 13,
+                    gap: 10,
+                    width: "100%",
+                  }}
+                  onClick={() => handleShareSocial("telegram")}
+                >
+                  <Send size={15} color="#38bdf8" />
+                  Telegram
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{
+                    justifyContent: "flex-start",
+                    border: "none",
+                    padding: "8px 12px",
+                    fontSize: 13,
+                    gap: 10,
+                    width: "100%",
+                  }}
+                  onClick={() => handleShareSocial("vk")}
+                >
+                  <Share2 size={15} color="#60a5fa" />
+                  ВКонтакте
+                </button>
+                <div style={{ height: 1, background: "rgba(255, 255, 255, 0.08)", margin: "4px 0" }} />
+                <button
+                  type="button"
+                  className="btn"
+                  style={{
+                    justifyContent: "flex-start",
+                    border: "none",
+                    padding: "8px 12px",
+                    fontSize: 13,
+                    gap: 10,
+                    width: "100%",
+                  }}
+                  onClick={() => void handleCopyLink()}
+                >
+                  {copiedLink ? <Check size={15} color="#34d399" /> : <Copy size={15} />}
+                  {copiedLink ? "Скопировано" : "Копировать ссылку"}
+                </button>
+              </div>
+            )}
+          </div>
+          {isPreview && onExitPreview && (
+            <button
+              type="button"
+              className="btn pri"
+              onClick={onExitPreview}
+            >
+              Вернуться
+            </button>
+          )}
+          {mode === "visitor" && isStaffVisitor && !isPreview && (
+            <button
+              type="button"
+              className="btn"
+              style={{ borderColor: "rgba(255, 180, 171, 0.4)", color: "#ffb4ab" }}
+              onClick={onOpenModeration}
+            >
+              <Shield size={16} aria-hidden="true" />
+              Управление
+            </button>
           )}
         </div>
-        {isPreview && onExitPreview && (
-          <button
-            type="button"
-            className="btn pri"
-            onClick={onExitPreview}
-          >
-            Вернуться
-          </button>
-        )}
-        {mode === "visitor" && isStaffVisitor && !isPreview && (
-          <button
-            type="button"
-            className="btn"
-            style={{ borderColor: "rgba(255, 180, 171, 0.4)", color: "#ffb4ab" }}
-            onClick={onOpenModeration}
-          >
-            <Shield size={16} aria-hidden="true" />
-            Управление
-          </button>
-        )}
+
+        <div
+          className="profile-hero__status-pill"
+          aria-label="Серия и цель чтения — скоро"
+        >
+          <div className="profile-hero__status-item">
+            <Flame size={18} className="profile-hero__status-icon" aria-hidden="true" />
+            <div>
+              <div className="profile-hero__status-label">Серия</div>
+              <div className="profile-hero__status-value">
+                — <span className="profile-soon-badge">Скоро</span>
+              </div>
+            </div>
+          </div>
+          <div className="profile-hero__status-divider" />
+          <div className="profile-hero__status-item">
+            <Flag size={18} className="profile-hero__status-icon profile-hero__status-icon--sky" aria-hidden="true" />
+            <div>
+              <div className="profile-hero__status-label">Цель чтения</div>
+              <div className="profile-hero__status-value">
+                — <span className="profile-soon-badge">Скоро</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* О себе (на всю ширину) */}
@@ -496,7 +545,7 @@ export function ProfileHero({
               style={{
                 borderStyle: "dashed",
                 borderRadius: 99,
-                color: "#a8aac0",
+                color: "#A9ADBF",
                 padding: "8px 16px",
                 minHeight: 38,
                 fontSize: 13,

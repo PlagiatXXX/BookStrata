@@ -163,7 +163,7 @@ export function ProfileAchievements(props: ProfileAchievementsProps) {
               className="profile-achievements__skeleton-card"
               style={{
                 height: 60,
-                background: "#232340",
+                background: "#181B26",
                 borderRadius: 12,
                 opacity: 0.6,
               }}
@@ -245,7 +245,7 @@ export function ProfileAchievements(props: ProfileAchievementsProps) {
                     alignItems: "center",
                     justifyContent: "center",
                     border: view.isEarned
-                      ? "2px solid #fbbf24"
+                      ? "2px solid #E2B96F"
                       : ratio > 0
                         ? "2px solid #7dd3fc"
                         : "2px solid #4b4b6b",
@@ -255,10 +255,10 @@ export function ProfileAchievements(props: ProfileAchievementsProps) {
                         ? "transparent"
                         : "rgba(75, 75, 107, 0.15)",
                     color: view.isEarned
-                      ? "#fbbf24"
+                      ? "#E2B96F"
                       : ratio > 0
                         ? "#7dd3fc"
-                        : "#a8aac0",
+                        : "#A9ADBF",
                     fontWeight: 800,
                     fontSize: 13,
                   }}
@@ -271,7 +271,7 @@ export function ProfileAchievements(props: ProfileAchievementsProps) {
                   ) : view.iconUrl ? (
                     <span style={{ fontSize: 20 }}>{view.iconUrl}</span>
                   ) : (
-                    <Star size={20} fill={view.isEarned ? "#fbbf24" : "none"} aria-hidden="true" />
+                    <Star size={20} fill={view.isEarned ? "#E2B96F" : "none"} aria-hidden="true" />
                   )}
                 </div>
 
@@ -282,14 +282,14 @@ export function ProfileAchievements(props: ProfileAchievementsProps) {
                       className="profile-achievement-card__title"
                       style={{
                         fontSize: 14,
-                        color: hidden ? "#a8aac0" : "#f1f1f5",
+                        color: hidden ? "#A9ADBF" : "#F4F3EF",
                         fontWeight: 700,
                       }}
                     >
                       {title}
                     </b>
                     {locked && (
-                      <Lock size={13} className="profile-achievement-card__lock" color="#a8aac0" aria-hidden="true" />
+                      <Lock size={13} className="profile-achievement-card__lock" color="#A9ADBF" aria-hidden="true" />
                     )}
                   </div>
                   <div className="m profile-achievement-card__description" style={{ marginTop: 2 }}>
@@ -332,7 +332,7 @@ export function ProfileAchievements(props: ProfileAchievementsProps) {
                       style={{
                         fontSize: 12,
                         fontWeight: 800,
-                        color: view.isEarned ? "#fbbf24" : "#a8aac0",
+                        color: view.isEarned ? "#E2B96F" : "#A9ADBF",
                         display: "block",
                       }}
                     >

@@ -1,6 +1,7 @@
 import { Pencil, Plus } from "lucide-react"
 import { GENRE_CATEGORIES, type CategoryId } from "@/data/genre-taxonomy"
 import { MAX_GENRE_PREFERENCES } from "@/hooks/useGenrePreferences"
+import { pluralize } from "@/lib/plural"
 
 interface ProfileGenresProps {
   genres: CategoryId[]
@@ -20,19 +21,26 @@ export function ProfileGenres({ genres, isOwner, onEdit }: ProfileGenresProps) {
 
   return (
     <section aria-label="Любимые жанры" className="card profile-genres-card">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 14 }}>
         <h2 className="h" style={{ margin: 0 }}>Любимые жанры</h2>
-        {isOwner && onEdit && hasGenres && (
-          <button
-            type="button"
-            className="btn"
-            style={{ padding: "6px 14px", minHeight: 34, fontSize: 13 }}
-            onClick={onEdit}
-          >
-            <Pencil size={13} aria-hidden="true" />
-            Изменить
-          </button>
-        )}
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          {hasGenres && (
+            <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, color: "#8E93A8" }}>
+              {genres.length} {pluralize(genres.length, ["тег", "тега", "тегов"])}
+            </span>
+          )}
+          {isOwner && onEdit && hasGenres && (
+            <button
+              type="button"
+              className="btn"
+              style={{ padding: "6px 12px", minHeight: 34, fontSize: 12 }}
+              onClick={onEdit}
+            >
+              <Pencil size={13} aria-hidden="true" />
+              Изменить
+            </button>
+          )}
+        </div>
       </div>
 
       {hasGenres ? (
@@ -74,7 +82,7 @@ export function ProfileGenres({ genres, isOwner, onEdit }: ProfileGenresProps) {
                 style={{
                   borderStyle: "dashed",
                   borderRadius: 99,
-                  color: "#fbbf24",
+                  color: "#E2B96F",
                   borderColor: "rgba(251, 191, 36, 0.4)",
                   padding: "8px 16px",
                   minHeight: 38,

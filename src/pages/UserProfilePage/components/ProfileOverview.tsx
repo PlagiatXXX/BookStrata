@@ -17,6 +17,8 @@ interface ProfileOverviewProps {
   tierLists: TierListShort[]
   tierListsLoading?: boolean
   achievementsSlot?: ReactNode
+  achievementsXp?: number
+  recentPicksSlot?: ReactNode
   onEditGenres?: () => void
   onOpenAchievements?: () => void
   onOpenTierList: (id: string) => void
@@ -36,6 +38,8 @@ export function ProfileOverview({
   tierLists,
   tierListsLoading = false,
   achievementsSlot,
+  achievementsXp,
+  recentPicksSlot,
   onEditGenres,
   onOpenAchievements: _onOpenAchievements,
   onOpenTierList,
@@ -44,9 +48,12 @@ export function ProfileOverview({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      {/* Верхний ряд: Любимые жанры слева, Читательский билет справа */}
+      {/* Верхний ряд: жанры и S-ранги слева, Читательский билет справа */}
       <div className="profile-overview-layout">
-        <ProfileGenres genres={genres} isOwner={isOwner} onEdit={onEditGenres} />
+        <div className="profile-overview-left">
+          <ProfileGenres genres={genres} isOwner={isOwner} onEdit={onEditGenres} />
+          {recentPicksSlot}
+        </div>
         <ProfileDnaCard
           dna={dna}
           isOwner={isOwner}
@@ -71,7 +78,21 @@ export function ProfileOverview({
           className="card"
           style={{ display: "flex", flexDirection: "column" }}
         >
-          <h2 className="h">Достижения</h2>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+            <h2 className="h">Достижения</h2>
+            {typeof achievementsXp === "number" && achievementsXp > 0 && (
+              <span
+                style={{
+                  fontFamily: "'JetBrains Mono', monospace",
+                  fontSize: 12,
+                  color: "#E2B96F",
+                  marginBottom: 14,
+                }}
+              >
+                +{achievementsXp} XP получено
+              </span>
+            )}
+          </div>
           <div style={{ flex: 1 }}>{achievementsSlot}</div>
         </section>
       )}

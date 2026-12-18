@@ -86,9 +86,21 @@
 /* ── Контейнер секции ── */
 .bpc-wrap {
   width: 100%;
-  max-width: 1200px;
+  max-width: 1680px;
   margin: 0 auto;
   padding: 0 24px;
+}
+
+@media (min-width: 1280px) {
+  .bpc-wrap {
+    padding: 0 40px;
+  }
+}
+
+@media (min-width: 1600px) {
+  .bpc-wrap {
+    padding: 0 56px;
+  }
 }
 
 /* ── Панель-комикс ── */

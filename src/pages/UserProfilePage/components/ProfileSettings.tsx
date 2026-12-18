@@ -103,7 +103,7 @@ export function ProfileSettings({
           {/* Имя пользователя */}
           <div className="row" style={{ borderTop: 0 }}>
             <div style={{ flex: 1 }}>
-              <b style={{ fontSize: 14, color: "#f1f1f5" }}>Имя пользователя</b>
+              <b style={{ fontSize: 14, color: "#F4F3EF" }}>Имя пользователя</b>
               {actions.isEditingUsername ? (
                 <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
                   <input
@@ -151,7 +151,7 @@ export function ProfileSettings({
           {/* Email */}
           <div className="row">
             <div style={{ flex: 1 }}>
-              <b style={{ fontSize: 14, color: "#f1f1f5" }}>Email</b>
+              <b style={{ fontSize: 14, color: "#F4F3EF" }}>Email</b>
               <div className="m" style={{ marginTop: 2 }}>{user.email}</div>
             </div>
           </div>
@@ -159,7 +159,7 @@ export function ProfileSettings({
           {/* Аватар */}
           <div className="row">
             <div style={{ flex: 1 }}>
-              <b style={{ fontSize: 14, color: "#f1f1f5" }}>Аватар</b>
+              <b style={{ fontSize: 14, color: "#F4F3EF" }}>Аватар</b>
               <div className="m" style={{ marginTop: 2 }}>Загрузить или выбрать из набора</div>
             </div>
             <button
@@ -176,7 +176,7 @@ export function ProfileSettings({
           {/* Пароль */}
           <div className="row">
             <div style={{ flex: 1 }}>
-              <b style={{ fontSize: 14, color: "#f1f1f5" }}>Пароль</b>
+              <b style={{ fontSize: 14, color: "#F4F3EF" }}>Пароль</b>
               <div className="m" style={{ marginTop: 2 }}>Сменить текущий пароль</div>
             </div>
             <button
@@ -216,7 +216,7 @@ export function ProfileSettings({
           {/* Фоновый плеер */}
           <div className="row">
             <div style={{ flex: 1 }}>
-              <b style={{ fontSize: 14, color: "#f1f1f5" }}>Фоновый плеер</b>
+              <b style={{ fontSize: 14, color: "#F4F3EF" }}>Фоновый плеер</b>
               <div className="m" style={{ marginTop: 2 }}>Звук и громкость</div>
             </div>
             <button

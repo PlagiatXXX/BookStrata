@@ -1,7 +1,7 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Library } from "lucide-react";
 import { sileo } from "sileo";
 import { DashboardLayout } from "@/layouts/DashboardLayout/DashboardLayout";
 import {
@@ -29,6 +29,8 @@ import { ProfileTabs, type ProfileTab } from "./components/ProfileTabs";
 import { ProfileOverview } from "./components/ProfileOverview";
 import { ProfileTierLists } from "./components/ProfileTierLists";
 import { ProfileAchievements } from "./components/ProfileAchievements";
+import { ProfileRecentPicks } from "./components/ProfileRecentPicks";
+import { useProfileTopPicks } from "./hooks/useProfileTopPicks";
 import type { PublicAchievement } from "@/lib/achievementApi";
 import { TasteMatchBanner } from "./components/TasteMatchBanner";
 import { ProfileSettings } from "./components/ProfileSettings";
@@ -60,6 +62,10 @@ export default function UserProfilePage() {
   >(undefined);
   const [moderationOpen, setModerationOpen] = useState(false);
   const [showAvatarSelector, setShowAvatarSelector] = useState(false);
+  const [pendingScrollTab, setPendingScrollTab] = useState<
+    "settings" | "achievements" | null
+  >(null);
+  const settingsAnchorRef = useRef<HTMLDivElement>(null);
 
   /* ── Данные владельца (только авторизованные эндпоинты) ── */
   const {
@@ -169,6 +175,33 @@ export default function UserProfilePage() {
     : (fullDnaQuery.data?.kryptoniteBook ?? null);
 
   const tierLists = tierListsQuery.data?.data ?? [];
+  const { picks: topPicks, isLoading: topPicksLoading } = useProfileTopPicks(tierLists);
+
+  const tasteMatch =
+    displayMode === "visitor" && !isPreview ? tasteMatchQuery.data : undefined;
+  const lastUpdated =
+    publicStats?.lastActivity ?? ownerStats?.lastActivity ?? null;
+  const tierListsTotal =
+    tierListsQuery.data?.meta?.totalItems ?? tierLists.length;
+  const earnedAchievementsCount =
+    displayMode === "owner"
+      ? ownerAchievements.filter((a) => a.isEarned).length
+      : isPreview
+        ? ownerAchievements.filter((a) => a.isEarned && !a.isSecret).length
+        : (publicAchievementsQuery.data?.length ?? 0);
+  const achievementsXp =
+    displayMode === "owner"
+      ? ownerAchievements
+          .filter((a) => a.isEarned)
+          .reduce((sum, a) => sum + a.xpValue, 0)
+      : isPreview
+        ? ownerAchievements
+            .filter((a) => a.isEarned && !a.isSecret)
+            .reduce((sum, a) => sum + a.xpValue, 0)
+        : (publicAchievementsQuery.data ?? []).reduce(
+            (sum, a) => sum + a.xpValue,
+            0,
+          );
 
   /* ── Действия ── */
   const handleExitPreview = useCallback(() => {
@@ -214,7 +247,27 @@ export default function UserProfilePage() {
   const openSettings = useCallback((section?: "genres" | "social") => {
     setSettingsSection(section);
     setActiveTab("settings");
+    setPendingScrollTab("settings");
   }, []);
+
+  const openAchievements = useCallback(() => {
+    setActiveTab("achievements");
+    setPendingScrollTab("achievements");
+  }, []);
+
+  // После переключения таба прокручиваем к началу контента, чтобы экран
+  // не оставался у футера (особенно при переходе из превью достижений).
+  useEffect(() => {
+    if (!pendingScrollTab || activeTab !== pendingScrollTab) return;
+    const raf = requestAnimationFrame(() => {
+      settingsAnchorRef.current?.scrollIntoView?.({
+        behavior: "smooth",
+        block: "start",
+      });
+      setPendingScrollTab(null);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [pendingScrollTab, activeTab]);
 
   const handleShare = useCallback(() => {
     // Вызывается при открытии меню шаринга в Hero
@@ -281,7 +334,7 @@ export default function UserProfilePage() {
         isPreview ? ownerAchievementsLoading : publicAchievementsQuery.isLoading
       }
       limit={3}
-      onShowAll={() => setActiveTab("achievements")}
+      onShowAll={openAchievements}
     />
   );
 
@@ -438,15 +491,21 @@ export default function UserProfilePage() {
               </div>
             )}
 
-            {/* Совпадение вкусов — только авторизованному не-владельцу */}
-            {displayMode === "visitor" && !isPreview && tasteMatchQuery.data && (
-              <div className="profile-page__section">
-                <TasteMatchBanner tasteMatch={tasteMatchQuery.data} />
+            {/* Совпадение вкусов + статистика — bento-ряд */}
+            {tasteMatch || statsNode ? (
+              <div
+                className={`profile-bento-row${tasteMatch ? "" : " profile-bento-row--single"}`}
+              >
+                {tasteMatch && (
+                  <div className="profile-bento-row__taste">
+                    <TasteMatchBanner tasteMatch={tasteMatch} />
+                  </div>
+                )}
+                {statsNode && (
+                  <div className="profile-bento-row__stats">{statsNode}</div>
+                )}
               </div>
-            )}
-
-            {/* Статистика */}
-            {statsNode && <div className="profile-page__section">{statsNode}</div>}
+            ) : null}
 
             {/* Полка: публичная — ссылка всем; приватная — замок всем, кликабельна
                 только staff (аудит-превью) и владельцу (настройки полки) */}
@@ -457,6 +516,9 @@ export default function UserProfilePage() {
                     to={`/users/${publicUserQuery.data.username}/shelf`}
                     className="card profile-shelf-card"
                   >
+                    <span className="profile-shelf-card__icon" aria-hidden="true">
+                      <Library size={19} />
+                    </span>
                     <div className="min-w-0 flex-1">
                       <div className="profile-shelf-card__title">
                         Книжная полка {publicUserQuery.data.username}
@@ -474,6 +536,9 @@ export default function UserProfilePage() {
                   </Link>
                 ) : displayMode === "owner" ? (
                   <Link to="/shelf" className="card profile-shelf-card">
+                    <span className="profile-shelf-card__icon" aria-hidden="true">
+                      <Library size={19} />
+                    </span>
                     <div className="min-w-0 flex-1">
                       <div className="profile-shelf-card__title">
                         Ваша полка закрыта для просмотра
@@ -492,6 +557,9 @@ export default function UserProfilePage() {
                     to={`/users/${publicUserQuery.data.username}/shelf`}
                     className="card profile-shelf-card"
                   >
+                    <span className="profile-shelf-card__icon" aria-hidden="true">
+                      <Library size={19} />
+                    </span>
                     <div className="min-w-0 flex-1">
                       <div className="profile-shelf-card__title flex flex-wrap items-center gap-2">
                         Книжная полка {publicUserQuery.data.username}
@@ -507,6 +575,9 @@ export default function UserProfilePage() {
                   </Link>
                 ) : (
                   <div className="card profile-shelf-card profile-shelf-card--locked">
+                    <span className="profile-shelf-card__icon" aria-hidden="true">
+                      <Library size={19} />
+                    </span>
                     <div className="min-w-0 flex-1">
                       <div className="profile-shelf-card__title flex flex-wrap items-center gap-2">
                         Книжная полка {publicUserQuery.data.username}
@@ -522,11 +593,14 @@ export default function UserProfilePage() {
             )}
 
             {/* Табы */}
-            <div className="profile-page__tabs">
+            <div className="profile-page__tabs" ref={settingsAnchorRef}>
               <ProfileTabs
                 active={activeTab}
                 isOwner={displayMode === "owner"}
                 onChange={setActiveTab}
+                tierListsCount={tierListsTotal}
+                achievementsCount={earnedAchievementsCount}
+                lastUpdated={lastUpdated}
               />
             </div>
 
@@ -543,8 +617,16 @@ export default function UserProfilePage() {
                   tierLists={tierLists}
                   tierListsLoading={tierListsQuery.isLoading}
                   achievementsSlot={achievementsPreview}
+                  achievementsXp={achievementsXp}
+                  recentPicksSlot={
+                    <ProfileRecentPicks
+                      picks={topPicks}
+                      isLoading={topPicksLoading}
+                      onOpen={handleTierListClick}
+                    />
+                  }
                   onEditGenres={() => openSettings("genres")}
-                  onOpenAchievements={() => setActiveTab("achievements")}
+                  onOpenAchievements={openAchievements}
                   onOpenTierList={handleTierListClick}
                 />
               )}

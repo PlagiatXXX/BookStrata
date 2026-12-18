@@ -83,19 +83,19 @@ describe("ProfileHero — владелец", () => {
     expect(baseProps.onOpenSettings).toHaveBeenCalledTimes(1)
   })
 
-  it("«Редактировать профиль» открывает инлайн-редактор bio и вызывает onEditProfile", () => {
+  it("«Редактировать профиль» вызывает onEditProfile и не открывает инлайн-редактор bio", () => {
     render(<ProfileHero mode="owner" profile={makeProfile()} isStaffVisitor={false} isPreview={false} {...baseProps} />)
 
     fireEvent.click(screen.getByRole("button", { name: /Редактировать профиль/ }))
     expect(baseProps.onEditProfile).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole("textbox", { name: "О себе" })).toBeInTheDocument()
+    expect(screen.queryByRole("textbox", { name: "О себе" })).not.toBeInTheDocument()
   })
 
   it("инлайн-редактирование bio: ввод и сохранение", async () => {
     const onSaveBio = vi.fn().mockResolvedValue(undefined)
     render(<ProfileHero mode="owner" profile={makeProfile()} isStaffVisitor={false} isPreview={false} {...baseProps} onSaveBio={onSaveBio} />)
 
-    fireEvent.click(screen.getByRole("button", { name: /Редактировать профиль/ }))
+    fireEvent.click(screen.getByText("Люблю книги про робототехнику"))
     const textarea = screen.getByRole("textbox", { name: "О себе" })
     fireEvent.change(textarea, { target: { value: "Новое описание профиля" } })
     fireEvent.click(screen.getByRole("button", { name: "Сохранить" }))
@@ -108,13 +108,24 @@ describe("ProfileHero — владелец", () => {
   it("инлайн-редактирование bio: отмена возвращает исходный текст", () => {
     render(<ProfileHero mode="owner" profile={makeProfile()} isStaffVisitor={false} isPreview={false} {...baseProps} />)
 
-    fireEvent.click(screen.getByRole("button", { name: /Редактировать профиль/ }))
+    fireEvent.click(screen.getByText("Люблю книги про робототехнику"))
     const textarea = screen.getByRole("textbox", { name: "О себе" })
     fireEvent.change(textarea, { target: { value: "Несохраненный текст" } })
     fireEvent.click(screen.getByRole("button", { name: "Отмена" }))
 
     expect(screen.queryByRole("textbox", { name: "О себе" })).not.toBeInTheDocument()
     expect(screen.getByText("Люблю книги про робототехнику")).toBeInTheDocument()
+  })
+
+  it("у владельца без bio есть отдельная кнопка для написания «О себе»", () => {
+    render(<ProfileHero mode="owner" profile={makeProfile({ bio: null })} isStaffVisitor={false} isPreview={false} {...baseProps} />)
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /Расскажите о себе, ваших вкусах, любимых книгах/,
+      }),
+    )
+    expect(screen.getByRole("textbox", { name: "О себе" })).toBeInTheDocument()
   })
 
   it("клик по заполненному bio владельца открывает инлайн-редактор", () => {
@@ -180,6 +191,17 @@ describe("ProfileHero — посетитель", () => {
     render(<ProfileHero mode="visitor" profile={makeProfile()} isStaffVisitor={false} isPreview={false} {...baseProps} />)
 
     expect(screen.queryByRole("button", { name: /Управление/ })).not.toBeInTheDocument()
+  })
+
+  it("показывает заглушки «Подписаться» с бейджем «Скоро» и «Серия / Цель чтения»", () => {
+    render(<ProfileHero mode="visitor" profile={makeProfile()} isStaffVisitor={false} isPreview={false} {...baseProps} />)
+
+    const subscribe = screen.getByRole("button", { name: /Подписаться/ })
+    expect(subscribe).toBeDisabled()
+    expect(subscribe).toHaveTextContent("Скоро")
+    expect(screen.getByText("Серия")).toBeInTheDocument()
+    expect(screen.getByText("Цель чтения")).toBeInTheDocument()
+    expect(screen.getAllByText("Скоро").length).toBeGreaterThanOrEqual(3)
   })
 })
 

@@ -199,7 +199,7 @@ export function BookCover3D({
       >
         <div
           ref={innerRef}
-          className="book-3d-parallax-inner relative w-48 md:w-52 lg:w-70 max-w-70 aspect-2/3"
+          className="book-3d-parallax-inner relative w-48 md:w-52 lg:w-70 max-w-70 aspect-2/3 min-[1600px]:w-80 min-[1600px]:max-w-80"
           style={{ transition: "transform 0.5s ease-out" }}
         >
           <div className="book-3d relative w-full h-full rounded-r-lg overflow-visible group">

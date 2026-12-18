@@ -80,13 +80,13 @@ export function ProfileStats(props: ProfileStatsAllProps) {
               font: "inherit",
             }}
           >
+            <div className="m profile-stat-label">{label}</div>
             <div
               className="profile-stat-num"
-              style={{ color: isLikes ? "#f9a8d4" : undefined }}
+              style={{ color: isLikes ? "#E85D88" : undefined }}
             >
               {value}
             </div>
-            <div className="m profile-stat-label">{label}</div>
           </Tag>
         )
       })}

@@ -19,7 +19,7 @@ const BADGE_COLOR_STYLES: Record<string, CSSProperties> = {
   },
   amber: {
     background: "rgba(245, 158, 11, 0.2)",
-    color: "#fcd34d",
+    color: "#E2B96F",
     borderColor: "rgba(245, 158, 11, 0.5)",
   },
   green: {

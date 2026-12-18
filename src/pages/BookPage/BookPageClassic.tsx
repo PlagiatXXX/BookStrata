@@ -134,7 +134,7 @@ export function BookPageClassic({
       <Header showSearch={false} />
 
       <div className="book-page-content flex min-h-screen flex-col">
-        <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-5 px-3.5 pb-16 pt-24 md:gap-8 md:px-8 md:pt-28">
+        <main className="book-page-main mx-auto flex w-full flex-1 flex-col gap-5 pb-16 pt-24 md:gap-8 md:pt-28">
           {/* Кнопка «Назад» + крошки */}
           <div className="flex items-center justify-between">
             <button
@@ -297,7 +297,7 @@ export function BookPageClassic({
                   <div className="flex flex-col gap-2 rounded-[24px] border border-(--bp-outline-variant)/60 bg-(--bp-surface-container-low)/60 p-4 backdrop-blur-xl">
                     <div className="relative">
                       <p
-                        className={`bp-font-body text-[16px] leading-[24px] text-(--bp-on-surface)/90 transition-all ${
+                        className={`bp-font-body max-w-[78ch] text-[16px] leading-[24px] text-(--bp-on-surface)/90 transition-all ${
                           descExpanded ? "" : "line-clamp-4"
                         }`}
                       >

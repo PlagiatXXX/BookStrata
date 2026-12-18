@@ -3,6 +3,8 @@ import type { TierListShort } from "@/lib/tierListApi"
 import { Spinner } from "@/components/Spinner"
 import { PrivateBadge } from "@/components/PrivateBadge"
 
+/* Оформление карточки тир-листа — в Obsidian Collector (см. UserProfilePage.css) */
+
 const PREVIEW_LIMIT = 6
 
 interface ProfileTierListsProps {
@@ -53,12 +55,12 @@ export function ProfileTierLists({
             <button
               key={tierList.id}
               type="button"
-              className="text-left cursor-pointer"
+              className="text-left cursor-pointer profile-tierlist-card"
               style={{
-                background: "#232340",
+                background: "#181B26",
                 borderRadius: 14,
-                padding: 14,
-                border: "1px solid rgba(255, 255, 255, 0.06)",
+                padding: 16,
+                border: "1px solid rgba(255, 255, 255, 0.08)",
                 display: "flex",
                 flexDirection: "column",
                 gap: 8,
@@ -80,7 +82,7 @@ export function ProfileTierLists({
                 <i style={{ height: 8, width: "50%", background: "#facc15", borderRadius: 4, display: "block" }} />
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <b style={{ fontSize: 14, color: "#f1f1f5" }} className="truncate">
+                <b style={{ fontSize: 14, color: "#F4F3EF" }} className="truncate">
                   {tierList.title}
                 </b>
                 {!tierList.isPublic && <PrivateBadge />}

@@ -45,13 +45,13 @@ function ComparisonIndicator({
     if (profileRank < userRank) {
       return (
         <span className="inline-flex shrink-0" title="Пользователь оценил выше">
-          <ChevronUp size={12} className="text-[#fbbf24]" />
+          <ChevronUp size={12} className="text-[#E2B96F]" />
         </span>
       )
     }
     return (
       <span className="inline-flex shrink-0" title="Пользователь оценил ниже">
-        <ChevronDown size={12} className="text-[#f9a8d4]" />
+        <ChevronDown size={12} className="text-[#E85D88]" />
       </span>
     )
   }
@@ -83,7 +83,7 @@ export function TasteMatchBanner({ tasteMatch }: TasteMatchBannerProps) {
   const expandable = hasCommonBooks && hasMatches
 
   const heading = (
-    <span style={{ fontSize: 16, fontWeight: 800, color: "#f1f1f5", display: "inline-flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+    <span style={{ fontSize: 16, fontWeight: 800, color: "#F4F3EF", display: "inline-flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
       <span>Совпадение вкусов:</span>
       <span
         style={{
@@ -91,13 +91,13 @@ export function TasteMatchBanner({ tasteMatch }: TasteMatchBannerProps) {
           alignItems: "center",
           padding: "2px 10px",
           borderRadius: 99,
-          background: "rgba(244, 114, 182, 0.16)",
-          border: "1px solid rgba(244, 114, 182, 0.4)",
-          color: "#f9a8d4",
+          background: "rgba(232, 93, 136, 0.16)",
+          border: "1px solid rgba(232, 93, 136, 0.4)",
+          color: "#E85D88",
           fontSize: 15,
           fontWeight: 800,
           letterSpacing: "0.02em",
-          boxShadow: "0 0 12px rgba(244, 114, 182, 0.2)",
+          boxShadow: "0 0 12px rgba(232, 93, 136, 0.2)",
         }}
       >
         {tasteMatch.matchPercent}%
@@ -106,12 +106,12 @@ export function TasteMatchBanner({ tasteMatch }: TasteMatchBannerProps) {
   )
 
   const subtitle = hasCommonBooks ? (
-    <span className="m" style={{ color: "#a8aac0", fontSize: 13 }}>
+    <span className="m" style={{ color: "#A9ADBF", fontSize: 13 }}>
       {tasteMatch.commonBooks} {commonBooksLabel(tasteMatch.commonBooks)} из{" "}
       {tasteMatch.totalBooks} · где вы оценили по-разному
     </span>
   ) : (
-    <span className="m" style={{ color: "#a8aac0", fontSize: 13 }}>
+    <span className="m" style={{ color: "#A9ADBF", fontSize: 13 }}>
       {tasteMatch.commonBooks} общих книг из {tasteMatch.totalBooks}
     </span>
   )
@@ -122,7 +122,7 @@ export function TasteMatchBanner({ tasteMatch }: TasteMatchBannerProps) {
         <div style={{ width: "100%" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
             <div className="taste-match-icon-badge">
-              <Heart size={20} color="#f9a8d4" fill="#f9a8d4" />
+              <Heart size={20} color="#E85D88" fill="#E85D88" />
             </div>
             <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 3 }}>
               {heading}
@@ -162,7 +162,7 @@ export function TasteMatchBanner({ tasteMatch }: TasteMatchBannerProps) {
                 gap: 12,
               }}
             >
-              <div className="h" style={{ marginBottom: 2, fontSize: 14, color: "#f1f1f5" }}>
+              <div className="h" style={{ marginBottom: 2, fontSize: 14, color: "#F4F3EF" }}>
                 А где поставили (ваш тир → тир пользователя)
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -189,13 +189,13 @@ export function TasteMatchBanner({ tasteMatch }: TasteMatchBannerProps) {
                             alignItems: "center",
                             justifyContent: "center",
                             fontSize: 10,
-                            color: "#a8aac0",
+                            color: "#A9ADBF",
                           }}
                         >
                           📖
                         </div>
                       )}
-                      <span style={{ flex: 1, color: "#f1f1f5", fontWeight: 500 }}>
+                      <span style={{ flex: 1, color: "#F4F3EF", fontWeight: 500 }}>
                         {m.book.title}
                         {m.book.author ? ` (${m.book.author})` : ""}
                       </span>
@@ -205,9 +205,9 @@ export function TasteMatchBanner({ tasteMatch }: TasteMatchBannerProps) {
                           style={{
                             padding: "3px 9px",
                             borderRadius: 6,
-                            background: "rgba(249, 168, 212, 0.16)",
-                            border: "1px solid rgba(249, 168, 212, 0.4)",
-                            color: "#f9a8d4",
+                            background: "rgba(232, 93, 136, 0.16)",
+                            border: "1px solid rgba(232, 93, 136, 0.4)",
+                            color: "#E85D88",
                             fontWeight: 800,
                             fontSize: 12,
                           }}
@@ -225,7 +225,7 @@ export function TasteMatchBanner({ tasteMatch }: TasteMatchBannerProps) {
                             borderRadius: 6,
                             background: "rgba(251, 191, 36, 0.16)",
                             border: "1px solid rgba(251, 191, 36, 0.4)",
-                            color: "#fcd34d",
+                            color: "#E2B96F",
                             fontWeight: 800,
                             fontSize: 12,
                           }}
@@ -243,7 +243,7 @@ export function TasteMatchBanner({ tasteMatch }: TasteMatchBannerProps) {
       ) : (
         <div style={{ display: "flex", alignItems: "center", gap: 16, width: "100%" }}>
           <div className="taste-match-icon-badge">
-            <Heart size={20} color="#f9a8d4" fill="#f9a8d4" />
+            <Heart size={20} color="#E85D88" fill="#E85D88" />
           </div>
           <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 3 }}>
             {heading}

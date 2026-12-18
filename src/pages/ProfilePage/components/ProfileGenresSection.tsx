@@ -36,7 +36,7 @@ export function ProfileGenresSection() {
           <h2 className="text-sm font-bold uppercase tracking-wider text-white/90">
             Любимые жанры
           </h2>
-          <p className="mt-1 text-xs text-[#a8aac0]">
+          <p className="mt-1 text-xs text-[#A9ADBF]">
             Влияют на рекомендации Book Match
           </p>
         </div>
@@ -76,7 +76,7 @@ export function ProfileGenresSection() {
                       onClick={() => toggle(category.id)}
                       className={
                         isSelected
-                          ? "inline-flex items-center gap-1.5 cursor-pointer rounded-full border border-amber-300 bg-amber-400 px-3.5 py-1.5 text-xs font-bold text-[#0f1020] shadow-[0_0_12px_rgba(251,191,36,0.45)] transition-all hover:bg-amber-300 hover:shadow-[0_0_16px_rgba(251,191,36,0.65)] hover:-translate-y-0.5 active:translate-y-0"
+                          ? "inline-flex items-center gap-1.5 cursor-pointer rounded-full border border-amber-300 bg-amber-400 px-3.5 py-1.5 text-xs font-bold text-[#0A0B0F] shadow-[0_0_12px_rgba(251,191,36,0.45)] transition-all hover:bg-amber-300 hover:shadow-[0_0_16px_rgba(251,191,36,0.65)] hover:-translate-y-0.5 active:translate-y-0"
                           : "inline-flex items-center gap-1.5 cursor-pointer rounded-full border border-white/20 bg-white/[0.06] px-3.5 py-1.5 text-xs font-medium text-white/85 transition-all hover:border-amber-400/60 hover:bg-white/[0.12] hover:text-white hover:shadow-[0_0_10px_rgba(251,191,36,0.15)] hover:-translate-y-0.5 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-white/20 disabled:hover:bg-white/[0.06] disabled:hover:text-white/85 disabled:hover:translate-y-0 disabled:hover:shadow-none"
                       }
                     >
