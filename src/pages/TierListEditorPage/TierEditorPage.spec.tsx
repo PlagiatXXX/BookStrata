@@ -8,6 +8,17 @@ import TierListEditorPage from './TierEditorPage';
 
 const UserId = createContext<number | null>(null);
 vi.mock('@/components/AiLibrarian/AiLibrarianModal', () => ({ default: () => null, AiLibrarianModal: () => null }));
+const editorMainContentMock = vi.hoisted(() => ({ enabled: false }));
+vi.mock('./components/EditorMainContent', async () => {
+  const actual = await vi.importActual<typeof import('./components/EditorMainContent')>('./components/EditorMainContent');
+  const React = await vi.importActual<typeof import('react')>('react');
+  return {
+    ...actual,
+    EditorMainContent: (props: any) => editorMainContentMock.enabled
+      ? React.createElement('button', { onClick: () => props.onAddRow('Тестовый тир') }, 'Добавить изменение')
+      : React.createElement(actual.EditorMainContent, props),
+  };
+});
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuth() {
     const userId = useContext(UserId);
@@ -59,6 +70,31 @@ it('оставляет настройки итогов года после ре�
   signIn();
   expect(screen.getByText(/Управление блоками/i)).toBeInTheDocument();
   expect(screen.queryByText(/Расставить по-своему/i)).not.toBeInTheDocument();
+});
+
+it('автосохранение запускает сохранение через 30 секунд после изменения', async () => {
+  vi.clearAllMocks();
+  save.mockReturnValue(true);
+  vi.useFakeTimers();
+  editorMainContentMock.enabled = true;
+  try {
+    const signIn = renderEditor();
+    signIn();
+    fireEvent.click(screen.getByRole('button', { name: 'Добавить изменение' }));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(29_999);
+    });
+    expect(save).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(save).toHaveBeenCalledTimes(1);
+  } finally {
+    editorMainContentMock.enabled = false;
+    vi.useRealTimers();
+  }
 });
 
 it.each([['Регистрация', 1], ['Вход', 0]] as const)('%s через загрузку — учитывает только первое успешное сохранение', async (mode, registrations) => {

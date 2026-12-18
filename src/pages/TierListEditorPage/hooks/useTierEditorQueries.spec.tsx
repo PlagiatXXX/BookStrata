@@ -310,6 +310,29 @@ describe("useTierEditorQueries", () => {
     });
   });
 
+  it("после создания списка загружает серверные данные по выданному ID, пока маршрут остаётся /new", async () => {
+    const createdList = {
+      id: "555",
+      slug: "created-list-555",
+      title: "Созданный список",
+      year: null,
+      isPublic: true,
+      user: { id: 42, username: "owner" },
+      tiers: [],
+      unrankedBooks: [],
+    };
+    vi.mocked(fetchTierList).mockResolvedValue(createdList);
+
+    const { result } = renderHook(
+      () => useTierEditorQueries("new", undefined, undefined, undefined, undefined, "555"),
+      { wrapper: createWrapper() },
+    );
+
+    await waitFor(() => expect(result.current.apiData).toEqual(createdList));
+    expect(fetchTierList).toHaveBeenCalledWith("555");
+    expect(result.current.isLoading).toBe(false);
+  });
+
   describe("initialDataForHook", () => {
     it("должен возвращать начальные данные при ошибке", async () => {
       vi.mocked(fetchTierList).mockRejectedValue(new Error("Not found"));
