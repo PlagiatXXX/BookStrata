@@ -13,16 +13,6 @@ const UUID_TITLE_RE =
 const FILE_TITLE_RE =
   /^(?:image|img|photo|pic|picture|screenshot|screen|cover|scan|dsc|pxl|untitled|file|doc|page|безымянный|фото|скриншот|обложка|изображение|рисунок|картинка)(?:[\s._-]*(?:\(\d+\)|\d[\d._-]*))?(?:\.(?:jpe?g|png|webp|gif|bmp|avif))?$/i;
 const COPY_SUFFIX_RE = /\((копия|copy)\)\s*$/i;
-const REPEATED_COPY_SUFFIX_RE = /(?:\s*\((?:копия|copy)\))+\s*$/i;
-
-/**
- * Снимает все хвостовые суффиксы «(копия)»/«(copy)» (в т.ч. повторяющиеся).
- * Если после снятия не остаётся текста — возвращает исходное название.
- */
-export function stripCopySuffix(title: string): string {
-  const stripped = title.trim().replace(REPEATED_COPY_SUFFIX_RE, "").trim();
-  return stripped.length > 0 ? stripped : title;
-}
 const GENERIC_TIER_LIST_TITLES = new Set([
   "тир-лист",
   "тир лист",
