@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import { BookMatchBadge } from "@/features/book-match/components";
 import { pluralize } from "@/lib/plural";
 import { COMMUNITY_LINKS } from "@/lib/communityLinks";
+import { getAffiliateLinks } from "@/lib/affiliateLinks";
 import type { BookPageViewProps } from "../../BookPageTypes";
 import { ComicButton } from "../ui/ComicPrimitives";
 import { ShelfStatusControl } from "@/components/ShelfStatusControl/ShelfStatusControl";
@@ -46,10 +47,7 @@ export function ComicHero({
 
   const { book, author, series, comments, characters = [] } = data;
   const rating = book.rating;
-
-  const isLongDescription = Boolean(
-    book.description && book.description.length > 420,
-  );
+  const affiliateLinks = getAffiliateLinks(book);
 
   return (
     <header ref={heroRef} className="pt-20 md:pt-24 pb-8 md:pb-12">
@@ -188,20 +186,18 @@ export function ComicHero({
                 </span>
                 <p
                   className={`m-0 ${
-                    !descExpanded && isLongDescription ? "line-clamp-7" : ""
+                    !descExpanded ? "line-clamp-7" : ""
                   }`}
                 >
                   {book.description}
                 </p>
-                {isLongDescription && (
-                  <button
-                    type="button"
-                    onClick={() => setDescExpanded((v) => !v)}
-                    className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-(--bpc-magenta) underline underline-offset-4 hover:text-(--bpc-grape)"
-                  >
-                    {descExpanded ? "Свернуть" : "Читать полностью"}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setDescExpanded((v) => !v)}
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-(--bpc-magenta) underline underline-offset-4 hover:text-(--bpc-grape)"
+                >
+                  {descExpanded ? "Свернуть" : "Читать полностью"}
+                </button>
               </div>
             )}
 
@@ -318,6 +314,11 @@ export function ComicHero({
               )}
             </div>
 
+            {/* Подсказка о механике сайта — под кнопками */}
+            <p className="mt-3 text-xs text-(--bpc-muted) leading-relaxed max-w-sm">
+              Сохраняйте книги и создавайте тир-листы из прочитанных
+            </p>
+
             {/* Быстрые якоря */}
             <div className="flex flex-wrap items-center gap-2.5 mt-4">
               <a
@@ -364,6 +365,35 @@ export function ComicHero({
             {book.readingProfile && (
               <div className="mt-3">
                 <BookMatchBadge book={book.readingProfile} />
+              </div>
+            )}
+
+            {/* Где читать — аффилиат-ссылки (если включены) */}
+            {affiliateLinks.length > 0 && (
+              <div className="mt-5">
+                <h3 className="bpc-font-comic text-[11px] text-(--bpc-yellow) mb-2.5">
+                  Где читать
+                </h3>
+                <div className="flex flex-col gap-2.5">
+                  {affiliateLinks.map((link) => (
+                    <div key={link.name}>
+                      <a
+                        href={link.stub ? undefined : link.url}
+                        target="_blank"
+                        rel="noopener noreferrer nofollow"
+                        onClick={link.stub ? (e) => e.preventDefault() : undefined}
+                        className="bpc-btn bpc-font-comic bpc-btn--ghost w-full justify-center no-underline"
+                      >
+                        {link.name}
+                      </a>
+                      {link.disclaimer && (
+                        <p className="text-[9px] text-(--bpc-muted) mt-1 leading-tight px-1">
+                          {link.disclaimer}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>

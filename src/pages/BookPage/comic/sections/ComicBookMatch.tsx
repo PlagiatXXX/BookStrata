@@ -10,12 +10,18 @@ import { matchScore } from "@/features/book-match/domain/matchScore";
 import { matchLevel } from "@/features/book-match/domain/matchLevel";
 import { explainMatch } from "@/features/book-match/domain/explainMatch";
 import { genreSimilarity } from "@/features/book-match/domain/genreSimilarity";
+import { detectDnaSignals } from "@/features/book-match/domain/dnaSignals";
 import { useStoredMood } from "@/features/book-match/hooks/useStoredMood";
 import { BookMatchSlider } from "@/features/book-match/components/BookMatchSlider";
+import { DnaSignalsList } from "@/features/book-match/components/DnaSignalsList";
 import { ComicBookRecommendations } from "./ComicBookRecommendations";
 import { useAuth } from "@/hooks/useAuthContext";
 import { useMyReadingDna } from "@/hooks/useMyReadingDna";
-import { useGenrePreferences } from "@/hooks/useGenrePreferences";
+import {
+  useGenrePreferences,
+  useSetGenrePreferences,
+} from "@/hooks/useGenrePreferences";
+import { GENRE_CATEGORIES, type CategoryId } from "@/data/genre-taxonomy";
 import {
   BurstBadge,
   ComicButton,
@@ -26,6 +32,8 @@ import {
 interface ComicBookMatchProps {
   book: ReadingProfile;
   bookTitle: string;
+  bookAuthor?: string | null;
+  bookId?: number;
   bookSlug?: string;
   bookGenre?: string | null;
   bookTags?: string[];
@@ -61,6 +69,8 @@ function shortVerdict(
 export function ComicBookMatch({
   book,
   bookTitle,
+  bookAuthor,
+  bookId,
   bookSlug,
   bookGenre,
   bookTags,
@@ -68,11 +78,13 @@ export function ComicBookMatch({
   const { dna } = useMyReadingDna();
   const { isAuthenticated } = useAuth();
   const { data: selectedGenres = [] } = useGenrePreferences();
+  const setPreferences = useSetGenrePreferences();
   const { mood: storedMood, updateMood, resetMood } = useStoredMood();
 
   const [slidersOpen, setSlidersOpen] = useState(false);
   const [isOverridden, setIsOverridden] = useState(false);
   const [overrideMood, setOverrideMood] = useState<UserMood>({});
+  const [useGenresInMatch, setUseGenresInMatch] = useState(false);
 
   const currentMood: UserMood = dna
     ? isOverridden
@@ -84,10 +96,27 @@ export function ComicBookMatch({
     (v): v is number => typeof v === "number",
   ).length;
 
+  const showGenreBlock = isAuthenticated && selectedGenres.length > 0;
+
+  const signals = useMemo(
+    () =>
+      detectDnaSignals(
+        {
+          title: bookTitle,
+          author: bookAuthor,
+          genre: bookGenre,
+          tags: bookTags,
+          id: bookId,
+        },
+        dna,
+      ),
+    [bookTitle, bookAuthor, bookGenre, bookTags, bookId, dna],
+  );
+
   const matchData = useMemo(() => {
     if (activeAxesCount === 0) return null;
     const genreSim =
-      isAuthenticated && selectedGenres.length > 0
+      showGenreBlock && useGenresInMatch
         ? genreSimilarity(selectedGenres, {
             genre: bookGenre ?? null,
             tags: bookTags ?? [],
@@ -96,17 +125,22 @@ export function ComicBookMatch({
         : undefined;
     const score = matchScore(currentMood, book, genreSim);
     const level = matchLevel(score);
-    const explanation = explainMatch(currentMood, book);
+    const explanation = explainMatch(currentMood, book, genreSim);
     return { score, level, explanation };
   }, [
     activeAxesCount,
-    isAuthenticated,
+    showGenreBlock,
+    useGenresInMatch,
     selectedGenres,
     bookGenre,
     bookTags,
     book,
     currentMood,
   ]);
+
+  const removeGenre = (id: CategoryId) => {
+    setPreferences.mutate(selectedGenres.filter((g) => g !== id));
+  };
 
   const handleSliderChange = (axis: MatchAxis, value: number) => {
     if (dna) {
@@ -153,6 +187,8 @@ export function ComicBookMatch({
               : `Настрой оси настроения или пройди Книжный ДНК, чтобы увидеть совпадение с «${bookTitle}»`
           }
         />
+
+        {dna && !isOverridden && <DnaSignalsList signals={signals} />}
 
         <ComicPanel
           accent="magenta"
@@ -302,14 +338,45 @@ export function ComicBookMatch({
           </div>
         </ComicPanel>
 
+        {/* Жанры профиля: чипы выбранных (клик снимает) + тумблер учёта */}
+        {showGenreBlock && (
+          <div className="mt-6 border-[3px] border-white/25 bg-black/35 p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <p className="bpc-font-comic text-[11px] text-(--bpc-yellow)">
+                Мои жанры
+              </p>
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-(--bpc-body) select-none">
+                <input
+                  type="checkbox"
+                  checked={useGenresInMatch}
+                  onChange={(e) => setUseGenresInMatch(e.target.checked)}
+                  className="h-4 w-4 accent-(--bpc-yellow)"
+                />
+                Учитывать мои жанры
+              </label>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {selectedGenres.map((genre) => (
+                <button
+                  key={genre}
+                  type="button"
+                  onClick={() => removeGenre(genre)}
+                  className="cursor-pointer border-2 border-(--bpc-yellow) bg-(--bpc-yellow)/15 px-2.5 py-1 bpc-font-comic text-[10px] text-(--bpc-yellow) transition-colors hover:bg-(--bpc-yellow) hover:text-(--bpc-grape)"
+                  title="Убрать из предпочтений"
+                >
+                  {GENRE_CATEGORIES.find((c) => c.id === genre)?.label ?? genre}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Реальные рекомендации под настроение / ДНК в стиле Pulp-Comic */}
         <ComicBookRecommendations
           mood={currentMood}
           excludeSlug={bookSlug}
           genres={
-            isAuthenticated && selectedGenres.length > 0
-              ? selectedGenres
-              : undefined
+            showGenreBlock && useGenresInMatch ? selectedGenres : undefined
           }
         />
       </div>

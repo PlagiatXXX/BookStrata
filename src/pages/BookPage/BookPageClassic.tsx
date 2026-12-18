@@ -12,6 +12,7 @@ import { BookCover3D } from "./BookCover3D";
 import { BookRatingPanel } from "./BookRatingPanel";
 import { BookContextChain } from "./BookContextChain";
 import { BookReadingGuide } from "./BookReadingGuide";
+import { BookInsights } from "./BookInsights";
 import { BookCharacters } from "./BookCharacters";
 import { BookMatch, BookMatchBadge } from "@/features/book-match/components";
 import { BookComments } from "./BookComments";
@@ -21,6 +22,7 @@ import { getAffiliateLinks } from "@/lib/affiliateLinks";
 import { rememberBookReturnScroll } from "@/utils/bookNavigation";
 import { pluralize } from "@/lib/plural";
 import { COMMUNITY_LINKS } from "@/lib/communityLinks";
+import { hasBookInsightEvidence, hasBookInsights } from "@/lib/bookApi";
 import type { BookPageViewProps } from "./BookPageTypes";
 import "./BookPage.css";
 
@@ -70,6 +72,39 @@ export function BookPageClassic({
   const contextChain = book.contextChain ?? [];
   const hasTags = book.tags.length > 0;
   const affiliateLinks = getAffiliateLinks(book);
+  const insights = book.bookInsights;
+  const insightsAnchors = [
+    {
+      id: "terms",
+      label: "Глоссарий книги",
+      icon: "menu_book",
+      filled: (insights?.terms?.length ?? 0) > 0,
+    },
+    {
+      id: "frameworks",
+      label: "Модели и схемы",
+      icon: "lightbulb",
+      filled: (insights?.frameworks?.length ?? 0) > 0,
+    },
+    {
+      id: "practices",
+      label: "Практикум",
+      icon: "check_circle",
+      filled: (insights?.practices?.length ?? 0) > 0,
+    },
+    {
+      id: "evidence",
+      label: "Насколько это доказательно",
+      icon: "fact_check",
+      filled: hasBookInsightEvidence(insights?.evidence),
+    },
+    {
+      id: "questions",
+      label: "Вопросы для размышления",
+      icon: "psychology",
+      filled: (insights?.questions?.length ?? 0) > 0,
+    },
+  ].filter((section) => section.filled);
 
   return (
     <div className="book-page" data-book-variant="A">
@@ -432,7 +467,7 @@ export function BookPageClassic({
                         .getElementById("discussion")
                         ?.scrollIntoView({ behavior: "smooth" });
                     }}
-                    className={`mt-4 ${characters.length > 0 ? "mb-3" : "mb-6"} flex items-center justify-between p-3 rounded-lg border border-primary/30 bg-primary/5 hover:bg-primary/10 transition-colors group`}
+                    className={`mt-4 ${characters.length > 0 || insightsAnchors.length > 0 ? "mb-3" : "mb-6"} flex items-center justify-between p-3 rounded-lg border border-primary/30 bg-primary/5 hover:bg-primary/10 transition-colors group`}
                   >
                     <div className="flex items-center gap-2.5">
                       <Icon name="comment" className="text-primary text-base" />
@@ -454,7 +489,7 @@ export function BookPageClassic({
                           .getElementById("characters")
                           ?.scrollIntoView({ behavior: "smooth" });
                       }}
-                      className="mb-6 flex items-center justify-between p-3 rounded-lg border border-primary/30 bg-primary/5 hover:bg-primary/10 transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--bp-primary)"
+                      className={`${insightsAnchors.length > 0 ? "mb-3" : "mb-6"} flex items-center justify-between p-3 rounded-lg border border-primary/30 bg-primary/5 hover:bg-primary/10 transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--bp-primary)`}
                     >
                       <div className="flex items-center gap-2.5">
                         <Icon
@@ -467,6 +502,31 @@ export function BookPageClassic({
                       </div>
                     </a>
                   )}
+
+                  {/* Быстрый переход к заполненным смысловым секциям */}
+                  {insightsAnchors.map((section, idx) => (
+                    <a
+                      key={section.id}
+                      href={`#${section.id}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        document
+                          .getElementById(section.id)
+                          ?.scrollIntoView({ behavior: "smooth" });
+                      }}
+                      className={`${idx === insightsAnchors.length - 1 ? "mb-6" : "mb-3"} flex items-center justify-between p-3 rounded-lg border border-primary/30 bg-primary/5 hover:bg-primary/10 transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--bp-primary)`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <Icon
+                          name={section.icon}
+                          className="text-primary text-base"
+                        />
+                        <span className="text-xs text-white/90 font-medium group-hover:text-primary transition-colors">
+                          {section.label}
+                        </span>
+                      </div>
+                    </a>
+                  ))}
 
                   {affiliateLinks.length > 0 && (
                     <div>
@@ -532,6 +592,18 @@ export function BookPageClassic({
 
         {/* ── Гид по чтению (AI-паспорт) ── */}
         {book.readingGuide && <BookReadingGuide guide={book.readingGuide} />}
+
+        {/* ── Смысловые блоки книги ── */}
+        {hasBookInsights(insights) && (
+          <section
+            aria-label="Смысловые блоки книги"
+            className="relative py-12 border-t border-primary/20 bg-(--bp-surface-container-lowest)"
+          >
+            <div className="max-w-275 mx-auto px-4 md:px-5">
+              <BookInsights insights={book.bookInsights} />
+            </div>
+          </section>
+        )}
 
         {/* ── Ключевые герои ── */}
         <BookCharacters key={book.id} characters={characters} />

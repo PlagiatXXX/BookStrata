@@ -75,6 +75,7 @@ export function useAdminBooks() {
     queryClient.invalidateQueries({ queryKey: ["admin-books"] });
     queryClient.invalidateQueries({ queryKey: ["admin-book"] });
     queryClient.invalidateQueries({ queryKey: ["book"] });
+    queryClient.invalidateQueries({ queryKey: ["trending-books"] });
   };
 
   const saveMutation = useMutation({

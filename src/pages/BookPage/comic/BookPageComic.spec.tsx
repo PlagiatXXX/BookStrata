@@ -10,8 +10,25 @@ import { BookPageComic } from "./BookPageComic";
 vi.mock("@/ui/Header", () => ({ Header: () => null }));
 vi.mock("@/ui/Footer", () => ({ Footer: () => <footer>Footer</footer> }));
 vi.mock("@/ui/MobileBottomNav", () => ({ MobileBottomNav: () => null }));
+const authMock = vi.hoisted(() => ({
+  user: null as null | { userId: number; role: string },
+  isAuthenticated: false,
+}));
+const genreMock = vi.hoisted(() => ({ genres: [] as string[] }));
+const dnaMock = vi.hoisted(() => ({ dna: null as null | Record<string, unknown> }));
 vi.mock("@/hooks/useAuthContext", () => ({
-  useAuth: vi.fn(() => ({ user: null, isLoading: false })),
+  useAuth: () => ({
+    user: authMock.user,
+    isAuthenticated: authMock.isAuthenticated,
+    isLoading: false,
+  }),
+}));
+vi.mock("@/hooks/useGenrePreferences", () => ({
+  useGenrePreferences: () => ({ data: genreMock.genres }),
+  useSetGenrePreferences: () => ({ mutate: vi.fn() }),
+}));
+vi.mock("@/hooks/useMyReadingDna", () => ({
+  useMyReadingDna: () => ({ dna: dnaMock.dna, isLoading: false }),
 }));
 vi.mock("@/hooks/useBookshelf", () => ({
   useBookshelf: vi.fn(() => ({ shelf: {}, toggleStatus: vi.fn() })),
@@ -54,7 +71,44 @@ const fullData: BookPageData = {
       vibe: "Мистика, дерзость",
       key_takeaways: ["Долг против чувств", "Граница между врагом и союзником"],
     },
-    readingProfile: null,
+    readingProfile: {
+      storyFocus: 60,
+      emotionalWeight: 70,
+      pace: 80,
+      darkness: 65,
+      scope: 55,
+      complexity: 40,
+      confidence: {
+        storyFocus: 0.8,
+        emotionalWeight: 0.8,
+        pace: 0.8,
+        darkness: 0.8,
+        scope: 0.8,
+        complexity: 0.8,
+      },
+      source: "ai",
+    },
+    bookInsights: {
+      terms: [
+        { term: "Анхол", definition: "Магический договор.", context: "Встречается в первой главе." },
+      ],
+      frameworks: [
+        { name: "Модель охоты", essence: "Цикл преследования.", steps: ["Найти след", "Сделать выбор"], useCase: "Разбор сюжета" },
+      ],
+      practices: [
+        { title: "Дневник читателя", duration: "10 минут", steps: ["Записать эмоции"], effect: "Глубокое погружение" },
+      ],
+      evidence: {
+        strength: "средняя",
+        summary: "Опора на фольклор.",
+        supports: ["Фольклорные мотивы"],
+        limitations: ["Мало исторических деталей"],
+        critique: ["Романтизация охоты"],
+        sources: [{ title: "Источник", url: "https://example.com/source" }],
+        checkedAt: "2026-01-01",
+      },
+      questions: ["Кто здесь настоящий монстр?", "Чем оправдана месть?", "Что сильнее долга?"],
+    },
   },
   author: { id: 1, name: "Хулия де ла Фуэнте", slug: "huliya-de-la-fuente" },
   series: { id: 10, name: "Oye, diabla", slug: "oye-diabla" },
@@ -163,6 +217,90 @@ function renderComic(props: BookPageViewProps) {
 describe("BookPageComic (Вариант B)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    authMock.user = null;
+    authMock.isAuthenticated = false;
+    genreMock.genres = [];
+    dnaMock.dna = null;
+  });
+
+  it("рендерит смысловые блоки книги (bookInsights) как в варианте A", () => {
+    renderComic(makeProps());
+
+    expect(screen.getByRole("heading", { name: "Глоссарий книги" })).toBeInTheDocument();
+    expect(screen.getByText("Анхол")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Модели и схемы" })).toBeInTheDocument();
+    expect(screen.getByText("Модель охоты")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Практикум" })).toBeInTheDocument();
+    expect(screen.getByText("Дневник читателя")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Насколько это доказательно" })).toBeInTheDocument();
+    expect(screen.getByText("Опора на фольклор.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Вопросы для размышления" })).toBeInTheDocument();
+    expect(screen.getByText("Кто здесь настоящий монстр?")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Источник" })).toHaveAttribute("href", "https://example.com/source");
+  });
+
+  it("копирует вопрос из смысловых блоков", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    renderComic(makeProps());
+
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: /Скопировать вопрос 1: Кто здесь настоящий монстр/i,
+      }),
+    );
+
+    expect(writeText).toHaveBeenCalledWith("Кто здесь настоящий монстр?");
+    expect(await screen.findByText("Скопировано")).toBeInTheDocument();
+  });
+
+  it("не рендерит секцию смысловых блоков при пустом bookInsights", () => {
+    const data: BookPageData = {
+      ...fullData,
+      book: { ...fullData.book, bookInsights: {} },
+    };
+    renderComic(makeProps({ data }));
+
+    expect(screen.queryByRole("heading", { name: "Глоссарий книги" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Вопросы для размышления" })).not.toBeInTheDocument();
+  });
+
+  it("показывает подсказку под CTA и кнопку «Читать полностью» даже для короткого описания", () => {
+    renderComic(makeProps());
+
+    expect(
+      screen.getByText("Сохраняйте книги и создавайте тир-листы из прочитанных"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Читать полностью" })).toBeInTheDocument();
+  });
+
+  it("в Book Match показывает мои жанры и сигналы ДНК как в варианте A", () => {
+    authMock.user = { userId: 1, role: "user" };
+    authMock.isAuthenticated = true;
+    genreMock.genres = ["fantasy"];
+    dnaMock.dna = {
+      archetypeName: "Архивариус Бездны",
+      axes: {
+        storyFocus: 60,
+        emotionalWeight: 70,
+        pace: 80,
+        darkness: 65,
+        scope: 55,
+        complexity: 40,
+      },
+      favoriteBooks: [],
+      kryptoniteBook: null,
+      favoriteAuthors: ["Хулия де ла Фуэнте"],
+      dislikedGenres: [],
+    };
+    renderComic(makeProps());
+
+    expect(screen.getByText("Мои жанры")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /Учитывать мои жанры/ })).toBeInTheDocument();
+    expect(screen.getByText(/Любимый автор из твоего билета/)).toBeInTheDocument();
   });
 
   it("рендерит полную книгу в стиле Pulp-Comic без аффилиат-ссылок", async () => {

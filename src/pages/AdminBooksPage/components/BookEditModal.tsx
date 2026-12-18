@@ -43,6 +43,10 @@ import { ReadingProfilePrompt } from "./ReadingProfilePrompt";
 import { ReadingGuidePrompt } from "./ReadingGuidePrompt";
 import { BookUsage } from "./BookUsage";
 import { BookCharactersEditor } from "./BookCharactersEditor";
+import { BookInsightsPrompt } from "./BookInsightsPrompt";
+import { BookInsightsEditor } from "./BookInsightsEditor";
+import { validateBookInsights } from "./bookInsightsUtils";
+import { hasBookInsights, type BookInsights } from "@/lib/bookApi";
 import {
   filterExactCharacterMatches,
   normalizeCharactersForSave,
@@ -183,6 +187,19 @@ export function BookEditModal({
   );
   const [charactersDirty, setCharactersDirty] = useState(false);
   const [charactersError, setCharactersError] = useState<string | null>(null);
+  const [bookInsights, setBookInsights] = useState<BookInsights>(() =>
+    book.bookInsights ?? {},
+  );
+  const [bookInsightsDirty, setBookInsightsDirty] = useState(false);
+  const [bookInsightsError, setBookInsightsError] = useState<string | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!bookInsightsDirty) {
+      setBookInsights(book.bookInsights ?? {});
+    }
+  }, [book.bookInsights, bookInsightsDirty]);
   // Группы совпадений по имени, требующие решения админа перед сохранением
   const [characterMatches, setCharacterMatches] = useState<
     Array<{ index: number; name: string; items: AdminCharacterSearchItem[] }>
@@ -1089,6 +1106,46 @@ export function BookEditModal({
           />
         </div>
 
+        {/* Смысловые блоки книги (bookInsights) */}
+        <section aria-label="Смысловые блоки книги" className="mt-5">
+          <div className="mb-1 flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-(--ink-0)">
+              Смысловые блоки книги (bookInsights)
+            </h3>
+            {bookInsightsDirty && !bookInsightsError && (
+              <span className="text-xs text-amber-400">Изменено</span>
+            )}
+          </div>
+          <BookInsightsPrompt
+            bookTitle={currentBookTitle}
+            bookAuthor={currentBookAuthor}
+            genre={form.genre !== undefined ? form.genre : book.genre}
+            tags={
+              form.tags !== undefined
+                ? form.tags
+                : tagsInput
+                    .split(",")
+                    .map((t) => t.trim())
+                    .filter(Boolean)
+            }
+            description={
+              form.description !== undefined
+                ? form.description
+                : book.description
+            }
+          />
+          <BookInsightsEditor
+            value={bookInsights}
+            onChange={(next) => {
+              setBookInsights(next);
+              setBookInsightsDirty(true);
+              setBookInsightsError(null);
+            }}
+            error={bookInsightsError}
+            onErrorChange={(err) => setBookInsightsError(err)}
+          />
+        </section>
+
         {/* Reading DNA — readingProfile */}
         <div className="mt-5">
           {/* Шпаргалка-промпт для AI-генерации */}
@@ -1325,6 +1382,15 @@ export function BookEditModal({
         <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-(--ink-3) pt-4">
           <button
             onClick={async () => {
+              if (bookInsightsDirty) {
+                const insightsError = validateBookInsights(bookInsights);
+                if (insightsError) {
+                  setBookInsightsError(insightsError);
+                  return;
+                }
+              }
+              setBookInsightsError(null);
+
               if (charactersDirty) {
                 const validationError = validateBookCharacters(characters);
                 if (validationError) {
@@ -1502,6 +1568,9 @@ export function BookEditModal({
                 contextChain: chain.filter(
                   (item) => item.title.trim() || item.text.trim(),
                 ),
+                ...(bookInsightsDirty
+                  ? { bookInsights: hasBookInsights(bookInsights) ? bookInsights : null }
+                  : {}),
               };
               try {
                 if (charactersDirty) {
@@ -1512,6 +1581,7 @@ export function BookEditModal({
                 } else {
                   await Promise.resolve(onSave(patch));
                 }
+                setBookInsightsDirty(false);
               } catch {
                 // Ошибка сохранения отображается вызывающей стороной; dirty сохраняется
               }

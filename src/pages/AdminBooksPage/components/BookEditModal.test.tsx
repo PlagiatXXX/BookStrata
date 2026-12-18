@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { BookEditModal } from "./BookEditModal";
 import type {
   BookCharacterInput,
@@ -653,8 +653,14 @@ describe("BookEditModal — подтверждение объединения п
     );
 
   const importGeralt = (universeSlug?: string, name = "Геральт") => {
+    const charactersHeading = screen.getByRole("heading", {
+      name: /персонажи книги/i,
+    });
+    const charactersRoot = charactersHeading.parentElement!.parentElement!;
     fireEvent.click(
-      screen.getByRole("button", { name: /вставить json из ии/i }),
+      within(charactersRoot).getByRole("button", {
+        name: /вставить json из ии/i,
+      }),
     );
     fireEvent.change(screen.getByLabelText(/json персонажей из ии/i), {
       target: {
@@ -1017,5 +1023,89 @@ describe("BookEditModal — contextChain: пять готовых блоков",
     expect(patch.contextChain).toEqual([
       { icon: "menu_book", title: "Факт", text: "Текст факта" },
     ]);
+  });
+});
+
+describe("BookEditModal — смысловые блоки (bookInsights)", () => {
+  const validInsights = {
+    terms: [
+      {
+        term: "Ментальная модель",
+        definition: "Упрощённое представление о том, как устроен мир.",
+      },
+    ],
+    questions: ["Что я изменю в своём мышлении после этой книги?"],
+  };
+
+  const renderModal = (overrides: Record<string, unknown> = {}, onSave = vi.fn()) =>
+    render(
+      <BookEditModal
+        book={{ ...baseBook, ...overrides }}
+        saving={false}
+        publishing={false}
+        unpublishing={false}
+        enriching={false}
+        enrichResult={null}
+        onSave={onSave}
+        onPublish={vi.fn()}
+        onUnpublish={vi.fn()}
+        onEnrich={vi.fn()}
+        onMerge={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+  const applyInsightsJson = (json: string) => {
+    const section = screen.getByRole("region", { name: /смысловые блоки/i });
+    fireEvent.click(
+      within(section).getByRole("button", { name: /вставить json смысловых блоков/i }),
+    );
+    fireEvent.change(within(section).getByLabelText(/json смысловых блоков из ии/i), {
+      target: { value: json },
+    });
+    fireEvent.click(
+      within(section).getByRole("button", { name: /применить json/i }),
+    );
+  };
+
+  it("не добавляет bookInsights в patch без изменений", () => {
+    const onSave = vi.fn();
+    renderModal({}, onSave);
+    fireEvent.click(screen.getByRole("button", { name: /^сохранить$/i }));
+    const patch = onSave.mock.calls[0]![0] as Record<string, unknown>;
+    expect(patch.bookInsights).toBeUndefined();
+  });
+
+  it("отправляет bookInsights в patch после импорта JSON из ИИ", () => {
+    const onSave = vi.fn();
+    renderModal({}, onSave);
+    applyInsightsJson(JSON.stringify(validInsights));
+    expect(screen.getByText("Ментальная модель")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^сохранить$/i }));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ bookInsights: validInsights }),
+    );
+  });
+
+  it("отправляет null при очистке смысловых блоков", () => {
+    const onSave = vi.fn();
+    renderModal({ bookInsights: validInsights }, onSave);
+    const section = screen.getByRole("region", { name: /смысловые блоки/i });
+    fireEvent.click(within(section).getByRole("button", { name: /очистить/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^сохранить$/i }));
+    const patch = onSave.mock.calls[0]![0] as Record<string, unknown>;
+    expect(patch.bookInsights).toBeNull();
+  });
+
+  it("показывает промпт смысловых блоков рядом с редактором", () => {
+    renderModal();
+    expect(
+      screen.getByRole("button", { name: /ai-промпт для смысловых блоков/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("отображает существующие bookInsights книги", () => {
+    renderModal({ bookInsights: validInsights });
+    expect(screen.getByText("Ментальная модель")).toBeInTheDocument();
   });
 });

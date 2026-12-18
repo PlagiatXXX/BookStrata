@@ -253,6 +253,74 @@ describe("BookPage", () => {
     expect(anchor).toHaveAttribute("href", "#characters");
   });
 
+  it("рендерит смысловые блоки книги при наличии bookInsights", async () => {
+    mockedUseBook.mockReturnValue({
+      data: {
+        ...bookPageData,
+        book: {
+          ...bookPageData.book,
+          bookInsights: {
+            terms: [{ term: "Новояз", definition: "Язык контроля." }],
+          },
+        },
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderPage();
+
+    expect(await screen.findByRole("heading", { name: "Глоссарий книги" })).toBeInTheDocument();
+    expect(screen.getByText("Новояз")).toBeInTheDocument();
+  });
+
+  it("не рендерит пустую секцию-обёртку и якоря при bookInsights: {}", async () => {
+    mockedUseBook.mockReturnValue({
+      data: {
+        ...bookPageData,
+        book: {
+          ...bookPageData.book,
+          bookInsights: {},
+        },
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    const { container } = renderPage();
+
+    expect(await screen.findByRole("heading", { name: "Великий Гэтсби" })).toBeInTheDocument();
+    expect(container.querySelector('section[aria-label="Смысловые блоки книги"]')).toBeNull();
+    expect(screen.queryByRole("link", { name: /Глоссарий книги/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Вопросы для размышления/i })).toBeNull();
+  });
+
+  it("добавляет якорные ссылки в сайдбар только для заполненных смысловых секций", async () => {
+    mockedUseBook.mockReturnValue({
+      data: {
+        ...bookPageData,
+        book: {
+          ...bookPageData.book,
+          bookInsights: {
+            terms: [{ term: "Новояз", definition: "Язык контроля." }],
+            questions: ["Что такое свобода?"],
+          },
+        },
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderPage();
+
+    await screen.findByRole("heading", { name: "Глоссарий книги" });
+    expect(screen.getByRole("link", { name: /Глоссарий книги/i })).toHaveAttribute("href", "#terms");
+    expect(screen.getByRole("link", { name: /Вопросы для размышления/i })).toHaveAttribute("href", "#questions");
+    expect(screen.queryByRole("link", { name: /Модели и схемы/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Практикум/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Насколько это доказательно/i })).toBeNull();
+  });
+
   it("рендерит плашку возрастного ценза 18+ в мета-строке и флажок на обложке", async () => {
     mockedUseBook.mockReturnValue({
       data: {

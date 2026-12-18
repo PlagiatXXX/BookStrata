@@ -9,6 +9,7 @@ import type { BookPageViewProps } from "../BookPageTypes";
 import { ComicHero } from "./sections/ComicHero";
 import { ComicContextChain } from "./sections/ComicContextChain";
 import { ComicReadingGuide } from "./sections/ComicReadingGuide";
+import { ComicBookInsights } from "./sections/ComicBookInsights";
 import { ComicCharacters } from "./sections/ComicCharacters";
 import { ComicBookMatch } from "./sections/ComicBookMatch";
 import { ComicComments } from "./sections/ComicComments";
@@ -47,6 +48,9 @@ export function BookPageComic(props: BookPageViewProps) {
         {/* 3. Гид по чтению + Ключевые акценты + VS-блок */}
         {book.readingGuide && <ComicReadingGuide guide={book.readingGuide} />}
 
+        {/* 3.5. Смысловые блоки книги */}
+        <ComicBookInsights insights={book.bookInsights} />
+
         {/* 4. Ключевые герои */}
         <ComicCharacters key={book.id} characters={characters} />
 
@@ -55,6 +59,8 @@ export function BookPageComic(props: BookPageViewProps) {
           <ComicBookMatch
             book={book.readingProfile}
             bookTitle={book.title}
+            bookAuthor={book.author}
+            bookId={book.id}
             bookSlug={book.slug ?? undefined}
             bookGenre={book.genre}
             bookTags={book.tags}
