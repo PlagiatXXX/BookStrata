@@ -46,6 +46,7 @@ import { BookUsage } from "./BookUsage";
 import { BookCharactersEditor } from "./BookCharactersEditor";
 import { BookInsightsPrompt } from "./BookInsightsPrompt";
 import { BookInsightsEditor } from "./BookInsightsEditor";
+import { PasteFromClipboardButton } from "./PasteFromClipboardButton";
 import { validateBookInsights } from "./bookInsightsUtils";
 import { hasBookInsights, type BookInsights } from "@/lib/bookApi";
 import {
@@ -1059,16 +1060,25 @@ export function BookEditModal({
 
         {/* AI-паспорт «Гид по чтению» */}
         <div className="mt-5">
-          <div className="mb-1 flex items-center justify-between">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
             <label
               htmlFor="reading-guide-input"
               className="text-sm font-semibold text-(--ink-0)"
             >
               AI-паспорт «Гид по чтению» (JSON)
             </label>
-            {(form.readingGuide ?? book.readingGuide) && !guideError && (
-              <span className="text-xs text-emerald-400">✓ Заполнен</span>
-            )}
+            <div className="flex items-center gap-2">
+              {(form.readingGuide ?? book.readingGuide) && !guideError && (
+                <span className="text-xs text-emerald-400">✓ Заполнен</span>
+              )}
+              <PasteFromClipboardButton
+                fieldName="Гид по чтению"
+                onText={(text) => {
+                  setGuideInput(text);
+                  setGuideError(null);
+                }}
+              />
+            </div>
           </div>
           <textarea
             id="reading-guide-input"
@@ -1099,6 +1109,59 @@ export function BookEditModal({
             tags={book.tags}
             description={book.description}
           />
+        </div>
+
+        {/* Reading DNA — readingProfile */}
+        <div className="mt-5">
+          {/* Шпаргалка-промпт для AI-генерации */}
+          <ReadingProfilePrompt
+            bookTitle={book.title}
+            bookAuthor={book.author}
+            genre={book.genre}
+            tags={book.tags}
+            description={book.description}
+          />
+
+          <div className="mb-1 mt-3 flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="reading-profile-input"
+              className="text-sm font-semibold text-(--ink-0)"
+            >
+              Reading DNA (JSON)
+            </label>
+            <div className="flex items-center gap-2">
+              {(form.readingProfile ?? book.readingProfile) && !profileError && (
+                <span className="text-xs text-emerald-400">✓ Заполнен</span>
+              )}
+              <PasteFromClipboardButton
+                fieldName="Reading DNA"
+                onText={(text) => {
+                  setProfileInput(text);
+                  setProfileError(null);
+                }}
+              />
+            </div>
+          </div>
+          <textarea
+            id="reading-profile-input"
+            rows={8}
+            value={profileInput}
+            onChange={(e) => setProfileInput(e.target.value)}
+            onBlur={handleProfileBlur}
+            placeholder={`{\n  "storyFocus": 25,      // 0=сюжет, 100=рефлексия\n  "emotionalWeight": 20, // 0=легко, 100=тяжело\n  "pace": 30,            // 0=быстро, 100=погружение\n  "darkness": 15,        // 0=светло, 100=мрачно\n  "scope": 40,           // 0=камерное, 100=эпическое\n  "complexity": 35,      // 0=доступное, 100=многослойное\n  "genreConfidence": 0.9,   // 0–1 точность жанра\n  "confidence": {\n    "storyFocus": 0.95,\n    "emotionalWeight": 0.95,\n    "pace": 0.9,\n    "darkness": 0.95,\n    "scope": 0.85,\n    "complexity": 0.8\n  },\n  "source": "ai" | "manual" | "calibrated"\n}`}
+            className={`w-full resize-y rounded-lg border bg-(--bg-0) px-3 py-2 font-mono text-xs text-(--ink-0) outline-none ${
+              profileError
+                ? "border-red-500 text-red-200"
+                : "border-(--ink-3) focus:border-(--accent-main)"
+            }`}
+          />
+          {profileError && (
+            <p className="mt-1 text-xs text-red-400">{profileError}</p>
+          )}
+          <p className="mt-1 text-xs text-(--ink-2)">
+            Reading DNA книги: 6 осей (0–100) + genreConfidence (0–1) + confidence (0–1) + source +
+            analysis. Используйте AI-промпт или заполните вручную. Пустое поле снимает профиль.
+          </p>
         </div>
 
         {/* Смысловые блоки книги (bookInsights) */}
@@ -1140,50 +1203,6 @@ export function BookEditModal({
             onErrorChange={(err) => setBookInsightsError(err)}
           />
         </section>
-
-        {/* Reading DNA — readingProfile */}
-        <div className="mt-5">
-          {/* Шпаргалка-промпт для AI-генерации */}
-          <ReadingProfilePrompt
-            bookTitle={book.title}
-            bookAuthor={book.author}
-            genre={book.genre}
-            tags={book.tags}
-            description={book.description}
-          />
-
-          <div className="mb-1 mt-3 flex items-center justify-between">
-            <label
-              htmlFor="reading-profile-input"
-              className="text-sm font-semibold text-(--ink-0)"
-            >
-              Reading DNA (JSON)
-            </label>
-            {(form.readingProfile ?? book.readingProfile) && !profileError && (
-              <span className="text-xs text-emerald-400">✓ Заполнен</span>
-            )}
-          </div>
-          <textarea
-            id="reading-profile-input"
-            rows={8}
-            value={profileInput}
-            onChange={(e) => setProfileInput(e.target.value)}
-            onBlur={handleProfileBlur}
-            placeholder={`{\n  "storyFocus": 25,      // 0=сюжет, 100=рефлексия\n  "emotionalWeight": 20, // 0=легко, 100=тяжело\n  "pace": 30,            // 0=быстро, 100=погружение\n  "darkness": 15,        // 0=светло, 100=мрачно\n  "scope": 40,           // 0=камерное, 100=эпическое\n  "complexity": 35,      // 0=доступное, 100=многослойное\n  "genreConfidence": 0.9,   // 0–1 точность жанра\n  "confidence": {\n    "storyFocus": 0.95,\n    "emotionalWeight": 0.95,\n    "pace": 0.9,\n    "darkness": 0.95,\n    "scope": 0.85,\n    "complexity": 0.8\n  },\n  "source": "ai" | "manual" | "calibrated"\n}`}
-            className={`w-full resize-y rounded-lg border bg-(--bg-0) px-3 py-2 font-mono text-xs text-(--ink-0) outline-none ${
-              profileError
-                ? "border-red-500 text-red-200"
-                : "border-(--ink-3) focus:border-(--accent-main)"
-            }`}
-          />
-          {profileError && (
-            <p className="mt-1 text-xs text-red-400">{profileError}</p>
-          )}
-          <p className="mt-1 text-xs text-(--ink-2)">
-            Reading DNA книги: 6 осей (0–100) + genreConfidence (0–1) + confidence (0–1) + source +
-            analysis. Используйте AI-промпт или заполните вручную. Пустое поле снимает профиль.
-          </p>
-        </div>
 
         {/* Погружение в контекст */}
         <div className="mt-5">

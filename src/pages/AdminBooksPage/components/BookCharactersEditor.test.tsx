@@ -98,10 +98,92 @@ describe("BookCharactersEditor", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockedSearch.mockResolvedValue({ items: [] });
+    localStorage.removeItem("admin-book-characters-collapsed");
   });
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("вставляет JSON персонажей из буфера обмена по кнопке", async () => {
+    const readText = vi.fn().mockResolvedValue(
+      JSON.stringify([
+        {
+          name: "Геральт",
+          role: "protagonist",
+          summary: "Ведьмак из Ривии.",
+        },
+      ]),
+    );
+    Object.defineProperty(navigator, "clipboard", {
+      value: { readText },
+      configurable: true,
+    });
+    const onChange = vi.fn();
+    render(
+      <BookCharactersEditor {...baseProps} value={[]} onChange={onChange} />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /вставить json из ии/i }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /вставить из буфера.*json персонажей/i,
+      }),
+    );
+
+    const textarea = screen.getByLabelText(/json персонажей из ии/i);
+    await waitFor(() => {
+      expect((textarea as HTMLTextAreaElement).value).toContain("Геральт");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /применить json/i }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0][0][0]).toMatchObject({ name: "Геральт" });
+  });
+
+  it("сворачивает блок персонажей, запоминает состояние и восстанавливает его после перемонтирования", () => {
+    const onChange = vi.fn();
+    const { unmount } = render(
+      <BookCharactersEditor
+        {...baseProps}
+        value={[makeChar()]}
+        onChange={onChange}
+      />,
+    );
+
+    const panel = document.getElementById("book-characters-panel");
+    expect(panel).not.toHaveAttribute("hidden");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /свернуть персонажей/i }),
+    );
+    expect(panel).toHaveAttribute("hidden");
+    expect(localStorage.getItem("admin-book-characters-collapsed")).toBe("true");
+
+    unmount();
+    render(
+      <BookCharactersEditor
+        {...baseProps}
+        value={[makeChar()]}
+        onChange={onChange}
+      />,
+    );
+    expect(document.getElementById("book-characters-panel")).toHaveAttribute(
+      "hidden",
+    );
+    expect(
+      screen.getByRole("button", { name: /развернуть персонажей/i }),
+    ).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /развернуть персонажей/i }),
+    );
+    expect(document.getElementById("book-characters-panel")).not.toHaveAttribute(
+      "hidden",
+    );
+    expect(localStorage.getItem("admin-book-characters-collapsed")).toBe("false");
   });
 
   it("импортирует JSON-массив из ИИ с markdown-обёрткой и русскими ролями", () => {

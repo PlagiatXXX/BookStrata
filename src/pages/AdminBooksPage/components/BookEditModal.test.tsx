@@ -146,6 +146,33 @@ const renderBookModal = (book: typeof baseBook, onSave = vi.fn()) =>
   );
 
 describe("BookEditModal — использование книги", () => {
+  beforeEach(() => {
+    localStorage.removeItem("admin-book-usage-collapsed");
+  });
+
+  it("блок «Первым добавил» по умолчанию свернут, раскрывается по клику и запоминает состояние", () => {
+    renderBookModal({
+      ...baseBook,
+      usage: {
+        createdBy: { id: 9, username: "reader" },
+        shelfUsers: 2,
+        tierListUsers: 3,
+        uniqueUsers: 4,
+        ratings: 7,
+      },
+    });
+
+    const toggle = screen.getByRole("button", { name: /использование книги/i });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(document.getElementById("book-usage-panel")).toHaveAttribute("hidden");
+
+    fireEvent.click(toggle);
+
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById("book-usage-panel")).not.toHaveAttribute("hidden");
+    expect(localStorage.getItem("admin-book-usage-collapsed")).toBe("false");
+  });
+
   it("показывает профиль первого добавившего и четыре независимых счётчика", () => {
     renderBookModal({
       ...baseBook,
@@ -157,6 +184,7 @@ describe("BookEditModal — использование книги", () => {
         ratings: 7,
       },
     });
+    fireEvent.click(screen.getByRole("button", { name: /использование книги/i }));
     expect(screen.getByRole("link", { name: "reader" })).toHaveAttribute("href", "/users/9");
     expect(screen.getByText("Владельцы полок").nextElementSibling).toHaveTextContent(/^2$/);
     expect(screen.getByText("Владельцы тир-листов").nextElementSibling).toHaveTextContent(/^3$/);
@@ -170,9 +198,71 @@ describe("BookEditModal — использование книги", () => {
       ownerUsername: "owner",
       usage: { createdBy: null, shelfUsers: 0, tierListUsers: 0, uniqueUsers: 0, ratings: 0 },
     });
+    fireEvent.click(screen.getByRole("button", { name: /использование книги/i }));
     expect(screen.getByText("Первым добавил").nextElementSibling).toHaveTextContent("Нет данных");
     expect(screen.queryByRole("link", { name: /owner|Нет данных/ })).not.toBeInTheDocument();
     expect(screen.getByText("Уникальные пользователи").nextElementSibling).toHaveTextContent(/^0$/);
+  });
+});
+
+describe("BookEditModal — вставка из буфера", () => {
+  it("вставляет JSON гида по чтению и Reading DNA по кнопке", async () => {
+    const guideJson = '{"short_hook":"Суть"}';
+    const profileJson = '{"storyFocus":25}';
+    const readText = vi
+      .fn()
+      .mockResolvedValueOnce(guideJson)
+      .mockResolvedValueOnce(profileJson);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { readText },
+      configurable: true,
+    });
+
+    renderBookModal(baseBook);
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /вставить из буфера.*гид по чтению/i,
+      }),
+    );
+    await waitFor(() => {
+      expect(
+        (screen.getByRole("textbox", { name: /гид по чтению/i }) as HTMLTextAreaElement)
+          .value,
+      ).toBe(guideJson);
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /вставить из буфера.*reading dna/i,
+      }),
+    );
+    await waitFor(() => {
+      expect(
+        (screen.getByRole("textbox", { name: /reading dna/i }) as HTMLTextAreaElement)
+          .value,
+      ).toBe(profileJson);
+    });
+    expect(readText).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("BookEditModal — порядок блоков", () => {
+  it("идёт в порядке: гид по чтению → Reading DNA → смысловые блоки", () => {
+    renderBookModal(baseBook);
+
+    const guide = screen.getByRole("textbox", { name: /гид по чтению/i });
+    const dna = screen.getByRole("textbox", { name: /reading dna/i });
+    const insights = screen.getByRole("heading", {
+      name: /смысловые блоки книги/i,
+    });
+
+    expect(
+      guide.compareDocumentPosition(dna) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      dna.compareDocumentPosition(insights) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });
 

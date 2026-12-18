@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ChevronDown, ChevronUp, Sparkles, Trash2 } from "lucide-react";
 import type { BookInsights } from "@/lib/bookApi";
 import { parseBookInsightsJson } from "./bookInsightsUtils";
+import { PasteFromClipboardButton } from "./PasteFromClipboardButton";
 
 export interface BookInsightsEditorProps {
   value: BookInsights;
@@ -126,7 +127,14 @@ export function BookInsightsEditor({
               {error}
             </p>
           )}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <PasteFromClipboardButton
+              fieldName="JSON смысловых блоков"
+              onText={(text) => {
+                setJsonInput(text);
+                setError(null);
+              }}
+            />
             <button
               type="button"
               onClick={handleApplyJson}

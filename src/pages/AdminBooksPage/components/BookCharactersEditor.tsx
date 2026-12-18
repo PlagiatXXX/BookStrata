@@ -3,7 +3,7 @@
 // стабильные ключи карточек и каскадное обновление связей при переименовании/удалении.
 
 import { useState } from "react";
-import { Sparkles } from "lucide-react";
+import { ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 import type { BookCharacterInput } from "@/lib/adminBooksApi";
 import { CharactersPrompt } from "./CharactersPrompt";
 import { CharacterCard } from "./CharacterCard";
@@ -11,6 +11,11 @@ import {
   createEmptyCharacter,
   parseAiCharactersJson,
 } from "./charactersEditorUtils";
+import { PasteFromClipboardButton } from "./PasteFromClipboardButton";
+import {
+  BOOK_CHARACTERS_COLLAPSED_KEY,
+  usePersistedCollapse,
+} from "./usePersistedCollapse";
 
 let nextRowKeySeq = 0;
 function createRowKey(): string {
@@ -49,6 +54,10 @@ export function BookCharactersEditor({
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [pendingImport, setPendingImport] = useState<BookCharacterInput[] | null>(null);
   const [pickedUniverseSlug, setPickedUniverseSlug] = useState("");
+  const [collapsed, setCollapsed] = usePersistedCollapse(
+    BOOK_CHARACTERS_COLLAPSED_KEY,
+    false,
+  );
   const [rowKeys, setRowKeys] = useState<string[]>(() =>
     value.map(() => createRowKey()),
   );
@@ -169,170 +178,196 @@ export function BookCharactersEditor({
   return (
     <div className="mt-5">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-(--ink-0)">
-          Персонажи книги ({value.length})
-        </h3>
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => {
-              setJsonOpen((prev) => !prev);
-              setJsonError(null);
-            }}
-            className="flex whitespace-nowrap items-center gap-1 rounded-lg border border-(--ink-3) px-2.5 py-1.5 text-xs text-(--ink-0) hover:bg-(--ink-3) cursor-pointer"
+            onClick={() => setCollapsed((prev) => !prev)}
+            aria-expanded={!collapsed}
+            aria-controls="book-characters-panel"
+            aria-label={collapsed ? "Развернуть персонажей" : "Свернуть персонажей"}
+            className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-(--ink-3) text-(--ink-1) transition-colors hover:bg-(--ink-3) hover:text-(--ink-0)"
           >
-            <Sparkles size={13} className="text-amber-400" />
-            Вставить JSON из ИИ
+            {collapsed ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
           </button>
-          <button
-            type="button"
-            onClick={handleAdd}
-            className="flex whitespace-nowrap items-center gap-1 rounded-lg bg-(--accent-main) px-2.5 py-1.5 text-xs font-medium text-(--bg-0) hover:opacity-90 cursor-pointer"
-          >
-            + Добавить героя
-          </button>
+          <h3 className="text-sm font-semibold text-(--ink-0)">
+            Персонажи книги ({value.length})
+          </h3>
+          <span className="text-xs text-(--ink-2)">
+            {collapsed ? "развернуть" : "свернуть"}
+          </span>
         </div>
-      </div>
-
-      <CharactersPrompt
-        bookTitle={bookTitle}
-        bookAuthor={bookAuthor}
-        genre={genre}
-        description={description}
-        seriesName={seriesName}
-        expectedUniverseSlug={expectedUniverseSlug}
-      />
-
-      {jsonOpen && (
-        <div className="mt-3 rounded-xl border border-(--ink-3) bg-(--bg-0) p-3 space-y-2">
-          <textarea
-            aria-label="JSON персонажей из ИИ"
-            rows={6}
-            value={jsonInput}
-            onChange={(e) => setJsonInput(e.target.value)}
-            placeholder='[{"name": "Пол Атрейдес", "role": "protagonist", ...}]'
-            className={`w-full resize-y rounded-lg border bg-(--bg-1) px-3 py-2 font-mono text-xs text-(--ink-0) outline-none ${
-              jsonError
-                ? "border-red-500 text-red-200"
-                : "border-(--ink-3) focus:border-(--accent-main)"
-            }`}
-          />
-          {jsonError && <p className="text-xs text-red-400">{jsonError}</p>}
+        {!collapsed && (
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={handleApplyJson}
-              className="whitespace-nowrap rounded-lg bg-(--accent-main) px-3 py-1.5 text-xs font-semibold text-(--bg-0) hover:opacity-90 cursor-pointer"
+              onClick={() => {
+                setJsonOpen((prev) => !prev);
+                setJsonError(null);
+              }}
+              className="flex whitespace-nowrap items-center gap-1 rounded-lg border border-(--ink-3) px-2.5 py-1.5 text-xs text-(--ink-0) hover:bg-(--ink-3) cursor-pointer"
             >
-              Применить JSON
+              <Sparkles size={13} className="text-amber-400" />
+              Вставить JSON из ИИ
             </button>
             <button
               type="button"
-              onClick={() => {
-                setJsonOpen(false);
-                setJsonError(null);
-                setPendingImport(null);
-              }}
-              className="whitespace-nowrap rounded-lg border border-(--ink-3) px-3 py-1.5 text-xs text-(--ink-1) hover:bg-(--ink-3) cursor-pointer"
+              onClick={handleAdd}
+              className="flex whitespace-nowrap items-center gap-1 rounded-lg bg-(--accent-main) px-2.5 py-1.5 text-xs font-medium text-(--bg-0) hover:opacity-90 cursor-pointer"
             >
-              Отмена
+              + Добавить героя
             </button>
           </div>
+        )}
+      </div>
 
-          {pendingImport && (
-            <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-(--ink-1)">
-              <p>
-                ИИ вернул universeSlug:{" "}
-                <strong>{pendingSlugs.join(", ")}</strong>, а ожидался{" "}
-                <strong>{expectedUniverseSlug ?? "null"}</strong>. Что сделать?
-              </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => applyImportedItems(pendingImport)}
-                  className="whitespace-nowrap rounded-lg border border-(--ink-3) px-3 py-1.5 font-semibold hover:bg-(--bg-2) cursor-pointer"
-                >
-                  Оставить вариант ИИ
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    applyImportedItems(
-                      pendingImport.map((item) => ({
-                        ...item,
-                        universeSlug: expectedUniverseSlug ?? null,
-                      })),
-                    )
-                  }
-                  className="whitespace-nowrap rounded-lg bg-(--accent-main) px-3 py-1.5 font-semibold text-(--bg-0) hover:opacity-90 cursor-pointer"
-                >
-                  Заменить на ожидаемый: {expectedUniverseSlug ?? "null"}
-                </button>
-              </div>
-              {universeSlugSuggestions.length > 0 && (
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <label htmlFor="universe-slug-suggestion">Существующий slug вселенной:</label>
-                  <select
-                    id="universe-slug-suggestion"
-                    value={pickedUniverseSlug}
-                    onChange={(e) => setPickedUniverseSlug(e.target.value)}
-                    className="rounded-lg border border-(--ink-3) bg-(--bg-1) px-2 py-1.5"
-                  >
-                    {universeSlugSuggestions.map((slug) => (
-                      <option key={slug} value={slug}>
-                        {slug}
-                      </option>
-                    ))}
-                  </select>
+      <div id="book-characters-panel" hidden={collapsed}>
+        <CharactersPrompt
+          bookTitle={bookTitle}
+          bookAuthor={bookAuthor}
+          genre={genre}
+          description={description}
+          seriesName={seriesName}
+          expectedUniverseSlug={expectedUniverseSlug}
+        />
+
+        {jsonOpen && (
+          <div className="mt-3 rounded-xl border border-(--ink-3) bg-(--bg-0) p-3 space-y-2">
+            <textarea
+              aria-label="JSON персонажей из ИИ"
+              rows={6}
+              value={jsonInput}
+              onChange={(e) => setJsonInput(e.target.value)}
+              placeholder='[{"name": "Пол Атрейдес", "role": "protagonist", ...}]'
+              className={`w-full resize-y rounded-lg border bg-(--bg-1) px-3 py-2 font-mono text-xs text-(--ink-0) outline-none ${
+                jsonError
+                  ? "border-red-500 text-red-200"
+                  : "border-(--ink-3) focus:border-(--accent-main)"
+              }`}
+            />
+            {jsonError && <p className="text-xs text-red-400">{jsonError}</p>}
+            <div className="flex flex-wrap items-center gap-2">
+              <PasteFromClipboardButton
+                fieldName="JSON персонажей"
+                onText={(text) => {
+                  setJsonInput(text);
+                  setJsonError(null);
+                }}
+              />
+              <button
+                type="button"
+                onClick={handleApplyJson}
+                className="whitespace-nowrap rounded-lg bg-(--accent-main) px-3 py-1.5 text-xs font-semibold text-(--bg-0) hover:opacity-90 cursor-pointer"
+              >
+                Применить JSON
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setJsonOpen(false);
+                  setJsonError(null);
+                  setPendingImport(null);
+                }}
+                className="whitespace-nowrap rounded-lg border border-(--ink-3) px-3 py-1.5 text-xs text-(--ink-1) hover:bg-(--ink-3) cursor-pointer"
+              >
+                Отмена
+              </button>
+            </div>
+
+            {pendingImport && (
+              <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-(--ink-1)">
+                <p>
+                  ИИ вернул universeSlug:{" "}
+                  <strong>{pendingSlugs.join(", ")}</strong>, а ожидался{" "}
+                  <strong>{expectedUniverseSlug ?? "null"}</strong>. Что сделать?
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
                   <button
                     type="button"
-                    disabled={!pickedUniverseSlug}
+                    onClick={() => applyImportedItems(pendingImport)}
+                    className="whitespace-nowrap rounded-lg border border-(--ink-3) px-3 py-1.5 font-semibold hover:bg-(--bg-2) cursor-pointer"
+                  >
+                    Оставить вариант ИИ
+                  </button>
+                  <button
+                    type="button"
                     onClick={() =>
                       applyImportedItems(
                         pendingImport.map((item) => ({
                           ...item,
-                          universeSlug: pickedUniverseSlug,
+                          universeSlug: expectedUniverseSlug ?? null,
                         })),
                       )
                     }
-                    className="whitespace-nowrap rounded-lg border border-(--ink-3) px-3 py-1.5 font-semibold hover:bg-(--bg-2) cursor-pointer disabled:opacity-50"
+                    className="whitespace-nowrap rounded-lg bg-(--accent-main) px-3 py-1.5 font-semibold text-(--bg-0) hover:opacity-90 cursor-pointer"
                   >
-                    Применить выбранный slug
+                    Заменить на ожидаемый: {expectedUniverseSlug ?? "null"}
                   </button>
                 </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
+                {universeSlugSuggestions.length > 0 && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <label htmlFor="universe-slug-suggestion">Существующий slug вселенной:</label>
+                    <select
+                      id="universe-slug-suggestion"
+                      value={pickedUniverseSlug}
+                      onChange={(e) => setPickedUniverseSlug(e.target.value)}
+                      className="rounded-lg border border-(--ink-3) bg-(--bg-1) px-2 py-1.5"
+                    >
+                      {universeSlugSuggestions.map((slug) => (
+                        <option key={slug} value={slug}>
+                          {slug}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={!pickedUniverseSlug}
+                      onClick={() =>
+                        applyImportedItems(
+                          pendingImport.map((item) => ({
+                            ...item,
+                            universeSlug: pickedUniverseSlug,
+                          })),
+                        )
+                      }
+                      className="whitespace-nowrap rounded-lg border border-(--ink-3) px-3 py-1.5 font-semibold hover:bg-(--bg-2) cursor-pointer disabled:opacity-50"
+                    >
+                      Применить выбранный slug
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
-      {value.length === 0 ? (
-        <p className="mt-2 text-xs text-(--ink-2)">
-          Пока нет персонажей — добавьте вручную или вставьте JSON из ИИ.
-        </p>
-      ) : (
-        <div className="mt-3 space-y-3">
-          {value.map((char, idx) => {
-            const otherNames = value
-              .filter((_, i) => i !== idx)
-              .map((c) => c.name.trim())
-              .filter(Boolean);
+        {value.length === 0 ? (
+          <p className="mt-2 text-xs text-(--ink-2)">
+            Пока нет персонажей — добавьте вручную или вставьте JSON из ИИ.
+          </p>
+        ) : (
+          <div className="mt-3 space-y-3">
+            {value.map((char, idx) => {
+              const otherNames = value
+                .filter((_, i) => i !== idx)
+                .map((c) => c.name.trim())
+                .filter(Boolean);
 
-            return (
-              <CharacterCard
-                key={rowKeys[idx] ?? `fallback-${idx}`}
-                character={char}
-                index={idx}
-                total={value.length}
-                otherNames={otherNames}
-                onUpdate={(patch) => handleUpdate(idx, patch)}
-                onMove={(dir) => handleMove(idx, dir)}
-                onRemove={() => handleRemove(idx)}
-              />
-            );
-          })}
-        </div>
-      )}
+              return (
+                <CharacterCard
+                  key={rowKeys[idx] ?? `fallback-${idx}`}
+                  character={char}
+                  index={idx}
+                  total={value.length}
+                  otherNames={otherNames}
+                  onUpdate={(patch) => handleUpdate(idx, patch)}
+                  onMove={(dir) => handleMove(idx, dir)}
+                  onRemove={() => handleRemove(idx)}
+                />
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

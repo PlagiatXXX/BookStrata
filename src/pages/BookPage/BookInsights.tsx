@@ -71,79 +71,80 @@ export function BookInsights({ insights, className }: BookInsightsProps) {
 
   return (
     <div className={`flex flex-col gap-5 ${className ?? ""}`}>
-      {(terms.length > 0 || frameworks.length > 0) && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          {terms.length > 0 && (
-            <section id="terms" aria-labelledby="book-insights-terms-heading" className={`${CARD} flex flex-col gap-4 p-4 md:p-6`}>
-              <h2
-                id="book-insights-terms-heading"
-                className="bp-font-headline text-[28px] font-semibold leading-[34px] text-(--bp-on-surface)"
-              >
-                Глоссарий книги
-              </h2>
-              <div className="flex flex-col gap-2.5">
-                {terms.map((item, idx) => (
-                  <details
-                    key={`${item.term}-${idx}`}
-                    open={idx === 0}
-                    className={INNER}
-                  >
-                    <summary className="cursor-pointer bp-font-title text-[16px] font-bold leading-6 text-(--bp-primary)">
-                      {item.term}
-                    </summary>
-                    <p className="mt-2 bp-font-body text-[14px] leading-[21px] text-(--bp-on-surface)">
-                      {item.definition}
-                    </p>
-                    {item.context && (
-                      <p className="mt-1 bp-font-body text-[12px] leading-4 text-(--bp-on-surface-variant)">
-                        Контекст: {item.context}
-                      </p>
-                    )}
-                  </details>
-                ))}
-              </div>
-            </section>
-          )}
+      {terms.length > 0 && (
+        <section
+          id="terms"
+          aria-labelledby="book-insights-terms-heading"
+          className={`${CARD} flex flex-col gap-4 p-4 md:p-6`}
+        >
+          <h2
+            id="book-insights-terms-heading"
+            className="bp-font-headline text-[28px] font-semibold leading-[34px] text-(--bp-on-surface)"
+          >
+            Глоссарий книги
+          </h2>
+          <div
+            className="grid items-start gap-2.5"
+            style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))" }}
+          >
+            {terms.map((item, idx) => (
+              <details key={`${item.term}-${idx}`} className={INNER}>
+                <summary className="cursor-pointer bp-font-title text-[16px] font-bold leading-6 text-(--bp-primary)">
+                  {item.term}
+                </summary>
+                <p className="mt-2 bp-font-body text-[14px] leading-[21px] text-(--bp-on-surface)">
+                  {item.definition}
+                </p>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
 
-          {frameworks.length > 0 && (
-            <section id="frameworks" aria-labelledby="book-insights-frameworks-heading" className={`${CARD} flex flex-col gap-4 p-4 md:p-6`}>
-              <h2
-                id="book-insights-frameworks-heading"
-                className="flex items-center gap-2 bp-font-headline text-[28px] font-semibold leading-[34px] text-(--bp-on-surface)"
-              >
-                <Lightbulb className="h-5 w-5 text-(--bp-primary)" aria-hidden="true" />
-                Модели и схемы
-              </h2>
-              <div className="flex flex-col gap-3">
-                {frameworks.map((fw, idx) => (
-                  <div key={`${fw.name}-${idx}`} className={`${INNER} flex flex-col gap-2.5`}>
-                    <span className="bp-font-mono text-[12px] font-semibold text-(--bp-primary)">
-                      МОДЕЛЬ #{String(idx + 1).padStart(2, "0")}
-                    </span>
-                    <h3 className="bp-font-title text-[16px] font-bold leading-6 text-(--bp-on-surface)">
-                      {fw.name}
-                    </h3>
-                    <p className="bp-font-body text-[14px] leading-[21px] text-(--bp-on-surface-variant)">
-                      {fw.essence}
-                    </p>
-                    {fw.steps?.length > 0 && (
-                      <ul className="list-disc space-y-1 pl-4 bp-font-body text-[14px] leading-[21px] text-(--bp-on-surface-variant)">
-                        {fw.steps.map((step, stepIdx) => (
-                          <li key={stepIdx}>{step}</li>
-                        ))}
-                      </ul>
-                    )}
-                    {fw.useCase && (
-                      <p className="pt-1 bp-font-body text-[12px] leading-4 text-(--bp-primary)">
-                        Когда применить: {fw.useCase}
-                      </p>
-                    )}
-                  </div>
-                ))}
+      {frameworks.length > 0 && (
+        <section
+          id="frameworks"
+          aria-labelledby="book-insights-frameworks-heading"
+          className={`${CARD} flex flex-col gap-4 p-4 md:p-6`}
+        >
+          <h2
+            id="book-insights-frameworks-heading"
+            className="flex items-center gap-2 bp-font-headline text-[28px] font-semibold leading-[34px] text-(--bp-on-surface)"
+          >
+            <Lightbulb className="h-5 w-5 text-(--bp-primary)" aria-hidden="true" />
+            Модели и схемы
+          </h2>
+          <div
+            className="grid gap-3"
+            style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))" }}
+          >
+            {frameworks.map((fw, idx) => (
+              <div key={`${fw.name}-${idx}`} className={`${INNER} flex flex-col gap-2.5`}>
+                <span className="bp-font-mono text-[12px] font-semibold text-(--bp-primary)">
+                  МОДЕЛЬ #{String(idx + 1).padStart(2, "0")}
+                </span>
+                <h3 className="bp-font-title text-[16px] font-bold leading-6 text-(--bp-on-surface)">
+                  {fw.name}
+                </h3>
+                <p className="bp-font-body text-[14px] leading-[21px] text-(--bp-on-surface-variant)">
+                  {fw.essence}
+                </p>
+                {fw.steps?.length > 0 && (
+                  <ul className="list-disc space-y-1 pl-4 bp-font-body text-[14px] leading-[21px] text-(--bp-on-surface-variant)">
+                    {fw.steps.map((step, stepIdx) => (
+                      <li key={stepIdx}>{step}</li>
+                    ))}
+                  </ul>
+                )}
+                {fw.useCase && (
+                  <p className="pt-1 bp-font-body text-[12px] leading-4 text-(--bp-primary)">
+                    Когда применить: {fw.useCase}
+                  </p>
+                )}
               </div>
-            </section>
-          )}
-        </div>
+            ))}
+          </div>
+        </section>
       )}
 
       {(practices.length > 0 || evidence) && (
