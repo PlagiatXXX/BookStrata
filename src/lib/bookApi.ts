@@ -24,6 +24,53 @@ export interface ReadingGuide {
   key_takeaways: string[];
 }
 
+/** Смысловые блоки книги (Book.bookInsights) — структура см. backend bookInsights.schema */
+export interface BookInsights {
+  terms?: Array<{ term: string; definition: string; context?: string }>;
+  frameworks?: Array<{ name: string; essence: string; steps: string[]; useCase?: string }>;
+  practices?: Array<{ title: string; duration?: string; steps: string[]; effect?: string }>;
+  evidence?: {
+    strength: string;
+    summary: string;
+    supports: string[];
+    limitations: string[];
+    critique: string[];
+    sources: Array<{ title: string; url: string }>;
+    checkedAt: string;
+  } | null;
+  questions?: string[];
+}
+
+/** Есть ли содержательные данные в секции «Насколько это доказательно». */
+export function hasBookInsightEvidence(
+  evidence: BookInsights["evidence"] | null | undefined,
+): evidence is NonNullable<BookInsights["evidence"]> {
+  if (!evidence) return false;
+  return Boolean(
+    evidence.strength ||
+      evidence.summary ||
+      evidence.supports?.length ||
+      evidence.limitations?.length ||
+      evidence.critique?.length ||
+      evidence.sources?.length ||
+      evidence.checkedAt,
+  );
+}
+
+/** Есть ли хотя бы одна заполненная смысловая секция книги. */
+export function hasBookInsights(
+  insights: BookInsights | null | undefined,
+): insights is BookInsights {
+  if (!insights) return false;
+  return Boolean(
+    insights.terms?.length ||
+      insights.frameworks?.length ||
+      insights.practices?.length ||
+      hasBookInsightEvidence(insights.evidence) ||
+      insights.questions?.length,
+  );
+}
+
 /** Reading DNA — профиль книги для Book Match (нормализованные значения по 6 осям). */
 export interface ReadingProfile {
   storyFocus: number;
@@ -134,6 +181,8 @@ export interface BookPageData {
     contextChain: BookContextChainItem[] | null;
     readingGuide: ReadingGuide | null;
     readingProfile: ReadingProfile | null;
+    /** Смысловые блоки; optional для совместимости со старыми ответами/фикстурами */
+    bookInsights?: BookInsights | null;
   };
   author: { id: number; name: string; slug: string | null } | null;
   series?: { id: number; name: string; slug: string } | null;

@@ -44,6 +44,7 @@ const mocks = vi.hoisted(() => ({
   replaceBookCharacters: vi.fn().mockResolvedValue([]),
   transferCharactersIfCanonEmpty: vi.fn().mockResolvedValue(undefined),
   generateBookOgFromUrl: vi.fn().mockResolvedValue(null),
+  invalidateTrendingCache: vi.fn(),
 }));
 
 vi.mock("./video-processor.service.js", () => ({
@@ -80,6 +81,9 @@ vi.mock("../books/bookPublish.service.js", () => ({
   },
 }));
 vi.mock("../books/books.service.js", () => ({ searchBooks: mocks.searchBooks }));
+vi.mock("../books/trending.service.js", () => ({
+  invalidateTrendingCache: mocks.invalidateTrendingCache,
+}));
 vi.mock("../books/bookDedupe.service.js", () => ({
   mergeGroup: mocks.mergeGroup,
   normalizeTitle: (t: string) => t.toLowerCase().trim().replace(/ё/g, "е").replace(/\s+/g, " "),
@@ -653,6 +657,21 @@ describe("Admin Books Routes", () => {
   });
 
   describe("PATCH /:id — правка полей и slug", () => {
+    it("сброс isTrending инвалидирует кэш трендов", async () => {
+      mocks.prisma.book.findUnique.mockResolvedValueOnce({ ...bookRow, id: 10 } as any);
+      mocks.prisma.book.update.mockResolvedValueOnce({ ...bookRow, isTrending: false } as any);
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: "/api/admin/books/10",
+        headers: { authorization: "Bearer admin-token" },
+        payload: { isTrending: false },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(mocks.invalidateTrendingCache).toHaveBeenCalledTimes(1);
+    });
+
     it("сохраняет количество страниц книги", async () => {
       mocks.prisma.book.findUnique.mockResolvedValueOnce({ ...bookRow, id: 10 } as any);
       mocks.prisma.book.update.mockResolvedValueOnce({
@@ -907,6 +926,86 @@ describe("Admin Books Routes", () => {
             vibe: "Мрачное",
             key_takeaways: ["Тезис"],
           },
+        },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(mocks.prisma.book.update).not.toHaveBeenCalled();
+    });
+
+    it("bookInsights: валидный объект сохраняется", async () => {
+      mocks.prisma.book.findUnique.mockResolvedValueOnce({ ...bookRow, id: 10 });
+      mocks.prisma.book.update.mockResolvedValue({ ...bookRow });
+
+      const insights = {
+        terms: [
+          {
+            term: "Термин",
+            definition: "Достаточно длинное определение термина.",
+          },
+        ],
+      };
+      const res = await app.inject({
+        method: "PATCH",
+        url: "/api/admin/books/10",
+        headers: { authorization: "Bearer admin-token" },
+        payload: { bookInsights: insights },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(mocks.prisma.book.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ bookInsights: insights }),
+        }),
+      );
+    });
+
+    it("bookInsights: null очищает смысловые блоки", async () => {
+      mocks.prisma.book.findUnique.mockResolvedValueOnce({ ...bookRow, id: 10 });
+      mocks.prisma.book.update.mockResolvedValue({ ...bookRow });
+
+      await app.inject({
+        method: "PATCH",
+        url: "/api/admin/books/10",
+        headers: { authorization: "Bearer admin-token" },
+        payload: { bookInsights: null },
+      });
+
+      expect(mocks.prisma.book.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ bookInsights: Prisma.JsonNull }),
+        }),
+      );
+    });
+
+    it("bookInsights: пустой объект нормализуется в null (без записи пустого JSON)", async () => {
+    mocks.prisma.book.findUnique.mockResolvedValueOnce({ ...bookRow, id: 10 });
+    mocks.prisma.book.update.mockResolvedValue({ ...bookRow });
+
+    const res = await app.inject({
+      method: "PATCH",
+      url: "/api/admin/books/10",
+      headers: { authorization: "Bearer admin-token" },
+      payload: { bookInsights: {} },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(mocks.prisma.book.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ bookInsights: Prisma.JsonNull }),
+      }),
+    );
+  });
+
+  it("bookInsights: невалидная структура → 400, без записи в БД", async () => {
+      mocks.prisma.book.findUnique.mockResolvedValueOnce({ ...bookRow, id: 10 });
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: "/api/admin/books/10",
+        headers: { authorization: "Bearer admin-token" },
+        payload: {
+          bookInsights: { terms: [{ term: "x", definition: "коротко" }] },
         },
       });
 

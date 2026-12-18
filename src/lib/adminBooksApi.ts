@@ -3,7 +3,7 @@
 // правка полей + slug с историей, публикация, merge дублей, обогащение
 // из Google Books, топ по просмотрам, модерация комментариев.
 import { apiClient } from "./api-client";
-import { type BookCharacterView, type CharacterRole } from "./bookApi";
+import { type BookCharacterView, type BookInsights, type CharacterRole } from "./bookApi";
 
 export interface ContextChainItem {
   icon: string;
@@ -104,6 +104,7 @@ export interface AdminBookDetail extends AdminBookListItem {
   authorRel: { name: string } | null;
   slugHistory: { id: number; oldSlug: string; createdAt: string }[];
   characters?: BookCharacterView[];
+  bookInsights?: BookInsights | null;
 }
 
 export interface AdminCharacterSearchItem {
@@ -161,6 +162,7 @@ export interface BookUpdateInput {
   contextChain?: ContextChainItem[] | null;
   readingGuide?: ReadingGuide | null;
   readingProfile?: ReadingProfile | null;
+  bookInsights?: BookInsights | null;
   isTrending?: boolean;
   /** Рейтинг каталога 0–10 */
   rating?: number | null;

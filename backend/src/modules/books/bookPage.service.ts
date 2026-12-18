@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { normTitleForSql } from "../tier-lists/tierList.books.service.js";
 import type { ReadingGuide } from "./readingGuide.schema.js";
+import type { BookInsights } from "./bookInsights.schema.js";
 import type { ReadingProfile } from "./readingProfile.schema.js";
 import { formatBookComment, type FormattedBookComment } from "./bookComment.service.js";
 import {
@@ -48,6 +49,7 @@ export interface BookPageData {
     seriesRole: string;
     contextChain: unknown;
     readingGuide: ReadingGuide | null;
+    bookInsights: BookInsights | null;
     readingProfile: ReadingProfile | null;
   };
   author: { id: number; name: string; slug: string | null } | null;
@@ -102,6 +104,7 @@ export async function getBookPageData(
       isbn: true,
       contextChain: true,
       readingGuide: true,
+      bookInsights: true,
       seriesOrder: true,
       seriesRole: true,
       readingProfile: true,
@@ -307,6 +310,7 @@ export async function getBookPageData(
       seriesRole: book.seriesRole,
       contextChain: book.contextChain,
       readingGuide: book.readingGuide as ReadingGuide | null,
+      bookInsights: book.bookInsights as BookInsights | null,
       readingProfile: book.readingProfile as ReadingProfile | null,
     },
     author: book.authorRel,

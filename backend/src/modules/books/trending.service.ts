@@ -30,6 +30,11 @@ export async function getTrendingBooks(limit = 8) {
   return books;
 }
 
+/** Сбросить in-memory кэш трендов (например, после правки книги в админке). */
+export function invalidateTrendingCache() {
+  trendingCache = null;
+}
+
 async function fetchTrendingBooks(limit = 8) {
   // 1. Ручные книги (isTrending: true)
   const manualBooks = await prisma.book.findMany({

@@ -132,6 +132,8 @@ isTrending      Boolean         @default(false) @map("is_trending")
 mergedIntoId    Int?            // Аудит дедупа: id книги-канона, поглотившего эту запись (иная запись)
   contextChain    Json?           // Редакторский блок «Погружение в контекст»: [{ icon, title, text }]
   readingGuide   Json?           // AI-паспорт «Гид по чтению»: { short_hook, target_audience, not_recommended_for, reading_pace, difficulty, vibe, key_takeaways }
+  /// Смысловые блоки: terms, frameworks, practices, evidence, questions
+  bookInsights   Json?
   readingProfile Json?           // Reading DNA: { storyFocus, emotionalWeight, pace, darkness, confidence, source }
 user            User?           @relation("BookToUser", fields: [userId], references: [id], onDelete: SetNull)
 createdBy       User?           @relation("BookCreator", fields: [createdById], references: [id], onDelete: SetNull)

@@ -113,6 +113,22 @@ describe("getTrendingBooks", () => {
     expect(books).toHaveLength(8);
   });
 
+  it("invalidateTrendingCache сбрасывает кэш — следующий вызов снова читает БД", async () => {
+    mockFindMany.mockResolvedValue([]);
+    mockQueryRaw.mockResolvedValue([]);
+
+    const { getTrendingBooks, invalidateTrendingCache } = await import("./trending.service.js");
+    await getTrendingBooks();
+    const callsBefore = mockFindMany.mock.calls.length;
+    await getTrendingBooks();
+    expect(mockFindMany.mock.calls.length).toBe(callsBefore);
+
+    invalidateTrendingCache();
+    await getTrendingBooks();
+
+    expect(mockFindMany.mock.calls.length).toBe(callsBefore + 1);
+  });
+
   it("фильтрует книги без обложки", async () => {
     mockFindMany.mockResolvedValueOnce([]);
     mockQueryRaw.mockResolvedValue([]);

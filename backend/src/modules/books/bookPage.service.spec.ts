@@ -345,6 +345,51 @@ describe("getBookPageData", () => {
     expect(characterMocks.getBookCharactersView).not.toHaveBeenCalled();
   });
 
+  it("bookInsights: попадает в результат при наличии и выбирается из БД", async () => {
+    const insights = {
+      terms: [
+        {
+          term: "Термин",
+          definition: "Достаточно длинное определение термина.",
+        },
+      ],
+    };
+    (prisma.book.findUnique as any).mockResolvedValue({
+      ...publishedBook,
+      bookInsights: insights,
+    });
+    (prisma.$queryRaw as any).mockResolvedValue([]);
+    (prisma.collection.findMany as any).mockResolvedValue([]);
+    (prisma.celebrity.findMany as any).mockResolvedValue([]);
+    (prisma.book.findMany as any).mockResolvedValue([]);
+    (prisma.bookComment.findMany as any).mockResolvedValue([]);
+    (prisma.bookComment.count as any).mockResolvedValue(0);
+
+    const page = await getBookPageData("voyna-i-mir");
+
+    expect(
+      (prisma.book.findUnique as any).mock.calls[0][0].select.bookInsights,
+    ).toBe(true);
+    expect(asBookPage(page).book.bookInsights).toEqual(insights);
+  });
+
+  it("bookInsights: null, если у книги смысловых блоков нет", async () => {
+    (prisma.book.findUnique as any).mockResolvedValue({
+      ...publishedBook,
+      bookInsights: null,
+    });
+    (prisma.$queryRaw as any).mockResolvedValue([]);
+    (prisma.collection.findMany as any).mockResolvedValue([]);
+    (prisma.celebrity.findMany as any).mockResolvedValue([]);
+    (prisma.book.findMany as any).mockResolvedValue([]);
+    (prisma.bookComment.findMany as any).mockResolvedValue([]);
+    (prisma.bookComment.count as any).mockResolvedValue(0);
+
+    const page = await getBookPageData("voyna-i-mir");
+
+    expect(asBookPage(page).book.bookInsights).toBeNull();
+  });
+
   it("пробрасывает characters из getBookCharactersView(book.id)", async () => {
     const characters = [
       {

@@ -15,10 +15,16 @@ import {
   type PublishRequiredField,
 } from "../books/bookPublish.service.js";
 import { searchBooks } from "../books/books.service.js";
+import { invalidateTrendingCache } from "../books/trending.service.js";
 import {
   readingGuideSchema,
   type ReadingGuide,
 } from "../books/readingGuide.schema.js";
+import {
+  bookInsightsSchema,
+  hasBookInsightsData,
+  type BookInsights,
+} from "../books/bookInsights.schema.js";
 import {
   readingProfileSchema,
   type ReadingProfile,
@@ -510,6 +516,7 @@ export async function getBookAdmin(id: number) {
       isTrending: true,
       contextChain: true,
       readingGuide: true,
+      bookInsights: true,
       readingProfile: true,
       createdById: true,
       source: true,
@@ -564,6 +571,8 @@ export interface BookUpdateInput {
   contextChain?: Array<{ icon: string; title: string; text: string }> | null;
   /** AI-паспорт «Гид по чтению» (структура см. readingGuide.schema) */
   readingGuide?: ReadingGuide | null;
+  /** Смысловые блоки книги (структура см. bookInsights.schema) */
+  bookInsights?: BookInsights | null;
   /** Reading DNA — профиль книги для Book Match (структура см. readingProfile.schema) */
   readingProfile?: ReadingProfile | null;
   isTrending?: boolean;
@@ -746,6 +755,17 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
       updateData.readingGuide = validated as unknown as Prisma.InputJsonValue;
     }
   }
+  if (data.bookInsights !== undefined) {
+    if (data.bookInsights === null) {
+      updateData.bookInsights = Prisma.JsonNull;
+    } else {
+      const validated = bookInsightsSchema.parse(data.bookInsights);
+      // Пустой объект/только пустые блоки храним как null, чтобы не плодить {} в БД
+      updateData.bookInsights = hasBookInsightsData(validated)
+        ? (validated as unknown as Prisma.InputJsonValue)
+        : Prisma.JsonNull;
+    }
+  }
   if (data.readingProfile !== undefined) {
     if (data.readingProfile === null) {
       updateData.readingProfile = Prisma.JsonNull;
@@ -801,6 +821,7 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
   const oldAnimatedCover = book.animatedCoverUrl;
 
   const updated = await prisma.$transaction(async (tx) => {
+
     if (shouldDeleteReclaimedHistorySlug) {
       await tx.bookSlugHistory.delete({
         where: { oldSlug: shouldDeleteReclaimedHistorySlug },
@@ -815,6 +836,10 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
     }
     return tx.book.update({ where: { id }, data: updateData });
   });
+
+  // Тренды кэшируются в памяти на 5 минут — сбрасываем при правке
+  // признака isTrending, чтобы изменение применилось сразу
+  if (data.isTrending !== undefined) invalidateTrendingCache();
 
   // Старый файл обложки (наш S3/CDN/локальный) осиротел — чистим,
   // если на него никто больше не ссылается
