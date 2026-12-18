@@ -7,8 +7,16 @@
  *
  * slug не меняется, чтобы не ломать существующие URL.
  */
+import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
-import { stripCopySuffix } from "../src/modules/tier-lists/tierListSeoFilter.js";
+
+// Дублирует backend/src/modules/tier-lists/tierListSeoFilter.ts (в Docker-образе нет /app/src).
+const REPEATED_COPY_SUFFIX_RE = /(?:\s*\((?:копия|copy)\))+\s*$/i;
+
+function stripCopySuffix(title: string): string {
+  const stripped = title.trim().replace(REPEATED_COPY_SUFFIX_RE, "").trim();
+  return stripped.length > 0 ? stripped : title;
+}
 
 const prisma = new PrismaClient();
 const apply = process.argv.includes("--apply");
