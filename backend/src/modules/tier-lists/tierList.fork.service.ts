@@ -20,7 +20,7 @@ export async function forkTierList(id: string, userId: number) {
   }
 
   return prisma.$transaction(async (tx) => {
-    const newTitle = `${original.title} (копия)`;
+    const newTitle = original.title;
     const slug = generateUniqueSlug(newTitle, crypto.randomUUID());
     const newTierList = await tx.tierList.create({
       data: {

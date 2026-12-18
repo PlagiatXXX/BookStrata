@@ -87,7 +87,7 @@ describe("Fork тир-листа", () => {
 
     expect(forkRes.statusCode).toBe(201);
     const data = JSON.parse(forkRes.body).data;
-    expect(data.title).toBe("Оригинал (копия)");
+    expect(data.title).toBe("Оригинал");
     expect(data.originalTierListId).toBe(publicListId);
   });
 

@@ -1259,7 +1259,7 @@ describe("tierList.service", () => {
 
       (prisma.tierList.create as any).mockResolvedValue({
         id: "2",
-        title: "Original List (копия)",
+        title: "Original List",
         userId: mockUserId,
         slug: expect.any(String),
         tiers: [
@@ -1281,7 +1281,11 @@ describe("tierList.service", () => {
         },
       });
 
-      expect(prisma.tierList.create).toHaveBeenCalled();
+      expect(prisma.tierList.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ title: "Original List" }),
+        }),
+      );
       const updateCall = (prisma.tierList.update as any).mock.calls[0][0];
 
       expect(updateCall).toEqual(
@@ -1314,7 +1318,7 @@ describe("tierList.service", () => {
       expect(updateCall.data.placements.create[1]).not.toHaveProperty("tierId");
       expect(updateCall.data.placements.create[1]).not.toHaveProperty("tier");
 
-      expect(result.title).toBe("Original List (копия)");
+      expect(result.title).toBe("Original List");
       expect(result.userId).toBe(mockUserId);
     });
 
@@ -1336,7 +1340,7 @@ describe("tierList.service", () => {
 
       (prisma.tierList.create as any).mockResolvedValue({
         id: 2,
-        title: "Original List (копия)",
+        title: "Original List",
         userId: mockUserId,
         slug: expect.any(String),
         tiers: [{ id: 20, title: "S", rank: 0 }],

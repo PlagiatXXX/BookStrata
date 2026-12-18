@@ -61,7 +61,7 @@ describe("Tier List forkTierList BOLA Security Tests", () => {
     prismaMock.tierList.create.mockResolvedValue({
       id: 102,
       userId: attackerUserId,
-      title: "Secret List (копия)",
+      title: "Secret List",
       tiers: []
     });
 
@@ -92,7 +92,7 @@ describe("Tier List forkTierList BOLA Security Tests", () => {
     prismaMock.tierList.create.mockResolvedValue({
         id: 100,
         userId: attackerUserId,
-        title: "Public List (копия)",
+        title: "Public List",
         tiers: []
     });
 
@@ -118,7 +118,7 @@ describe("Tier List forkTierList BOLA Security Tests", () => {
     prismaMock.tierList.create.mockResolvedValue({
         id: 101,
         userId: userId,
-        title: "My Private List (копия)",
+        title: "My Private List",
         tiers: []
     });
 
@@ -163,7 +163,7 @@ describe("Tier List forkTierList BOLA Security Tests", () => {
     prismaMock.tierList.create.mockResolvedValue({
       id: 200,
       userId,
-      title: "Public List (копия)",
+      title: "Public List",
       tiers: [{ id: 11, title: "S", color: "#ffffff", rank: 0 }],
     });
 
@@ -225,7 +225,7 @@ describe("Tier List forkTierList BOLA Security Tests", () => {
     prismaMock.tierList.create.mockResolvedValue({
       id: 201,
       userId,
-      title: "Public List 2 (копия)",
+      title: "Public List 2",
       tiers: [],
     });
 
@@ -293,7 +293,7 @@ describe("Tier List forkTierList BOLA Security Tests", () => {
     prismaMock.tierList.create.mockResolvedValue({
       id: 202,
       userId,
-      title: "Public Published List (копия)",
+      title: "Public Published List",
       tiers: [],
     });
 
