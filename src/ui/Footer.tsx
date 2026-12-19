@@ -33,8 +33,11 @@ import type { CollectionItem } from "@/types/collection";
 
 const footerStyles = `
 @keyframes footer-marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
+  from { transform: translateX(100cqw); }
+  to { transform: translateX(-100%); }
+}
+.footer-marquee {
+  container-type: inline-size;
 }
 .footer-marquee-track {
   animation: footer-marquee 24s linear infinite;
@@ -590,8 +593,8 @@ export const Footer = ({ variant }: { variant?: "default" | "landing" }) => {
                 Меценаты проекта:
               </span>
               <div className="footer-marquee relative min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]">
-                <div className="footer-marquee-track flex w-max gap-6 text-[12px] text-slate-300">
-                  <div className="flex shrink-0 items-center gap-6">
+                <div className="footer-marquee-track w-max text-[12px] text-slate-300">
+                  <div className="flex w-max items-center gap-6">
                     {donors.map((name, i) => (
                       <span
                         key={`${name}-${i}`}
@@ -600,20 +603,6 @@ export const Footer = ({ variant }: { variant?: "default" | "landing" }) => {
                         <span className="text-red-500" aria-hidden="true">
                           ♥
                         </span>
-                        {name}
-                      </span>
-                    ))}
-                  </div>
-                  <div
-                    aria-hidden="true"
-                    className="flex shrink-0 items-center gap-6"
-                  >
-                    {donors.map((name, i) => (
-                      <span
-                        key={`dup-${name}-${i}`}
-                        className="inline-flex items-center gap-1.5 whitespace-nowrap"
-                      >
-                        <span className="text-red-500">♥</span>
                         {name}
                       </span>
                     ))}

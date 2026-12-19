@@ -234,18 +234,17 @@ describe("Footer", () => {
     expect(screen.queryByTestId("random-pick")).not.toBeInTheDocument();
   });
 
-  it("подпись «Меценаты проекта:» стоит слева от бегущей строки донаторов, дубликат скрыт от скринридеров", async () => {
+  it("подпись «Меценаты проекта:» стоит слева от бегущей строки донаторов, каждый меценат выводится один раз", async () => {
     mockedGetDonors.mockResolvedValue([{ id: 1, name: "Аноним" }]);
 
     renderFooter();
 
     const label = await screen.findByText("Меценаты проекта:");
     expect(label).toBeInTheDocument();
-    expect(screen.getAllByText(/Аноним/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Аноним/).length).toBe(1);
 
     const marquee = screen.getByTestId("donor-marquee");
     expect(marquee).toContainElement(label);
-    expect(marquee.querySelectorAll("[aria-hidden='true']").length).toBeGreaterThanOrEqual(1);
   });
 
   it("показывает донатеров, даже если в кэше уже лежат объекты донатеров из админки", async () => {
