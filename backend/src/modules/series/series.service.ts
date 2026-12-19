@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { isPrismaP2002 } from "../../lib/slug.js";
 import { ConflictError, NotFoundError } from "../../lib/errors.js";
@@ -376,157 +376,216 @@ export async function listSeries(params: Partial<ListSeriesQuery> = {}) {
   };
 }
 
-const PUBLISHED_CATALOG_BOOK_WHERE = {
-  status: "published" as const,
-  userId: null,
-  mergedIntoId: null,
-};
-
 export async function listPublicSeries(params: Partial<PublicListSeriesQuery> = {}) {
   const page = Math.max(1, params.page ?? 1);
   const limit = Math.min(100, Math.max(1, params.limit ?? 48));
   const sort = params.sort ?? "popular";
   const qNorm = params.q?.trim().toLowerCase() ?? "";
   const genreNorm = params.genre?.trim().toLowerCase() ?? "";
+  const offset = (page - 1) * limit;
 
-  const where: Prisma.SeriesWhereInput = {
-    books: { some: PUBLISHED_CATALOG_BOOK_WHERE },
-  };
-  if (params.authorId != null) {
-    where.authorId = params.authorId;
+  const escapeLike = (value: string) =>
+    value.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
+  const qPattern = qNorm ? `%${escapeLike(qNorm)}%` : null;
+
+  const filteredSeriesCte = Prisma.sql`
+    filtered AS (
+      SELECT
+        s.id, s.name, s.slug, s.description,
+        s.cover_image_url AS "coverImageUrl",
+        s.author_id AS "authorId",
+        s.created_at AS "createdAt", s.updated_at AS "updatedAt",
+        a.id AS author_id, a.name AS author_name, a.slug AS author_slug
+      FROM series s
+      LEFT JOIN authors a ON a.id = s.author_id
+      WHERE 1 = 1
+        ${params.authorId != null ? Prisma.sql`AND s.author_id = ${params.authorId}` : Prisma.empty}
+        ${qPattern ? Prisma.sql`AND (LOWER(s.name) LIKE ${qPattern} ESCAPE '\\' OR LOWER(a.name) LIKE ${qPattern} ESCAPE '\\')` : Prisma.empty}
+        ${genreNorm ? Prisma.sql`AND EXISTS (
+          SELECT 1 FROM "Book" gb
+          WHERE gb.series_id = s.id
+            AND gb.status = 'published' AND gb.user_id IS NULL AND gb."mergedIntoId" IS NULL
+            AND LOWER(TRIM(gb.genre)) = ${genreNorm}
+        )` : Prisma.empty}
+    )`;
+
+  const booksCte = Prisma.sql`
+    ordered_books AS MATERIALIZED (
+      SELECT b.series_id, b.rating, b."publishedYear"
+      FROM "Book" b
+      JOIN filtered f ON f.id = b.series_id
+      WHERE b.status = 'published' AND b.user_id IS NULL AND b."mergedIntoId" IS NULL
+      ORDER BY b.series_id ASC, b.series_order ASC NULLS LAST, b."publishedYear" ASC NULLS LAST, b.id ASC
+    )`;
+
+  const aggCte = Prisma.sql`
+    agg AS (
+      SELECT
+        series_id,
+        COUNT(*)::int AS books_count,
+        AVG(rating) FILTER (WHERE rating > 0) AS avg_rating_raw,
+        MIN("publishedYear") FILTER (WHERE "publishedYear" > 0) AS year_from,
+        MAX("publishedYear") FILTER (WHERE "publishedYear" > 0) AS year_to
+      FROM ordered_books
+      GROUP BY series_id
+      HAVING COUNT(*) >= 2
+    )`;
+
+  const genresCte = Prisma.sql`
+    book_ordered AS (
+      SELECT
+        b.series_id,
+        TRIM(b.genre) AS genre_trim,
+        ROW_NUMBER() OVER (
+          PARTITION BY b.series_id
+          ORDER BY b.series_order ASC NULLS LAST, b."publishedYear" ASC NULLS LAST, b.id ASC
+        ) AS rn
+      FROM "Book" b
+      JOIN page pg ON pg.id = b.series_id
+      WHERE b.status = 'published' AND b.user_id IS NULL AND b."mergedIntoId" IS NULL
+        AND b.genre IS NOT NULL AND TRIM(b.genre) <> ''
+    ),
+    genres_agg AS (
+      SELECT series_id, ARRAY_AGG(genre_trim ORDER BY rn) AS genres_arr
+      FROM (
+        SELECT DISTINCT ON (series_id, genre_trim) series_id, genre_trim, rn
+        FROM book_ordered
+        ORDER BY series_id, genre_trim, rn
+      ) d
+      GROUP BY series_id
+    )`;
+
+  const orderBy =
+    sort === "name"
+      ? Prisma.sql`ORDER BY f.name COLLATE "ru-x-icu" ASC, f.id ASC`
+      : sort === "books"
+        ? Prisma.sql`ORDER BY a.books_count DESC, COALESCE(FLOOR(a.avg_rating_raw * 10 + 0.5) / 10, -1) DESC, f.name COLLATE "ru-x-icu" ASC, f.id ASC`
+        : Prisma.sql`ORDER BY COALESCE(FLOOR(a.avg_rating_raw * 10 + 0.5) / 10, -1) DESC, a.books_count DESC, f.name COLLATE "ru-x-icu" ASC, f.id ASC`;
+
+  const pageCte = Prisma.sql`
+    page AS (
+      SELECT f.id, COUNT(*) OVER ()::int AS total_filtered
+      FROM filtered f
+      JOIN agg a ON a.series_id = f.id
+      ${orderBy}
+      LIMIT ${limit} OFFSET ${offset}
+    )`;
+
+  interface PublicSeriesRow {
+    id: number;
+    name: string;
+    slug: string;
+    description: string | null;
+    coverImageUrl: string | null;
+    authorId: number | null;
+    author_id: number | null;
+    author_name: string | null;
+    author_slug: string | null;
+    booksCount: number;
+    avgRating: string | null;
+    yearFrom: number | null;
+    yearTo: number | null;
+    genresArr: string[] | null;
+    previewCovers: string[] | null;
+    createdAt: Date;
+    updatedAt: Date;
+    totalFiltered?: number;
   }
 
-  const records = await prisma.series.findMany({
-    where,
-    include: {
-      author: { select: SERIES_AUTHOR_SELECT },
-      books: {
-        where: PUBLISHED_CATALOG_BOOK_WHERE,
-        orderBy: [
-          { seriesOrder: { sort: "asc", nulls: "last" } },
-          { publishedYear: { sort: "asc", nulls: "last" } },
-          { id: "asc" },
-        ],
-        select: {
-          id: true,
-          coverImageUrl: true,
-          rating: true,
-          publishedYear: true,
-          genre: true,
-        },
-      },
-    },
-  });
+  const genrePromise = prisma.$queryRaw<{ genre: string; cnt: number }[]>(Prisma.sql`
+    WITH catalog_books AS (
+      SELECT b.series_id, b.genre, COUNT(*) OVER (PARTITION BY b.series_id) AS books_count
+      FROM "Book" b
+      ${params.authorId != null ? Prisma.sql`JOIN series gs ON gs.id = b.series_id` : Prisma.empty}
+      WHERE b.status = 'published' AND b.user_id IS NULL AND b."mergedIntoId" IS NULL
+        ${params.authorId != null ? Prisma.sql`AND gs.author_id = ${params.authorId}` : Prisma.empty}
+    )
+    SELECT TRIM(genre) AS genre, COUNT(DISTINCT series_id)::int AS cnt
+    FROM catalog_books
+    WHERE books_count >= 2 AND genre IS NOT NULL AND TRIM(genre) <> ''
+    GROUP BY TRIM(genre)
+  `);
 
-  // Только циклы с ≥2 опубликованными каталоговыми книгами (защита от thin content)
-  const indexable = records.filter((s) => s.books.length >= 2);
+  const pagePromise = prisma.$queryRaw<PublicSeriesRow[]>(Prisma.sql`
+    WITH ${filteredSeriesCte}, ${booksCte}, ${aggCte}, ${pageCte}, ${genresCte}
+    SELECT
+      f.id, f.name, f.slug, f.description, f."coverImageUrl", f."authorId",
+      f.author_id, f.author_name, f.author_slug,
+      a.books_count AS "booksCount",
+      FLOOR(a.avg_rating_raw * 10 + 0.5) / 10 AS "avgRating",
+      a.year_from AS "yearFrom", a.year_to AS "yearTo",
+      COALESCE(g.genres_arr, ARRAY[]::text[]) AS "genresArr",
+      pv.preview_covers AS "previewCovers",
+      f."createdAt", f."updatedAt",
+      pg.total_filtered AS "totalFiltered"
+    FROM page pg
+    JOIN filtered f ON f.id = pg.id
+    JOIN agg a ON a.series_id = f.id
+    LEFT JOIN genres_agg g ON g.series_id = f.id
+    LEFT JOIN LATERAL (
+      SELECT ARRAY_AGG(cover_image_url ORDER BY rn) AS preview_covers
+      FROM (
+        SELECT cover_image_url, rn
+        FROM (
+          SELECT DISTINCT ON (pb.cover_image_url) pb.cover_image_url,
+            ROW_NUMBER() OVER (
+              ORDER BY pb.series_order ASC NULLS LAST, pb."publishedYear" ASC NULLS LAST, pb.id ASC
+            ) AS rn
+          FROM "Book" pb
+          WHERE pb.series_id = f.id
+            AND pb.status = 'published' AND pb.user_id IS NULL AND pb."mergedIntoId" IS NULL
+            AND pb.cover_image_url <> ''
+          ORDER BY pb.cover_image_url, pb.series_order ASC NULLS LAST, pb."publishedYear" ASC NULLS LAST, pb.id ASC
+        ) distinct_covers
+        ORDER BY rn
+        LIMIT 3
+      ) top_covers
+    ) pv ON TRUE
+    ${orderBy}
+  `);
 
-  const genreCounts = new Map<string, number>();
-  for (const s of indexable) {
-    const seen = new Set<string>();
-    for (const b of s.books) {
-      const g = b.genre?.trim();
-      if (!g || seen.has(g)) continue;
-      seen.add(g);
-      genreCounts.set(g, (genreCounts.get(g) ?? 0) + 1);
-    }
+  const [pageRows, genreRows] = await Promise.all([pagePromise, genrePromise]);
+
+  let total: number;
+  if (pageRows.length > 0) {
+    total = Number(pageRows[0]?.totalFiltered ?? 0);
+  } else {
+    const countRows = await prisma.$queryRaw<{ total: number }[]>(Prisma.sql`
+      WITH ${filteredSeriesCte}, ${booksCte}, ${aggCte}
+      SELECT COUNT(*)::int AS total
+      FROM filtered f
+      JOIN agg a ON a.series_id = f.id
+    `);
+    total = countRows[0]?.total ?? 0;
   }
-  const availableGenres = Array.from(genreCounts.entries())
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ru"))
-    .map(([g]) => g);
 
-  const enriched = indexable.map((s) => {
-    const previewCovers: string[] = [];
-    for (const b of s.books) {
-      if (b.coverImageUrl && !previewCovers.includes(b.coverImageUrl)) {
-        previewCovers.push(b.coverImageUrl);
-        if (previewCovers.length >= 3) break;
-      }
-    }
+  const availableGenres = genreRows
+    .map((r) => ({ genre: r.genre, cnt: Number(r.cnt) }))
+    .sort((a, b) => b.cnt - a.cnt || a.genre.localeCompare(b.genre, "ru"))
+    .map((r) => r.genre);
 
-    const ratings = s.books
-      .map((b) => b.rating)
-      .filter((r): r is number => typeof r === "number" && r > 0);
-    const avgRating =
-      ratings.length > 0
-        ? Math.round((ratings.reduce((sum, r) => sum + r, 0) / ratings.length) * 10) / 10
-        : null;
+  const items = pageRows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    description: row.description,
+    coverImageUrl: row.coverImageUrl,
+    authorId: row.authorId,
+    author:
+      row.author_id != null
+        ? { id: row.author_id, name: row.author_name as string, slug: row.author_slug as string }
+        : null,
+    booksCount: row.booksCount,
+    previewCovers: row.previewCovers ?? [],
+    avgRating: row.avgRating != null ? Number(row.avgRating) : null,
+    yearRange:
+      row.yearFrom != null && row.yearTo != null
+        ? { from: row.yearFrom, to: row.yearTo }
+        : null,
+    genres: row.genresArr ?? [],
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  }));
 
-    const years = s.books
-      .map((b) => b.publishedYear)
-      .filter((y): y is number => typeof y === "number" && y > 0);
-    const yearRange =
-      years.length > 0
-        ? { from: Math.min(...years), to: Math.max(...years) }
-        : null;
-
-    const genres = Array.from(
-      new Set(
-        s.books
-          .map((b) => b.genre?.trim())
-          .filter((g): g is string => Boolean(g)),
-      ),
-    );
-
-    return {
-      id: s.id,
-      name: s.name,
-      slug: s.slug,
-      description: s.description,
-      coverImageUrl: s.coverImageUrl,
-      authorId: s.authorId,
-      author: s.author,
-      booksCount: s.books.length,
-      previewCovers,
-      avgRating,
-      yearRange,
-      genres,
-      createdAt: s.createdAt,
-      updatedAt: s.updatedAt,
-    };
-  });
-
-  const filtered = enriched.filter((item) => {
-    if (qNorm) {
-      const nameMatch = item.name.toLowerCase().includes(qNorm);
-      const authorMatch = item.author?.name.toLowerCase().includes(qNorm) ?? false;
-      if (!nameMatch && !authorMatch) return false;
-    }
-    if (genreNorm) {
-      const hasGenre = item.genres.some((g) => g.toLowerCase() === genreNorm);
-      if (!hasGenre) return false;
-    }
-    return true;
-  });
-
-  filtered.sort((a, b) => {
-    if (sort === "name") {
-      return a.name.localeCompare(b.name, "ru");
-    }
-    if (sort === "books") {
-      return (
-        b.booksCount - a.booksCount ||
-        (b.avgRating ?? -1) - (a.avgRating ?? -1) ||
-        a.name.localeCompare(b.name, "ru")
-      );
-    }
-    // popular
-    return (
-      (b.avgRating ?? -1) - (a.avgRating ?? -1) ||
-      b.booksCount - a.booksCount ||
-      a.name.localeCompare(b.name, "ru")
-    );
-  });
-
-  const total = filtered.length;
-  const skip = (page - 1) * limit;
-  const items = filtered.slice(skip, skip + limit);
-
-  return {
-    items,
-    total,
-    page,
-    limit,
-    availableGenres,
-  };
+  return { items, total, page, limit, availableGenres };
 }
