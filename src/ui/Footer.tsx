@@ -143,7 +143,8 @@ export const Footer = ({ variant }: { variant?: "default" | "landing" }) => {
 
   const { data: donors = [] } = useQuery({
     queryKey: ["donors"],
-    queryFn: () => getDonors().then((data) => data.map((d) => d.name)),
+    queryFn: getDonors,
+    select: (data) => data.map((d) => d.name),
     staleTime: 5 * 60 * 1000,
     retry: 2,
   });

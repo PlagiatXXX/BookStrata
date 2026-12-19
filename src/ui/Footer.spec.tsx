@@ -41,10 +41,10 @@ const mockCollection = (overrides: Partial<CollectionItem>): CollectionItem =>
 function renderFooter(
   props: { variant?: "default" | "landing" } = {},
   initialPath = "/",
-) {
-  const queryClient = new QueryClient({
+  queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
-  });
+  }),
+) {
   return rtlRender(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[initialPath]}>
@@ -246,6 +246,20 @@ describe("Footer", () => {
     const marquee = screen.getByTestId("donor-marquee");
     expect(marquee).toContainElement(label);
     expect(marquee.querySelectorAll("[aria-hidden='true']").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("показывает донатеров, даже если в кэше уже лежат объекты донатеров из админки", async () => {
+    mockedGetDonors.mockResolvedValue([{ id: 1, name: "Аноним" }]);
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    queryClient.setQueryData(["donors"], [{ id: 1, name: "Аноним" }]);
+
+    renderFooter({}, "/", queryClient);
+
+    const marquee = await screen.findByTestId("donor-marquee");
+    expect(marquee).toContainElement(screen.getByText("Меценаты проекта:"));
+    expect(screen.getAllByText(/Аноним/).length).toBeGreaterThanOrEqual(1);
   });
 
   it("без донаторов ни строки, ни подписи нет", async () => {
