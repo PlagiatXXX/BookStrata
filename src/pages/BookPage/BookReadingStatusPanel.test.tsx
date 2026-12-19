@@ -9,6 +9,10 @@ const mocks = vi.hoisted(() => ({
   state: { current: null as string | null },
 }));
 
+vi.mock("sileo", () => ({
+  sileo: { success: vi.fn(), error: vi.fn(), action: vi.fn() },
+}));
+
 vi.mock("@/hooks/useBookshelf", () => ({
   useBookshelf: () => ({
     shelf: mocks.state.current ? { "1": mocks.state.current } : {},
@@ -22,6 +26,7 @@ vi.mock("@/lib/flyToShelf", () => ({
 }));
 
 import { BookReadingStatusPanel } from "./BookReadingStatusPanel";
+import { sileo } from "sileo";
 
 const bookData = {
   title: "Коул",
@@ -65,17 +70,28 @@ describe("BookReadingStatusPanel", () => {
     mocks.state.current = null;
   });
 
-  it("показывает три кнопки статуса и счётчики Хотят/Читают/Прочли", () => {
+  it("показывает заголовок-действие, три кнопки статуса и строку счётчиков", () => {
     renderPanel();
+    expect(screen.getByText("Отметить книгу")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "В планах" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Читаю" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Прочел" })).toBeInTheDocument();
-    expect(screen.getByText("Хотят")).toBeInTheDocument();
-    expect(screen.getByText("Читают")).toBeInTheDocument();
-    expect(screen.getByText("Прочли")).toBeInTheDocument();
+    expect(screen.getByText("хотят")).toBeInTheDocument();
+    expect(screen.getByText("читают")).toBeInTheDocument();
+    expect(screen.getByText("прочли")).toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
     expect(screen.getByText("7")).toBeInTheDocument();
+  });
+
+  it("кнопки кликабельны: имеют cursor-pointer и подсказку для новой отметки", () => {
+    renderPanel();
+    for (const name of ["В планах", "Читаю", "Прочел"]) {
+      expect(screen.getByRole("button", { name })).toHaveClass("cursor-pointer");
+    }
+    expect(
+      screen.getByText("Нажмите статус — книга появится на полке"),
+    ).toBeInTheDocument();
   });
 
   it("подставляет нули, если счётчиков нет", () => {
@@ -110,6 +126,18 @@ describe("BookReadingStatusPanel", () => {
       bookData,
       { pulse: true, source: "book_page" },
     );
+    expect(sileo.success).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Книга прочитана" }),
+    );
+  });
+
+  it("на активной полке показывает бейдж «На полке» и не показывает подсказку", () => {
+    mocks.state.current = "reading";
+    renderPanel({ status: "reading" });
+    expect(screen.getByText("На полке")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Нажмите статус — книга появится на полке"),
+    ).not.toBeInTheDocument();
   });
 
   it("при статусе anhol ни одна из трёх кнопок не активна", () => {
