@@ -14,7 +14,8 @@ function assertTestDb() {
     throw new Error("bench-series-catalog: DATABASE_URL отсутствует или имеет неверный формат.");
   }
 
-  const dbName = decodeURIComponent(parsed.pathname.split("/").filter(Boolean).at(-1) ?? "");
+  const pathSegments = parsed.pathname.split("/").filter(Boolean);
+  const dbName = decodeURIComponent(pathSegments[pathSegments.length - 1] ?? "");
   const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (!/(test|bench)/i.test(dbName)) {
     throw new Error(`bench-series-catalog: отказ — имя БД "${dbName}" не содержит test/bench.`);
