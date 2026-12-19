@@ -211,7 +211,7 @@ export function BookComments({ slug, initialItems, initialTotal }: BookCommentsP
               </div>
             </div>
           ) : (
-            <p className={`${c.isDeleted ? "text-white/40 italic" : "text-white/80"} mb-4 text-[15px] leading-[23px] whitespace-pre-wrap break-words [overflow-wrap:anywhere]`}>
+            <p className={`${c.isDeleted ? "text-white/40 italic" : "text-white/80"} mb-4 max-w-[78ch] text-[15px] leading-[23px] whitespace-pre-wrap break-words [overflow-wrap:anywhere]`}>
               {c.content}
             </p>
           )}

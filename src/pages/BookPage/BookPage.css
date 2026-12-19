@@ -251,6 +251,16 @@
   border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
+/* ── «Погружение в контекст»: плавное прилипание детали к иконке узла ── */
+.bp-context-detail {
+  transition: margin-left 0.25s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bp-context-detail {
+    transition: none;
+  }
+}
+
 /* ── Longread: соединительная линия contextChain ── */
 @keyframes bp-dash {
   to { stroke-dashoffset: -20; }
@@ -331,27 +341,28 @@
 }
 
 /* ── Адаптивный контейнер страницы книги ──
-   На больших экранах (iMac 24, 2K/4K) контент занимает больше ширины,
-   но не растягивается на весь монитор: max-width + плавные отступы. */
+   На широких экранах контент ограничен комфортной шириной ~1400px,
+   но не сжимается в узкую колонку: отступы растут вместе с вьюпортом. */
 .book-page-main {
-  max-width: 1840px;
-  padding-inline: 14px;
+  --bp-page-gutter: 14px;
+  max-width: calc(1400px + var(--bp-page-gutter) * 2);
+  padding-inline: var(--bp-page-gutter);
 }
 
 @media (min-width: 768px) {
   .book-page-main {
-    padding-inline: 32px;
+    --bp-page-gutter: 32px;
   }
 }
 
 @media (min-width: 1280px) {
   .book-page-main {
-    padding-inline: 40px;
+    --bp-page-gutter: 40px;
   }
 }
 
 @media (min-width: 1600px) {
   .book-page-main {
-    padding-inline: 56px;
+    --bp-page-gutter: 56px;
   }
 }

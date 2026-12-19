@@ -1,7 +1,7 @@
 // src/pages/BookPage/BookContextChain.tsx
 // «Погружение в контекст»: узлы в одну строку с бегущей пунктирной линией,
 // выбор узла и панель деталей под ними (Bento-структура референса).
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import type { BookContextChainItem } from "@/lib/bookApi";
 
@@ -18,10 +18,77 @@ export function BookContextChain({ items }: BookContextChainProps) {
     [items],
   );
   const [activeIdx, setActiveIdx] = useState(0);
-
-  if (valid.length === 0) return null;
+  const [detailOffset, setDetailOffset] = useState(0);
+  const detailWrapRef = useRef<HTMLDivElement>(null);
+  const detailProbeRef = useRef<HTMLDivElement>(null);
+  const nodeRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const safeIdx = activeIdx >= 0 && activeIdx < valid.length ? activeIdx : 0;
+
+  // Длинная заметка не растягивается на всю карточку: на планшете и десктопе
+  // она привязывается к иконке выбранного узла (слева или справа, чтобы не выйти
+  // за пределы карточки), а на мобильном занимает всю доступную ширину.
+  useLayoutEffect(() => {
+    if (valid.length === 0) return;
+
+    const update = () => {
+      const wrap = detailWrapRef.current;
+      const probe = detailProbeRef.current;
+      const activeButton = nodeRefs.current[safeIdx];
+      if (!wrap || !probe || !activeButton) {
+        setDetailOffset(0);
+        return;
+      }
+
+      const containerWidth = wrap.clientWidth;
+      const iconEl =
+        activeButton.querySelector<HTMLElement>("[data-context-icon]") ??
+        activeButton;
+      const iconRect = iconEl.getBoundingClientRect();
+      const isCompact =
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(max-width: 767px)").matches;
+
+      if (isCompact || containerWidth <= 0 || iconRect.width <= 0) {
+        setDetailOffset(0);
+        return;
+      }
+
+      const wrapRect = wrap.getBoundingClientRect();
+      const iconLeft = iconRect.left - wrapRect.left;
+      const iconRight = iconRect.right - wrapRect.left;
+      const iconCenter = iconLeft + iconRect.width / 2;
+      const panelWidth = Math.min(
+        containerWidth,
+        probe.getBoundingClientRect().width || containerWidth,
+      );
+
+      let next: number;
+      if (iconLeft + panelWidth <= containerWidth) {
+        next = iconLeft;
+      } else if (iconRight - panelWidth >= 0) {
+        next = iconRight - panelWidth;
+      } else {
+        next = Math.min(
+          Math.max(0, iconCenter - panelWidth / 2),
+          containerWidth - panelWidth,
+        );
+      }
+      setDetailOffset(Math.round(next));
+    };
+
+    update();
+    window.addEventListener("resize", update);
+    const observer =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    if (observer && detailWrapRef.current) observer.observe(detailWrapRef.current);
+    return () => {
+      window.removeEventListener("resize", update);
+      observer?.disconnect();
+    };
+  }, [safeIdx, valid.length]);
+
+  if (valid.length === 0) return null;
 
   return (
     <section
@@ -67,6 +134,9 @@ export function BookContextChain({ items }: BookContextChainProps) {
           return (
             <button
               key={idx}
+              ref={(el) => {
+                nodeRefs.current[idx] = el;
+              }}
               type="button"
               aria-label={item.title}
               aria-pressed={isActive}
@@ -78,6 +148,7 @@ export function BookContextChain({ items }: BookContextChainProps) {
               }`}
             >
               <span
+                data-context-icon
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all duration-300 md:h-12 md:w-12 ${
                   isActive
                     ? "bg-(--bp-primary) text-(--bp-on-primary) shadow-[0_0_20px_rgba(244,177,131,0.35)]"
@@ -92,20 +163,28 @@ export function BookContextChain({ items }: BookContextChainProps) {
         })}
       </div>
 
-      {valid.map((item, idx) => (
+      <div ref={detailWrapRef} className="relative">
         <div
-          key={`detail-${idx}`}
-          hidden={idx !== safeIdx}
-          className="flex flex-col gap-1 rounded-[16px] border border-(--bp-primary)/40 bg-(--bp-surface-container-low)/80 p-4"
-        >
-          <h3 className="bp-font-title text-[16px] font-bold leading-6 text-(--bp-primary)">
-            {item.title}
-          </h3>
-          <p className="bp-font-body text-[15px] leading-[22px] text-(--bp-on-surface-variant)">
-            {item.text}
-          </p>
-        </div>
-      ))}
+          ref={detailProbeRef}
+          aria-hidden="true"
+          className="pointer-events-none invisible absolute inset-x-0 top-0 h-0 max-w-[78ch]"
+        />
+        {valid.map((item, idx) => (
+          <div
+            key={`detail-${idx}`}
+            hidden={idx !== safeIdx}
+            style={{ marginLeft: detailOffset }}
+            className="bp-context-detail flex flex-col gap-1 rounded-[16px] border border-(--bp-primary)/40 bg-(--bp-surface-container-low)/80 p-4 max-w-[78ch]"
+          >
+            <h3 className="bp-font-title text-[16px] font-bold leading-6 text-(--bp-primary)">
+              {item.title}
+            </h3>
+            <p className="bp-font-body text-[15px] leading-[22px] text-(--bp-on-surface-variant)">
+              {item.text}
+            </p>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

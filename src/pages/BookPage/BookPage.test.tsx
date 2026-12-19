@@ -1126,7 +1126,7 @@ describe("BookPage: мобильная адаптивность действий
     await screen.findByRole("heading", { level: 1 });
     const heroGrid = container.querySelector("main > section.grid");
     expect(heroGrid).not.toBeNull();
-    expect(heroGrid!.className).toContain("lg:grid-cols-12");
+    expect(heroGrid!.className).toContain("xl:grid-cols-12");
   });
 });
 

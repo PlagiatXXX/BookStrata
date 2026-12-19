@@ -206,7 +206,7 @@ export function BookInsights({ insights, className }: BookInsightsProps) {
                   )}
                 </div>
               ))}
-              <p className="bp-font-body text-[11px] leading-4 text-(--bp-outline)">
+              <p className="bp-font-body text-[12px] leading-4 text-(--bp-outline)">
                 {DISCLAIMER}
               </p>
             </section>
@@ -229,12 +229,12 @@ export function BookInsights({ insights, className }: BookInsightsProps) {
                 )}
               </div>
               {evidence.checkedAt && (
-                <p className="bp-font-body text-[12px] leading-4 text-(--bp-on-surface-variant)">
+                <p className="bp-font-body text-[13px] leading-[18px] text-(--bp-on-surface-variant)">
                   Дата проверки: {evidence.checkedAt}
                 </p>
               )}
               {evidence.summary && (
-                <p className="bp-font-body text-[14px] leading-[21px] text-(--bp-on-surface-variant)">
+                <p className="bp-font-body max-w-[76ch] text-[15px] leading-[23px] text-(--bp-on-surface-variant) md:text-[16px] md:leading-[24px]">
                   {evidence.summary}
                 </p>
               )}
@@ -244,17 +244,17 @@ export function BookInsights({ insights, className }: BookInsightsProps) {
                   <div className="relative">
                     <div
                       id="book-insights-evidence-columns"
-                      className={`grid grid-cols-1 gap-2 text-[13px] sm:grid-cols-3 ${
+                      className={`grid grid-cols-1 gap-2 text-[14px] sm:grid-cols-3 md:gap-3 md:text-[15px] ${
                         isEvidenceCollapsed ? "max-h-[200px] overflow-hidden" : ""
                       }`}
                     >
                       {evidenceColumns.map((column) => (
                         <div
                           key={column.key}
-                          className="rounded-[12px] bg-(--bp-surface-container-low)/70 p-2.5"
+                          className="rounded-[12px] bg-(--bp-surface-container-low)/70 p-3"
                         >
-                          <strong className={`mb-1 block ${column.tone}`}>{column.title}</strong>
-                          <ul className="list-disc space-y-1 pl-4 bp-font-body leading-[19px] text-(--bp-on-surface-variant)">
+                          <strong className={`mb-1.5 block ${column.tone}`}>{column.title}</strong>
+                          <ul className="list-disc space-y-1 pl-4 bp-font-body leading-[21px] text-(--bp-on-surface-variant) md:leading-[22px]">
                             {column.items.map((item, idx) => (
                               <li key={idx}>{item}</li>
                             ))}
@@ -295,7 +295,7 @@ export function BookInsights({ insights, className }: BookInsightsProps) {
                           href={source.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 bp-font-body text-[13px] text-(--bp-primary) underline-offset-4 hover:underline"
+                          className="inline-flex items-center gap-1.5 bp-font-body text-[14px] leading-[20px] text-(--bp-primary) underline-offset-4 hover:underline"
                         >
                           {source.title}
                           <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -305,7 +305,7 @@ export function BookInsights({ insights, className }: BookInsightsProps) {
                   </ul>
                 </div>
               )}
-              <p className="bp-font-body text-[11px] leading-4 text-(--bp-outline)">
+              <p className="bp-font-body text-[12px] leading-4 text-(--bp-outline)">
                 {DISCLAIMER}
               </p>
             </section>

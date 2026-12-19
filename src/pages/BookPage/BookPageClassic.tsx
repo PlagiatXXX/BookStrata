@@ -156,11 +156,11 @@ export function BookPageClassic({
           </div>
 
           {/* ── HERO BENTO GRID ── */}
-          <section className="relative grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
+          <section className="relative grid grid-cols-1 items-stretch gap-5 xl:grid-cols-12">
             {/* Column 1: обложка + статус чтения.
-                На мобильном parent становится contents, чтобы порядок был:
+                На мобильном и планшете parent становится contents, чтобы порядок был:
                 обложка → инфо → статус → рейтинг. */}
-            <div className="contents lg:col-span-3 lg:flex lg:flex-col lg:items-center lg:justify-between lg:gap-4">
+            <div className="contents xl:col-span-3 xl:flex xl:flex-col xl:items-center xl:justify-between xl:gap-4">
               <div className="relative z-10 order-1 flex w-full flex-col items-center gap-2.5">
                 <div className="bp-cover-float relative group">
                   <BookCover3D
@@ -182,7 +182,7 @@ export function BookPageClassic({
             </div>
 
             {/* Column 2: мета, заголовок, серия, теги, описание, действия */}
-            <div className="relative z-10 order-2 flex flex-col justify-between gap-4 lg:order-none lg:col-span-6">
+            <div className="relative z-10 order-2 flex flex-col justify-between gap-4 xl:order-none xl:col-span-6">
               <div className="flex flex-col gap-3">
                 {/* Meta Row */}
                 <div className="flex flex-wrap items-center gap-2 text-[13px]">
@@ -473,7 +473,7 @@ export function BookPageClassic({
 
             {/* Column 3: рейтинг, якоря, сервисы */}
             <aside
-              className={`relative z-10 order-4 flex flex-col justify-between gap-4 p-4 lg:order-none lg:col-span-3 ${CARD}`}
+              className={`relative z-10 order-4 flex flex-col justify-between gap-4 p-4 xl:order-none xl:col-span-3 ${CARD}`}
             >
               <div className="flex flex-col gap-3">
                 {rating !== null && rating !== undefined && (
@@ -642,7 +642,7 @@ export function BookPageClassic({
               <h2 className="bp-display mb-6 text-xl text-white md:text-2xl">
                 Другие книги автора
               </h2>
-              <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
+              <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
                 {otherBooksByAuthor.map((b) => (
                   <BookCardLink key={b.id} book={b} />
                 ))}
@@ -656,7 +656,7 @@ export function BookPageClassic({
               <h2 className="bp-display mb-6 text-xl text-white md:text-2xl">
                 Похожие книги
               </h2>
-              <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
+              <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
                 {similarBooks.slice(0, 4).map((b) => (
                   <BookCardLink key={b.id} book={b} />
                 ))}
