@@ -77,6 +77,25 @@ describe("BookInsightsPrompt", () => {
     );
   });
 
+  it("запрещает мета-дисклеймеры об источнике данных в заполняемых блоках", () => {
+    const { container } = render(
+      <BookInsightsPrompt
+        bookTitle="Дюна"
+        bookAuthor="Фрэнк Герберт"
+        genre="Научная фантастика"
+        tags={[]}
+        description=""
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /ai-промпт/i }));
+    const promptText = container.querySelector("pre")?.textContent ?? "";
+
+    expect(promptText).toMatch(/не пиши.*дисклеймер/i);
+    expect(promptText).toMatch(/издательская аннотация не раскрывает/i);
+    expect(promptText).toMatch(/проверить каждую деталь без полного анализа текста невозможно/i);
+  });
+
   it("копирует промпт в буфер обмена", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
