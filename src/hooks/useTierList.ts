@@ -46,6 +46,7 @@ export type Action =
   | { type: "REPLACE_BOOK_IDS"; payload: import('@/lib/tierListApi').BookReplacement[] }
   | { type: "REPLACE_TIER_IDS"; payload: { tempId: string; realId: string }[] }
   | { type: "CLEAR_DELETED_BOOK_IDS" }
+  | { type: "CLEAR_DELETED_TIER_IDS"; payload: number[] }
   | { type: "PRUNE_MISSING_BOOKS"; payload: number[] }
   | {
       type: "MOVE_BOOK_TO_CONTAINER";
@@ -325,6 +326,14 @@ const tierListReducer = (state: TierListData, action: Action): TierListData => {
       };
     }
 
+    case "CLEAR_DELETED_TIER_IDS": {
+      if (!state.deletedTierIds?.length) return state;
+      const savedIds = new Set(action.payload);
+      const remaining = state.deletedTierIds.filter((id) => !savedIds.has(id));
+      if (remaining.length === state.deletedTierIds.length) return state;
+      return { ...state, deletedTierIds: remaining };
+    }
+
     case "PRUNE_MISSING_BOOKS": {
       if (action.payload.length === 0) return state;
       const idsToRemove = new Set(action.payload.map((id) => String(id)));
@@ -364,6 +373,9 @@ const tierListReducer = (state: TierListData, action: Action): TierListData => {
               bookIds: targetBookIds,
             },
           },
+          deletedBookIds: (state.deletedBookIds ?? []).filter(
+            (id) => String(id) !== String(book.id),
+          ),
         };
       }
 
@@ -375,6 +387,9 @@ const tierListReducer = (state: TierListData, action: Action): TierListData => {
         ...state,
         books: restoredBooks,
         unrankedBookIds: restoredUnranked,
+        deletedBookIds: (state.deletedBookIds ?? []).filter(
+          (id) => String(id) !== String(book.id),
+        ),
       };
     }
 

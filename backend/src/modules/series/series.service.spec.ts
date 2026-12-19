@@ -16,11 +16,17 @@ const prismaMock = vi.hoisted(() => ({
   book: {
     count: vi.fn(),
   },
+  $queryRaw: vi.fn(),
 }));
 
 vi.mock("../../lib/prisma.js", () => ({
   prisma: prismaMock,
 }));
+
+vi.mock("@prisma/client", async () => {
+  const { sqltag, empty } = await import("@prisma/client/runtime/library");
+  return { Prisma: { sql: sqltag, empty } };
+});
 
 import {
   createSeries,
@@ -371,56 +377,80 @@ describe("series.service", () => {
     });
   });
 
-  it("listPublicSeries отсекает циклы с <2 опубликованными книгами, фильтрует по q/genre и сортирует", async () => {
-    prismaMock.series.findMany.mockResolvedValue([
-      {
-        id: 1,
-        name: "Одиночка",
-        slug: "odinochka",
-        description: null,
-        coverImageUrl: null,
-        authorId: 1,
-        author: { id: 1, name: "Автор А", slug: "avtor-a" },
-        createdAt: new Date("2026-01-01"),
-        updatedAt: new Date("2026-01-01"),
-        books: [
-          { id: 101, coverImageUrl: "/1.webp", rating: 9.8, publishedYear: 2020, genre: "Фэнтези" },
-        ],
-      },
-      {
-        id: 2,
-        name: "Гарри Поттер",
-        slug: "garri-potter",
-        description: null,
-        coverImageUrl: null,
-        authorId: 2,
-        author: { id: 2, name: "Джоан Роулинг", slug: "dzhoan-rouling" },
-        createdAt: new Date("2026-01-01"),
-        updatedAt: new Date("2026-01-01"),
-        books: [
-          { id: 201, coverImageUrl: "/hp1.webp", rating: 9.6, publishedYear: 1997, genre: "Фэнтези" },
-          { id: 202, coverImageUrl: "/hp2.webp", rating: 9.4, publishedYear: 1998, genre: "Фэнтези" },
-        ],
-      },
-      {
-        id: 3,
-        name: "Дюна",
-        slug: "dyuna",
-        description: "Космическая сага.",
-        coverImageUrl: null,
-        authorId: 3,
-        author: { id: 3, name: "Фрэнк Герберт", slug: "frenk-gerbert" },
-        createdAt: new Date("2026-01-01"),
-        updatedAt: new Date("2026-01-01"),
-        books: [
-          { id: 301, coverImageUrl: "/d1.webp", rating: 9.1, publishedYear: 1965, genre: "Научная фантастика" },
-          { id: 302, coverImageUrl: "/d2.webp", rating: 8.5, publishedYear: 1969, genre: "Научная фантастика" },
-          { id: 303, coverImageUrl: "/d3.webp", rating: 8.4, publishedYear: 1976, genre: "Научная фантастика" },
-        ],
-      },
-    ]);
+  // --- listPublicSeries: SQL-реализация ($queryRaw) ---
+
+  const rawSqlText = (q: unknown): string =>
+    ((q as { strings?: string[] })?.strings ?? []).join("$");
+  const rawSqlValues = (q: unknown): unknown[] =>
+    ((q as { values?: unknown[] })?.values ?? []) as unknown[];
+
+  function mockPublicSeriesQueries(opts: {
+    pageRows: unknown[];
+    total?: number;
+    genreRows?: unknown[];
+  }) {
+    prismaMock.$queryRaw.mockImplementation(async (q: unknown) => {
+      const text = rawSqlText(q);
+      if (text.includes("COUNT(DISTINCT")) return opts.genreRows ?? [];
+      if (text.includes("AS total") && !text.includes("total_filtered")) {
+        return [{ total: opts.total ?? 0 }];
+      }
+      return opts.pageRows;
+    });
+  }
+
+  const hpRow = {
+    id: 2,
+    name: "Гарри Поттер",
+    slug: "garri-potter",
+    description: null,
+    coverImageUrl: null,
+    authorId: 2,
+    author_id: 2,
+    author_name: "Джоан Роулинг",
+    author_slug: "dzhoan-rouling",
+    booksCount: 2,
+    avgRating: "9.5",
+    yearFrom: 1997,
+    yearTo: 1998,
+    genresArr: ["Фэнтези"],
+    previewCovers: ["/hp1.webp", "/hp2.webp"],
+    createdAt: new Date("2026-01-01"),
+    updatedAt: new Date("2026-01-01"),
+    totalFiltered: 2,
+  };
+  const duneRow = {
+    ...hpRow,
+    id: 3,
+    name: "Дюна",
+    slug: "dyuna",
+    description: "Космическая сага.",
+    authorId: 3,
+    author_id: 3,
+    author_name: "Фрэнк Герберт",
+    author_slug: "frenk-gerbert",
+    booksCount: 3,
+    avgRating: "8.7",
+    yearFrom: 1965,
+    yearTo: 1976,
+    genresArr: ["Научная фантастика"],
+    previewCovers: ["/d1.webp", "/d2.webp", "/d3.webp"],
+    totalFiltered: 2,
+  };
+
+  it("listPublicSeries маппит SQL-строки страницы и не грузит серии через findMany", async () => {
+    mockPublicSeriesQueries({
+      pageRows: [duneRow, hpRow],
+      genreRows: [
+        { genre: "Фэнтези", cnt: 1 },
+        { genre: "Научная фантастика", cnt: 1 },
+      ],
+    });
 
     const all = await listPublicSeries({ sort: "books" });
+
+    expect(prismaMock.series.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.$queryRaw).toHaveBeenCalled();
     expect(all.total).toBe(2);
     expect(all.items.map((i) => i.slug)).toEqual(["dyuna", "garri-potter"]);
     expect(all.items[0]).toMatchObject({
@@ -429,18 +459,103 @@ describe("series.service", () => {
       yearRange: { from: 1965, to: 1976 },
       previewCovers: ["/d1.webp", "/d2.webp", "/d3.webp"],
       genres: ["Научная фантастика"],
+      author: { id: 3, name: "Фрэнк Герберт", slug: "frenk-gerbert" },
     });
-    expect(all.availableGenres).toContain("Фэнтези");
-    expect(all.availableGenres).toContain("Научная фантастика");
+    expect(all.availableGenres).toEqual(["Научная фантастика", "Фэнтези"]);
+  });
 
-    // Поиск по имени автора
-    const byAuthor = await listPublicSeries({ q: "роулинг" });
-    expect(byAuthor.total).toBe(1);
-    expect(byAuthor.items[0].slug).toBe("garri-potter");
+  it("listPublicSeries передаёт фильтры параметрами, экранирует LIKE и использует allowlist сортировки", async () => {
+    mockPublicSeriesQueries({
+      pageRows: [{ ...duneRow, totalFiltered: 1 }],
+      total: 1,
+      genreRows: [],
+    });
 
-    // Фильтр по жанру
-    const byGenre = await listPublicSeries({ genre: "Научная фантастика" });
-    expect(byGenre.total).toBe(1);
-    expect(byGenre.items[0].slug).toBe("dyuna");
+    await listPublicSeries({
+      q: "  Роулинг %_\\ ",
+      genre: " Научная Фантастика ",
+      authorId: 3,
+      sort: "books",
+      page: 2,
+      limit: 1,
+    });
+
+    const calls = prismaMock.$queryRaw.mock.calls.map((c) => c[0]);
+    const allValues = calls.flatMap(rawSqlValues);
+    const allText = calls.map(rawSqlText).join("\n");
+
+    expect(allValues).toContain("%роулинг \\%\\_\\\\%");
+    expect(allValues).toContain("научная фантастика");
+    expect(allValues).toContain(3);
+    expect(allValues).toContain(1);
+    expect(allText.toLowerCase()).not.toContain("роулинг");
+    expect(allText).not.toContain("Научная Фантастика");
+    expect(allText).toContain("HAVING COUNT(*) >= 2");
+    expect(allText).toContain("gs.author_id");
+    expect(allText).toContain("books_count DESC");
+    expect(allText).toContain('f.name COLLATE "ru-x-icu" ASC');
+    expect(allText).not.toMatch(/f\.name ASC/);
+  });
+
+  it("listPublicSeries: сортировки popular/name — только allowlist-фрагменты, неизвестная → popular", async () => {
+    mockPublicSeriesQueries({ pageRows: [hpRow], genreRows: [] });
+
+    await listPublicSeries({ sort: "name" });
+    const pageCall = prismaMock.$queryRaw.mock.calls.find((c) => rawSqlText(c[0]).includes("total_filtered"));
+    let text = rawSqlText(pageCall?.[0]);
+    expect(text).toContain('ORDER BY f.name COLLATE "ru-x-icu" ASC, f.id ASC');
+    expect(text).not.toMatch(/f\.name ASC/);
+
+    vi.clearAllMocks();
+    mockPublicSeriesQueries({ pageRows: [hpRow], genreRows: [] });
+    await listPublicSeries({});
+    const defaultCall = prismaMock.$queryRaw.mock.calls.find((c) => rawSqlText(c[0]).includes("total_filtered"));
+    text = rawSqlText(defaultCall?.[0]);
+    expect(text).toContain("COALESCE(FLOOR(");
+    expect(text).toContain("a.books_count DESC");
+    expect(text).toContain('f.name COLLATE "ru-x-icu" ASC');
+    expect(text).not.toMatch(/f\.name ASC/);
+  });
+
+  it("listPublicSeries: пустая страница за пределами результата возвращает корректный total отдельным запросом", async () => {
+    mockPublicSeriesQueries({ pageRows: [], total: 2, genreRows: [{ genre: "Фэнтези", cnt: 1 }] });
+
+    const res = await listPublicSeries({ page: 5, limit: 48 });
+
+    expect(res.items).toEqual([]);
+    expect(res.total).toBe(2);
+    expect(res.availableGenres).toEqual(["Фэнтези"]);
+    const texts = prismaMock.$queryRaw.mock.calls.map((c) => rawSqlText(c[0]));
+    expect(texts.some((t) => t.includes("AS total") && !t.includes("total_filtered"))).toBe(true);
+  });
+
+  it("listPublicSeries: null-агрегаты и отсутствие автора маппятся в null/пустые значения", async () => {
+    mockPublicSeriesQueries({
+      pageRows: [{
+        ...hpRow,
+        authorId: null,
+        author_id: null,
+        author_name: null,
+        author_slug: null,
+        avgRating: null,
+        yearFrom: null,
+        yearTo: null,
+        genresArr: [],
+        previewCovers: null,
+        totalFiltered: 1,
+      }],
+      genreRows: [],
+    });
+
+    const res = await listPublicSeries({});
+
+    expect(res.items[0]).toMatchObject({
+      avgRating: null,
+      yearRange: null,
+      previewCovers: [],
+      genres: [],
+      author: null,
+      booksCount: 2,
+    });
   });
 });

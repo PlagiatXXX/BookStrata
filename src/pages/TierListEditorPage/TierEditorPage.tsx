@@ -137,6 +137,18 @@ const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
     setIsStreamMode,
   } = useTierEditorState(tierListId);
 
+  // Ревизия пользовательских правок: успешный ответ старого save-запроса
+  // не должен сбрасывать dirty-флаг более новых изменений.
+  const unsavedChangeRevisionRef = useRef(0);
+  const setTrackedHasUnsavedChanges = useCallback((value: boolean) => {
+    if (value) unsavedChangeRevisionRef.current += 1;
+    setHasUnsavedChanges(value);
+  }, [setHasUnsavedChanges]);
+  const getUnsavedChangeRevision = useCallback(
+    () => unsavedChangeRevisionRef.current,
+    [],
+  );
+
   // Получаем данные и настройки пользователя
   const { user: authUser, isAuthenticated, isLoading: isAuthLoading } = useAuth();
 
@@ -474,7 +486,8 @@ const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
     dispatch: dispatch as React.Dispatch<Action>,
     isLoading,
     isReadOnly,
-    setHasUnsavedChanges,
+    setHasUnsavedChanges: setTrackedHasUnsavedChanges,
+    getChangeRevision: getUnsavedChangeRevision,
     logger,
     theme: normalizedDisplayTheme,
     description: tierListDescription,
@@ -619,7 +632,7 @@ const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
     dispatch: dispatch as React.Dispatch<Action>,
     updateBook,
     deletedTierIds,
-    setHasUnsavedChanges,
+    setHasUnsavedChanges: setTrackedHasUnsavedChanges,
     setDeletedTierIds,
     navigate,
     onRequireAuth: handleSaveOrRegister,
@@ -675,7 +688,7 @@ const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
         type: "ADD_BOOKS",
         payload: { newBooks: added },
       });
-      setHasUnsavedChanges(true);
+      setTrackedHasUnsavedChanges(true);
 
       const n = added.length;
       const lastDigit = n % 10;
@@ -705,14 +718,14 @@ const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
         duration: 3000,
       });
     },
-    [dispatch, setHasUnsavedChanges, listData.books],
+    [dispatch, setTrackedHasUnsavedChanges, listData.books],
   );
 
   const { deleteBookWithUnsaved, cancelPendingDeletes } = useUndoDeleteBook({
     listData,
     deleteBook,
     restoreBook,
-    setHasUnsavedChanges,
+    setHasUnsavedChanges: setTrackedHasUnsavedChanges,
     handleDeleteBook,
   });
 
@@ -732,7 +745,7 @@ const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
       // Сначала даём браузеру отрисовать новый порядок (dispatch уже прошёл
       // синхронно в handleDragEnd), затем — побочные эффекты и аналитика.
       await yieldToBrowser();
-      setHasUnsavedChanges(true);
+      setTrackedHasUnsavedChanges(true);
       // Контейнер назначения — тем же резолвером, что у перемещения:
       // бросок на пустую полку не имеет containerId в over.data
       const moveAnalytics = getBookMoveAnalyticsEvent(event, listData);
@@ -760,7 +773,7 @@ const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
 
   const addRowWithUnsaved = (title?: string) => {
     addRow(title);
-    setHasUnsavedChanges(true);
+    setTrackedHasUnsavedChanges(true);
     apiTrackEvent("tier_create", {
       tierTitle: title || "Новый тир",
       tierListId: listData.id,
@@ -772,12 +785,12 @@ const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
     settings: Partial<Tier>,
   ) => {
     updateTierSettings(tierId, settings);
-    setHasUnsavedChanges(true);
+    setTrackedHasUnsavedChanges(true);
   };
 
   const renameTierWithUnsaved = (tierId: string, newTitle: string) => {
     renameTier(tierId, newTitle);
-    setHasUnsavedChanges(true);
+    setTrackedHasUnsavedChanges(true);
     apiTrackEvent("tier_rename", {
       tierTitle: newTitle,
       tierListId: listData.id,
@@ -786,12 +799,12 @@ const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
 
   const removeTierWithUnsaved = (tierId: string) => {
     removeTier(tierId);
-    setHasUnsavedChanges(true);
+    setTrackedHasUnsavedChanges(true);
   };
 
   const handleConfirmClearAll = () => {
     clearRows();
-    setHasUnsavedChanges(true);
+    setTrackedHasUnsavedChanges(true);
     setIsClearAllModalOpen(false);
   };
 
@@ -955,7 +968,7 @@ const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
     (bookId: string, destContainer: string) => {
       const changed = moveBookToContainer(bookId, destContainer);
       if (!changed) return;
-      setHasUnsavedChanges(true);
+      setTrackedHasUnsavedChanges(true);
       if (onboardingStep !== null) {
         handleOnboardingSkip();
       }
@@ -975,7 +988,7 @@ const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
     },
     [
       moveBookToContainer,
-      setHasUnsavedChanges,
+      setTrackedHasUnsavedChanges,
       onboardingStep,
       handleOnboardingSkip,
       listData.books,

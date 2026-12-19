@@ -59,6 +59,10 @@ load-test*.js
 backend/scripts/cleanup-load-test-users.ts
 nginx/ssl/
 
+# Private/local product audit notes (do not publish)
+PRODUCT_REVIEW.md
+PRODUCT_STRATEGY_REVIEW.md
+
 # Plans (not to commit)
 plans/
 docs/

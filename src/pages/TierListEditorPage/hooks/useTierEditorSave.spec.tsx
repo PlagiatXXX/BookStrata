@@ -7,6 +7,8 @@ import { useTierEditorSave } from "./useTierEditorSave";
 import * as tierListApi from "@/lib/tierListApi";
 import { apiTrackEvent } from "@/lib/analyticsApi";
 import type { TierListData } from "@/types";
+import { useTierList } from "@/hooks/useTierList";
+import { UNRANKED_AREA_ID } from "@/constants/dnd";
 
 vi.mock("@/lib/analyticsApi", () => ({
   apiTrackEvent: vi.fn(),
@@ -99,6 +101,13 @@ describe("useTierEditorSave", () => {
     expect(result.current.autoSavePaused).toBe(true);
     expect(tierListApi.saveTierListAtomic).toHaveBeenCalledTimes(1);
     expect(apiTrackEvent).not.toHaveBeenCalled();
+
+    // Повторное ручное сохранение после исправления расстановки возобновляет поток.
+    let retry!: boolean;
+    await act(async () => { retry = await result.current.handleSave(); });
+    expect(retry).toBe(true);
+    expect(result.current.autoSavePaused).toBe(false);
+    expect(tierListApi.saveTierListAtomic).toHaveBeenCalledTimes(2);
   });
 
   it("вызывает onFirstSaveSuccess при успешном создании нового тир-листа", async () => {
@@ -466,5 +475,368 @@ describe("useTierEditorSave", () => {
       placementsCount: 2,
       rankedCount: 1,
     });
+  });
+
+  it("сохраняет актуальный тир или пул после переноса книги, не оставляя старое размещение", async () => {
+    const movableList: TierListData = {
+      ...initialListData,
+      id: "101",
+      tiers: {
+        "10": { id: "10", title: "S", color: "#ff7f7f", bookIds: ["200"] },
+        "20": { id: "20", title: "A", color: "#ffbf7f", bookIds: [] },
+      },
+      tierOrder: ["10", "20"],
+      books: { "200": { id: "200", title: "Книга", author: "Автор", coverImageUrl: "u" } },
+    };
+    vi.mocked(tierListApi.saveTierListAtomic).mockResolvedValue({ bookReplacements: [], tierReplacements: [] });
+
+    const { result } = renderHook(() => {
+      const editor = useTierList(movableList);
+      const saveHook = useTierEditorSave({
+        tierListId: "101",
+        listData: editor.listData,
+        dispatch: editor.dispatch,
+        isLoading: false,
+        isReadOnly: false,
+        setHasUnsavedChanges: mockSetHasUnsavedChanges,
+        logger: mockLogger as any,
+      });
+      return { ...editor, ...saveHook };
+    }, { wrapper: createWrapper() });
+
+    act(() => { result.current.moveBookToContainer("200", "20"); });
+    expect(result.current.listData.tiers["10"].bookIds).toEqual([]);
+    expect(result.current.listData.tiers["20"].bookIds).toEqual(["200"]);
+    await act(async () => { await result.current.handleSave(); });
+    expect(tierListApi.saveTierListAtomic).toHaveBeenNthCalledWith(1, "101", expect.objectContaining({
+      placements: [{ bookId: 200, tierId: 20, rank: 0 }],
+    }));
+
+    act(() => { result.current.moveBookToContainer("200", UNRANKED_AREA_ID); });
+    expect(result.current.listData.tiers["20"].bookIds).toEqual([]);
+    expect(result.current.listData.unrankedBookIds).toEqual(["200"]);
+    await act(async () => { await result.current.handleSave(); });
+    expect(tierListApi.saveTierListAtomic).toHaveBeenNthCalledWith(2, "101", expect.objectContaining({
+      placements: [{ bookId: 200, tierId: null, rank: 0 }],
+    }));
+  });
+
+  it("не отправляет удаление книги после отмены Undo и сохраняет её обратно", async () => {
+    const book = { id: "123", title: "Сохранённая книга", author: "Автор", coverImageUrl: "/cover.jpg" };
+    const list: TierListData = {
+      ...initialListData,
+      id: "101",
+      books: { "123": book },
+      tiers: { "10": { id: "10", title: "S", color: "#ff7f7f", bookIds: ["123"] } },
+      tierOrder: ["10"],
+      unrankedBookIds: [],
+    };
+    vi.mocked(tierListApi.saveTierListAtomic).mockResolvedValueOnce({ bookReplacements: [], tierReplacements: [] });
+    const { result } = renderHook(() => {
+      const editor = useTierList(list);
+      const saveHook = useTierEditorSave({
+        tierListId: "101",
+        listData: editor.listData,
+        dispatch: editor.dispatch,
+        isLoading: false,
+        isReadOnly: false,
+        setHasUnsavedChanges: mockSetHasUnsavedChanges,
+        logger: mockLogger as any,
+      });
+      return { ...editor, ...saveHook };
+    }, { wrapper: createWrapper() });
+
+    act(() => { result.current.deleteBook("123"); });
+    expect(result.current.listData.deletedBookIds).toEqual([123]);
+    act(() => { result.current.restoreBook(book, "10", 0); });
+    await act(async () => { await result.current.handleSave(); });
+
+    expect(tierListApi.saveTierListAtomic).toHaveBeenCalledWith("101", expect.objectContaining({
+      deletedBookIds: [],
+      placements: [{ bookId: 123, tierId: 10, rank: 0 }],
+    }));
+  });
+
+  it("сохраняет переименование, оформление и порядок существующих тиров вместе с их книгами", async () => {
+    const list: TierListData = {
+      ...initialListData,
+      id: "101",
+      books: {
+        "201": { id: "201", title: "Книга S", author: "A", coverImageUrl: "s" },
+        "202": { id: "202", title: "Книга A", author: "B", coverImageUrl: "a" },
+      },
+      tiers: {
+        "10": { id: "10", title: "S", color: "#ff7f7f", bookIds: ["201"] },
+        "20": { id: "20", title: "A", color: "#ffbf7f", bookIds: ["202"] },
+      },
+      tierOrder: ["10", "20"],
+      unrankedBookIds: [],
+    };
+    vi.mocked(tierListApi.saveTierListAtomic).mockResolvedValueOnce({ bookReplacements: [], tierReplacements: [] });
+    const { result } = renderHook(() => {
+      const editor = useTierList(list);
+      const saveHook = useTierEditorSave({
+        tierListId: "101",
+        listData: editor.listData,
+        dispatch: editor.dispatch,
+        isLoading: false,
+        isReadOnly: false,
+        setHasUnsavedChanges: mockSetHasUnsavedChanges,
+        logger: mockLogger as any,
+      });
+      return { ...editor, ...saveHook };
+    }, { wrapper: createWrapper() });
+
+    act(() => {
+      result.current.renameTier("10", "Любимые");
+      result.current.updateTierSettings("10", { color: "#123456", labelSize: "md" });
+      result.current.dispatch({ type: "REORDER_TIERS", payload: { activeId: "10", overId: "20" } });
+    });
+    await act(async () => { await result.current.handleSave(); });
+
+    expect(tierListApi.saveTierListAtomic).toHaveBeenCalledWith("101", expect.objectContaining({
+      tiers: expect.objectContaining({
+        updated: [
+          expect.objectContaining({ id: 20, title: "A", color: "#ffbf7f", rank: 0 }),
+          expect.objectContaining({ id: 10, title: "Любимые", color: "#123456", rank: 1, labelSize: "md" }),
+        ],
+      }),
+      placements: [
+        expect.objectContaining({ bookId: 202, tierId: 20, rank: 0 }),
+        expect.objectContaining({ bookId: 201, tierId: 10, rank: 0 }),
+      ],
+    }));
+  });
+
+  it("при удалении тира отправляет книги в пул и очищает подтверждённый deleted ID", async () => {
+    const list: TierListData = {
+      ...initialListData,
+      id: "101",
+      books: { "123": { id: "123", title: "Книга", author: "Автор", coverImageUrl: "/cover.jpg" } },
+      tiers: { "10": { id: "10", title: "S", color: "#ff7f7f", bookIds: ["123"] } },
+      tierOrder: ["10"],
+      unrankedBookIds: [],
+    };
+    vi.mocked(tierListApi.saveTierListAtomic)
+      .mockRejectedValueOnce(new Error("Сбой сети"))
+      .mockResolvedValue({ bookReplacements: [], tierReplacements: [] });
+    const { result } = renderHook(() => {
+      const editor = useTierList(list);
+      const saveHook = useTierEditorSave({
+        tierListId: "101",
+        listData: editor.listData,
+        dispatch: editor.dispatch,
+        isLoading: false,
+        isReadOnly: false,
+        setHasUnsavedChanges: mockSetHasUnsavedChanges,
+        logger: mockLogger as any,
+      });
+      return { ...editor, ...saveHook };
+    }, { wrapper: createWrapper() });
+
+    act(() => { result.current.removeTier("10"); });
+    expect(result.current.listData.unrankedBookIds).toEqual(["123"]);
+    expect(result.current.listData.deletedTierIds).toEqual([10]);
+    let firstSave!: boolean;
+    await act(async () => { firstSave = await result.current.handleSave(); });
+    expect(firstSave).toBe(false);
+    expect(tierListApi.saveTierListAtomic).toHaveBeenNthCalledWith(1, "101", expect.objectContaining({
+      tiers: expect.objectContaining({ deletedIds: [10] }),
+      placements: [{ bookId: 123, tierId: null, rank: 0 }],
+    }));
+    expect(result.current.listData.deletedTierIds).toEqual([10]);
+
+    let retry!: boolean;
+    await act(async () => { retry = await result.current.handleSave(); });
+    expect(retry).toBe(true);
+    expect(tierListApi.saveTierListAtomic).toHaveBeenNthCalledWith(2, "101", expect.objectContaining({
+      tiers: expect.objectContaining({ deletedIds: [10] }),
+      placements: [{ bookId: 123, tierId: null, rank: 0 }],
+    }));
+    expect(result.current.listData.deletedTierIds).toEqual([]);
+
+    await act(async () => { await result.current.handleSave(); });
+    expect(tierListApi.saveTierListAtomic).toHaveBeenNthCalledWith(3, "101", expect.objectContaining({
+      tiers: expect.objectContaining({ deletedIds: [] }),
+    }));
+  });
+
+  it("при первом сохранении маппит временные ID уровней на созданные сервером", async () => {
+    vi.mocked(tierListApi.createTierList).mockResolvedValueOnce({
+      id: "303",
+      slug: "tier-mapping-303",
+      title: "Тестовый список",
+      description: null,
+      coverImageUrl: null,
+      theme: "default",
+      tiers: [
+        { id: 501, title: "S", color: "#ff7f7f", rank: 0 },
+        { id: 502, title: "A", color: "#ffbf7f", rank: 1 },
+      ],
+    } as any);
+    vi.mocked(tierListApi.saveTierListAtomic).mockResolvedValueOnce({
+      bookReplacements: [],
+      tierReplacements: [],
+    });
+
+    const twoTierListData: TierListData = {
+      ...initialListData,
+      tiers: {
+        "tier-1": { ...initialListData.tiers["tier-1"], bookIds: ["book-1"] },
+        "tier-2": { id: "tier-2", title: "A", color: "#ffbf7f", bookIds: ["book-2"] },
+      },
+      tierOrder: ["tier-1", "tier-2"],
+      books: {
+        ...initialListData.books,
+        "book-2": { id: "book-2", title: "Книга 2", author: "Автор 2", coverImageUrl: "https://example.com/cover-2.jpg" },
+      },
+    };
+    const { result } = renderHook(
+      () => useTierEditorSave({
+        tierListId: "new",
+        listData: twoTierListData,
+        dispatch: mockDispatch,
+        isLoading: false,
+        isReadOnly: false,
+        setHasUnsavedChanges: mockSetHasUnsavedChanges,
+        logger: mockLogger as any,
+      }),
+      { wrapper: createWrapper() },
+    );
+
+    let saved!: boolean;
+    await act(async () => { saved = await result.current.handleSave(); });
+
+    expect(saved).toBe(true);
+    expect(tierListApi.saveTierListAtomic).toHaveBeenCalledWith(
+      "303",
+      expect.objectContaining({
+        placements: [
+          expect.objectContaining({ bookId: "book-1", tierId: 501, rank: 0 }),
+          expect.objectContaining({ bookId: "book-2", tierId: 502, rank: 0 }),
+        ],
+        tiers: expect.objectContaining({ added: [] }),
+      }),
+    );
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: "REPLACE_TIER_IDS",
+      payload: [
+        { tempId: "tier-1", realId: "501" },
+        { tempId: "tier-2", realId: "502" },
+      ],
+    });
+  });
+
+  it("повтор после ошибки первого сохранения использует созданный ID, а не создаёт дубликат", async () => {
+    vi.mocked(tierListApi.createTierList).mockResolvedValueOnce({
+      id: "202",
+      slug: "retryable-list-202",
+      title: "Тестовый список",
+      description: null,
+      coverImageUrl: null,
+      theme: "default",
+      tiers: [],
+    } as any);
+    vi.mocked(tierListApi.saveTierListAtomic)
+      .mockRejectedValueOnce(new Error("Временная ошибка сети"))
+      .mockResolvedValueOnce({ bookReplacements: [], tierReplacements: [] });
+
+    const onTierListCreated = vi.fn();
+    const onFirstSaveSuccess = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ tierListId, listData }: { tierListId: string; listData: TierListData }) =>
+        useTierEditorSave({
+          tierListId,
+          listData,
+          dispatch: mockDispatch,
+          isLoading: false,
+          isReadOnly: false,
+          setHasUnsavedChanges: mockSetHasUnsavedChanges,
+          logger: mockLogger as any,
+          onTierListCreated,
+          onFirstSaveSuccess,
+        }),
+      {
+        initialProps: { tierListId: "new", listData: initialListData },
+        wrapper: createWrapper(),
+      },
+    );
+
+    let firstSave!: boolean;
+    await act(async () => { firstSave = await result.current.handleSave(); });
+    expect(firstSave).toBe(false);
+    expect(onTierListCreated).toHaveBeenCalledWith("202");
+    expect(onFirstSaveSuccess).not.toHaveBeenCalled();
+    expect(tierListApi.createTierList).toHaveBeenCalledTimes(1);
+
+    // Поведение родителя после onTierListCreated: новый серверный ID становится активным.
+    rerender({
+      tierListId: "202",
+      listData: { ...initialListData, id: "202" },
+    });
+    let retrySave!: boolean;
+    await act(async () => { retrySave = await result.current.handleSave(); });
+
+    expect(retrySave).toBe(true);
+    expect(tierListApi.createTierList).toHaveBeenCalledTimes(1);
+    expect(tierListApi.saveTierListAtomic).toHaveBeenNthCalledWith(
+      2,
+      "202",
+      expect.objectContaining({
+        newBooks: [expect.objectContaining({ tempId: "book-1" })],
+        placements: [expect.objectContaining({ bookId: "book-1", tierId: "tier-1" })],
+      }),
+    );
+    expect(onFirstSaveSuccess).toHaveBeenCalledTimes(1);
+    expect(onFirstSaveSuccess).toHaveBeenCalledWith("/tier-lists/retryable-list-202");
+  });
+
+  it("не считает изменённое во время запроса состояние сохранённым", async () => {
+    let resolveSave!: (value: Record<string, never>) => void;
+    vi.mocked(tierListApi.saveTierListAtomic).mockImplementationOnce(
+      () => new Promise((resolve) => { resolveSave = resolve; }),
+    );
+
+    const savedList: TierListData = { ...initialListData, id: "101" };
+    let changeRevision = 0;
+    const { result, rerender } = renderHook(
+      ({ listData }: { listData: TierListData }) =>
+        useTierEditorSave({
+          tierListId: "101",
+          listData,
+          dispatch: mockDispatch,
+          isLoading: false,
+          isReadOnly: false,
+          setHasUnsavedChanges: mockSetHasUnsavedChanges,
+          getChangeRevision: () => changeRevision,
+          logger: mockLogger as any,
+        }),
+      { initialProps: { listData: savedList }, wrapper: createWrapper() },
+    );
+
+    let save!: Promise<boolean>;
+    act(() => { save = result.current.handleSave(); });
+    await waitFor(() => expect(tierListApi.saveTierListAtomic).toHaveBeenCalledTimes(1));
+
+    // Пока первый payload летит на сервер, пользователь переносит книгу с полки в пул.
+    const changedDuringSave: TierListData = {
+      ...savedList,
+      tiers: {
+        "tier-1": { ...savedList.tiers["tier-1"], bookIds: [] },
+      },
+      unrankedBookIds: ["book-1"],
+    };
+    changeRevision += 1;
+    rerender({ listData: changedDuringSave });
+    expect(result.current.hasChangesToSave()).toBe(true);
+
+    await act(async () => {
+      resolveSave({});
+      await save;
+    });
+
+    // Ответ подтвердил только прежнее состояние. Новое перемещение обязано остаться несохранённым.
+    expect(result.current.hasChangesToSave()).toBe(true);
+    expect(mockSetHasUnsavedChanges).toHaveBeenLastCalledWith(true);
   });
 });
