@@ -313,11 +313,11 @@ export const Footer = ({ variant }: { variant?: "default" | "landing" }) => {
     >
       <style>{footerStyles}</style>
 
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-4">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
         <div className={islandClass}>
           {/* Island Top Bar: Brand + Tabs + Actions */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-4 border-b border-white/[0.08] pb-5 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-center">
-            <div className="order-1 flex min-w-0 flex-col items-start gap-1 lg:order-none lg:col-start-1 lg:row-start-1 lg:justify-self-start">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-4 border-b border-white/[0.08] pb-5 xl:grid xl:grid-cols-[minmax(0,1fr)_auto_auto] xl:items-center">
+            <div className="order-1 flex min-w-0 flex-col items-start gap-1 xl:order-none xl:col-start-1 xl:row-start-1 xl:justify-self-start">
               <div className="h-11 w-40 shrink-0 sm:h-14 sm:w-60">
                 <Fur text="Букстрата" color="#a855f7" className="h-full w-full">
                   <h2 className="sr-only">Букстрата</h2>
@@ -331,7 +331,7 @@ export const Footer = ({ variant }: { variant?: "default" | "landing" }) => {
             <div
               role="tablist"
               aria-label="Разделы футера"
-              className="order-3 inline-flex w-full items-center rounded-full border border-white/[0.08] bg-white/[0.04] p-1 lg:order-none lg:col-start-2 lg:row-start-1 lg:w-auto lg:justify-self-center"
+              className="order-3 inline-flex w-full items-center rounded-full border border-white/[0.08] bg-white/[0.04] p-1 xl:order-none xl:col-start-2 xl:row-start-1 xl:w-auto xl:justify-self-center"
             >
               {TAB_ORDER.map((key) => {
                 const isActive = activeTab === key;
@@ -350,7 +350,7 @@ export const Footer = ({ variant }: { variant?: "default" | "landing" }) => {
                     data-analytics={`nav.footer.tab_${key}`}
                     onClick={() => setActiveTab(key)}
                     onKeyDown={(e) => handleTabKeyDown(e, key)}
-                    className={`flex min-h-9 flex-1 cursor-pointer items-center justify-center rounded-full border px-2 py-1.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 sm:px-4 sm:text-[13px] lg:min-h-0 lg:flex-none ${
+                    className={`flex min-h-9 flex-1 cursor-pointer items-center justify-center rounded-full border px-2 py-1.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 sm:px-4 sm:text-[13px] xl:min-h-0 xl:flex-none ${
                       isActive
                         ? "border-sky-400/35 bg-sky-500/18 text-sky-300"
                         : "border-transparent text-slate-300 hover:text-white"
@@ -367,13 +367,13 @@ export const Footer = ({ variant }: { variant?: "default" | "landing" }) => {
               })}
             </div>
 
-            <div className="contents lg:order-none lg:col-start-3 lg:row-start-1 lg:flex lg:items-center lg:justify-self-end lg:gap-2.5">
-              <div className="order-4 w-full lg:order-none lg:w-auto">
+            <div className="contents xl:order-none xl:col-start-3 xl:row-start-1 xl:flex xl:items-center xl:justify-self-end xl:gap-2.5">
+              <div className="order-4 w-full xl:order-none xl:w-auto">
                 <FooterSocials />
               </div>
 
               {cardNumber ? (
-                <div className="relative order-2 ml-auto flex justify-center lg:order-none lg:ml-0" data-nosnippet>
+                <div className="relative order-2 ml-auto flex justify-center xl:order-none xl:ml-0" data-nosnippet>
                   <button
                     type="button"
                     id="donate-button"
