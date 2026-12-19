@@ -23,9 +23,13 @@ const CARD =
 const INNER =
   "rounded-[16px] border border-(--bp-outline-variant)/60 bg-(--bp-surface-container-low)/75 p-4";
 
+/** Суммарная длина текста колонок доказательности, после которой блок сворачивается. */
+const EVIDENCE_COLLAPSE_THRESHOLD = 300;
+
 export function BookInsights({ insights, className }: BookInsightsProps) {
   const [copied, setCopied] = useState(false);
   const [copiedQuestion, setCopiedQuestion] = useState<number | null>(null);
+  const [evidenceExpanded, setEvidenceExpanded] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -41,6 +45,20 @@ export function BookInsights({ insights, className }: BookInsightsProps) {
   const practices = insights.practices ?? [];
   const evidence = hasBookInsightEvidence(insights.evidence) ? insights.evidence : null;
   const questions = (insights.questions ?? []).slice(0, 3);
+
+  const evidenceColumns = evidence
+    ? [
+        { key: "supports", title: "Подтверждает", tone: "text-(--bp-success)", items: evidence.supports ?? [] },
+        { key: "limitations", title: "Ограничения", tone: "text-(--bp-warning)", items: evidence.limitations ?? [] },
+        { key: "critique", title: "Критика", tone: "text-(--bp-error)", items: evidence.critique ?? [] },
+      ].filter((column) => column.items.length > 0)
+    : [];
+  const evidenceCharCount = evidenceColumns.reduce(
+    (sum, column) => sum + column.items.reduce((acc, item) => acc + item.length, 0),
+    0,
+  );
+  const canCollapseEvidence = evidenceCharCount > EVIDENCE_COLLAPSE_THRESHOLD;
+  const isEvidenceCollapsed = canCollapseEvidence && !evidenceExpanded;
 
   const scheduleReset = (callback: () => void) => {
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
@@ -148,7 +166,11 @@ export function BookInsights({ insights, className }: BookInsightsProps) {
       )}
 
       {(practices.length > 0 || evidence) && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div
+          className={`grid grid-cols-1 gap-5 ${
+            practices.length > 0 && evidence ? "lg:grid-cols-2" : ""
+          }`}
+        >
           {practices.length > 0 && (
             <section id="practices" aria-labelledby="book-insights-practices-heading" className={`${CARD} flex flex-col gap-3 p-4 md:p-6`}>
               <h2
@@ -217,32 +239,49 @@ export function BookInsights({ insights, className }: BookInsightsProps) {
                 </p>
               )}
 
-              <div className="grid grid-cols-1 gap-2 text-[12px] sm:grid-cols-3">
-                {evidence.supports?.length > 0 && (
-                  <div className="rounded-[12px] bg-(--bp-surface-container-low)/70 p-2.5">
-                    <strong className="mb-1 block text-(--bp-success)">Подтверждает</strong>
-                    <span className="bp-font-body leading-4 text-(--bp-on-surface-variant)">
-                      {evidence.supports.join(" ")}
-                    </span>
+              {evidenceColumns.length > 0 && (
+                <div>
+                  <div className="relative">
+                    <div
+                      id="book-insights-evidence-columns"
+                      className={`grid grid-cols-1 gap-2 text-[13px] sm:grid-cols-3 ${
+                        isEvidenceCollapsed ? "max-h-[200px] overflow-hidden" : ""
+                      }`}
+                    >
+                      {evidenceColumns.map((column) => (
+                        <div
+                          key={column.key}
+                          className="rounded-[12px] bg-(--bp-surface-container-low)/70 p-2.5"
+                        >
+                          <strong className={`mb-1 block ${column.tone}`}>{column.title}</strong>
+                          <ul className="list-disc space-y-1 pl-4 bp-font-body leading-[19px] text-(--bp-on-surface-variant)">
+                            {column.items.map((item, idx) => (
+                              <li key={idx}>{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                    {isEvidenceCollapsed && (
+                      <div
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-(--bp-surface-container) to-transparent"
+                        aria-hidden="true"
+                      />
+                    )}
                   </div>
-                )}
-                {evidence.limitations?.length > 0 && (
-                  <div className="rounded-[12px] bg-(--bp-surface-container-low)/70 p-2.5">
-                    <strong className="mb-1 block text-(--bp-warning)">Ограничения</strong>
-                    <span className="bp-font-body leading-4 text-(--bp-on-surface-variant)">
-                      {evidence.limitations.join(" ")}
-                    </span>
-                  </div>
-                )}
-                {evidence.critique?.length > 0 && (
-                  <div className="rounded-[12px] bg-(--bp-surface-container-low)/70 p-2.5">
-                    <strong className="mb-1 block text-(--bp-error)">Критика</strong>
-                    <span className="bp-font-body leading-4 text-(--bp-on-surface-variant)">
-                      {evidence.critique.join(" ")}
-                    </span>
-                  </div>
-                )}
-              </div>
+                  {canCollapseEvidence && (
+                    <button
+                      type="button"
+                      aria-expanded={evidenceExpanded}
+                      aria-controls="book-insights-evidence-columns"
+                      onClick={() => setEvidenceExpanded((value) => !value)}
+                      className="mt-2 bp-font-label text-[12px] font-semibold text-(--bp-primary) underline-offset-4 hover:underline focus-visible:underline"
+                    >
+                      {evidenceExpanded ? "Свернуть" : "Показать полностью"}
+                    </button>
+                  )}
+                </div>
+              )}
 
               {evidence.sources?.length > 0 && (
                 <div className="border-t border-(--bp-outline-variant)/60 pt-3">
