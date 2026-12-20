@@ -810,6 +810,41 @@ a.profile-shelf-card:focus-visible {
   margin-left: auto;
 }
 
+/* Мобильная раскладка карточки полки: иконка + текст в первом ряду,
+   кнопка — отдельной строкой на всю ширину, без сжатия текста в узкую колонку.
+   На OnePlus 10T (~412px) старая flex-wrap-раскладка сжимала заголовок и
+   обрезала «Смотреть полку →» */
+@media (max-width: 640px) {
+  .profile-shelf-card {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px 12px;
+    padding: 16px;
+  }
+
+  .profile-shelf-card__icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+
+  .profile-shelf-card__title {
+    font-size: 14px;
+  }
+
+  .profile-shelf-card__meta {
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .profile-shelf-card__action {
+    grid-column: 1 / -1;
+    margin-left: 0;
+  }
+}
+
 /* ── Taste Match Banner ── */
 .taste-match-card {
   display: flex;
@@ -836,6 +871,61 @@ a.profile-shelf-card:focus-visible {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.taste-match-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.taste-match-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.taste-match-toggle {
+  padding: 7px 14px;
+  min-height: 34px;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* Мобильная раскладка баннера совпадения вкусов: иконка + текст в первом
+   ряду, кнопка «Подробнее» — отдельной строкой, текст не сжимается */
+@media (max-width: 640px) {
+  .taste-match-card {
+    padding: 16px;
+  }
+
+  .taste-match-top {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px 12px;
+  }
+
+  .taste-match-icon-badge {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+
+  .taste-match-body {
+    grid-column: 2;
+  }
+
+  .taste-match-toggle {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
 }
 
 .taste-match-book-row {

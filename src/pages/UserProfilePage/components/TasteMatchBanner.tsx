@@ -120,30 +120,21 @@ export function TasteMatchBanner({ tasteMatch }: TasteMatchBannerProps) {
     <section className="card taste-match-card" aria-label="Совпадение вкусов">
       {expandable ? (
         <div style={{ width: "100%" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <div className="taste-match-top">
             <div className="taste-match-icon-badge">
               <Heart size={20} color="#E85D88" fill="#E85D88" />
             </div>
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 3 }}>
+            <div className="taste-match-body">
               {heading}
               {subtitle}
             </div>
             <button
               type="button"
-              className="btn"
+              className="btn taste-match-toggle"
               onClick={() => setExpanded((prev) => !prev)}
               aria-expanded={expanded}
               aria-controls="taste-match-details"
               aria-label="Совпадение вкусов"
-              style={{
-                padding: "7px 14px",
-                minHeight: 34,
-                fontSize: 13,
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                cursor: "pointer",
-              }}
             >
               Подробнее
               {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
@@ -241,11 +232,11 @@ export function TasteMatchBanner({ tasteMatch }: TasteMatchBannerProps) {
           )}
         </div>
       ) : (
-        <div style={{ display: "flex", alignItems: "center", gap: 16, width: "100%" }}>
+        <div className="taste-match-top" style={{ width: "100%" }}>
           <div className="taste-match-icon-badge">
             <Heart size={20} color="#E85D88" fill="#E85D88" />
           </div>
-          <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 3 }}>
+          <div className="taste-match-body">
             {heading}
             {subtitle}
           </div>
