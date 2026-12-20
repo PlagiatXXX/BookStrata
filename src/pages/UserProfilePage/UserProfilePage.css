@@ -1230,6 +1230,43 @@ a.profile-shelf-card:focus-visible {
   outline-offset: 2px;
 }
 
+/* Обложка тир-листа в карточке профиля: 16/9 на всю ширину, как в TemplateLibrary */
+.profile-tierlist-card__cover {
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #1B1F2B;
+  margin-bottom: 4px;
+}
+
+.profile-tierlist-card__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.5s ease;
+}
+
+.profile-tierlist-card:hover .profile-tierlist-card__img {
+  transform: scale(1.04);
+}
+
+/* Фолбэк без обложки занимает тот же блок 16/9, плашки по центру —
+   иначе карточки без обложки ниже соседей с обложками */
+.profile-tierlist-card__cover--fallback {
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+.profile-tierlist-card__stripes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
 .profile-bento-row__taste .taste-match-card {
   height: 100%;
 }

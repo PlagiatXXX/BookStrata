@@ -87,6 +87,48 @@ describe("ProfileTierLists", () => {
     expect(onOpen).toHaveBeenCalledWith("tl-1")
   })
 
+  it("при наличии обложки показывает картинку вместо цветных плашек", () => {
+    const { container } = render(
+      <ProfileTierLists
+        tierLists={[{ ...tierLists[0], coverImageUrl: "/uploads/tierlists/cover1.jpg" }]}
+        isLoading={false}
+        isOwner={false}
+        onOpen={vi.fn()}
+      />,
+    )
+
+    const img = container.querySelector("img.profile-tierlist-card__img")
+    expect(img).not.toBeNull()
+    expect(img?.getAttribute("src")).toContain("cover1.jpg")
+    expect(container.querySelectorAll("i").length).toBe(0)
+  })
+
+  it("без обложки показывает цветные плашки тиров, как раньше", () => {
+    const { container } = render(
+      <ProfileTierLists tierLists={tierLists} isLoading={false} isOwner={false} onOpen={vi.fn()} />,
+    )
+
+    expect(container.querySelector("img.profile-tierlist-card__img")).toBeNull()
+    expect(container.querySelectorAll("i").length).toBeGreaterThan(0)
+  })
+
+  it("при ошибке загрузки обложки откатывается к плашкам тиров", () => {
+    const { container } = render(
+      <ProfileTierLists
+        tierLists={[{ ...tierLists[0], coverImageUrl: "/uploads/tierlists/broken.jpg" }]}
+        isLoading={false}
+        isOwner={false}
+        onOpen={vi.fn()}
+      />,
+    )
+
+    const img = container.querySelector("img.profile-tierlist-card__img")
+    expect(img).not.toBeNull()
+    fireEvent.error(img!)
+    expect(container.querySelector("img.profile-tierlist-card__img")).toBeNull()
+    expect(container.querySelectorAll("i").length).toBeGreaterThan(0)
+  })
+
   it("у владельца есть ссылка «Управлять в дашборде», у посетителя — нет", () => {
     const { unmount } = render(
       <ProfileTierLists tierLists={[]} isLoading={false} isOwner onOpen={vi.fn()} />,

@@ -1,11 +1,47 @@
+import { useState } from "react"
 import { Heart, BookOpen, ExternalLink } from "lucide-react"
 import type { TierListShort } from "@/lib/tierListApi"
 import { Spinner } from "@/components/Spinner"
 import { PrivateBadge } from "@/components/PrivateBadge"
+import { proxyImageUrl } from "@/utils/imageProxy"
 
 /* Оформление карточки тир-листа — в Obsidian Collector (см. UserProfilePage.css) */
 
 const PREVIEW_LIMIT = 6
+
+/**
+ * Верх карточки тир-листа: обложка на всю ширину (16/9, как в TemplateLibrary),
+ * если задана; иначе — декоративные цветные плашки тиров.
+ * При ошибке загрузки картинки откатываемся к плашкам.
+ */
+function TierListCardCover({ coverImageUrl }: { coverImageUrl?: string | null }) {
+  const [failed, setFailed] = useState(false)
+
+  if (coverImageUrl && !failed) {
+    return (
+      <div className="profile-tierlist-card__cover">
+        <img
+          src={proxyImageUrl(coverImageUrl, 640)}
+          alt=""
+          className="profile-tierlist-card__img"
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className="profile-tierlist-card__cover profile-tierlist-card__cover--fallback">
+      <div className="profile-tierlist-card__stripes">
+        <i style={{ height: 8, width: "90%", background: "#f87171", borderRadius: 4, display: "block" }} />
+        <i style={{ height: 8, width: "70%", background: "#fb923c", borderRadius: 4, display: "block" }} />
+        <i style={{ height: 8, width: "50%", background: "#facc15", borderRadius: 4, display: "block" }} />
+      </div>
+    </div>
+  )
+}
 
 interface ProfileTierListsProps {
   tierLists: TierListShort[]
@@ -75,12 +111,7 @@ export function ProfileTierLists({
                 }
               }}
             >
-              {/* Декоративные цветные плашки тиров из макета */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 4 }}>
-                <i style={{ height: 8, width: "90%", background: "#f87171", borderRadius: 4, display: "block" }} />
-                <i style={{ height: 8, width: "70%", background: "#fb923c", borderRadius: 4, display: "block" }} />
-                <i style={{ height: 8, width: "50%", background: "#facc15", borderRadius: 4, display: "block" }} />
-              </div>
+              <TierListCardCover coverImageUrl={tierList.coverImageUrl} />
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <b style={{ fontSize: 14, color: "#F4F3EF" }} className="truncate">
                   {tierList.title}
