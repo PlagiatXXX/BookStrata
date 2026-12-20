@@ -10,6 +10,8 @@ const logger = createLogger("TierListActions", { color: "magenta" });
 
 interface UseTierListActionsOptions {
   onSuccess?: (tierListId?: string) => void;
+  onRenameSuccess?: () => void;
+  onDeleteSuccess?: () => void;
   onRefetch?: () => void;
 }
 
@@ -28,6 +30,8 @@ interface UseTierListActionsReturn {
  */
 export function useTierListActions({
   onSuccess,
+  onRenameSuccess,
+  onDeleteSuccess,
   onRefetch,
 }: UseTierListActionsOptions): UseTierListActionsReturn {
   const queryClient = useQueryClient();
@@ -115,8 +119,9 @@ export function useTierListActions({
       return { previousTierLists };
     },
     onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["user", "myTierLists"] });
       logger.info("Tier list renamed successfully");
-      onSuccess?.();
+      onRenameSuccess?.();
     },
     onError: (mutationError, _variables, context) => {
       // Откат при ошибке
@@ -136,7 +141,7 @@ export function useTierListActions({
       });
     },
     onSettled: () => {
-      // Синхронизируем с сервером в любом случае
+      // Синхронизируем кэш списка, используемый редактором и библиотекой.
       queryClient.invalidateQueries({ queryKey: ["userTierLists"] });
       onRefetch?.();
     },
@@ -161,8 +166,9 @@ export function useTierListActions({
       return { previousTierLists };
     },
     onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["user", "myTierLists"] });
       logger.info("Tier list deleted successfully");
-      onSuccess?.();
+      onDeleteSuccess?.();
     },
     onError: (mutationError, _id, context) => {
       if (context?.previousTierLists) {

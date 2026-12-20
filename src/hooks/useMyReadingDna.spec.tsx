@@ -5,10 +5,14 @@ import React from "react";
 
 const authMock = vi.hoisted(() => ({
   isAuthenticated: true,
+  userId: 1 as number | undefined,
 }));
 
 vi.mock("@/hooks/useAuthContext", () => ({
-  useAuth: () => ({ isAuthenticated: authMock.isAuthenticated }),
+  useAuth: () => ({
+    isAuthenticated: authMock.isAuthenticated,
+    user: authMock.userId == null ? null : { userId: authMock.userId },
+  }),
 }));
 
 vi.mock("@/lib/readingDnaApi", () => ({
@@ -31,6 +35,7 @@ describe("useMyReadingDna", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     authMock.isAuthenticated = true;
+    authMock.userId = 1;
   });
 
   it("возвращает null и не делает запрос, если пользователь не авторизован", async () => {
@@ -58,6 +63,24 @@ describe("useMyReadingDna", () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.dna).toEqual(mockDna);
     expect(result.current.isError).toBe(false);
+  });
+
+  it("изолирует серверное ДНК по аккаунту при переключении без перезагрузки", async () => {
+    const firstUserDna = { id: 1, ticketNumber: "BS-1111-A" } as ReadingDnaResponseData;
+    const secondUserDna = { id: 2, ticketNumber: "BS-2222-B" } as ReadingDnaResponseData;
+    vi.mocked(getMyReadingDna)
+      .mockResolvedValueOnce(firstUserDna)
+      .mockResolvedValueOnce(secondUserDna);
+
+    const { result, rerender } = renderHook(() => useMyReadingDna(), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(result.current.dna?.ticketNumber).toBe("BS-1111-A"));
+
+    authMock.userId = 2;
+    rerender();
+    await waitFor(() => expect(result.current.dna?.ticketNumber).toBe("BS-2222-B"));
+    expect(getMyReadingDna).toHaveBeenCalledTimes(2);
   });
 
   it("корректно обрабатывает случай, когда у авторизованного пользователя нет ДНК", async () => {

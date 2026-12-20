@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { sileo } from "sileo";
-import { READING_DNA_ME_QUERY_KEY } from "@/hooks/useMyReadingDna";
+import { readingDnaMeQueryKey } from "@/hooks/useMyReadingDna";
 import { SEOHead } from "@/components/SEO/SEOHead";
 import { Breadcrumbs } from "@/components/SEO/Breadcrumbs";
 import { DnaStepFlow } from "./components/DnaStepFlow";
@@ -341,8 +341,9 @@ export default function ReadingDnaPage() {
   const opponentTicketNumber = selectedOpponentTicket;
 
   // Запрос сохраненного ДНК авторизованного пользователя с сервера (единый queryKey с useMyReadingDna)
+  const myDnaQueryKey = useMemo(() => readingDnaMeQueryKey(user?.userId), [user?.userId]);
   const { data: myDna } = useQuery({
-    queryKey: READING_DNA_ME_QUERY_KEY,
+    queryKey: myDnaQueryKey,
     queryFn: getMyReadingDna,
     enabled: Boolean(user?.userId),
     staleTime: 60_000,
@@ -379,16 +380,16 @@ export default function ReadingDnaPage() {
         } catch {
           // ignore
         }
-        queryClient.setQueryData(READING_DNA_ME_QUERY_KEY, claimedDna);
+        queryClient.setQueryData(myDnaQueryKey, claimedDna);
       } else {
-        queryClient.invalidateQueries({ queryKey: READING_DNA_ME_QUERY_KEY });
+        queryClient.invalidateQueries({ queryKey: myDnaQueryKey });
       }
     };
     window.addEventListener("reading-dna-claimed", handleDnaClaimed);
     return () => {
       window.removeEventListener("reading-dna-claimed", handleDnaClaimed);
     };
-  }, [queryClient, ticketKey]);
+  }, [queryClient, ticketKey, myDnaQueryKey]);
 
   // Загрузка билета по параметру ?ticket=BS-XXXX-X
   const {
@@ -633,9 +634,9 @@ export default function ReadingDnaPage() {
       }
 
       if (user) {
-        queryClient.setQueryData(READING_DNA_ME_QUERY_KEY, saved);
+        queryClient.setQueryData(myDnaQueryKey, saved);
       }
-      queryClient.invalidateQueries({ queryKey: READING_DNA_ME_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: myDnaQueryKey });
       queryClient.invalidateQueries({ queryKey: ["readingDna", "twins"] });
       queryClient.invalidateQueries({ queryKey: ["readingDna", "stats"] });
 

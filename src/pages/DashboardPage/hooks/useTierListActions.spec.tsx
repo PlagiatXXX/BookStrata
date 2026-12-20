@@ -204,8 +204,9 @@ describe("useTierListActions", () => {
     it("показывает пользователю ошибку при сбое API переименования", async () => {
       vi.mocked(apiModule.updateTierListTitle).mockRejectedValueOnce(new Error("offline"));
       const onRefetch = vi.fn();
+      const onRenameSuccess = vi.fn();
       const { result } = renderHook(
-        () => useTierListActions({ onRefetch }),
+        () => useTierListActions({ onRefetch, onRenameSuccess }),
         { wrapper: createWrapper() },
       );
 
@@ -218,6 +219,7 @@ describe("useTierListActions", () => {
       });
       expect(logger.error).toHaveBeenCalled();
       expect(onRefetch).toHaveBeenCalled();
+      expect(onRenameSuccess).not.toHaveBeenCalled();
     });
 
     it("должен успешно переименовывать тир-лист", async () => {
@@ -225,11 +227,11 @@ describe("useTierListActions", () => {
         Promise.resolve({}),
       );
 
-      const onSuccess = vi.fn();
+      const onRenameSuccess = vi.fn();
       const onRefetch = vi.fn();
 
       const { result } = renderHook(
-        () => useTierListActions({ onSuccess, onRefetch }),
+        () => useTierListActions({ onRenameSuccess, onRefetch }),
         { wrapper: createWrapper() },
       );
 
@@ -243,7 +245,7 @@ describe("useTierListActions", () => {
       });
 
       await vi.waitFor(() => {
-        expect(onSuccess).toHaveBeenCalled();
+        expect(onRenameSuccess).toHaveBeenCalled();
         expect(onRefetch).toHaveBeenCalled();
       });
 
@@ -257,7 +259,8 @@ describe("useTierListActions", () => {
     it("показывает пользователю ошибку при сбое API удаления", async () => {
       vi.mocked(apiModule.deleteTierList).mockRejectedValueOnce(new Error("offline"));
       const onRefetch = vi.fn();
-      const { result } = renderHook(() => useTierListActions({ onRefetch }), {
+      const onDeleteSuccess = vi.fn();
+      const { result } = renderHook(() => useTierListActions({ onRefetch, onDeleteSuccess }), {
         wrapper: createWrapper(),
       });
 
@@ -270,16 +273,17 @@ describe("useTierListActions", () => {
       });
       expect(logger.error).toHaveBeenCalled();
       expect(onRefetch).toHaveBeenCalled();
+      expect(onDeleteSuccess).not.toHaveBeenCalled();
     });
 
     it("должен успешно удалять тир-лист", async () => {
       vi.mocked(apiModule.deleteTierList).mockResolvedValue({ message: "Tier list deleted successfully" });
 
-      const onSuccess = vi.fn();
+      const onDeleteSuccess = vi.fn();
       const onRefetch = vi.fn();
 
       const { result } = renderHook(
-        () => useTierListActions({ onSuccess, onRefetch }),
+        () => useTierListActions({ onDeleteSuccess, onRefetch }),
         { wrapper: createWrapper() },
       );
 
@@ -290,7 +294,7 @@ describe("useTierListActions", () => {
       });
 
       await vi.waitFor(() => {
-        expect(onSuccess).toHaveBeenCalled();
+        expect(onDeleteSuccess).toHaveBeenCalled();
         expect(onRefetch).toHaveBeenCalled();
       });
 

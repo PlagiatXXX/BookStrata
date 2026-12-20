@@ -30,6 +30,8 @@ vi.mock("@/lib/tierListApi", async () => {
   return {
     ...actual,
     createTierList: vi.fn(),
+    updateTierListTitle: vi.fn(),
+    deleteTierList: vi.fn(),
     getPublicTierLists: vi.fn().mockResolvedValue({ data: [] }),
   };
 });
@@ -228,6 +230,57 @@ describe("DashboardPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Переименовать тир-лист" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Новое название тир-листа" })).toHaveValue("Мой публичный");
+  });
+
+  it("оставляет модалку переименования открытой до успешного ответа сервера", async () => {
+    let resolveRename!: (value: Awaited<ReturnType<typeof tierListApiModule.updateTierListTitle>>) => void;
+    vi.mocked(tierListApiModule.updateTierListTitle).mockReturnValue(
+      new Promise((resolve) => { resolveRename = resolve; }),
+    );
+
+    render(<DashboardPage />, { wrapper: createWrapper() });
+    fireEvent.click(await screen.findByRole("button", { name: 'Переименовать "Мой публичный"' }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Новое название тир-листа" }), {
+      target: { value: "Новое имя" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+
+    expect(await screen.findByRole("button", { name: "Сохранение..." })).toBeDisabled();
+    expect(screen.getByRole("heading", { name: "Переименовать тир-лист" })).toBeInTheDocument();
+    resolveRename({});
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Переименовать тир-лист" })).not.toBeInTheDocument());
+    await waitFor(() => expect(userApiModule.apiGetMyTierLists).toHaveBeenCalledTimes(2));
+  });
+
+  it("сохраняет введённое название и оставляет модалку открытой при ошибке переименования", async () => {
+    vi.mocked(tierListApiModule.updateTierListTitle).mockRejectedValueOnce(new Error("offline"));
+    render(<DashboardPage />, { wrapper: createWrapper() });
+
+    fireEvent.click(await screen.findByRole("button", { name: 'Переименовать "Мой публичный"' }));
+    const titleInput = screen.getByRole("textbox", { name: "Новое название тир-листа" });
+    fireEvent.change(titleInput, { target: { value: "Новое имя" } });
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Сохранить" })).toBeEnabled());
+    expect(screen.getByRole("heading", { name: "Переименовать тир-лист" })).toBeInTheDocument();
+    expect(titleInput).toHaveValue("Новое имя");
+  });
+
+  it("оставляет модалку удаления открытой с индикатором до успешного ответа сервера", async () => {
+    let resolveDelete!: (value: Awaited<ReturnType<typeof tierListApiModule.deleteTierList>>) => void;
+    vi.mocked(tierListApiModule.deleteTierList).mockReturnValue(
+      new Promise((resolve) => { resolveDelete = resolve; }),
+    );
+
+    render(<DashboardPage />, { wrapper: createWrapper() });
+    fireEvent.click(await screen.findByRole("button", { name: 'Удалить "Мой публичный"' }));
+    fireEvent.click(screen.getByRole("button", { name: "Удалить" }));
+
+    expect(await screen.findByRole("button", { name: "Удаление..." })).toBeDisabled();
+    expect(screen.getByRole("heading", { name: "Удалить тир-лист" })).toBeInTheDocument();
+    resolveDelete({ message: "Tier list deleted successfully" });
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Удалить тир-лист" })).not.toBeInTheDocument());
+    await waitFor(() => expect(userApiModule.apiGetMyTierLists).toHaveBeenCalledTimes(2));
   });
 
   it("открывает подтверждение удаления выбранного тир-листа", async () => {

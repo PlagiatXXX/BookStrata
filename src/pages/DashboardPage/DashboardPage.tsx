@@ -209,20 +209,20 @@ export default function DashboardPage() {
 
   const { createNewTierList, renameTierList, removeTierList, isCreating, isRenaming, isDeleting } = useTierListActions({
     onSuccess: handleCreateSuccess,
+    onRenameSuccess: closeTierListModal,
+    onDeleteSuccess: closeTierListModal,
     onRefetch: () => {},
   });
 
   const handleRename = useCallback(() => {
     if (!tierListToRename || !renameTitle.trim()) return;
     renameTierList(tierListToRename.id, renameTitle.trim());
-    closeTierListModal();
-  }, [tierListToRename, renameTitle, renameTierList, closeTierListModal]);
+  }, [tierListToRename, renameTitle, renameTierList]);
 
   const handleDelete = useCallback(() => {
     if (!tierListToDelete) return;
     removeTierList(tierListToDelete.id);
-    closeTierListModal();
-  }, [tierListToDelete, removeTierList, closeTierListModal]);
+  }, [tierListToDelete, removeTierList]);
 
   const handleCommunityClick = useCallback(
     () => navigate("/community"),

@@ -11,6 +11,10 @@ import sri from "./scripts/sri-plugin.mjs";
  *   VITE_DEV_PROXY_TARGET=https://bookstrata.ru npm run dev
  */
 const devProxyTarget = process.env.VITE_DEV_PROXY_TARGET || "http://localhost:8080";
+const allowedDevHosts = (process.env.VITE_ALLOWED_HOSTS ?? "")
+  .split(",")
+  .map((host) => host.trim())
+  .filter(Boolean);
 
 /** Общие прокси для dev и preview: `vite preview` не читает server.proxy. */
 const proxy = {
@@ -45,7 +49,7 @@ export default defineConfig({
     },
   },
   server: {
-    allowedHosts: ["5173-iobopveuyi0ah51ao9skf.e2b.app"],
+    ...(allowedDevHosts.length > 0 ? { allowedHosts: allowedDevHosts } : {}),
     proxy,
   },
   preview: {
