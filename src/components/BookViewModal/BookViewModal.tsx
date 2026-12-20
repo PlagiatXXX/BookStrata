@@ -96,6 +96,12 @@ export const BookViewModal: React.FC<BookViewModalProps> = ({
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [imageError, setImageError] = useState(false);
+  const [descState, setDescState] = useState({ key: "", expanded: false });
+  const descIdentity = `${book?.id ?? book?.slug ?? book?.title ?? ""}-${isOpen}`;
+  if (descState.key !== descIdentity) {
+    setDescState({ key: descIdentity, expanded: false });
+  }
+  const descExpanded = descState.key === descIdentity ? descState.expanded : false;
   const [apiRatings, setApiRatings] = useState<BookRatingsResult | null>(null);
   // Рейтинг для отображения: из данных книги (коллекции) или с сервера
   const displayRating =
@@ -326,9 +332,22 @@ export const BookViewModal: React.FC<BookViewModalProps> = ({
                   {book.description && (
                     <div>
                       <span className={sectionTitleClass}>Описание</span>
-                      <p className="text-sm leading-relaxed text-(--theme-text)/90">
+                      <p
+                        className={`text-sm leading-relaxed text-(--theme-text)/90 ${
+                          !descExpanded && book.description.length > 450 ? "line-clamp-5" : ""
+                        }`}
+                      >
                         {book.description}
                       </p>
+                      {book.description.length > 450 && (
+                        <button
+                          type="button"
+                          onClick={() => setDescState({ key: descIdentity, expanded: !descExpanded })}
+                          className="mt-1.5 text-xs font-semibold text-(--theme-accent-primary) hover:underline cursor-pointer"
+                        >
+                          {descExpanded ? "Свернуть" : "Показать полностью"}
+                        </button>
+                      )}
                     </div>
                   )}
 

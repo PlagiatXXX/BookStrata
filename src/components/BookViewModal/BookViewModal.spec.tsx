@@ -38,6 +38,43 @@ describe("BookViewModal: ссылка на страницу книги (един
     expect(screen.getByRole("button", { name: "Читаю" })).toBeVisible();
   });
 
+  it("длинное описание свёрнуто: видна кнопка «Показать полностью», текст обрезан классом", () => {
+    const longDescription = "Очень длинное описание книги. ".repeat(30);
+    render(
+      <MemoryRouter>
+        <BookViewModal isOpen book={{ ...baseBook, description: longDescription }} onClose={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    const desc = screen.getByText((content) => content.startsWith("Очень длинное описан"));
+    expect(desc.className).toContain("line-clamp-5");
+    expect(screen.getByRole("button", { name: /показать полностью/i })).toBeInTheDocument();
+  });
+
+  it("клик «Показать полностью» разворачивает описание", () => {
+    const longDescription = "Очень длинное описание книги. ".repeat(30);
+    render(
+      <MemoryRouter>
+        <BookViewModal isOpen book={{ ...baseBook, description: longDescription }} onClose={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /показать полностью/i }));
+    const desc = screen.getByText((content) => content.startsWith("Очень длинное описан"));
+    expect(desc.className).not.toContain("line-clamp-5");
+    expect(screen.getByRole("button", { name: /свернуть/i })).toBeInTheDocument();
+  });
+
+  it("короткое описание без кнопки сворачивания", () => {
+    render(
+      <MemoryRouter>
+        <BookViewModal isOpen book={baseBook} onClose={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole("button", { name: /показать полностью|свернуть/i })).not.toBeInTheDocument();
+  });
+
   it("published-книга с slug → кнопка «Страница книги» с ?from=tierListId", () => {
     render(
       <MemoryRouter>
