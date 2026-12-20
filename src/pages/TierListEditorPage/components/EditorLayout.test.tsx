@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, fireEvent, act } from "@testing-library/react";
+import { sileo } from "sileo";
+
+const editorLayoutApiMocks = vi.hoisted(() => ({ updateTierListDescription: vi.fn() }));
+vi.mock("@/lib/tierListApi", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/tierListApi")>("@/lib/tierListApi");
+  return { ...actual, updateTierListDescription: editorLayoutApiMocks.updateTierListDescription };
+});
+vi.mock("sileo", () => ({ sileo: { error: vi.fn() } }));
 
 // Мокаем DashboardLayout для проверки переданных в него пропсов
 vi.mock("@/layouts/DashboardLayout/DashboardLayout", () => ({
@@ -306,6 +314,36 @@ describe("EditorLayout — сворачивание панели оформле�
 
     const toggle = getByRole("button", { name: "Свернуть панель обложки и темы" });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("не отправляет описание на сервер до создания нового списка", async () => {
+    editorLayoutApiMocks.updateTierListDescription.mockClear();
+    const { container } = render(
+      <EditorLayout {...baseProps} isReadOnly={false} tierListId="new" description="Черновик" onDescriptionChange={vi.fn()}>
+        <div>Контент</div>
+      </EditorLayout>,
+    );
+    const textarea = container.querySelector("textarea");
+    expect(textarea).not.toBeNull();
+    await act(async () => { fireEvent.blur(textarea!); });
+    expect(editorLayoutApiMocks.updateTierListDescription).not.toHaveBeenCalled();
+  });
+
+  it("сохраняет пустое описание как null и показывает ошибку при отказе API", async () => {
+    editorLayoutApiMocks.updateTierListDescription.mockRejectedValueOnce(new Error("offline"));
+    const { container } = render(
+      <EditorLayout {...baseProps} isReadOnly={false} tierListId="123" description="" onDescriptionChange={vi.fn()}>
+        <div>Контент</div>
+      </EditorLayout>,
+    );
+    const textarea = container.querySelector("textarea");
+    expect(textarea).not.toBeNull();
+    await act(async () => {
+      fireEvent.blur(textarea!);
+      await Promise.resolve();
+    });
+    expect(editorLayoutApiMocks.updateTierListDescription).toHaveBeenCalledWith("123", null);
+    expect(sileo.error).toHaveBeenCalledWith(expect.objectContaining({ title: "Описание не сохранено" }));
   });
 
   it("записывает состояние в localStorage при клике на кнопку", () => {

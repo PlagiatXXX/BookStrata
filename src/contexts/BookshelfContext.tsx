@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { useQuery, useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
+import { sileo } from "sileo";
 import { useAuth } from "@/hooks/useAuthContext";
 import { createLogger } from "@/lib/logger";
 import { reachYmGoal } from "@/lib/ym";
@@ -69,6 +70,19 @@ function withoutBooks([statuses, keys]: ShelfCache, removed: Set<string>): Shelf
     Object.fromEntries(Object.entries(statuses).filter(([key]) => !removed.has(key))),
     Object.fromEntries(Object.entries(keys).filter(([, key]) => !removed.has(key))),
   ];
+}
+
+function restoreRemovedBooks(current: ShelfCache, previous: ShelfCache, removed: Set<string>): ShelfCache {
+  const next: ShelfCache = [{ ...current[0] }, { ...current[1] }];
+  for (const bookKey of removed) {
+    if (next[0][bookKey] === undefined && previous[0][bookKey] !== undefined) {
+      next[0][bookKey] = previous[0][bookKey];
+    }
+  }
+  for (const [alias, bookKey] of Object.entries(previous[1])) {
+    if (removed.has(bookKey) && next[1][alias] === undefined) next[1][alias] = bookKey;
+  }
+  return next;
 }
 
 /** Данные книг гостевой полки (для find-or-create при импорте после входа) */
@@ -442,12 +456,13 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
       shelfLogger.warn("Не удалось импортировать гостевую полку", {
         error: err instanceof Error ? err.message : String(err),
       });
+      sileo.error({ title: "Не удалось перенести гостевую полку", description: "Ваши книги сохранены на устройстве. Повторите импорт со страницы полки." });
     },
   });
 
   // При входе (гость → авторизован) и наличии гостевой полки — импортируем
   useEffect(() => {
-    if (isAuthenticated && !mergedRef.current) {
+    if (isAuthenticated && !mergedRef.current && !importMutation.isError && !importMutation.isPending) {
       mergedRef.current = true;
       const guestShelf = loadLocalShelf();
       if (Object.keys(guestShelf).length > 0) {
@@ -566,7 +581,7 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
       const edition = editionKey(bookData);
       if (edition) next[1][edition] = bookKey;
       queryClient.setQueryData(shelfQueryKey, next);
-      return { prev };
+      return { prev, optimisticKey: bookKey, optimisticStatus: status, bookData };
     },
     // Строковый ключ (книга коллекции) → числовой id, созданный на сервере.
     // Переписываем ключ в кэше, чтобы последующие toggle/remove ходили по числу.
@@ -611,8 +626,27 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
       if (entry.slug) next[1][entry.slug] = serverKey;
       queryClient.setQueryData(shelfQueryKey, next);
     },
-    onError: (_err, _vars, ctx) => {
-      if (ctx?.prev) queryClient.setQueryData(shelfQueryKey, ctx.prev);
+    onError: (_err, vars, ctx) => {
+      if (ctx?.prev) {
+        const current = queryClient.getQueryData<ShelfCache>(shelfQueryKey) ?? [{}, {}];
+        const next: ShelfCache = [{ ...current[0] }, { ...current[1] }];
+        if (current[0][vars.bookKey] === vars.status) {
+          const previousStatus = ctx.prev[0][vars.bookKey];
+          if (previousStatus === undefined) delete next[0][vars.bookKey];
+          else next[0][vars.bookKey] = previousStatus;
+        }
+        const aliases = [vars.bookData?.slug, editionKey(vars.bookData)].filter(
+          (alias): alias is string => Boolean(alias),
+        );
+        for (const alias of aliases) {
+          if (current[1][alias] !== vars.bookKey) continue;
+          const previousAlias = ctx.prev[1][alias];
+          if (previousAlias === undefined) delete next[1][alias];
+          else next[1][alias] = previousAlias;
+        }
+        queryClient.setQueryData(shelfQueryKey, next);
+      }
+      sileo.error({ title: "Не удалось сохранить статус книги", description: "Изменение отменено. Попробуйте ещё раз." });
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: shelfQueryKey });
@@ -627,7 +661,7 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
     onMutate: ({ bookKey }) => {
       const prev = queryClient.getQueryData<ShelfCache>(shelfQueryKey) ?? [{}, {}];
       queryClient.setQueryData(shelfQueryKey, withoutBooks(prev, new Set([bookKey])));
-      return { prev, previousStatus: prev[0][bookKey] };
+      return { prev, previousStatus: prev[0][bookKey], removedKeys: new Set([bookKey]) };
     },
     onSuccess: (_result, { bookKey, source }, context) => {
       if (context?.previousStatus) {
@@ -637,9 +671,14 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
           source: source ?? "unknown",
         });
       }
+      sileo.success({ title: "Книга убрана с полки", duration: 2500 });
     },
     onError: (_err, _bookId, ctx) => {
-      if (ctx?.prev) queryClient.setQueryData(shelfQueryKey, ctx.prev);
+      if (ctx?.prev && ctx.removedKeys) {
+        const current = queryClient.getQueryData<ShelfCache>(shelfQueryKey) ?? [{}, {}];
+        queryClient.setQueryData(shelfQueryKey, restoreRemovedBooks(current, ctx.prev, ctx.removedKeys));
+      }
+      sileo.error({ title: "Не удалось убрать книгу с полки", description: "Изменение отменено. Попробуйте ещё раз." });
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: shelfQueryKey });
@@ -652,11 +691,19 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
     mutationFn: (bookIds: string[]) => apiRemoveShelfBooks(bookIds),
     onMutate: (bookIds) => {
       const prev = queryClient.getQueryData<ShelfCache>(shelfQueryKey) ?? [{}, {}];
-      queryClient.setQueryData(shelfQueryKey, withoutBooks(prev, new Set(bookIds)));
-      return { prev };
+      const removedKeys = new Set(bookIds);
+      queryClient.setQueryData(shelfQueryKey, withoutBooks(prev, removedKeys));
+      return { prev, removedKeys };
+    },
+    onSuccess: (removedCount) => {
+      if (removedCount > 0) sileo.success({ title: "Книги убраны с полки", duration: 2500 });
     },
     onError: (_err, _bookIds, ctx) => {
-      if (ctx?.prev) queryClient.setQueryData(shelfQueryKey, ctx.prev);
+      if (ctx?.prev && ctx.removedKeys) {
+        const current = queryClient.getQueryData<ShelfCache>(shelfQueryKey) ?? [{}, {}];
+        queryClient.setQueryData(shelfQueryKey, restoreRemovedBooks(current, ctx.prev, ctx.removedKeys));
+      }
+      sileo.error({ title: "Не удалось изменить полку", description: "Изменения отменены. Попробуйте ещё раз." });
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: shelfQueryKey });
@@ -1078,39 +1125,21 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
     }
   }, [isAuthenticated, serverShelf, localShelf, queryClient, removeBooksMutation]);
 
-  const importLocalShelf = useCallback(async () => {
+  const retryGuestShelfImport = useCallback(() => {
+    if (!isAuthenticated || importMutation.isPending) return;
     const guestShelf = loadLocalShelf();
     if (Object.keys(guestShelf).length === 0) return;
-    const meta = loadLocalShelfMeta();
-    try {
-      await apiImportShelf(
-        guestShelf,
-        meta,
-        loadLocalReadingSessions(),
-        loadLocalPlannedStartDates(),
-        loadLocalShelfReasons(),
-      );
-      setLocalShelf({});
-      setLocalShelfMeta({});
-      setLocalReadingSessions({});
-      setLocalPlannedStartDates({});
-      setLocalShelfReasons({});
-      try {
-        localStorage.removeItem(STORAGE_KEY);
-        localStorage.removeItem(SHELF_META_KEY);
-        localStorage.removeItem(READING_SESSIONS_KEY);
-        localStorage.removeItem(PLANNED_START_DATES_KEY);
-        localStorage.removeItem(SHELF_REASONS_KEY);
-      } catch {
-        // ignore
-      }
-      queryClient.invalidateQueries({ queryKey: shelfQueryKey });
-    } catch (err) {
-      shelfLogger.warn("Ручной импорт полки не удался", {
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-  }, [queryClient]);
+    mergedRef.current = true;
+    importMutation.mutate(guestShelf);
+  }, [isAuthenticated, importMutation]);
+
+  const importLocalShelf = useCallback(async () => {
+    if (!isAuthenticated || importMutation.isPending) return;
+    const guestShelf = loadLocalShelf();
+    if (Object.keys(guestShelf).length === 0) return;
+    mergedRef.current = true;
+    await importMutation.mutateAsync(guestShelf);
+  }, [isAuthenticated, importMutation]);
 
   const counts = useMemo(() => {
     let readCount = 0;
@@ -1159,6 +1188,8 @@ export function BookshelfProvider({ children }: { children: ReactNode }) {
     removeStatus,
     removeBooks,
     clearShelf,
+    guestShelfImportStatus: importMutation.isPending ? "pending" : importMutation.isError ? "error" : "idle",
+    retryGuestShelfImport,
     importLocalShelf,
   };
 

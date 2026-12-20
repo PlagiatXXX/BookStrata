@@ -5,6 +5,7 @@ import { render, screen, waitFor, fireEvent } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import UserProfilePage from "./UserProfilePage"
+import { ApiRequestError } from "@/lib/api-client"
 
 const m = vi.hoisted(() => ({
   seoHead: vi.fn(),
@@ -345,15 +346,30 @@ describe("UserProfilePage", () => {
 
   /* ── Ошибки и пустые состояния ── */
 
-  it("ошибка загрузки профиля показывает прежнее состояние ошибки", async () => {
+  it("ответ 404 отображается как отсутствие пользователя", async () => {
     setViewer(99)
-    m.apiGetPublicUser.mockRejectedValue(new Error("Пользователь не найден"))
+    m.apiGetPublicUser.mockRejectedValue(new ApiRequestError("NOT_FOUND", "Пользователь не найден", 404))
     renderWithRoute(String(OWNER_ID))
 
     await waitFor(() => {
       expect(screen.getByText("Пользователь не найден")).toBeDefined()
     })
     expect(screen.getByRole("button", { name: /Назад/ })).toBeDefined()
+  })
+
+  it("не маскирует временный сбой сети под 404 и позволяет повторить загрузку", async () => {
+    setViewer(99)
+    m.apiGetPublicUser
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(mockPublicUser)
+    renderWithRoute(String(OWNER_ID))
+
+    const retryButton = await screen.findByRole("button", { name: /Попробовать снова/ })
+    expect(screen.getByText("Не удалось загрузить профиль")).toBeDefined()
+    fireEvent.click(retryButton)
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "fedor" })).toBeDefined()
+    })
   })
 
   it("показывается сообщение, если нет публичных тир-листов", async () => {

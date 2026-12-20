@@ -15,6 +15,7 @@ import { UserSearchSection } from "./components/UserSearchSection";
 import { useAuth } from "@/hooks/useAuthContext";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { Spinner } from "@/components/Spinner";
+import { sileo } from "sileo";
 import type { DiscussionTopic } from "@/types/discussions";
 import "./ForumPage.css";
 
@@ -25,7 +26,10 @@ export default function ForumPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, isAuthenticated } = useAuth();
   const [showCuratorModal, setShowCuratorModal] = useState(false);
-  const activeTab = (searchParams.get("tab") as "battles" | "discussions" | "forum" | "users") || "battles";
+  const requestedTab = searchParams.get("tab");
+  const activeTab = requestedTab === "discussions" || requestedTab === "forum" || requestedTab === "users"
+    ? requestedTab
+    : "battles";
   const [selectedTopic, setSelectedTopic] = useState<{ id: string } | null>(null);
   const [showCreateTopic, setShowCreateTopic] = useState(false);
   const [topicTitle, setTopicTitle] = useState("");
@@ -73,7 +77,7 @@ export default function ForumPage() {
 goToTab("forum");
       refetchTopics();
     } catch {
-      // ignore
+      sileo.error({ title: "Не удалось создать тему", description: "Попробуйте снова позже" });
     } finally {
       setCreating(false);
     }
@@ -97,7 +101,7 @@ goToTab("forum");
       await pinTopic(topicId);
       refetchTopics();
     } catch {
-      // ignore
+      sileo.error({ title: "Не удалось изменить закрепление", description: "Попробуйте снова позже" });
     } finally {
       setPinning(null);
     }
@@ -109,7 +113,7 @@ goToTab("forum");
       await deleteTopic(topicId);
       refetchTopics();
     } catch {
-      // ignore
+      sileo.error({ title: "Не удалось удалить тему", description: "Попробуйте снова позже" });
     }
   };
 

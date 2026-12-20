@@ -30,6 +30,8 @@ vi.mock("../../lib/prisma.js", () => {
       findFirst: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      delete: vi.fn(),
+      deleteMany: vi.fn(),
       findUnique: vi.fn(),
       updateMany: vi.fn(),
     },
@@ -49,6 +51,8 @@ import {
   removeShelfBooks,
   importShelf,
   updateReadingSession,
+  deleteReadingSession,
+  clearReadingSessions,
   createReadingSession,
   updatePlannedStartDate,
   getPublicShelfByUsername,
@@ -199,7 +203,14 @@ describe("Shelf Service", () => {
         seriesOrder: null,
         series: null,
       },
-      readingSessions: [],
+      readingSessions: [{
+        id: 5,
+        startedAt: null,
+        finishedAt: null,
+        currentPage: null,
+        rating: null,
+        clientId: "private-client-token",
+      }],
     };
 
     it("закрытая полка для анонима — без записей", async () => {
@@ -259,6 +270,9 @@ describe("Shelf Service", () => {
 
       const result = await getPublicShelfByUsername("owner77", null);
       expect(result.isPublic).toBe(true);
+      if (result.isPublic) {
+        expect(result.entries[0].readingSessions[0].clientId).toBeNull();
+      }
     });
   });
 
@@ -349,10 +363,39 @@ describe("Shelf Service", () => {
 
         await updateReadingSession(1, 10, 5, { currentPage: 120 });
 
+        expect(prisma.bookReadingSession.findFirst).toHaveBeenCalledWith({
+          where: { id: 5, bookId: 10, userId: 1 },
+          select: { id: true },
+        });
         expect(prisma.bookReadingSession.update).toHaveBeenCalledWith({
           where: { id: 5 },
           data: { currentPage: 120 },
         });
+      });
+
+      it("не позволяет изменить чужую сессию по известному ID", async () => {
+        const { prisma } = await import("../../lib/prisma.js");
+        vi.mocked(prisma.bookReadingSession.findFirst).mockResolvedValue(null);
+
+        await expect(updateReadingSession(1, 10, 5, { currentPage: 120 }))
+          .rejects.toBeInstanceOf(NotFoundError);
+        expect(prisma.bookReadingSession.update).not.toHaveBeenCalled();
+      });
+
+      it("не позволяет удалить чужую сессию по известному ID", async () => {
+        const { prisma } = await import("../../lib/prisma.js");
+        vi.mocked(prisma.bookReadingSession.findFirst).mockResolvedValue(null);
+
+        await expect(deleteReadingSession(1, 10, 5)).rejects.toBeInstanceOf(NotFoundError);
+        expect(prisma.bookReadingSession.delete).not.toHaveBeenCalled();
+      });
+
+      it("очищает историю только если книга принадлежит полке пользователя", async () => {
+        const { prisma } = await import("../../lib/prisma.js");
+        vi.mocked(prisma.bookStatus.findUnique).mockResolvedValue(null);
+
+        await expect(clearReadingSessions(1, 10)).rejects.toBeInstanceOf(NotFoundError);
+        expect(prisma.bookReadingSession.deleteMany).not.toHaveBeenCalled();
       });
 
       it("отклоняет прогресс выше количества страниц", async () => {

@@ -201,6 +201,25 @@ describe("useTierListActions", () => {
   });
 
   describe("renameTierList", () => {
+    it("показывает пользователю ошибку при сбое API переименования", async () => {
+      vi.mocked(apiModule.updateTierListTitle).mockRejectedValueOnce(new Error("offline"));
+      const onRefetch = vi.fn();
+      const { result } = renderHook(
+        () => useTierListActions({ onRefetch }),
+        { wrapper: createWrapper() },
+      );
+
+      result.current.renameTierList("1", "New name");
+      await vi.waitFor(() => {
+        expect(sileo.error).toHaveBeenCalledWith(expect.objectContaining({
+          title: "Не удалось переименовать список",
+          description: "Попробуйте снова позже",
+        }));
+      });
+      expect(logger.error).toHaveBeenCalled();
+      expect(onRefetch).toHaveBeenCalled();
+    });
+
     it("должен успешно переименовывать тир-лист", async () => {
       vi.mocked(apiModule.updateTierListTitle).mockResolvedValue(
         Promise.resolve({}),
@@ -235,6 +254,24 @@ describe("useTierListActions", () => {
   });
 
   describe("removeTierList", () => {
+    it("показывает пользователю ошибку при сбое API удаления", async () => {
+      vi.mocked(apiModule.deleteTierList).mockRejectedValueOnce(new Error("offline"));
+      const onRefetch = vi.fn();
+      const { result } = renderHook(() => useTierListActions({ onRefetch }), {
+        wrapper: createWrapper(),
+      });
+
+      result.current.removeTierList("1");
+      await vi.waitFor(() => {
+        expect(sileo.error).toHaveBeenCalledWith(expect.objectContaining({
+          title: "Не удалось удалить список",
+          description: "Попробуйте снова позже",
+        }));
+      });
+      expect(logger.error).toHaveBeenCalled();
+      expect(onRefetch).toHaveBeenCalled();
+    });
+
     it("должен успешно удалять тир-лист", async () => {
       vi.mocked(apiModule.deleteTierList).mockResolvedValue({ message: "Tier list deleted successfully" });
 

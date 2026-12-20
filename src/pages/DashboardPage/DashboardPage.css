@@ -1,4 +1,4 @@
-﻿/* src/pages/DashboardPage/DashboardPage.css */
+/* src/pages/DashboardPage/DashboardPage.css */
 
 .dashboard-home {
   flex: 1;
@@ -253,8 +253,8 @@
 
 .dashboard-card__rename,
 .dashboard-card__delete {
-  width: 1.9rem;
-  height: 1.9rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.05);
@@ -294,11 +294,31 @@
   font-size: 1.02rem;
   line-height: 1.2;
   color: #e2e8f0;
+}
+
+.dashboard-card__cover-button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 10px;
+}
+
+.dashboard-card__title-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
   border-radius: 4px;
 }
 
-.dashboard-card__title:focus-visible {
+.dashboard-card__cover-button:focus-visible,
+.dashboard-card__title-button:focus-visible {
   outline: 2px solid #06bcf9;
   outline-offset: 4px;
 }

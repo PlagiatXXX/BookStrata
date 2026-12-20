@@ -83,7 +83,11 @@ export interface BookshelfContextType {
   removeBooks: (bookIds: string[]) => void;
   /** Очистить полку целиком (используется при создании тир-листа «из всех») */
   clearShelf: () => void;
-  /** Импортировать гостевую полку в аккаунт (вызывается после логина) */
+  /** Состояние автоматического импорта гостевой полки после входа */
+  guestShelfImportStatus?: "idle" | "pending" | "error";
+  /** Повторить неудачный импорт гостевой полки */
+  retryGuestShelfImport?: () => void;
+  /** Импортировать гостевую полку в аккаунт */
   importLocalShelf: () => Promise<void>;
 }
 

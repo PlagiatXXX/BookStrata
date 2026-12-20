@@ -6,7 +6,7 @@ import { useContext, useMemo } from "react";
 import { AuthContext } from "@/contexts/auth.context";
 import { useMyReadingDna } from "@/hooks/useMyReadingDna";
 import type { DnaAxesData } from "@/lib/readingDnaApi";
-import { getDnaTicketStorageKey } from "@/pages/ReadingDnaPage/utils/dnaStorage";
+import { decodeDnaStorage, getDnaTicketStorageKey } from "@/pages/ReadingDnaPage/utils/dnaStorage";
 
 const AXIS_KEYS: Array<keyof DnaAxesData> = [
   "storyFocus",
@@ -43,7 +43,8 @@ export function useDnaPoint(): DnaAxesData | null {
     try {
       const raw = window.localStorage.getItem(getDnaTicketStorageKey(userId));
       if (!raw) return null;
-      return validAxes((JSON.parse(raw) as { axes?: unknown })?.axes);
+      const decoded = decodeDnaStorage(JSON.parse(raw));
+      return validAxes((decoded as { axes?: unknown } | null)?.axes);
     } catch {
       return null;
     }

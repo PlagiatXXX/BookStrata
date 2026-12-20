@@ -45,6 +45,7 @@ export default defineConfig({
     },
   },
   server: {
+    allowedHosts: ["5173-iobopveuyi0ah51ao9skf.e2b.app"],
     proxy,
   },
   preview: {

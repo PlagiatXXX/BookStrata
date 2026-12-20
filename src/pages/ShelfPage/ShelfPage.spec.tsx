@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import ShelfPage from "./ShelfPage";
 import { addBooksToTierList } from "@/lib/tierListApi";
+import { fetchShelfBooks, fetchShelfVisibility, updateShelfVisibility } from "@/lib/shelfApi";
 
 vi.mock("@/ui/Header", () => ({ Header: () => null }));
 vi.mock("@/ui/Footer", () => ({ Footer: () => null }));
@@ -267,6 +268,30 @@ describe("ShelfPage — создание тир-листа", () => {
       } as unknown as ReturnType<typeof useBookshelf>);
     });
 
+    it("не показывает пустую полку при ошибке загрузки и позволяет повторить запрос", async () => {
+      vi.mocked(fetchShelfBooks).mockRejectedValueOnce(new Error("offline"));
+      render(<ShelfPage />, { wrapper: createWrapper() });
+
+      expect(await screen.findByRole("heading", { name: "Не удалось загрузить книги полки" })).toBeInTheDocument();
+      expect(screen.queryByText("Полка пока пуста")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Попробовать снова" }));
+      expect(await screen.findByRole("button", { name: /дюна, .*560 страниц/i })).toBeInTheDocument();
+    });
+
+    it("перед публикацией объясняет, какие детали полки станут видны", async () => {
+      vi.mocked(fetchShelfVisibility).mockResolvedValueOnce({ isPublic: false });
+      render(<ShelfPage />, { wrapper: createWrapper() });
+
+      fireEvent.click(await screen.findByRole("button", { name: "Открыть полку для просмотра" }));
+      expect(await screen.findByText(/текущий прогресс чтения, даты, оценки и сохранённые причины «Анхол»/i)).toBeInTheDocument();
+      expect(updateShelfVisibility).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "Открыть полку" }));
+      await waitFor(() => {
+        expect(updateShelfVisibility).toHaveBeenCalledWith(true, expect.anything());
+      });
+    });
+
     it("после смены видимости полки сбрасывает кэш профиля и публичной полки", async () => {
       const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false } },
@@ -299,6 +324,23 @@ describe("ShelfPage — создание тир-листа", () => {
           source: "shelf_page",
         });
       });
+    });
+
+    it("сообщает, если не удалось изменить видимость полки", async () => {
+      const { sileo } = await import("sileo");
+      vi.mocked(updateShelfVisibility).mockRejectedValueOnce(new Error("offline"));
+      render(<ShelfPage />, { wrapper: createWrapper() });
+
+      fireEvent.click(await screen.findByRole("button", {
+        name: "Закрыть полку для просмотра другими",
+      }));
+
+      await waitFor(() => {
+        expect(sileo.error).toHaveBeenCalledWith(expect.objectContaining({
+          title: "Не удалось изменить видимость полки",
+        }));
+      });
+      expect(apiTrackEvent).not.toHaveBeenCalledWith("shelf_visibility_changed", expect.anything());
     });
 
     it("открывает модалку создания из активной вкладки", async () => {
@@ -517,6 +559,44 @@ describe("ShelfPage — создание тир-листа", () => {
       expect(
         screen.getByRole("button", { name: /дюна, .*560 страниц/i }),
       ).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("вкладки полки доступны стрелками, Home и End с roving tabindex", async () => {
+      render(<ShelfPage />, { wrapper: createWrapper() });
+      fireEvent.click(await screen.findByRole("tab", { name: /^читаю \d+$/i }));
+      const tabs = await screen.findAllByRole("tab");
+      const firstTab = tabs[0]!;
+      const selectedTab = screen.getByRole("tab", { name: /^читаю \d+$/i });
+
+      expect(selectedTab).toHaveAttribute("tabindex", "0");
+      expect(firstTab).toHaveAttribute("tabindex", "-1");
+      fireEvent.keyDown(selectedTab, { key: "ArrowRight" });
+
+      const readTab = screen.getByRole("tab", { name: /^прочитано \d+$/i });
+      expect(readTab).toHaveFocus();
+      expect(readTab).toHaveAttribute("aria-selected", "true");
+      expect(readTab).toHaveAttribute("aria-controls", "shelf-panel-read");
+      expect(document.getElementById("shelf-panel-reading")).toBeInTheDocument();
+
+      fireEvent.keyDown(readTab, { key: "End" });
+      expect(screen.getByRole("tab", { name: /^анхол \d+$/i })).toHaveFocus();
+      fireEvent.keyDown(screen.getByRole("tab", { name: /^анхол \d+$/i }), { key: "Home" });
+      expect(screen.getByRole("tab", { name: /^все книги \d+$/i })).toHaveFocus();
+    });
+
+    it("нижняя карточка переводит фокус внутрь и возвращает его при закрытии", async () => {
+      render(<ShelfPage />, { wrapper: createWrapper() });
+      fireEvent.click(await screen.findByRole("tab", { name: /^читаю \d+$/i }));
+      fireEvent.click(screen.getByRole("button", { name: /дюна, .*560 страниц/i }));
+      const peek = await screen.findByRole("button", { name: /подробнее о книге «дюна»/i, hidden: true });
+      fireEvent.click(peek);
+
+      const dialog = await screen.findByRole("dialog", { name: "Книга «Дюна»" });
+      const closeButton = within(dialog).getByRole("button", { name: "Закрыть карточку книги" });
+      await waitFor(() => expect(closeButton).toHaveFocus());
+
+      fireEvent.click(closeButton);
+      await waitFor(() => expect(screen.getByRole("button", { name: /подробнее о книге «дюна»/i, hidden: true })).toHaveFocus());
     });
 
     it("крестик сворачивает развёрнутую карточку в мини-плашку", async () => {

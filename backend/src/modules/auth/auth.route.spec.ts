@@ -213,6 +213,38 @@ describe("Response envelope — схемы сериализации не тер�
     expect(res.json().data.username).toBe("vlp");
   });
 
+  it("auth failure logs exclude submitted email and username", async () => {
+    const warn = vi.spyOn(app.log, "warn");
+    const submittedEmail = "private-user@example.test";
+    const submittedUsername = "private_username";
+
+    mocks.authService.register.mockRejectedValue(new Error("Пользователь уже зарегистрирован"));
+    await app.inject({
+      method: "POST",
+      url: "/api/auth/register",
+      payload: {
+        username: submittedUsername,
+        email: submittedEmail,
+        password: "password123",
+        acceptedTerms: true,
+      },
+    });
+
+    mocks.authService.login.mockRejectedValue(new Error("Неверное имя пользователя или пароль"));
+    await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { username: submittedUsername, password: "password123" },
+    });
+
+    expect(warn).toHaveBeenCalledTimes(2);
+    const serializedLogs = JSON.stringify(warn.mock.calls);
+    expect(serializedLogs).not.toContain(submittedEmail);
+    expect(serializedLogs).not.toContain(submittedUsername);
+    expect(serializedLogs).toContain("registration_conflict");
+    expect(serializedLogs).toContain("login_failed");
+  });
+
   it("POST /validate — 200 отдаёт data.valid/data.userId/data.username, а не пустой объект", async () => {
     mocks.tokenService.validateToken.mockReturnValue({
       userId: 58,

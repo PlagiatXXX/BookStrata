@@ -23,6 +23,13 @@ describe('TierListCard', () => {
     onDelete: vi.fn(),
   };
 
+  it('exposes the cover as a named native button and keeps the title semantic', () => {
+    render(<TierListCard {...mockProps} />);
+
+    expect(screen.getByRole("heading", { level: 3, name: "Test Tier List" })).toBeDefined();
+    expect(screen.getAllByRole("button", { name: "Открыть тир-лист: Test Tier List" })).toHaveLength(2);
+  });
+
   it('renders tier list card with basic info', () => {
     render(<TierListCard {...mockProps} />);
 

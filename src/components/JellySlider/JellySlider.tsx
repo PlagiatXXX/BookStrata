@@ -5,6 +5,7 @@ export interface JellySliderProps {
   onChange: (value: number) => void;
   theme?: "dark" | "craft";
   ariaLabel?: string;
+  ariaValueText?: string;
   className?: string;
   caption?: React.ReactNode;
 }
@@ -70,6 +71,7 @@ export function JellySlider({
   onChange,
   theme = "dark",
   ariaLabel = "Ползунок",
+  ariaValueText,
   className = "",
   caption,
 }: JellySliderProps) {
@@ -470,6 +472,7 @@ export function JellySlider({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={value}
+          aria-valuetext={ariaValueText}
           onKeyDown={handleKeyDown}
           onFocus={handleFocus}
           onBlur={handleBlur}

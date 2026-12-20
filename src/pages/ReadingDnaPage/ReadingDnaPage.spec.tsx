@@ -6,6 +6,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ReadingDnaPage from "./ReadingDnaPage";
 import { AuthContext, type AuthContextType, type AuthUser } from "@/contexts/auth.context";
 import * as readingDnaApi from "@/lib/readingDnaApi";
+import { decodeDnaStorage } from "./utils/dnaStorage";
+import { sileo } from "sileo";
+
+vi.mock("sileo", () => ({
+  sileo: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+}));
 
 vi.mock("@/components/SEO/SEOHead", () => ({
   SEOHead: () => null,
@@ -57,28 +63,35 @@ function renderPage(
     defaultOptions: { queries: { retry: false } },
   });
 
-  const authValue: AuthContextType = {
-    user: authUser,
-    isLoading: false,
-    isAuthenticated: Boolean(authUser),
-    logout: vi.fn(),
-    refreshUser: vi.fn(),
-    loginWithData: vi.fn(),
+  const renderWithUser = (user: AuthUser | null) => {
+    const authValue: AuthContextType = {
+      user,
+      isLoading: false,
+      isAuthenticated: Boolean(user),
+      logout: vi.fn(),
+      refreshUser: vi.fn(),
+      loginWithData: vi.fn(),
+    };
+    return (
+      <AuthContext.Provider value={authValue}>
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={[initialRoute]}>
+            <ReadingDnaPage />
+          </MemoryRouter>
+        </QueryClientProvider>
+      </AuthContext.Provider>
+    );
   };
-
-  return render(
-    <AuthContext.Provider value={authValue}>
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[initialRoute]}>
-          <ReadingDnaPage />
-        </MemoryRouter>
-      </QueryClientProvider>
-    </AuthContext.Provider>
-  );
+  const view = render(renderWithUser(authUser));
+  return {
+    ...view,
+    rerenderWithUser: (user: AuthUser | null) => view.rerender(renderWithUser(user)),
+  };
 }
 
 describe("ReadingDnaPage", () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     localStorage.clear();
   });
 
@@ -110,6 +123,29 @@ describe("ReadingDnaPage", () => {
   });
 
   describe("Изоляция хранилища и защита от показа чужого билета", () => {
+    it("не переносит черновик предыдущего пользователя при смене аккаунта без перезагрузки", async () => {
+      const firstDraft = {
+        step: 2,
+        axes: { storyFocus: 91 },
+        favoriteBooks: [{ title: "Черновик первого пользователя" }],
+      };
+      const secondDraft = {
+        step: 1,
+        axes: { storyFocus: 24 },
+        favoriteBooks: [{ title: "Черновик второго пользователя" }],
+      };
+      localStorage.setItem("bs_reading_dna_draft_user_1", JSON.stringify(firstDraft));
+      localStorage.setItem("bs_reading_dna_draft_user_2", JSON.stringify(secondDraft));
+
+      const view = renderPage("/reading-dna", { userId: 1, username: "first", role: "USER" });
+      view.rerenderWithUser({ userId: 2, username: "second", role: "USER" });
+
+      await waitFor(() => {
+        const savedSecondDraft = decodeDnaStorage(JSON.parse(localStorage.getItem("bs_reading_dna_draft_user_2")!)) as typeof secondDraft;
+        expect(savedSecondDraft.axes.storyFocus).toBe(24);
+        expect(savedSecondDraft.favoriteBooks[0].title).toBe("Черновик второго пользователя");
+      });
+    });
     it("авторизованный пользователь без ДНК в базе не видит чужой билет из устаревшего ключа localStorage", () => {
       // Имитируем старый ключ чужого админского билета
       localStorage.setItem(
@@ -143,6 +179,29 @@ describe("ReadingDnaPage", () => {
   });
 
   describe("Основная функциональность", () => {
+    it("показывает ошибку, если браузер не разрешил скопировать ссылку на билет", async () => {
+      const user = userEvent.setup();
+      const ticket = {
+        id: 1,
+        ticketNumber: "BS-1111-A",
+        customName: "Тестер",
+        archetype: "truth-seeker",
+        archetypeName: "Искатель",
+        axes: { storyFocus: 50, emotionalWeight: 50, pace: 50, darkness: 50, scope: 50, complexity: 50 },
+        favoriteBooks: [],
+      };
+      localStorage.setItem("bs_reading_dna_ticket_user_1", JSON.stringify(ticket));
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText: vi.fn().mockRejectedValue(new Error("clipboard denied")) },
+      });
+
+      renderPage("/reading-dna?tab=ticket");
+      await user.click(await screen.findByRole("button", { name: "Скопировать ссылку" }));
+
+      expect(sileo.error).toHaveBeenCalled();
+    });
+
     it("отображает заголовок, навигационные вкладки и переключает архивные документы по клику на вкладку", async () => {
       const user = userEvent.setup();
       renderPage();
@@ -415,6 +474,28 @@ describe("ReadingDnaPage", () => {
       // Должен открыться режим перекалибровки
       expect(await screen.findByText(/Режим архивной перекалибровки/i)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /✕ Отменить перекалибровку/i })).toBeInTheDocument();
+    });
+
+    it("сообщает об ошибке создания билета, а не перекалибровки при первом сохранении", async () => {
+      const user = userEvent.setup();
+      vi.mocked(readingDnaApi.getMyReadingDna).mockResolvedValue(null);
+      vi.mocked(readingDnaApi.saveReadingDna).mockRejectedValue(new Error("offline"));
+      localStorage.setItem("bs_reading_dna_draft_user_1", JSON.stringify({
+        step: 6,
+        axes: { storyFocus: 0, emotionalWeight: 0, pace: 0, darkness: 0, scope: 0, complexity: 0 },
+        favoriteBooks: [{ title: "Книга 1" }, { title: "Книга 2" }, { title: "Книга 3" }],
+        kryptonite: { title: "Криптонит" },
+      }));
+
+      renderPage("/reading-dna?tab=test");
+      await user.click(await screen.findByRole("button", { name: /Запечатать билет/i }));
+
+      await waitFor(() => {
+        expect(sileo.error).toHaveBeenCalledWith(expect.objectContaining({
+          title: "Не удалось сохранить читательский билет",
+          description: "offline",
+        }));
+      });
     });
 
     it("успешное сохранение теста дёргает цель Метрики dna_complete", async () => {

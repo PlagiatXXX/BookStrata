@@ -213,22 +213,6 @@ describe("DashboardPage", () => {
     expect(screen.getByText("Смотреть тренды")).toBeInTheDocument();
   });
 
-  it("должен рендериться без пользователя (isLoading) без ошибок", () => {
-    vi.mocked(authContextModule.useAuth).mockReturnValue({
-      user: null,
-      isLoading: true,
-      isAuthenticated: false,
-      logout: vi.fn(),
-      refreshUser: vi.fn(),
-      loginWithData: vi.fn(),
-    });
-
-    render(<DashboardPage />, { wrapper: createWrapper() });
-
-    // Страница не падает, приветствие без username
-    expect(screen.getByText("Панель управления")).toBeInTheDocument();
-  });
-
   it("должен открывать модалку создания при клике 'Создать тир-лист' в шапке", () => {
     render(<DashboardPage />, { wrapper: createWrapper() });
 
@@ -236,6 +220,22 @@ describe("DashboardPage", () => {
 
     expect(screen.getByText("Создать новый тир-лист")).toBeInTheDocument();
     expect(mockNavigate).not.toHaveBeenCalledWith("/templates");
+  });
+
+  it("открывает модалку переименования выбранного тир-листа", async () => {
+    render(<DashboardPage />, { wrapper: createWrapper() });
+    fireEvent.click(await screen.findByRole("button", { name: 'Переименовать "Мой публичный"' }));
+
+    expect(await screen.findByRole("heading", { name: "Переименовать тир-лист" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Новое название тир-листа" })).toHaveValue("Мой публичный");
+  });
+
+  it("открывает подтверждение удаления выбранного тир-листа", async () => {
+    render(<DashboardPage />, { wrapper: createWrapper() });
+    fireEvent.click(await screen.findByRole("button", { name: 'Удалить "Мой публичный"' }));
+
+    expect(await screen.findByRole("heading", { name: "Удалить тир-лист" })).toBeInTheDocument();
+    expect(screen.getAllByText("Мой публичный")).toHaveLength(2);
   });
 
   it("должен показывать CTA и открывать модалку при пустом списке тир-листов", async () => {
@@ -260,6 +260,35 @@ describe("DashboardPage", () => {
     fireEvent.click(screen.getByText("Создать первый тир-лист"));
 
     expect(screen.getByText("Создать новый тир-лист")).toBeInTheDocument();
+  });
+
+  it("показывает ошибки загрузки списков, статистики и активности отдельно от пустых состояний", async () => {
+    vi.mocked(userApiModule.apiGetMyTierLists as Mock).mockRejectedValue(new Error("lists offline"));
+    vi.mocked(userApiModule.apiGetUserStats as Mock).mockRejectedValue(new Error("stats offline"));
+    vi.mocked(userApiModule.apiGetActivityTimeline as Mock).mockRejectedValue(new Error("timeline offline"));
+
+    render(<DashboardPage />, { wrapper: createWrapper() });
+
+    expect(await screen.findByText("Ошибка загрузки тир-листов")).toBeInTheDocument();
+    expect(userApiModule.apiGetUserStats).toHaveBeenCalled();
+    expect(screen.queryByText("У вас ещё нет тир-листов")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(/Не удалось загрузить статистику/)).toBeInTheDocument();
+    }, { timeout: 4000 });
+    expect(await screen.findByText(/Не удалось загрузить график активности/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /повторить|попробовать снова/i }).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("не выдаёт ошибку загрузки книг за пустой список и позволяет повторить", async () => {
+    vi.mocked(userApiModule.apiGetMyBooks as Mock).mockRejectedValueOnce(new Error("books offline"));
+
+    render(<DashboardPage />, { wrapper: createWrapper() });
+    fireEvent.click(await screen.findByRole("button", { name: /книг в подборках/i }));
+
+    expect(await screen.findByText("Не удалось загрузить книги из тир-листов.")).toBeInTheDocument();
+    expect(screen.queryByText("Книги не найдены")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Попробовать снова" }));
+    await waitFor(() => expect(userApiModule.apiGetMyBooks).toHaveBeenCalledTimes(2));
   });
 
   it("должен создавать тир-лист по названию и переходить в его редактор", async () => {

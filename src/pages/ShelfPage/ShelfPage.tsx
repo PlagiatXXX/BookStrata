@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { BookMarked, Check, ChevronUp, Eye, EyeOff, Flame, Heart, Library, ListPlus, LogIn, Plus, Share2, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -166,6 +166,8 @@ function ShelfPageContent({
     setStatus,
     removeStatus,
     clearShelf,
+    guestShelfImportStatus,
+    retryGuestShelfImport,
   } = useBookshelf();
   const {
     updateSession,
@@ -179,10 +181,12 @@ function ShelfPageContent({
   const [activeStatus, setActiveStatus] = useState(() =>
     readActiveTab(activeTabStorageKey),
   );
+  const shelfTabRefs = useRef(new Map<ShelfTab, HTMLButtonElement>());
   const [selectedBookByStatus, setSelectedBookByStatus] = useState<
     Partial<Record<ShelfTab, string>>
   >({});
   const [isClearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [isVisibilityConfirmOpen, setVisibilityConfirmOpen] = useState(false);
   const [isSearchOpen, setSearchOpen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const queryClient = useQueryClient();
@@ -197,6 +201,7 @@ function ShelfPageContent({
   const visibilityMutation = useMutation({
     mutationFn: updateShelfVisibility,
     onSuccess: (visibility) => {
+      setVisibilityConfirmOpen(false);
       queryClient.invalidateQueries({ queryKey: ["shelf", "visibility"] });
       // Видимость полки видна в профиле (/api/users/:id) и на публичной
       // странице полки — их кэш живёт дольше, сбрасываем сразу
@@ -216,10 +221,20 @@ function ShelfPageContent({
         duration: 3000,
       });
     },
+    onError: () => {
+      sileo.error({
+        title: "Не удалось изменить видимость полки",
+        description: "Проверьте подключение и попробуйте ещё раз. Текущая настройка не изменена.",
+        duration: 4000,
+      });
+    },
   });
   // Мобильный bottom-sheet развёрнут только по явному тапу «Подробнее»:
   // обычный тап по книге лишь поворачивает её и показывает мини-плашку
   const [sheetExpanded, setSheetExpanded] = useState(false);
+  const shelfPeekRef = useRef<HTMLButtonElement>(null);
+  const shelfPanelRef = useRef<HTMLElement>(null);
+  const restoreSheetFocusRef = useRef(false);
   const [isClearHistoryOpen, setClearHistoryOpen] = useState(false);
   const [isRemoveBookOpen, setRemoveBookOpen] = useState(false);
   const [isHelpOpen, setHelpOpen] = useState(false);
@@ -236,7 +251,12 @@ function ShelfPageContent({
     }
   }, [activeStatus, activeTabStorageKey]);
 
-  const { data: serverEntries, isLoading } = useQuery({
+  const {
+    data: serverEntries,
+    isLoading,
+    isError: isBooksLoadError,
+    refetch: refetchShelfBooks,
+  } = useQuery({
     queryKey: ["shelf", "books"],
     queryFn: fetchShelfBooks,
     enabled: isAuthenticated,
@@ -402,19 +422,54 @@ function ShelfPageContent({
   }, [activeStatus, selectedEntry]);
 
   const handleCollapseSheet = useCallback(() => {
+    restoreSheetFocusRef.current = true;
     setSheetExpanded(false);
   }, []);
 
+  useEffect(() => {
+    if (!sheetExpanded) {
+      if (restoreSheetFocusRef.current) {
+        restoreSheetFocusRef.current = false;
+        shelfPeekRef.current?.focus();
+      }
+      return;
+    }
+
+    const panel = shelfPanelRef.current;
+    if (!panel) return;
+    const closeButton = panel.querySelector<HTMLButtonElement>(".shelf-panel__close");
+    closeButton?.focus();
+
+    const trapFocus = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const focusable = Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.offsetParent !== null);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        panel.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    };
+    panel.addEventListener("keydown", trapFocus);
+    return () => panel.removeEventListener("keydown", trapFocus);
+  }, [sheetExpanded]);
+
   const handleRemoveBook = () => {
     if (!selectedEntry) return;
-    const title = selectedEntry.book.title;
     removeStatus(String(selectedEntry.bookId));
     setRemoveBookOpen(false);
-    sileo.success({
-      title: "Книга убрана с полки",
-      description: `«${title}» больше не на вашей полке`,
-      duration: 3000,
-    });
   };
 
   const handleClearHistory = async () => {
@@ -457,6 +512,33 @@ function ShelfPageContent({
     () => booksByStatus.anhol.map(toBook),
     [booksByStatus.anhol],
   );
+
+  const selectShelfTab = (status: ShelfTab) => {
+    if (activeStatus === status) return;
+    setActiveStatus(status);
+    trackShelfEvent("shelf_tab_changed", {
+      source: "shelf_page", fromStatus: activeStatus, toStatus: status,
+    });
+  };
+
+  const handleShelfTabKeyDown = (
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    status: ShelfTab,
+  ) => {
+    const currentIndex = SHELF_TABS.findIndex((tab) => tab.status === status);
+    let nextIndex = currentIndex;
+    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % SHELF_TABS.length;
+    else if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + SHELF_TABS.length) % SHELF_TABS.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = SHELF_TABS.length - 1;
+    else return;
+
+    event.preventDefault();
+    const nextStatus = SHELF_TABS[nextIndex]?.status;
+    if (!nextStatus) return;
+    selectShelfTab(nextStatus);
+    shelfTabRefs.current.get(nextStatus)?.focus();
+  };
 
   const handleOpenSearch = () => {
     setSearchOpen(true);
@@ -610,7 +692,10 @@ function ShelfPageContent({
                   }
                   title={shelfPublic ? "Полка открыта всем" : "Полка закрыта"}
                   disabled={visibilityMutation.isPending}
-                  onClick={() => visibilityMutation.mutate(!shelfPublic)}
+                  onClick={() => {
+                    if (shelfPublic) visibilityMutation.mutate(false);
+                    else setVisibilityConfirmOpen(true);
+                  }}
                 >
                   {shelfPublic ? (
                     <Eye size={16} aria-hidden="true" />
@@ -664,9 +749,39 @@ function ShelfPageContent({
             </div>
           )}
 
+          {isAuthenticated && guestShelfImportStatus === "error" && (
+            <div role="alert" className="clay-card p-4 mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="font-bold text-(--theme-text)">Не удалось перенести книги гостевой полки</p>
+                <p className="text-sm text-(--theme-text-muted)">Книги сохранены на этом устройстве; импорт можно безопасно повторить.</p>
+              </div>
+              <button
+                type="button"
+                onClick={retryGuestShelfImport}
+                className="clay-btn clay-btn-primary clay-btn-sm shrink-0"
+              >
+                Повторить импорт
+              </button>
+            </div>
+          )}
+
           {isAuthenticated && isLoading ? (
             <div className="flex justify-center py-16">
               <Spinner size="lg" />
+            </div>
+          ) : isAuthenticated && isBooksLoadError && !serverEntries ? (
+            <div className="clay-card p-8 text-center max-w-xl mx-auto mt-10">
+              <h2 className="text-xl font-black mb-2">Не удалось загрузить книги полки</h2>
+              <p className="text-sm text-(--theme-text-muted) mb-5">
+                Проверьте подключение и попробуйте ещё раз. Содержимое полки не удалено.
+              </p>
+              <button
+                type="button"
+                onClick={() => void refetchShelfBooks()}
+                className="clay-btn clay-btn-primary clay-btn-sm"
+              >
+                Попробовать снова
+              </button>
             </div>
           ) : (
             <>
@@ -675,18 +790,18 @@ function ShelfPageContent({
                   <button
                     type="button"
                     role="tab"
+                    ref={(element) => {
+                      if (element) shelfTabRefs.current.set(status, element);
+                      else shelfTabRefs.current.delete(status);
+                    }}
                     id={`shelf-tab-${status}`}
                     aria-controls={`shelf-panel-${status}`}
                     aria-selected={activeStatus === status}
+                    tabIndex={activeStatus === status ? 0 : -1}
                     key={status}
                     className={`shelf-tabs__tab${activeStatus === status ? " is-active" : ""}`}
-                    onClick={() => {
-                      if (activeStatus === status) return;
-                      setActiveStatus(status);
-                      trackShelfEvent("shelf_tab_changed", {
-                        source: "shelf_page", fromStatus: activeStatus, toStatus: status,
-                      });
-                    }}
+                    onClick={() => selectShelfTab(status)}
+                    onKeyDown={(event) => handleShelfTabKeyDown(event, status)}
                   >
                     <Icon size={16} aria-hidden="true" />
                     <span>{label}</span>
@@ -694,6 +809,15 @@ function ShelfPageContent({
                   </button>
                 ))}
               </div>
+              {SHELF_TABS.filter(({ status }) => status !== activeStatus).map(({ status }) => (
+                <section
+                  key={status}
+                  id={`shelf-panel-${status}`}
+                  role="tabpanel"
+                  aria-labelledby={`shelf-tab-${status}`}
+                  hidden
+                />
+              ))}
 
               {!isAuthenticated && totalCount === 0 && (
                 <div className="clay-card p-6 mb-6 text-center">
@@ -785,8 +909,12 @@ function ShelfPageContent({
                     />
                   )}
                   <aside
+                    ref={shelfPanelRef}
                     className={`shelf-panel${sheetExpanded ? " is-open" : ""}`}
-                    aria-label="Карточка книги"
+                    role={sheetExpanded ? "dialog" : undefined}
+                    aria-modal={sheetExpanded ? "true" : undefined}
+                    aria-label={selectedEntry ? `Книга «${selectedEntry.book.title}»` : "Карточка книги"}
+                    tabIndex={-1}
                   >
                     <button
                       type="button"
@@ -822,11 +950,12 @@ function ShelfPageContent({
                     )}
                   </aside>
                   {selectedEntry && !sheetExpanded && (
-                    <button
-                      type="button"
-                      className="shelf-peek"
-                      aria-label={`Подробнее о книге «${selectedEntry.book.title}»`}
-                      onClick={() => setSheetExpanded(true)}
+                  <button
+                    ref={shelfPeekRef}
+                    type="button"
+                    className="shelf-peek"
+                    aria-label={`Подробнее о книге «${selectedEntry.book.title}»`}
+                    onClick={() => setSheetExpanded(true)}
                     >
                       {selectedEntry.book.coverImageUrl ? (
                         <img
@@ -859,6 +988,17 @@ function ShelfPageContent({
           )}
         </div>
       </DashboardLayout>
+
+      <ConfirmModal
+        isOpen={isVisibilityConfirmOpen}
+        onClose={() => setVisibilityConfirmOpen(false)}
+        onConfirm={() => visibilityMutation.mutate(true)}
+        title="Открыть полку для всех?"
+        description="Посетители страницы увидят книги на полке, их статусы, текущий прогресс чтения, даты, оценки и сохранённые причины «Анхол». Вы сможете закрыть полку в любой момент."
+        confirmText="Открыть полку"
+        cancelText="Пока закрыта"
+        isLoading={visibilityMutation.isPending}
+      />
 
       <ConfirmModal
         isOpen={isClearConfirmOpen}

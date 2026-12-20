@@ -26,6 +26,7 @@ import { EditorHeader } from "./EditorHeader";
 import { TierListCoverEditor } from "./TierListCoverEditor";
 import { ThemePicker } from "./ThemePicker";
 import { updateTierListDescription, isSeasonalTheme } from "@/lib/tierListApi";
+import { sileo } from "sileo";
 import { SeasonalAtmosphere } from "@/themes/decor/seasonal/SeasonalAtmosphere";
 
 // Кастомный алгоритм коллизий:
@@ -276,9 +277,16 @@ export const EditorLayout = ({
                     onChange={(e) => onDescriptionChange(e.target.value)}
                     onBlur={(e) => {
                       const trimmed = e.target.value.trim();
-                      if (tierListId) {
-                        updateTierListDescription(tierListId, trimmed === "" ? null : trimmed).catch(() => {});
-                      }
+                      // New/demo lists are not persisted yet. Their description is
+                      // included in the create request from the editor state.
+                      if (!tierListId || tierListId === "new") return;
+                      updateTierListDescription(tierListId, trimmed === "" ? null : trimmed).catch(() => {
+                        sileo.error({
+                          title: "Описание не сохранено",
+                          description: "Проверьте соединение и повторите попытку",
+                          duration: 3000,
+                        });
+                      });
                     }}
                     placeholder="О чём этот тир-лист…"
                     rows={3}

@@ -91,7 +91,7 @@ export function useTierListActions({
     createNewTierListMutate({ title, description, theme });
   };
 
-  const { mutateAsync: renameMutation, isPending: isRenaming } = useMutation({
+  const { mutate: renameMutation, isPending: isRenaming } = useMutation({
     mutationFn: ({ id, title }: { id: string; title: string }) =>
       updateTierListTitle(id, title),
     onMutate: async ({ id, title }) => {
@@ -129,6 +129,11 @@ export function useTierListActions({
           : new Error(String(mutationError)),
         { action: "renameTierList" },
       );
+      sileo.error({
+        title: "Не удалось переименовать список",
+        description: "Попробуйте снова позже",
+        duration: 3000,
+      });
     },
     onSettled: () => {
       // Синхронизируем с сервером в любом случае
@@ -138,7 +143,7 @@ export function useTierListActions({
     throwOnError: false,
   });
 
-  const { mutateAsync: deleteMutation, isPending: isDeleting } = useMutation({
+  const { mutate: deleteMutation, isPending: isDeleting } = useMutation({
     mutationFn: (id: string) => deleteTierList(id),
     onMutate: async (id) => {
       await queryClient.cancelQueries({ queryKey: ["userTierLists"] });
@@ -169,6 +174,11 @@ export function useTierListActions({
           : new Error(String(mutationError)),
         { action: "deleteTierList" },
       );
+      sileo.error({
+        title: "Не удалось удалить список",
+        description: "Попробуйте снова позже",
+        duration: 3000,
+      });
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["user", "stats"] });

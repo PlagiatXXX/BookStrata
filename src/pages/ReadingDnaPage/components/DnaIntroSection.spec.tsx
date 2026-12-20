@@ -92,6 +92,35 @@ describe("DnaIntroSection", () => {
     expect(screen.queryByText(/✨/)).not.toBeInTheDocument();
   });
 
+  it("показывает ось фокуса так же, как она измеряется в анкете", () => {
+    renderWithClient(
+      <DnaIntroSection
+        archetypes={mockArchetypes}
+        theme="craft"
+        onStartTest={vi.fn()}
+        onOpenDuel={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("Сюжетный драйв")).toBeInTheDocument();
+    expect(screen.getByText("Психологическая рефлексия")).toBeInTheDocument();
+  });
+
+  it("описывает темп книги, а не скорость чтения человека", () => {
+    renderWithClient(
+      <DnaIntroSection
+        archetypes={mockArchetypes}
+        theme="craft"
+        onStartTest={vi.fn()}
+        onOpenDuel={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("Стремительный темп")).toBeInTheDocument();
+    expect(screen.getByText("Медленное погружение")).toBeInTheDocument();
+    expect(screen.getByText(/Повествование несётся на коротких главах/i)).toBeInTheDocument();
+  });
+
   it("вызывает onStartTest при клике на основную CTA-кнопку", () => {
     const onStartTest = vi.fn();
     renderWithClient(

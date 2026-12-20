@@ -23,6 +23,31 @@ describe("DnaStepFlow", () => {
     expect(screen.getByRole("button", { name: /Дальше/i })).toBeDisabled();
   });
 
+  it("формулирует вторую шкалу как эмоциональный вес, а не усилие чтения", () => {
+    renderWithClient(<DnaStepFlow onComplete={vi.fn()} theme="craft" initialStep={1} />);
+
+    expect(screen.getByText("Какой эмоциональный отклик вы ищете?")).toBeInTheDocument();
+    expect(screen.getByText("Лёгкий отдых")).toBeInTheDocument();
+    expect(screen.getByText("Глубокий катарсис")).toBeInTheDocument();
+  });
+
+  it("передаёт пояснение шкалы в accessible value для screen reader", () => {
+    renderWithClient(<DnaStepFlow onComplete={vi.fn()} theme="craft" initialStep={1} />);
+
+    expect(screen.getByRole("slider")).toHaveAttribute(
+      "aria-valuetext",
+      "Воздушное чтиво. Комедия, уют, лёгкость.",
+    );
+  });
+
+  it("спрашивает о темпе повествования, а не о скорости чтения пользователя", () => {
+    renderWithClient(<DnaStepFlow onComplete={vi.fn()} theme="craft" initialStep={2} />);
+
+    expect(screen.getByText("Какой темп повествования вам ближе?")).toBeInTheDocument();
+    expect(screen.getByText("Стремительный темп")).toBeInTheDocument();
+    expect(screen.getByText("Медленное погружение")).toBeInTheDocument();
+  });
+
   it("позволяет двигать ползунок, разблокирует кнопку «Дальше» и переходит на следующий шаг", async () => {
     const user = userEvent.setup();
     const onAxisChange = vi.fn();
@@ -43,7 +68,7 @@ describe("DnaStepFlow", () => {
     await user.click(nextBtn);
 
     // Перешли на вопрос 2
-    expect(screen.getByText(/Сколько усилий вы готовы вложить\?/i)).toBeInTheDocument();
+    expect(screen.getByText("Какой эмоциональный отклик вы ищете?")).toBeInTheDocument();
   });
 
   it("на 7-м шаге отображает ввод книг с автокомплитом, поле имени и кнопку «Запечатать билет»", async () => {

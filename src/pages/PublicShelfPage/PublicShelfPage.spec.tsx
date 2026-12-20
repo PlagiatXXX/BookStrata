@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import PublicShelfPage from "./PublicShelfPage";
 import { fetchPublicShelf } from "@/lib/shelfApi";
+import { ApiRequestError } from "@/lib/api-client";
 
 vi.mock("@/ui/Header", () => ({ Header: () => null }));
 vi.mock("@/ui/Footer", () => ({ Footer: () => <footer>Footer</footer> }));
@@ -50,6 +51,24 @@ describe("PublicShelfPage", () => {
       ["shelf_tab_changed", { fromStatus: "all", toStatus: "read", source: "public_shelf", pageType: "public" }],
       ["shelf_book_opened", { bookId: "10", status: "read", source: "public_shelf", pageType: "public" }],
     ]);
+  });
+
+  it("показывает сетевую ошибку отдельно и позволяет повторить загрузку", async () => {
+    vi.mocked(fetchPublicShelf)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ isPublic: false, owner } as never);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /Попробовать снова/ }));
+    expect(await screen.findByRole("heading", { name: /Полка пользователя owner77 закрыта/ })).toBeInTheDocument();
+  });
+
+  it("настоящий 404 показывает состояние отсутствующей полки без кнопки повтора", async () => {
+    vi.mocked(fetchPublicShelf).mockRejectedValue(new ApiRequestError("NOT_FOUND", "Не найдено", 404));
+    renderPage();
+
+    expect(await screen.findByRole("heading", { name: "Пользователь не найден" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Попробовать снова/ })).not.toBeInTheDocument();
   });
 
   it("закрытая полка без прав — экран «доступ закрыт», а не 404", async () => {
