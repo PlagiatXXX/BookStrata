@@ -62,6 +62,14 @@ describe("useTasteMatch", () => {
     vi.clearAllMocks()
   })
 
+  it("не запрашивает taste-match для приватного тир-листа", () => {
+    renderHook(
+      () => useTasteMatch({ ...sampleApiData, isPublic: false }, true),
+      { wrapper: createWrapper() },
+    )
+    expect(mockGet).not.toHaveBeenCalled()
+  })
+
   it("возвращает hasAny=false когда нет apiData", () => {
     const { result } = renderHook(
       () => useTasteMatch(undefined, true),

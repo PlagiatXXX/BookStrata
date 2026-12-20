@@ -4,6 +4,7 @@ import {
   type TierListTasteMatchResult,
 } from "@/lib/tierListApi"
 import type { ApiTierListResponse } from "@/types/api"
+import { ApiRequestError } from "@/lib/api-client"
 
 export interface BookMatchDetail {
   title: string
@@ -68,9 +69,12 @@ export function useTasteMatch(
   const { data, isLoading, isError } = useQuery({
     queryKey: ["tierListTasteMatch", tierListKey],
     queryFn: () => apiGetTierListTasteMatch(tierListKey!),
-    enabled: isReadOnly && !!tierListKey,
+    // Приватный список: taste-match не запрашиваем (бэкенд всё равно ответит 404)
+    enabled: isReadOnly && !!tierListKey && viewedApiData?.isPublic === true,
     staleTime: 2 * 60 * 1000,
-    retry: 2,
+    // 404 не повторяем — список удалён/приватен, повтор бессмыслен
+    retry: (failureCount, error) =>
+      !(error instanceof ApiRequestError && error.status === 404) && failureCount < 2,
   })
 
   if (!data || data.commonBooks === 0) {

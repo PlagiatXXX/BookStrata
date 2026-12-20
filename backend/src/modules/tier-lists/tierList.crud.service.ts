@@ -286,6 +286,7 @@ function normalizeBookKey(title: string, author: string | null): string {
 export async function getTierListTasteMatch(
   tierListIdOrSlug: string,
   currentUserId?: number,
+  options?: { isStaffViewer?: boolean },
 ) {
   const realId = await resolveTierListId(tierListIdOrSlug);
 
@@ -307,8 +308,9 @@ export async function getTierListTasteMatch(
     return { matchPercent: 0, commonBooks: 0, totalBooks: 0, matches: [] };
   }
 
-  // Taste-match must not expose any derived information about another user's private list.
-  if (!tierList.isPublic && tierList.userId !== currentUserId) {
+  // Taste-match must not expose any derived information about another user's
+  // private list — except for staff audit-preview, mirroring the main GET route.
+  if (!tierList.isPublic && tierList.userId !== currentUserId && !options?.isStaffViewer) {
     throw new Error("Tier list not found");
   }
 

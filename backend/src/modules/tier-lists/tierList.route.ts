@@ -400,6 +400,7 @@ export async function tierListRoutes(fastify: FastifyInstance) {
         const result = await service.getTierListTasteMatch(
           tierListIdOrSlug,
           currentUserId,
+          { isStaffViewer: isStaff(request.user) },
         );
         return reply.code(200).send({ data: result });
       } catch (err: any) {

@@ -47,4 +47,16 @@ describe("getTierListTasteMatch private-list access", () => {
       matches: [],
     });
   });
+
+  it("allows staff (admin/moderator) to preview taste-match of another user's private list", async () => {
+    mocks.findUserTierListIds.mockResolvedValue([]);
+
+    await expect(
+      getTierListTasteMatch("private-list-id", 11, { isStaffViewer: true }),
+    ).resolves.toMatchObject({
+      totalBooks: 0,
+      matches: [],
+    });
+    expect(mocks.findUserTierListIds).toHaveBeenCalledWith(11);
+  });
 });
