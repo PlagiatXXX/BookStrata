@@ -855,6 +855,26 @@
   border-color: rgba(212, 175, 55, 0.4);
 }
 
+.templates-page .dashboard-card__cover-button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 0.5rem;
+}
+
+.templates-page .dashboard-card__title-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .templates-page .dashboard-card__title {
   margin: 0.5rem 0 0;
   font-family: var(--tpl-font-display);
