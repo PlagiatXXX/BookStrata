@@ -19,7 +19,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "slow-plot-alive-heroes",
     axes: ["storyFocus", "pace"],
-    text: "Прочитали 100 страниц. Сюжет почти не сдвинулся, но герои уже как живые.",
+    text: "Прочитали 100 страниц. Сюжет почти не сдвинулся, но герои уже как живые. Продолжите читать?",
     options: [
       { label: "Продолжу — героев уже держит лучше сюжета",
         signals: { storyFocus: 1, pace: 1 },
@@ -33,7 +33,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "draining-book",
     axes: ["emotionalWeight"],
-    text: "Книга выматывает: после 30 страниц чувствуешь себя выжатым, но не отпускает.",
+    text: "Книга выматывает: после 30 страниц чувствуешь себя выжатым, но не отпускает. Дочитаете её до конца?",
     options: [
       { label: "Дочитываю. Такие и остаются со мной",
         signals: { emotionalWeight: 1 },
@@ -47,7 +47,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "hero-loses-everything",
     axes: ["darkness"],
-    text: "К середине книги герой теряет работу, дом и человека, которого любил. Дальше, судя по всему, будет только хуже.",
+    text: "К середине книги герой теряет работу, дом и человека, которого любил. Дальше, судя по всему, будет только хуже. Продолжите читать?",
     options: [
       { label: "Это честно. Иду дальше",
         signals: { darkness: 1 },
@@ -61,7 +61,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "half-page-sentence",
     axes: ["complexity"],
-    text: "Предложение на полстраницы. Перечитали трижды, чтобы понять.",
+    text: "Предложение на полстраницы. Перечитали трижды, чтобы понять. Такое чтение вам в радость или в тягость?",
     options: [
       { label: "Кайф. Ради такого и читаю",
         signals: { complexity: 1 },
@@ -75,7 +75,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "one-room-family",
     axes: ["scope"],
-    text: "Восемьсот страниц — одна семья, одна квартира, ни одного сражения.",
+    text: "Восемьсот страниц — одна семья, одна квартира, ни одного сражения. Возьмётесь за такую книгу?",
     options: [
       { label: "Камерность затягивает сильнее армий",
         signals: { scope: -1 },
@@ -89,7 +89,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "perfect-intrigue-flat-heroes",
     axes: ["storyFocus"],
-    text: "Интрига идеальная, но герои — чистые функции сюжета.",
+    text: "Интрига идеальная, но герои — чистые функции сюжета. Дочитаете до финала?",
     options: [
       { label: "Интрига держит до конца",
         signals: { storyFocus: -1 },
@@ -103,7 +103,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "month-or-two-evenings",
     axes: ["pace"],
-    text: "Перед вами отпуск. Выбор: толстый роман на месяц или короткая вещь на два вечера.",
+    text: "Перед вами отпуск. Выбор: толстый роман на месяц или короткая вещь на два вечера. Что выберете?",
     options: [
       { label: "Беру толстый и погружаюсь надолго",
         signals: { pace: 1 },
@@ -117,7 +117,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "ruthless-finale",
     axes: ["darkness", "emotionalWeight"],
-    text: "Финал честный и безжалостный. Хорошего финала не будет.",
+    text: "Финал честный и безжалостный. Хорошего финала не будет. Готовы читать такое до конца?",
     options: [
       { label: "Сильный финал важнее хорошего",
         signals: { darkness: 1, emotionalWeight: 1 },
@@ -131,7 +131,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "world-encyclopedia",
     axes: ["scope", "complexity"],
-    text: "Девятьсот страниц устройства мира: карты, схемы родословных, история империй.",
+    text: "Девятьсот страниц устройства мира: карты, схемы родословных, история империй. Интересно вам такое читать?",
     options: [
       { label: "Обожаю вникать, как устроен мир",
         signals: { scope: 1, complexity: 1 },
@@ -145,7 +145,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "mean-act-for-loved-ones",
     axes: ["storyFocus"],
-    text: "Герой совершает подлый поступок — ради близких, но всё равно подлый.",
+    text: "Герой совершает подлый поступок — ради близких, но всё равно подлый. Продолжите читать, чтобы узнать, куда это выведет?",
     options: [
       { label: "Понимаю мотив. Интересно, куда это выведет",
         signals: { storyFocus: 1 },
@@ -159,7 +159,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "quiet-book-work",
     axes: ["emotionalWeight", "complexity"],
-    text: "Книгу нужно читать в тишине, перечитывая абзацы. Телефон — в другой комнате.",
+    text: "Книгу нужно читать в тишине, перечитывая абзацы. Телефон — в другой комнате. Готовы так читать?",
     options: [
       { label: "Книга-работа на выходные — моё",
         signals: { emotionalWeight: 1, complexity: 1 },
@@ -173,7 +173,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "essay-chapters",
     axes: ["storyFocus", "complexity"],
-    text: "Главы — сплошные эссе и размышления. Сюжета почти нет, но идеи цепляют.",
+    text: "Главы — сплошные эссе и размышления. Сюжета почти нет, но идеи цепляют. Будете читать дальше?",
     options: [
       { label: "Заходит, если есть о чём подумать",
         signals: { storyFocus: 1, complexity: 1 },
@@ -187,7 +187,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "family-after-funeral",
     axes: ["storyFocus", "emotionalWeight"],
-    text: "Книга о семье после похорон. Событий почти нет: разговоры на кухне, обиды, молчание.",
+    text: "Книга о семье после похорон. Событий почти нет: разговоры на кухне, обиды, молчание. Возьмётесь за неё?",
     options: [
       { label: "Читаю: ради этих людей и недосказанного",
         signals: { storyFocus: 1, emotionalWeight: 1 },
@@ -201,7 +201,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "light-heroes-or-plot-choice",
     axes: ["storyFocus", "emotionalWeight"],
-    text: "На вечер две книги: светлая история живых героев без драм и жёсткий триллер с сильным сюжетом, после которого неспокойно.",
+    text: "На вечер две книги: светлая история живых героев без драм и жёсткий триллер с сильным сюжетом, после которого неспокойно. Что выберете?",
     options: [
       { label: "Беру светлую про людей — герои важнее, и пусть будет легко",
         signals: { storyFocus: 1, emotionalWeight: -1 },
@@ -215,7 +215,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "reread-after-hard-year",
     axes: ["storyFocus", "emotionalWeight"],
-    text: "Перечитываете любимую книгу после тяжёлого года. Герои те же, а вы изменились — и последние главы теперь читаются иначе.",
+    text: "Перечитываете любимую книгу после тяжёлого года. Герои те же, а вы изменились — и последние главы теперь читаются иначе. Дочитаете её до конца?",
     options: [
       { label: "Перечитываю до конца: важно понять, как герои это проживают",
         signals: { storyFocus: 1, emotionalWeight: 1 },
@@ -229,7 +229,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "gift-slow-first-hundred",
     axes: ["storyFocus", "pace"],
-    text: "Книга в подарок. Первые сто страниц — медленное знакомство с героями, ничего не происходит.",
+    text: "Книга в подарок. Первые сто страниц — медленное знакомство с героями, ничего не происходит. Продолжите читать?",
     options: [
       { label: "Читаю не спеша, привыкаю к людям",
         signals: { storyFocus: 1, pace: 1 },
@@ -243,7 +243,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "chapter-a-week",
     axes: ["storyFocus", "pace"],
-    text: "Роман читается по главе в неделю в книжном клубе. Герой меняется едва заметно, поворотов почти нет.",
+    text: "Роман читается по главе в неделю в книжном клубе. Герой меняется едва заметно, поворотов почти нет. Подойдёт ли вам такой темп?",
     options: [
       { label: "Жду неделю ради этой медленной смены",
         signals: { storyFocus: 1, pace: 1 },
@@ -257,7 +257,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "villain-for-family",
     axes: ["storyFocus", "darkness"],
-    text: "Герой спасает брата, но ради этого подставляет невиновного человека. Дальше ему предстоит ещё не раз выбирать так.",
+    text: "Герой спасает брата, но ради этого подставляет невиновного человека. Дальше ему предстоит ещё не раз выбирать так. Продолжите читать?",
     options: [
       { label: "Остаюсь: мотивы и цена поступка интереснее его чистоты",
         signals: { storyFocus: 1, darkness: 1 },
@@ -271,7 +271,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "betrayal-makes-plot-better",
     axes: ["storyFocus", "darkness"],
-    text: "Посреди книги герой предает друга. Сюжет от этого становится только интереснее.",
+    text: "Посреди книги герой предает друга. Сюжет от этого становится только интереснее. Будете читать дальше?",
     options: [
       { label: "Читаю дальше: интересно, как он с этим будет жить",
         signals: { storyFocus: 1, darkness: 1 },
@@ -285,7 +285,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "hope-or-dark-detective",
     axes: ["storyFocus", "darkness"],
-    text: "Выбираете на вечер: тёмный детектив с безжалостной развязкой или светлую историю про тех же героев, где всё кончается хорошо, но сюжет попроще.",
+    text: "Выбираете на вечер: тёмный детектив с безжалостной развязкой или светлую историю про тех же героев, где всё кончается хорошо, но сюжет попроще. Что выберете?",
     options: [
       { label: "Светлую: люди важнее, и мне нужен свет в финале",
         signals: { storyFocus: 1, darkness: -1 },
@@ -299,7 +299,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "village-or-empire",
     axes: ["storyFocus", "scope"],
-    text: "Выбор вечера: роман о соседях по деревне, где за триста страниц ничего глобального не случается, или эпопея о падении империи.",
+    text: "Выбор вечера: роман о соседях по деревне, где за триста страниц ничего глобального не случается, или эпопея о падении империи. Что выберете?",
     options: [
       { label: "Беру деревню: мне хватает людей в маленьком мире",
         signals: { storyFocus: 1, scope: -1 },
@@ -313,7 +313,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "one-day-in-big-city",
     axes: ["storyFocus", "scope"],
-    text: "Книга об одном дне из жизни женщины в большом городе. Город огромный, а история — камерная.",
+    text: "Книга об одном дне из жизни женщины в большом городе. Город огромный, а история — камерная. Возьмётесь за неё?",
     options: [
       { label: "Читаю: один день и один человек — то, что нужно",
         signals: { storyFocus: 1, scope: -1 },
@@ -327,7 +327,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "gift-unreliable-narrator",
     axes: ["storyFocus", "complexity"],
-    text: "Друг подарил роман с ненадёжным рассказчиком. Кому верить — непонятно до последней страницы.",
+    text: "Друг подарил роман с ненадёжным рассказчиком. Кому верить — непонятно до последней страницы. Понравится ли вам такая книга?",
     options: [
       { label: "Разгадываю его версии до конца: человек важнее прямой истории",
         signals: { storyFocus: 1, complexity: 1 },
@@ -341,7 +341,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "diary-with-gaps",
     axes: ["storyFocus", "complexity"],
-    text: "Дневник героя с провалами памяти: даты не сходятся, главы обрываются на полуслове.",
+    text: "Дневник героя с провалами памяти: даты не сходятся, главы обрываются на полуслове. Будете читать дальше?",
     options: [
       { label: "Собираю человека из обрывков — это и есть книга",
         signals: { storyFocus: 1, complexity: 1 },
@@ -355,7 +355,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "thick-heavy-vacation",
     axes: ["emotionalWeight", "pace"],
-    text: "На отпуск осталась одна толстая книга. Она тяжёлая по теме, и читать её — не меньше месяца.",
+    text: "На отпуск осталась одна толстая книга. Она тяжёлая по теме, и читать её — не меньше месяца. Что выберете?",
     options: [
       { label: "Беру её на месяц: долгий и тяжёлый роман — в самый раз",
         signals: { emotionalWeight: 1, pace: 1 },
@@ -369,7 +369,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "short-sad-weekend-gift",
     axes: ["emotionalWeight", "pace"],
-    text: "Друг дал книгу на выходные. Она грустная, но короткая: за один вечер можно закончить.",
+    text: "Друг дал книгу на выходные. Она грустная, но короткая: за один вечер можно закончить. Что выберете?",
     options: [
       { label: "Читаю за один вечер, даже если накроет",
         signals: { emotionalWeight: 1, pace: -1 },
@@ -383,7 +383,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "heavy-chapter-a-day",
     axes: ["emotionalWeight", "pace"],
-    text: "Каждая глава — как удар: после неё нужно время, прежде чем читать дальше.",
+    text: "Каждая глава — как удар: после неё нужно время, прежде чем читать дальше. Паузы между главами вам подойдут?",
     options: [
       { label: "Читаю по главе в день и дочитываю до конца",
         signals: { emotionalWeight: 1, pace: 1 },
@@ -397,7 +397,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "gift-sad-with-hope",
     axes: ["emotionalWeight", "darkness"],
-    text: "В подарок дали книгу про потерю, но с надеждой в финале. Плакать придется, легко не будет.",
+    text: "В подарок дали книгу про потерю, но с надеждой в финале. Плакать придется, легко не будет. Что выберете?",
     options: [
       { label: "Беру: тяжёлая и тёмная тема меня не останавливает",
         signals: { emotionalWeight: 1, darkness: 1 },
@@ -411,7 +411,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "light-road-dark-finale-choice",
     axes: ["emotionalWeight", "darkness"],
-    text: "Две книги на выбор: одна светлая в финале, но тяжёлая по пути, другая лёгкая — с мрачной развязкой.",
+    text: "Две книги на выбор: одна светлая в финале, но тяжёлая по пути, другая лёгкая — с мрачной развязкой. Что выберете?",
     options: [
       { label: "Хочу светлого финала, даже если книга выматывает по дороге",
         signals: { emotionalWeight: 1, darkness: -1 },
@@ -425,7 +425,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "generations-saga",
     axes: ["emotionalWeight", "scope"],
-    text: "Сага на четыре поколения одной семьи. Объём огромный, темы — нелёгкие.",
+    text: "Сага на четыре поколения одной семьи. Объём огромный, темы — нелёгкие. Что выберете?",
     options: [
       { label: "Погружаюсь в поколения: масштаб и тяжесть меня не пугают",
         signals: { emotionalWeight: 1, scope: 1 },
@@ -439,7 +439,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "small-town-after-disaster",
     axes: ["emotionalWeight", "scope"],
-    text: "Книга о маленьком городе после катастрофы. Мир узкий, а читать тяжело.",
+    text: "Книга о маленьком городе после катастрофы. Мир узкий, а читать тяжело. Что выберете?",
     options: [
       { label: "Читаю: узкий мир и тяжёлые чувства — моё",
         signals: { emotionalWeight: 1, scope: -1 },
@@ -453,7 +453,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "poem-about-loss",
     axes: ["emotionalWeight", "complexity"],
-    text: "Стихотворный роман: читать медленно, перечитывать строки, а тема — потеря.",
+    text: "Стихотворный роман о потере: читать придётся медленно, перечитывая строки. Возьмёте такую книгу на вечер?",
     options: [
       { label: "Медленный вечер с трудными строками — именно то",
         signals: { emotionalWeight: 1, complexity: 1 },
@@ -467,7 +467,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "book-club-word-games",
     axes: ["emotionalWeight", "complexity"],
-    text: "Клуб выбрал сложную книгу, но лёгкую по теме — сплошные языковые игры и шутки.",
+    text: "Клуб выбрал сложную книгу, но лёгкую по теме — сплошные языковые игры и шутки. Что выберете?",
     options: [
       { label: "Иду в клуб: разгадывать интересно, даже если легко дышится",
         signals: { emotionalWeight: -1, complexity: 1 },
@@ -481,7 +481,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "slow-dark-thousand-pages",
     axes: ["pace", "darkness"],
-    text: "Тёмный роман на тысячу страниц. Ничего не происходит быстро, и надежды почти нет.",
+    text: "Тёмный роман на тысячу страниц. Ничего не происходит быстро, и надежды почти нет. Что выберете?",
     options: [
       { label: "Растягиваю на месяц: тьма и медленность меня не отпускают",
         signals: { pace: 1, darkness: 1 },
@@ -495,7 +495,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "fast-dark-or-slow-light",
     axes: ["pace", "darkness"],
-    text: "Выбор: быстрый тёмный триллер на два вечера или медленная светлая сага на месяц.",
+    text: "Выбор: быстрый тёмный триллер на два вечера или медленная светлая сага на месяц. Что выберете?",
     options: [
       { label: "Быстрый и тёмный: темп и тьма не пугают",
         signals: { pace: -1, darkness: 1 },
@@ -509,7 +509,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "dark-finale-on-weekend",
     axes: ["pace", "darkness"],
-    text: "До финала тёмной книги осталась глава. Завтра рано вставать, а финал обещают безжалостный.",
+    text: "До финала тёмной книги осталась глава. Завтра рано вставать, а финал обещают безжалостный. Что сделаете?",
     options: [
       { label: "Оставлю финал на выходной и прочитаю не спеша: такая тьма требует времени",
         signals: { pace: 1, darkness: 1 },
@@ -523,7 +523,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "big-empire-week-trip",
     axes: ["pace", "scope"],
-    text: "В отпуск взяли книгу на девятьсот страниц про империю. Поездка — всего неделя.",
+    text: "В отпуск взяли книгу на девятьсот страниц про империю. Поездка — всего неделя. Что выберете?",
     options: [
       { label: "Читаю всю неделю не спеша, мир успеет раскрыться",
         signals: { pace: 1, scope: 1 },
@@ -537,7 +537,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "short-city-or-long-room",
     axes: ["pace", "scope"],
-    text: "Выбор на дорогу: короткая повесть о целом городе за один присест или камерный роман на месяц.",
+    text: "Выбор на дорогу: короткая повесть о целом городе за один присест или камерный роман на месяц. Что выберете?",
     options: [
       { label: "Короткую про город: размах и быстрый финал",
         signals: { pace: -1, scope: 1 },
@@ -551,7 +551,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "difficult-book-weekend",
     axes: ["pace", "complexity"],
-    text: "Сложную книгу осилить можно только за медленные выходные, перечитывая абзацы.",
+    text: "Сложную книгу можно осилить только за медленные выходные, перечитывая абзацы. Готовы потратить на неё выходные?",
     options: [
       { label: "Оставляю выходные под неё: медленно и вникая",
         signals: { pace: 1, complexity: 1 },
@@ -565,7 +565,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "one-night-detective-or-month-novel",
     axes: ["pace", "complexity"],
-    text: "Выбор: сложный детектив на одну ночь или простой медленный роман на месяц.",
+    text: "Выбор: сложный детектив на одну ночь или простой медленный роман на месяц. Что выберете?",
     options: [
       { label: "Детектив за ночь: темп быстрый, загадки люблю",
         signals: { pace: -1, complexity: 1 },
@@ -579,7 +579,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "reread-slowly-with-pencil",
     axes: ["pace", "complexity"],
-    text: "Перечитываете книгу, которую когда-то проглотили за ночь. Теперь хотите читать медленно и замечать слои.",
+    text: "Перечитываете книгу, которую когда-то проглотили за ночь. Теперь хотите читать медленно и замечать слои. Будете перечитывать так?",
     options: [
       { label: "Перечитываю не спеша, с карандашом",
         signals: { pace: 1, complexity: 1 },
@@ -593,7 +593,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "dark-empire-fall",
     axes: ["darkness", "scope"],
-    text: "Эпопея о падении империи: сражения, разрушения, надежды почти нет.",
+    text: "Эпопея о падении империи: сражения, разрушения, надежды почти нет. Что выберете?",
     options: [
       { label: "Читаю до конца: большой мрачный мир меня держит",
         signals: { darkness: 1, scope: 1 },
@@ -607,7 +607,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "dark-village-or-light-epic",
     axes: ["darkness", "scope"],
-    text: "Выбор: тёмная книга о маленькой деревне, где всё гибнет, или светлая эпопея о большом путешествии.",
+    text: "Выбор: тёмная книга о маленькой деревне, где всё гибнет, или светлая эпопея о большом путешествии. Что выберете?",
     options: [
       { label: "Тёмную про деревню: тьма не пугает, масштаб не нужен",
         signals: { darkness: 1, scope: -1 },
@@ -621,7 +621,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "dark-poems-hints",
     axes: ["darkness", "complexity"],
-    text: "Тёмные стихи: образы густые, смысл собирается из полунамёков.",
+    text: "Перед вами тёмные стихи: образы густые, а смысл собирается из полунамёков. Понравится ли вам такое чтение?",
     options: [
       { label: "Вникаю в тьму и полунамёки — ради этого и открывал",
         signals: { darkness: 1, complexity: 1 },
@@ -635,7 +635,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "spoiler-hero-villain",
     axes: ["darkness", "complexity"],
-    text: "В рецензии намекнули: в финале герой окажется злодеем, а книга — мрачная и запутанная.",
+    text: "В рецензии намекнули: в финале герой окажется злодеем, а книга — мрачная и запутанная. Будете читать дальше?",
     options: [
       { label: "Читаю до конца: люблю, когда темно и неясно",
         signals: { darkness: 1, complexity: 1 },
@@ -649,7 +649,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "world-with-maps-vacation",
     axes: ["scope", "complexity"],
-    text: "В отпуск взяли книгу с картами, глоссарием и историей мира на восемьсот страниц.",
+    text: "В отпуск взяли книгу с картами, глоссарием и историей мира на восемьсот страниц. Что выберете?",
     options: [
       { label: "Вникаю в устройство мира не спеша",
         signals: { scope: 1, complexity: 1 },
@@ -663,7 +663,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "small-layers-or-big-easy-saga",
     axes: ["scope", "complexity"],
-    text: "Выбор: камерный роман, но с десятью слоями смыслов, или большая сага, которая читается легко.",
+    text: "Выбор: камерный роман, но с десятью слоями смыслов, или большая сага, которая читается легко. Что выберете?",
     options: [
       { label: "Камерный и сложный: узкий мир, глубокие слои",
         signals: { scope: -1, complexity: 1 },
@@ -677,7 +677,7 @@ export const DAILY_QUESTIONS: DailyQuestionTemplate[] = [
   {
     id: "reread-world-with-notes",
     axes: ["scope", "complexity"],
-    text: "Перечитываете большой роман о мире с заметками на полях: теперь замечаете то, что пропустили в первый раз.",
+    text: "Перечитываете большой роман о мире с заметками на полях: теперь замечаете то, что пропустили в первый раз. Что выберете?",
     options: [
       { label: "Перечитываю ради устройства мира и новых слоёв",
         signals: { scope: 1, complexity: 1 },
