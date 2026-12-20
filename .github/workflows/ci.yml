@@ -70,6 +70,7 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgresql://bookstrata:bookstrata_pass@localhost:5432/bookstrata_test
+      STORAGE_PROVIDER: local
     steps:
       - uses: actions/checkout@v4
 
