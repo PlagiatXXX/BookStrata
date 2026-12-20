@@ -23,6 +23,7 @@ const AdminNewsPage = lazy(() => import("@/pages/AdminNewsPage/AdminNewsPage"));
 const AdminCollectionsPage = lazy(() => import("@/pages/AdminCollectionsPage/AdminCollectionsPage"));
 const AdminDashboard = lazy(() => import("@/pages/AdminDashboard/AdminDashboard"));
 const AdminDonorsPage = lazy(() => import("@/pages/AdminDonorsPage/AdminDonorsPage"));
+const AdminTicketsPage = lazy(() => import("@/pages/AdminTicketsPage/AdminTicketsPage"));
 const AdminBattlesPage = lazy(() => import("@/pages/AdminBattlesPage/AdminBattlesPage"));
 const AdminFeedbackPage = lazy(() => import("@/pages/AdminFeedbackPage/AdminFeedbackPage"));
 const AdminSupportPage = lazy(() => import("@/pages/AdminSupportPage/AdminSupportPage"));
@@ -206,6 +207,14 @@ export const router = createBrowserRouter([
         element: (
           <AdminGuard>
             <AdminDonorsPage />
+          </AdminGuard>
+        ),
+      },
+      {
+        path: "/admin/tickets",
+        element: (
+          <AdminGuard>
+            <AdminTicketsPage />
           </AdminGuard>
         ),
       },

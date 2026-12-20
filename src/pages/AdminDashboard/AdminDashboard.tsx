@@ -1,7 +1,7 @@
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Newspaper, BookOpen, Users, Crown, Sword, Heart, MessageCircle, MessageSquare, BarChart3, ArrowLeft, ShieldAlert, MailQuestion, Library, Feather, Layers } from 'lucide-react'
+import { Newspaper, BookOpen, Users, Crown, Sword, Heart, MessageCircle, MessageSquare, BarChart3, ArrowLeft, ShieldAlert, MailQuestion, Library, Feather, Layers, Ticket } from 'lucide-react'
 import { getAdminDashboardStats } from '@/lib/adminStatsApi'
 import { useAuth } from '@/hooks/useAuthContext'
 
@@ -106,6 +106,16 @@ const ALL_SECTIONS: AdminSection[] = [
     color: 'from-amber-500/20 to-amber-500/5',
     borderColor: 'border-amber-500/30',
     textColor: 'text-amber-500',
+    roles: ['admin'],
+  },
+  {
+    title: 'Читательские билеты',
+    description: 'Склад запечатанных билетов, включая гостевые и приватные',
+    icon: Ticket,
+    path: '/admin/tickets',
+    color: 'from-rose-500/20 to-rose-500/5',
+    borderColor: 'border-rose-500/30',
+    textColor: 'text-rose-500',
     roles: ['admin'],
   },
   {

@@ -20,6 +20,7 @@ vi.mock("../../lib/prisma.js", () => ({
       findUnique: vi.fn(),
       findFirst: vi.fn(),
       findMany: vi.fn(),
+      count: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
       upsert: vi.fn(),
@@ -49,6 +50,7 @@ import {
   incrementShareCount,
   getTicketDuels,
   getPublicTickets,
+  getAdminTickets,
 } from "./readingDna.service.js";
 import type { ReadingDnaInput } from "./readingDna.schema.js";
 
@@ -1080,6 +1082,98 @@ describe("readingDna.service", () => {
         ticketImageUrl: "https://example.com/ticket.webp",
         viewsCount: 12,
       });
+    });
+  });
+
+  describe("getAdminTickets", () => {
+    it("отдаёт гостевые и приватные билеты со склада, без guestToken, с фильтрами и пагинацией", async () => {
+      vi.mocked(prisma.readingDna.findMany).mockResolvedValue([
+        {
+          ticketNumber: "BS-2222-B",
+          customName: "Гость",
+          archetype: "meaning-architect",
+          archetypeName: "Архитектор смыслов",
+          motto: "Читаю, чтобы понять",
+          theme: "dark",
+          storyFocus: 80,
+          emotionalWeight: 70,
+          pace: 60,
+          darkness: 50,
+          scope: 75,
+          complexity: 90,
+          isPublic: false,
+          ticketImageUrl: null,
+          viewsCount: 3,
+          shareCount: 1,
+          duelsCount: 2,
+          createdAt: new Date("2026-01-02T00:00:00Z"),
+          userId: null,
+          guestToken: "secret-token",
+          user: null,
+        },
+      ] as any);
+      vi.mocked(prisma.readingDna.count).mockResolvedValue(1);
+
+      const result = await getAdminTickets({
+        q: "BS-2222",
+        scope: "guest",
+        visibility: "private",
+        limit: 20,
+        offset: 40,
+      });
+
+      expect(prisma.readingDna.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            userId: null,
+            isPublic: false,
+            OR: [
+              { ticketNumber: { contains: "BS-2222", mode: "insensitive" } },
+              { customName: { contains: "BS-2222", mode: "insensitive" } },
+              { archetypeName: { contains: "BS-2222", mode: "insensitive" } },
+            ],
+          },
+          orderBy: { createdAt: "desc" },
+          skip: 40,
+          take: 20,
+        }),
+      );
+      const select = vi.mocked(prisma.readingDna.findMany).mock.calls[0][0]
+        ?.select as any;
+      expect(select?.guestToken).toBeUndefined();
+      expect(select?.ticketNumber).toBe(true);
+
+      expect(result.total).toBe(1);
+      expect(result.limit).toBe(20);
+      expect(result.offset).toBe(40);
+      expect(result.tickets).toHaveLength(1);
+      expect(result.tickets[0]).toMatchObject({
+        ticketNumber: "BS-2222-B",
+        isPublic: false,
+        isGuest: true,
+        ownerUsername: null,
+        viewsCount: 3,
+        shareCount: 1,
+        duelsCount: 2,
+      });
+      expect((result.tickets[0] as any).guestToken).toBeUndefined();
+    });
+
+    it("ограничивает limit сверху 100 и offset снизу 0, для авторизованных ищет userId not null", async () => {
+      vi.mocked(prisma.readingDna.findMany).mockResolvedValue([] as any);
+      vi.mocked(prisma.readingDna.count).mockResolvedValue(0);
+
+      const result = await getAdminTickets({ scope: "user", limit: 500, offset: -10 });
+
+      expect(result.limit).toBe(100);
+      expect(result.offset).toBe(0);
+      expect(prisma.readingDna.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId: { not: null } },
+          skip: 0,
+          take: 100,
+        }),
+      );
     });
   });
 });

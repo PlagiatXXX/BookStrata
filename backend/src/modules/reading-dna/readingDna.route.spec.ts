@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
 import { readingDnaRoutes } from "./readingDna.route.js";
 
@@ -14,9 +14,10 @@ const mocks = vi.hoisted(() => ({
   getTicketDuels: vi.fn(),
   getArchetypeStats: vi.fn(),
   getPublicTickets: vi.fn(),
+  getAdminTickets: vi.fn(),
 }));
 
-let mockCurrentUser: { userId: number } | null = null;
+let mockCurrentUser: { userId: number; role?: string } | null = null;
 
 const celebrityMocks = vi.hoisted(() => ({
   getCelebritiesWithDna: vi.fn(),
@@ -35,6 +36,7 @@ vi.mock("./readingDna.service.js", () => ({
   getTicketDuels: mocks.getTicketDuels,
   getArchetypeStats: mocks.getArchetypeStats,
   getPublicTickets: mocks.getPublicTickets,
+  getAdminTickets: mocks.getAdminTickets,
 }));
 
 vi.mock("./celebrityDna.service.js", () => ({
@@ -334,6 +336,60 @@ describe("readingDna.route", () => {
       expect(response.statusCode).toBe(200);
       expect(mocks.getPublicTickets).toHaveBeenCalledWith(12);
       expect(response.json().data.tickets).toHaveLength(1);
+    });
+  });
+
+  describe("GET /api/reading-dna/admin/tickets", () => {
+    afterEach(() => {
+      mockCurrentUser = null;
+    });
+
+    it("без авторизации возвращает 401 и не вызывает сервис", async () => {
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/reading-dna/admin/tickets",
+      });
+
+      expect(response.statusCode).toBe(401);
+      expect(mocks.getAdminTickets).not.toHaveBeenCalled();
+    });
+
+    it("модератору возвращает 403 — склад только для админа", async () => {
+      mockCurrentUser = { userId: 7, role: "moderator" };
+
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/reading-dna/admin/tickets",
+      });
+
+      expect(response.statusCode).toBe(403);
+      expect(mocks.getAdminTickets).not.toHaveBeenCalled();
+    });
+
+    it("админу возвращает билеты и нормализует параметры", async () => {
+      mockCurrentUser = { userId: 1, role: "admin" };
+      mocks.getAdminTickets.mockResolvedValue({
+        tickets: [{ ticketNumber: "BS-2222-B", isGuest: true }],
+        total: 1,
+        limit: 20,
+        offset: 0,
+      });
+
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/reading-dna/admin/tickets?scope=guest&visibility=private&q=BS-2222&limit=500&offset=-5",
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(mocks.getAdminTickets).toHaveBeenCalledWith({
+        q: "BS-2222",
+        scope: "guest",
+        visibility: "private",
+        limit: 100,
+        offset: 0,
+      });
+      expect(response.json().data.tickets).toHaveLength(1);
+      expect(response.json().data.total).toBe(1);
     });
   });
 

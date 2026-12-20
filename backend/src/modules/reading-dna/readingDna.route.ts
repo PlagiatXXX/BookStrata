@@ -30,6 +30,7 @@ import {
   getTicketDuels,
   getArchetypeStats,
   getPublicTickets,
+  getAdminTickets,
 } from "./readingDna.service.js";
 import {
   findReadingDnaForOg,
@@ -40,6 +41,7 @@ import {
   conductCelebrityDuel,
 } from "./celebrityDna.service.js";
 import { authMiddleware } from "../auth/auth.middleware.js";
+import { requireRole } from "../../middleware/requireRole.js";
 import {
   ErrorCodes,
   createApiError,
@@ -221,6 +223,39 @@ export async function readingDnaRoutes(fastify: FastifyInstance) {
     const limit = Number.isFinite(parsed) ? Math.min(12, Math.max(1, parsed)) : 6;
     const tickets = await getPublicTickets(limit);
     return reply.send(createSuccessResponse({ tickets }));
+  });
+
+  /**
+   * GET /api/reading-dna/admin/tickets?scope=guest|user&visibility=public|private&q=&limit=&offset=
+   * Непубличный админский «склад» читательских билетов: все запечатанные билеты,
+   * включая гостевые (без авторизации) и приватные. Только роль admin.
+   */
+  fastify.get<{
+    Querystring: {
+      q?: string;
+      scope?: string;
+      visibility?: string;
+      limit?: string;
+      offset?: string;
+    };
+  }>("/admin/tickets", {
+    preHandler: [authMiddleware, requireRole("admin")],
+  }, async (request, reply) => {
+    const parsedLimit = Number.parseInt(request.query.limit ?? "", 10);
+    const parsedOffset = Number.parseInt(request.query.offset ?? "", 10);
+    const result = await getAdminTickets({
+      q: request.query.q?.trim() || undefined,
+      scope: request.query.scope === "guest" || request.query.scope === "user" ? request.query.scope : undefined,
+      visibility:
+        request.query.visibility === "public" || request.query.visibility === "private"
+          ? request.query.visibility
+          : undefined,
+      limit: Number.isFinite(parsedLimit)
+        ? Math.min(100, Math.max(1, parsedLimit))
+        : 50,
+      offset: Number.isFinite(parsedOffset) ? Math.max(0, parsedOffset) : 0,
+    });
+    return reply.send(createSuccessResponse(result));
   });
 
   /**

@@ -283,6 +283,41 @@ export async function getPublicReadingTickets(limit = 6): Promise<PublicReadingT
   return res.tickets;
 }
 
+export interface AdminReadingTicketData extends PublicReadingTicketData {
+  archetype: string;
+  isPublic: boolean;
+  isGuest: boolean;
+  ownerUsername: string | null;
+  shareCount: number;
+  duelsCount: number;
+  createdAt: string;
+}
+
+export interface AdminTicketsParams {
+  q?: string;
+  scope?: "guest" | "user";
+  visibility?: "public" | "private";
+  limit?: number;
+  offset?: number;
+}
+
+/**
+ * Непубличный админский «склад» читательских билетов (только роль admin):
+ * все запечатанные билеты, включая гостевые и приватные.
+ */
+export async function getAdminTickets(
+  params: AdminTicketsParams = {},
+): Promise<{ tickets: AdminReadingTicketData[]; total: number; limit: number; offset: number }> {
+  const search = new URLSearchParams();
+  if (params.q) search.set("q", params.q);
+  if (params.scope) search.set("scope", params.scope);
+  if (params.visibility) search.set("visibility", params.visibility);
+  if (params.limit !== undefined) search.set("limit", String(params.limit));
+  if (params.offset !== undefined) search.set("offset", String(params.offset));
+  const qs = search.toString();
+  return apiClient.get(`/reading-dna/admin/tickets${qs ? `?${qs}` : ""}`);
+}
+
 export interface CelebrityDnaProfileData {
   id: number;
   slug: string;

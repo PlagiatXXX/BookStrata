@@ -1066,6 +1066,118 @@ export async function getPublicTickets(limit = 6): Promise<PublicDnaTicket[]> {
   }));
 }
 
+/** Билет на админском «складе»: витринные поля + служебные для админки. Без guestToken. */
+export interface AdminDnaTicket extends PublicDnaTicket {
+  archetype: string;
+  isPublic: boolean;
+  isGuest: boolean;
+  ownerUsername: string | null;
+  shareCount: number;
+  duelsCount: number;
+  createdAt: Date;
+}
+
+export interface GetAdminTicketsParams {
+  q?: string;
+  scope?: "guest" | "user" | "all";
+  visibility?: "public" | "private" | "all";
+  limit?: number;
+  offset?: number;
+}
+
+/**
+ * Непубличный склад читательских билетов для админки: все запечатанные билеты,
+ * включая гостевые (userId=null) и приватные (isPublic=false).
+ * guestToken никогда не выбирается и не отдаётся — это ключ доступа гостя к своему билету.
+ */
+export async function getAdminTickets(params: GetAdminTicketsParams = {}): Promise<{
+  tickets: AdminDnaTicket[];
+  total: number;
+  limit: number;
+  offset: number;
+}> {
+  const limit = Math.min(100, Math.max(1, Math.floor(params.limit ?? 50)));
+  const offset = Math.max(0, Math.floor(params.offset ?? 0));
+  const q = params.q?.trim();
+
+  const where: Prisma.ReadingDnaWhereInput = {};
+  if (params.scope === "guest") where.userId = null;
+  if (params.scope === "user") where.userId = { not: null };
+  if (params.visibility === "public") where.isPublic = true;
+  if (params.visibility === "private") where.isPublic = false;
+  if (q) {
+    where.OR = [
+      { ticketNumber: { contains: q, mode: "insensitive" } },
+      { customName: { contains: q, mode: "insensitive" } },
+      { archetypeName: { contains: q, mode: "insensitive" } },
+    ];
+  }
+
+  const select = {
+    ticketNumber: true,
+    customName: true,
+    archetype: true,
+    archetypeName: true,
+    motto: true,
+    theme: true,
+    storyFocus: true,
+    emotionalWeight: true,
+    pace: true,
+    darkness: true,
+    scope: true,
+    complexity: true,
+    isPublic: true,
+    userId: true,
+    ticketImageUrl: true,
+    viewsCount: true,
+    shareCount: true,
+    duelsCount: true,
+    createdAt: true,
+    user: { select: { username: true } },
+  } satisfies Prisma.ReadingDnaSelect;
+
+  const [rows, total] = await Promise.all([
+    prisma.readingDna.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: offset,
+      take: limit,
+      select,
+    }),
+    prisma.readingDna.count({ where }),
+  ]);
+
+  return {
+    tickets: rows.map((row) => ({
+      ticketNumber: row.ticketNumber,
+      customName: row.customName,
+      archetype: row.archetype,
+      archetypeName: row.archetypeName,
+      motto: row.motto,
+      theme: row.theme,
+      axes: {
+        storyFocus: row.storyFocus,
+        emotionalWeight: row.emotionalWeight,
+        pace: row.pace,
+        darkness: row.darkness,
+        scope: row.scope,
+        complexity: row.complexity,
+      },
+      isPublic: row.isPublic,
+      isGuest: row.userId === null,
+      ownerUsername: row.user?.username ?? null,
+      ticketImageUrl: row.ticketImageUrl,
+      viewsCount: row.viewsCount,
+      shareCount: row.shareCount,
+      duelsCount: row.duelsCount,
+      createdAt: row.createdAt,
+    })),
+    total,
+    limit,
+    offset,
+  };
+}
+
 const STATS_CACHE_TTL_MS = 60_000;
 let statsCache: { data: ArchetypeStatsResult; expiresAt: number } | null = null;
 
