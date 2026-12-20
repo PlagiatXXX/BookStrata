@@ -35,8 +35,8 @@ export function DailyDnaCard({
 
   const sectionClassName = `rounded-xl border p-4 ${
     isDark
-      ? "bg-[#2b1d14]/70 border-[rgba(201,163,91,0.3)] text-[#efe3cc]"
-      : "bg-white/85 border-[rgba(59,110,168,0.28)] text-[#2e2a24]"
+      ? "bg-[#211A14] border-[rgba(201,163,91,0.3)] text-[#EEE0D6]"
+      : "bg-[#fffdf7] border-[rgba(59,110,168,0.28)] text-[#2e2a24]"
   }`;
 
   if (state.status === "cooldown") {
@@ -66,6 +66,28 @@ export function DailyDnaCard({
   }
 
   const { question } = state;
+  const optionTone = (index: number): "positive" | "negative" | "neutral" => {
+    if (question.options.length !== 3) return "neutral";
+    if (index === 0) return "positive";
+    if (index === 1) return "negative";
+    return "neutral";
+  };
+  const optionClass = (index: number) => {
+    const tone = optionTone(index);
+    if (tone === "positive") {
+      return isDark
+        ? "border-[#3E8E63]/60 bg-[#1E3B2B]/60 text-[#A7E8C3] hover:bg-[#3E8E63] hover:text-[#161616]"
+        : "border-[#2f7a52]/50 bg-[#2f7a52]/10 text-[#1e5c3a] hover:bg-[#2f7a52] hover:text-white";
+    }
+    if (tone === "negative") {
+      return isDark
+        ? "border-[#C44554]/60 bg-[#85212F]/40 text-[#FFDADA] hover:bg-[#C44554] hover:text-white"
+        : "border-[#b3412f]/40 bg-[#b3412f]/10 text-[#b3412f] hover:bg-[#b3412f] hover:text-white";
+    }
+    return isDark
+      ? "border-[rgba(201,163,91,0.3)] bg-[#302922] text-[#EEE0D6] hover:border-[#F2CA7B]"
+      : "border-[rgba(59,110,168,0.28)] bg-[#fbf8f2] text-[#2e2a24] hover:border-[#3b6ea8]";
+  };
   return (
     <section aria-label="Срез дня" className={sectionClassName}>
       <p className="text-xs uppercase opacity-60">Срез дня</p>
@@ -84,11 +106,8 @@ export function DailyDnaCard({
               void apiTrackEvent("dna_daily_answered", { templateId: question.templateId, optionIndex: index });
               onAnswer(question.templateId, index);
             }}
-            className={`rounded-lg border px-3 py-2 text-left text-sm cursor-pointer disabled:opacity-50 ${
-              isDark
-                ? "border-[rgba(201,163,91,0.3)] bg-black/25 hover:bg-[rgba(201,163,91,0.15)]"
-                : "border-[rgba(59,110,168,0.28)] bg-white/80 hover:bg-[#3b6ea8]/10"
-            }`}
+            data-tone={optionTone(index)}
+            className={`rounded-lg border px-3 py-2 text-left text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 ${optionClass(index)}`}
           >
             {option.label}
           </button>

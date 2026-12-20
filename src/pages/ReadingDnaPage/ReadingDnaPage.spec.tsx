@@ -1,10 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ReadingDnaPage from "./ReadingDnaPage";
 import { AuthContext, type AuthContextType, type AuthUser } from "@/contexts/auth.context";
+import { BookshelfContext, type BookshelfContextType } from "@/contexts/bookshelf.context";
 import * as readingDnaApi from "@/lib/readingDnaApi";
 
 vi.mock("@/components/SEO/SEOHead", () => ({
@@ -45,7 +46,10 @@ vi.mock("@/lib/readingDnaApi", async (importOriginal) => {
     getReadingTwins: vi.fn().mockResolvedValue({ twins: [] }),
     saveReadingDna: vi.fn(),
     conductReadingDuel: vi.fn(),
-    shareReadingTicket: vi.fn(),
+    shareReadingTicket: vi.fn().mockResolvedValue(undefined),
+    getDailyDna: vi.fn().mockResolvedValue({ status: "unavailable" }),
+    answerDaily: vi.fn().mockResolvedValue({ status: "unavailable" }),
+    replaceDaily: vi.fn().mockResolvedValue({ status: "unavailable" }),
   };
 });
 
@@ -66,20 +70,60 @@ function renderPage(
     loginWithData: vi.fn(),
   };
 
+  const shelfValue = {
+    shelf: {},
+    slugShelf: {},
+    guestBookMeta: {},
+    guestReadingSessions: {},
+    guestPlannedStartDates: {},
+    guestShelfReasons: {},
+    isLoading: false,
+    totalCount: 0,
+    readCount: 0,
+    wantToReadCount: 0,
+    readingCount: 0,
+    anholCount: 0,
+    toggleStatus: vi.fn(),
+    setStatus: vi.fn(),
+    updateGuestReadingSession: vi.fn(),
+    createGuestReadingSession: vi.fn(),
+    updateGuestPlannedStartDate: vi.fn(),
+    removeStatus: vi.fn(),
+    removeBooks: vi.fn(),
+    clearShelf: vi.fn(),
+    importLocalShelf: vi.fn().mockResolvedValue(undefined),
+    shelfAdditionPulse: null,
+  } as unknown as BookshelfContextType;
+
   return render(
     <AuthContext.Provider value={authValue}>
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[initialRoute]}>
-          <ReadingDnaPage />
-        </MemoryRouter>
-      </QueryClientProvider>
+      <BookshelfContext.Provider value={shelfValue}>
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={[initialRoute]}>
+            <ReadingDnaPage />
+          </MemoryRouter>
+        </QueryClientProvider>
+      </BookshelfContext.Provider>
     </AuthContext.Provider>
   );
 }
 
 describe("ReadingDnaPage", () => {
+  const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(
+    navigator,
+    "clipboard"
+  );
+
   beforeEach(() => {
     localStorage.clear();
+  });
+
+  afterEach(() => {
+    if (originalClipboardDescriptor) {
+      Object.defineProperty(navigator, "clipboard", originalClipboardDescriptor);
+    } else {
+      delete (navigator as unknown as { clipboard?: Clipboard }).clipboard;
+    }
   });
 
   describe("Публичный доступ к Книжному ДНК", () => {
@@ -143,6 +187,12 @@ describe("ReadingDnaPage", () => {
   });
 
   describe("Основная функциональность", () => {
+    it("показывает кнопку «Полка» в шапке с целью для flyToShelf", () => {
+      renderPage("/reading-dna", null);
+      const shelfBtn = screen.getByRole("button", { name: /^Полка$/i });
+      expect(shelfBtn).toHaveAttribute("data-analytics", "nav.main.shelf");
+    });
+
     it("отображает заголовок, навигационные вкладки и переключает архивные документы по клику на вкладку", async () => {
       const user = userEvent.setup();
       renderPage();
@@ -174,7 +224,7 @@ describe("ReadingDnaPage", () => {
 
       // Переключаемся на Билет
       await user.click(ticketTab);
-      expect(await screen.findByText(/Документ II — Читательский билет/i)).toBeInTheDocument();
+      expect(await screen.findByText(/Коллекционный экспонат · Документ II/i)).toBeInTheDocument();
       await waitFor(() => {
         expect(screen.queryByText(/Документ I — Анкета читателя/i)).not.toBeInTheDocument();
       });
@@ -184,7 +234,7 @@ describe("ReadingDnaPage", () => {
       await user.click(duelTab);
       expect(await screen.findByText(/Документ III — Сравнение вкусов/i)).toBeInTheDocument();
       await waitFor(() => {
-        expect(screen.queryByText(/Документ II — Читательский билет/i)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Коллекционный экспонат · Документ II/i)).not.toBeInTheDocument();
       });
 
       // Переключаемся на Витрину
@@ -282,13 +332,13 @@ describe("ReadingDnaPage", () => {
       renderPage("/reading-dna?ticket=BS-1234-X&tab=compare");
 
       expect(await screen.findByText(/Документ III — Сравнение вкусов/i)).toBeInTheDocument();
-      expect(screen.queryByText(/Документ II — Читательский билет/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Коллекционный экспонат · Документ II/i)).not.toBeInTheDocument();
     });
 
     it("по ссылке ?ticket=X без tab открывает вкладку «Билет»", async () => {
       renderPage("/reading-dna?ticket=BS-1234-X");
 
-      expect(await screen.findByText(/Документ II — Читательский билет/i)).toBeInTheDocument();
+      expect(await screen.findByText(/Коллекционный экспонат · Документ II/i)).toBeInTheDocument();
       expect(screen.queryByText(/Документ III — Сравнение вкусов/i)).not.toBeInTheDocument();
     });
 
@@ -308,7 +358,7 @@ describe("ReadingDnaPage", () => {
       const ticketTab = screen.getByRole("button", { name: /^Билет$/i });
       await user.click(ticketTab);
 
-      expect(await screen.findByText(/Документ II — Читательский билет/i)).toBeInTheDocument();
+      expect(await screen.findByText(/Коллекционный экспонат · Документ II/i)).toBeInTheDocument();
       expect(screen.queryByText(/Документ III — Сравнение вкусов/i)).not.toBeInTheDocument();
     });
 
@@ -546,12 +596,88 @@ describe("ReadingDnaPage", () => {
 
       expect(await screen.findByText(/Билет читателя:/i)).toBeInTheDocument();
       expect((await screen.findAllByText(/BS-9999-Z/)).length).toBeGreaterThan(0);
+      expect(
+        screen.getByRole("heading", { name: "Читательский паспорт" })
+      ).toBeInTheDocument();
+      expect(screen.queryByText("Ваш читательский паспорт")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Бросить вызов/i })).not.toBeInTheDocument();
 
       const myTicketBtn = await screen.findByRole("button", { name: /^К моему билету$/i });
       await user.click(myTicketBtn);
 
       expect((await screen.findAllByText(/BS-7777-K/)).length).toBeGreaterThan(0);
       expect(screen.queryByText(/Билет читателя:/i)).not.toBeInTheDocument();
+    });
+  });
+
+  describe("Вкладка «Билет» — редизайн читательского паспорта", () => {
+    const storedTicket = {
+      id: 1,
+      ticketNumber: "BS-7777-K",
+      customName: "Тестер",
+      archetype: "meaning-architect",
+      archetypeName: "Архитектор смыслов",
+      motto: "Книга — архитектура мысли",
+      axes: { storyFocus: 80, emotionalWeight: 70, pace: 60, darkness: 50, scope: 70, complexity: 85 },
+      favoriteBooks: [],
+      kryptoniteBook: null,
+    };
+
+    it("при сохранённом билете показывает заголовок «Ваш читательский паспорт» и кнопку «Бросить вызов»", async () => {
+      localStorage.setItem("bs_reading_dna_ticket_user_1", JSON.stringify(storedTicket));
+      renderPage("/reading-dna");
+
+      expect(await screen.findByText(/Ваш читательский паспорт/i)).toBeInTheDocument();
+      expect(screen.getByText(/Коллекционный экспонат · Документ II/i)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Бросить вызов/i })).toBeInTheDocument();
+      expect(screen.getAllByText("BS-7777-K").length).toBeGreaterThan(0);
+    });
+
+    it("во вкладке «Билет» без билета показывает «Бланк пуст» и не показывает «Бросить вызов»", async () => {
+      renderPage("/reading-dna?tab=ticket");
+
+      expect(await screen.findByText(/Бланк пуст/i)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Бросить вызов/i })).not.toBeInTheDocument();
+    });
+
+    it("клик по «Бросить вызов» копирует ссылку с /reading-dna?challenge=", async () => {
+      const user = userEvent.setup();
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText },
+        configurable: true,
+      });
+      vi.mocked(readingDnaApi.shareReadingTicket).mockResolvedValue(undefined as never);
+      localStorage.setItem("bs_reading_dna_ticket_user_1", JSON.stringify(storedTicket));
+
+      renderPage("/reading-dna");
+
+      const challengeBtn = await screen.findByRole("button", { name: /Бросить вызов/i });
+      await user.click(challengeBtn);
+
+      await waitFor(() => {
+        expect(writeText).toHaveBeenCalledWith(
+          expect.stringContaining("/reading-dna?challenge=BS-7777-K")
+        );
+      });
+    });
+
+    it("по умолчанию открыта вкладка «Пульс и подбор», переключение на «Дуэли и близнецы» работает", async () => {
+      const user = userEvent.setup();
+      localStorage.setItem("bs_reading_dna_ticket_user_1", JSON.stringify(storedTicket));
+      renderPage("/reading-dna");
+
+      const pulseTab = await screen.findByRole("tab", { name: /Пульс и подбор/i });
+      expect(pulseTab).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByText(/3 книги под ваше настроение/i)).toBeInTheDocument();
+
+      const socialTab = screen.getByRole("tab", { name: /Дуэли и близнецы/i });
+      await user.click(socialTab);
+
+      await waitFor(() => {
+        expect(socialTab).toHaveAttribute("aria-selected", "true");
+      });
+      expect(await screen.findByRole("heading", { name: "Дуэли" })).toBeInTheDocument();
     });
   });
 });

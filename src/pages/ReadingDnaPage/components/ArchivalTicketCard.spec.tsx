@@ -108,7 +108,8 @@ describe("ArchivalTicketCard", () => {
 
     // Обозначения сверху: Священные книги над первыми тремя и бейджик Криптонит
     expect(screen.getByText(/Священные книги/i)).toBeInTheDocument();
-    expect(screen.getByText(/КРИПТОНИТ/i)).toBeInTheDocument();
+    expect(screen.getByText("Криптонит")).toBeInTheDocument();
+    expect(screen.getByText(/Канон билета: 3 священные книги \+ 1 криптонит/i)).toBeInTheDocument();
   });
 
   it("в запечатанном состоянии рендерит реальный номер билета, орден, слоган-девиз и бейдж редкости", () => {

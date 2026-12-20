@@ -27,6 +27,16 @@ describe("DailyDnaCard", () => {
     expect(screen.getByText(/уточняет подборку книг и ваших книжных близнецов/i)).toBeInTheDocument();
   });
 
+  it("pending: варианты окрашены по тону — зелёный, красный, нейтральный", () => {
+    render(<DailyDnaCard state={pending} onAnswer={vi.fn()} onReplace={vi.fn()} />);
+    const buttons = screen.getAllByRole("button").filter((b) => b.hasAttribute("data-tone"));
+    expect(buttons.map((b) => b.getAttribute("data-tone"))).toEqual([
+      "positive",
+      "negative",
+      "neutral",
+    ]);
+  });
+
   it("cooldown: выбранный вариант, effectText, зачем это и строка про завтра", () => {
     render(
       <DailyDnaCard

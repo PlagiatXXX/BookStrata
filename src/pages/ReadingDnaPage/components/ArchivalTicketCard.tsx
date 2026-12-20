@@ -40,12 +40,6 @@ const AXIS_NAMES = [
   "Глубина",
 ];
 
-const BOOK_SPINE_COLORS = [
-  "from-[#3b6ea8] to-[#1e3a5f]", // Синий томик
-  "from-[#4a3525] to-[#2b1d14]", // Темно-коричневый томик
-  "from-[#c9892f] to-[#8a5717]", // Золотисто-коричневый томик
-];
-
 export function ArchivalTicketCard({
   ticketNumber = "BS-.....",
   customName = null,
@@ -430,235 +424,165 @@ export function ArchivalTicketCard({
         )}
       </div>
 
-      {/* ЛЕВЫЙ НИЖНИЙ БЛОК: Книжный ряд (4 книги опущены вниз с обозначениями сверху) */}
-      <div className="absolute left-[3.6cqw] bottom-[8cqw] z-10 flex items-start gap-[1.6cqw]">
-        {/* Группа: 3 священные книги */}
-        <div className="flex flex-col items-center">
-          <div
-            className={`font-mono uppercase tracking-[0.18em] font-bold text-center mb-[0.5cqw] select-none ${
-              isDark ? "text-[#c9a35b]" : "text-[#3b6ea8]"
-            }`}
-            style={{ fontSize: "0.75cqw" }}
-          >
-            ✦ Священные книги ✦
-          </div>
+      {/* ЛЕВЫЙ НИЖНИЙ БЛОК: Канон билета — 4 обложки в ряд, как в референсе */}
+      <div
+        className="absolute left-[3.6cqw] bottom-[6cqw] z-10 flex flex-col gap-[0.8cqw]"
+        style={{ width: "44cqw" }}
+      >
+        <span
+          className={`font-mono uppercase tracking-[0.18em] font-bold select-none ${
+            isDark ? "text-[#c9a35b]" : "text-[#3b6ea8]"
+          }`}
+          style={{ fontSize: "0.75cqw" }}
+        >
+          Канон билета: 3 священные книги + 1 криптонит
+        </span>
 
-          <div className="flex items-start gap-[1.2cqw]">
-            {[0, 1, 2].map((idx) => {
-              const book = favoriteBooks[idx];
-              return (
-                <div key={idx} className="flex flex-col items-center">
-                  {book ? (
-                    book.coverImageUrl ? (
-                      <div
-                        className="rounded-[0.5cqw] relative overflow-hidden shadow-md border border-amber-500/30"
-                        style={{ width: "7.2cqw", height: "10.8cqw" }}
-                      >
-                        <img
-                          src={safeTicketCoverUrl(book.coverImageUrl)}
-                          alt={book.title}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                    ) : (
-                      /* Шаблонная обложка томика */
-                      <div
-                        className={`rounded-[0.5cqw] relative overflow-hidden shadow-md flex flex-col justify-between p-[0.6cqw] text-center border transition-all ${
-                          isDark
-                            ? `bg-linear-to-b ${BOOK_SPINE_COLORS[idx % 3]} border-[rgba(201,163,91,0.35)] text-[#efe3cc]`
-                            : `bg-linear-to-b ${BOOK_SPINE_COLORS[idx % 3]} border-[rgba(59,110,168,0.35)] text-white`
-                        }`}
-                        style={{ width: "7.2cqw", height: "10.8cqw" }}
-                      >
-                        {/* Корешок томика слева */}
-                        <div className="absolute left-0 top-0 bottom-0 w-[0.5cqw] bg-black/30 pointer-events-none" />
-                        {/* Тисненая внутренняя рамка */}
-                        <div className="absolute inset-[0.4cqw] border border-amber-300/30 rounded-[0.2cqw] pointer-events-none" />
-                        {/* Иконка тиснения сверху */}
-                        <div
-                          className="relative z-10 pt-[0.2cqw] leading-none opacity-70 font-mono select-none"
-                          style={{ fontSize: "1.0cqw" }}
-                        >
-                          ✦
-                        </div>
-                        {/* Символ книги по центру */}
-                        <div
-                          className="relative z-10 my-auto leading-none opacity-90 drop-shadow-sm select-none"
-                          style={{ fontSize: "2.4cqw" }}
-                        >
-                          📖
-                        </div>
-                        {/* Декоративное тиснение снизу */}
-                        <div
-                          className="relative z-10 pb-[0.2cqw] leading-none opacity-70 font-mono select-none"
-                          style={{ fontSize: "1.0cqw" }}
-                        >
-                          ✦
-                        </div>
-                      </div>
-                    )
-                  ) : (
-                    /* Пустой слот со скриншота */
-                    <div
-                      className={`rounded-[0.5cqw] border border-dashed flex flex-col justify-center items-center p-[0.6cqw] text-center shadow-xs transition-all ${
+        <div className="grid grid-cols-4 gap-[1.2cqw] items-start">
+          {[0, 1, 2].map((idx) => {
+            const book = favoriteBooks[idx];
+            return (
+              <div key={idx} className="flex flex-col gap-[0.5cqw] min-w-0">
+                {book ? (
+                  book.coverImageUrl ? (
+                    <img
+                      src={safeTicketCoverUrl(book.coverImageUrl)}
+                      alt={book.title}
+                      className={`w-full aspect-[2/3] object-cover rounded-[0.4cqw] border shadow-md ${
                         isDark
-                          ? "border-[rgba(201,163,91,0.4)] bg-[#24170f]/40 text-[#a89678]/80"
-                          : "border-[rgba(59,110,168,0.4)] bg-white/70 text-[#6f6553]/80"
+                          ? "border-[rgba(201,163,91,0.35)]"
+                          : "border-[rgba(59,110,168,0.35)]"
                       }`}
-                      style={{ width: "7.2cqw", height: "10.8cqw" }}
+                    />
+                  ) : (
+                    /* Шаблонная обложка томика */
+                    <div
+                      className={`w-full aspect-[2/3] rounded-[0.4cqw] overflow-hidden shadow-md flex items-center justify-center border ${
+                        isDark
+                          ? "bg-linear-to-b from-[#4a3525] to-[#2b1d14] border-[rgba(201,163,91,0.35)] text-[#efe3cc]"
+                          : "bg-linear-to-b from-[#3b6ea8] to-[#1e3a5f] border-[rgba(59,110,168,0.35)] text-white"
+                      }`}
                     >
-                      <span
-                        className="font-['Caveat',cursive] select-none"
-                        style={{ fontSize: "1.9cqw" }}
-                      >
-                        книга
+                      <span className="leading-none select-none" style={{ fontSize: "3.2cqw" }}>
+                        📖
                       </span>
                     </div>
-                  )}
-                  {book ? (
-                    <div
-                      className="flex flex-col items-center mt-[0.5cqw]"
-                      style={{ width: "7.2cqw" }}
+                  )
+                ) : (
+                  /* Пустой слот */
+                  <div
+                    className={`w-full aspect-[2/3] rounded-[0.4cqw] border border-dashed flex items-center justify-center text-center shadow-xs ${
+                      isDark
+                        ? "border-[rgba(201,163,91,0.4)] bg-[#24170f]/40 text-[#a89678]/80"
+                        : "border-[rgba(59,110,168,0.4)] bg-white/70 text-[#6f6553]/80"
+                    }`}
+                  >
+                    <span
+                      className="font-['Caveat',cursive] select-none"
+                      style={{ fontSize: "1.8cqw" }}
                     >
-                      <div
-                        className={`line-clamp-2 w-full break-words hyphens-auto font-serif font-bold text-center leading-[1.15] drop-shadow-xs ${
-                          isDark ? "text-[#efe3cc]" : "text-[#2e2a24]"
+                      книга
+                    </span>
+                  </div>
+                )}
+                {book && (
+                  <div className="flex flex-col gap-[0.15cqw] min-w-0">
+                    <span
+                      className={`line-clamp-2 break-words hyphens-auto font-serif font-bold text-center leading-[1.15] ${
+                        isDark ? "text-[#efe3cc]" : "text-[#2e2a24]"
+                      }`}
+                      style={{ fontSize: "1.15cqw" }}
+                      title={book.title}
+                    >
+                      {book.title}
+                    </span>
+                    {book.author && (
+                      <span
+                        className={`truncate text-center opacity-70 ${
+                          isDark ? "text-[#a89678]" : "text-[#6f6553]"
                         }`}
-                        style={{ fontSize: "1.15cqw" }}
-                        title={book.title}
+                        style={{ fontSize: "0.95cqw", lineHeight: "1" }}
+                        title={book.author}
                       >
-                        {book.title}
-                      </div>
-                      {book.author && (
-                        <div
-                          className={`truncate text-center mt-[0.2cqw] opacity-70 ${
-                            isDark ? "text-[#a89678]" : "text-[#6f6553]"
-                          }`}
-                          style={{ width: "7.2cqw", fontSize: "0.95cqw", lineHeight: "1" }}
-                          title={book.author}
-                        >
-                          {book.author}
-                        </div>
-                      )}
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
-        </div>
+                        {book.author}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
 
-        {/* Группа: 4-я книга — Криптонит с бейджиком поверх обложки */}
-        <div className="flex flex-col items-center">
-          {/* Спейсер для выравнивания верхнего края с шапкой «Священные книги» */}
-          <div
-            className="font-mono uppercase tracking-[0.18em] font-bold text-center mb-[0.5cqw] select-none opacity-0 pointer-events-none"
-            style={{ fontSize: "0.75cqw" }}
-            aria-hidden="true"
-          >
-            &nbsp;
-          </div>
-
-          <div className="flex flex-col items-center relative">
-            {/* Бейджик поверх обложки криптонита */}
-            <div
-              className="absolute -top-[0.8cqw] left-1/2 -translate-x-1/2 z-30 px-[0.6cqw] py-[0.15cqw] rounded-[0.25cqw] font-mono font-bold uppercase tracking-wider shadow-md select-none border whitespace-nowrap rotate-[-2deg]"
-              style={{
-                fontSize: "0.7cqw",
-                backgroundColor: isDark ? "#8a2433" : "#b3412f",
-                color: "#ffffff",
-                borderColor: "rgba(255, 255, 255, 0.35)",
-              }}
-            >
-              ☠ КРИПТОНИТ
-            </div>
-
-            {kryptoniteBook ? (
-              kryptoniteBook.coverImageUrl ? (
-                <div
-                  className="rounded-[0.5cqw] relative overflow-hidden shadow-md border border-rose-500/50"
-                  style={{ width: "7.2cqw", height: "10.8cqw" }}
+          {/* 4-я книга — Криптонит с бейджем поверх обложки */}
+          <div className="flex flex-col gap-[0.5cqw] min-w-0">
+            <div className="relative">
+              {kryptoniteBook && (
+                <span
+                  className="absolute -top-[0.7cqw] left-1/2 -translate-x-1/2 z-10 px-[0.5cqw] py-[0.1cqw] rounded-full uppercase tracking-wider font-mono font-bold shadow-md select-none whitespace-nowrap"
+                  style={{
+                    fontSize: "0.65cqw",
+                    backgroundColor: isDark ? "#8a2433" : "#b3412f",
+                    color: "#ffffff",
+                  }}
                 >
+                  Криптонит
+                </span>
+              )}
+              {kryptoniteBook ? (
+                kryptoniteBook.coverImageUrl ? (
                   <img
                     src={safeTicketCoverUrl(kryptoniteBook.coverImageUrl)}
                     alt={kryptoniteBook.title}
-                    className="w-full h-full object-cover"
+                    className="w-full aspect-[2/3] object-cover rounded-[0.4cqw] border border-rose-500/60 shadow-md"
                   />
-                </div>
+                ) : (
+                  /* Шаблонная обложка криптонита */
+                  <div
+                    className="w-full aspect-[2/3] rounded-[0.4cqw] overflow-hidden shadow-md flex items-center justify-center border border-rose-500/60 bg-linear-to-b from-[#8a2433] to-[#450a0a] text-rose-100"
+                  >
+                    <span className="leading-none select-none" style={{ fontSize: "3.2cqw" }}>
+                      ☠
+                    </span>
+                  </div>
+                )
               ) : (
-                /* Шаблонная обложка криптонита */
+                /* Пустой слот криптонита */
                 <div
-                  className="rounded-[0.5cqw] relative overflow-hidden shadow-md flex flex-col justify-between p-[0.6cqw] text-center border border-rose-500/50 bg-linear-to-b from-[#8a2433] to-[#450a0a] text-rose-100"
-                  style={{ width: "7.2cqw", height: "10.8cqw" }}
+                  className="w-full aspect-[2/3] rounded-[0.4cqw] border border-dashed flex items-center justify-center text-center shadow-xs border-[#b3412f] bg-white/70 text-[#b3412f]"
                 >
-                  {/* Корешок томика */}
-                  <div className="absolute left-0 top-0 bottom-0 w-[0.5cqw] bg-black/40 pointer-events-none" />
-                  {/* Тисненая рамка */}
-                  <div className="absolute inset-[0.4cqw] border border-rose-300/30 rounded-[0.2cqw] pointer-events-none" />
-                  {/* Символ сверху */}
-                  <div
-                    className="relative z-10 pt-[0.2cqw] leading-none opacity-70 font-mono text-rose-300 select-none"
-                    style={{ fontSize: "1.0cqw" }}
+                  <span
+                    className="font-['Caveat',cursive] italic font-bold select-none opacity-80"
+                    style={{ fontSize: "1.8cqw" }}
                   >
-                    ✦
-                  </div>
-                  {/* Череп криптонита по центру */}
-                  <div
-                    className="relative z-10 my-auto leading-none text-rose-300 drop-shadow-sm select-none"
-                    style={{ fontSize: "2.4cqw" }}
-                  >
-                    ☠
-                  </div>
-                  {/* Символ снизу */}
-                  <div
-                    className="relative z-10 pb-[0.2cqw] leading-none opacity-70 font-mono text-rose-300 select-none"
-                    style={{ fontSize: "1.0cqw" }}
-                  >
-                    ✦
-                  </div>
+                    криптонит
+                  </span>
                 </div>
-              )
-            ) : (
-              /* Пустой слот со скриншота */
-              <div
-                className="rounded-[0.5cqw] border border-dashed flex flex-col justify-center items-center p-[0.6cqw] text-center shadow-xs border-[#b3412f] bg-white/70 text-[#b3412f]"
-                style={{ width: "7.2cqw", height: "10.8cqw" }}
-              >
+              )}
+            </div>
+            {kryptoniteBook && (
+              <div className="flex flex-col gap-[0.15cqw] min-w-0">
                 <span
-                  className="font-['Caveat',cursive] italic font-bold select-none opacity-80"
-                  style={{ fontSize: "1.8cqw" }}
-                >
-                  криптонит
-                </span>
-              </div>
-            )}
-            {kryptoniteBook ? (
-              <div
-                className="flex flex-col items-center mt-[0.5cqw]"
-                style={{ width: "7.2cqw" }}
-              >
-                <div
-                  className={`line-clamp-2 w-full break-words hyphens-auto font-serif font-bold text-center leading-[1.15] drop-shadow-xs ${
+                  className={`line-clamp-2 break-words hyphens-auto font-serif font-bold text-center leading-[1.15] ${
                     isDark ? "text-rose-300" : "text-[#b3412f]"
                   }`}
                   style={{ fontSize: "1.15cqw" }}
                   title={kryptoniteBook.title}
                 >
                   {kryptoniteBook.title}
-                </div>
+                </span>
                 {kryptoniteBook.author && (
-                  <div
-                    className={`truncate text-center mt-[0.2cqw] opacity-70 ${
+                  <span
+                    className={`truncate text-center opacity-70 ${
                       isDark ? "text-rose-300/80" : "text-[#b3412f]/80"
                     }`}
-                    style={{ width: "7.2cqw", fontSize: "0.95cqw", lineHeight: "1" }}
+                    style={{ fontSize: "0.95cqw", lineHeight: "1" }}
                     title={kryptoniteBook.author}
                   >
                     {kryptoniteBook.author}
-                  </div>
+                  </span>
                 )}
               </div>
-            ) : null}
+            )}
           </div>
         </div>
       </div>

@@ -1,5 +1,5 @@
 import { useContext, useState, useCallback, useEffect, useRef, useMemo } from "react";
-import { ArrowLeft, Loader2, Swords, Copy, Compass } from "lucide-react";
+import { ArrowLeft, Loader2, Swords, Compass, Library } from "lucide-react";
 import { motion } from "motion/react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -13,19 +13,16 @@ import { ArchivalTicketCard } from "./components/ArchivalTicketCard";
 import { DuelSection } from "./components/DuelSection";
 import { HubSection } from "./components/HubSection";
 import { DnaIntroSection } from "./components/DnaIntroSection";
-import { DnaBookMatchBridge } from "./components/DnaBookMatchBridge";
-import { DailyDnaCard } from "./components/DailyDnaCard";
-import { useDailyDna } from "@/hooks/useDailyDna";
-import { DnaDuelsJournal } from "./components/DnaDuelsJournal";
-import { DnaTwinsSection } from "./components/DnaTwinsSection";
+import { TicketLabSection } from "./components/TicketLabSection";
 import { StoryTicketCard } from "./components/StoryTicketCard";
 import { AiLibrarianModal } from "@/components/AiLibrarian/AiLibrarianModal";
 import { useDnaArchetypes } from "./hooks/useDnaArchetypes";
 import {
   findArchetypeByIdOrName,
-  formatQuote,
   resolveArchetypeByRanges,
 } from "./domain/dnaArchetypeMatch";
+import { useDailyDna } from "@/hooks/useDailyDna";
+import { useBookshelf } from "@/hooks/useBookshelf";
 import { AuthContext } from "@/contexts/auth.context";
 import {
   saveReadingDna,
@@ -97,6 +94,7 @@ export default function ReadingDnaPage() {
   const compareParam = searchParams.get("compare");
   const withParam = searchParams.get("with");
   const { archetypes } = useDnaArchetypes();
+  const { totalCount, shelfAdditionPulse } = useBookshelf();
 
   const authContext = useContext(AuthContext);
   const user = authContext?.user ?? null;
@@ -391,6 +389,23 @@ export default function ReadingDnaPage() {
     });
     return axes;
   }, [activeTicket, daily.data, isOwnerSealedTicketView]);
+
+  const resolvedTicketArchetype = useMemo(() => {
+    if (!activeTicket) return undefined;
+    return (
+      findArchetypeByIdOrName(archetypes, activeTicket.archetypeName) ??
+      resolveArchetypeByRanges(archetypes, activeTicket.axes)
+    );
+  }, [activeTicket, archetypes]);
+
+  const rarityPercent =
+    activeTicket && archetypeStats && archetypeStats.totalTickets > 0
+      ? archetypeStats.distribution[activeTicket.archetype]?.percent ??
+        (resolvedTicketArchetype
+          ? archetypeStats.distribution[resolvedTicketArchetype.id]?.percent
+          : undefined) ??
+        null
+      : null;
 
   const hasAdjustment =
     isOwnerSealedTicketView &&
@@ -758,14 +773,13 @@ export default function ReadingDnaPage() {
     [activeTicket, theme]
   );
 
-  const handleCopyLink = useCallback(async () => {
-    const num = activeTicket?.ticketNumber || "BS-04821";
+  const handleCopyLink = useCallback(async (): Promise<boolean> => {
+    const num = activeTicket?.ticketNumber;
+    if (!num) return false;
     const url = `${window.location.origin}/reading-dna?challenge=${num}`;
     try {
       await navigator.clipboard.writeText(url);
-      if (activeTicket?.ticketNumber) {
-        shareReadingTicket(activeTicket.ticketNumber).catch(() => {});
-      }
+      shareReadingTicket(num).catch(() => {});
       apiTrackEvent("dna_shared", {
         ticketNumber: num,
         method: "copy_challenge_link",
@@ -775,8 +789,9 @@ export default function ReadingDnaPage() {
         title: "Ссылка для сравнения вкусов скопирована",
         description: "Отправьте друзьям в книжный чат!",
       });
+      return true;
     } catch {
-      // Fallback
+      return false;
     }
   }, [activeTicket]);
 
@@ -806,6 +821,27 @@ export default function ReadingDnaPage() {
   }, [activeTicket]);
 
   const isDark = theme === "dark";
+  const palette = isDark
+    ? {
+        surface: "#251E18",
+        surfaceLow: "#211A14",
+        surfaceHigh: "#302922",
+        border: "rgba(201,163,91,0.3)",
+        primary: "#F2CA7B",
+        secondary: "#C44554",
+        text: "#EEE0D6",
+        muted: "#D1C5B3",
+      }
+    : {
+        surface: "#fffdf7",
+        surfaceLow: "#fbf8f2",
+        surfaceHigh: "#f5efe4",
+        border: "rgba(59,110,168,0.28)",
+        primary: "#8a5717",
+        secondary: "#b3412f",
+        text: "#2e2a24",
+        muted: "#6f6553",
+      };
 
   if (isAuthLoading) {
     return (
@@ -904,7 +940,29 @@ export default function ReadingDnaPage() {
           </div>
 
           {/* Анимированный переключатель темы (на мобильных справа вверху, на десктопе справа) */}
-          <div className="col-start-2 row-start-1 md:order-last flex items-center justify-end shrink-0">
+          <div className="col-start-2 row-start-1 md:order-last flex items-center justify-end shrink-0 gap-2">
+            <button
+              type="button"
+              onClick={() => navigate("/shelf")}
+              data-analytics="nav.main.shelf"
+              aria-label="Полка"
+              title="Полка"
+              className={`relative inline-flex items-center gap-1.5 h-8 sm:h-9 px-2 sm:px-3 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+                shelfAdditionPulse ? "ring-2 ring-yellow-400 animate-pulse" : ""
+              } ${
+                isDark
+                  ? "border-[rgba(201,163,91,0.3)] bg-[#24170f]/70 hover:bg-[#c9a35b]/20 text-[#efe3cc]"
+                  : "border-[rgba(59,110,168,0.3)] bg-white/80 hover:bg-[#3b6ea8]/10 text-[#2e2a24]"
+              }`}
+            >
+              <Library size={15} />
+              <span className="hidden sm:inline">Полка</span>
+              {totalCount > 0 && (
+                <span className="min-w-4 h-4 px-1 rounded-full bg-[#c9a35b] text-[#1a110c] text-[10px] font-bold leading-4 text-center">
+                  {totalCount}
+                </span>
+              )}
+            </button>
             <motion.button
               type="button"
               onClick={toggleTheme}
@@ -1179,126 +1237,156 @@ export default function ReadingDnaPage() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.1 }}
-                className="relative pt-2"
+                className="relative pt-3 sm:pt-4"
               >
-                <div
-                  className={`inline-block px-2.5 sm:px-3.5 py-0.5 sm:py-1 -mb-1 ml-2 sm:ml-4 relative z-20 text-white text-[11px] sm:text-xs font-semibold rounded-t-sm shadow-xs ${
-                    isDark ? "bg-[#8a2433]" : "bg-[#b3412f]"
-                  }`}
-                >
-                  Документ II — Читательский билет
-                </div>
-
-                <div
-                  className={`rounded-lg border p-2 sm:p-3.5 shadow-md ${
-                    isDark
-                      ? "bg-[#35261b] border-[rgba(201,163,91,0.35)]"
-                      : "bg-[#fffdf7] border-[rgba(59,110,168,0.35)]"
-                  }`}
-                >
-                  {ticketParam && isLoadedTicketLoading ? (
-                    <div className="py-10 px-4 text-center space-y-3">
-                      <Loader2 className="animate-spin mx-auto opacity-70" size={28} />
-                      <p className="text-xs sm:text-sm opacity-75">
-                        Ищем читательский билет #{ticketParam} в Архиве...
-                      </p>
-                    </div>
-                  ) : ticketParam && (isLoadedTicketError || !loadedTicket) ? (
-                    <div className="py-8 px-3 sm:px-4 text-center max-w-md mx-auto space-y-3">
-                      <h3
-                        className={`text-xl sm:text-2xl font-bold ${
-                          isDark
-                            ? "font-serif text-[#efe3cc]"
-                            : "font-['Caveat',cursive] text-2xl sm:text-3xl text-[#2e2a24]"
-                        }`}
+                <div className="flex flex-col gap-4">
+                  {/* Hero читательского паспорта */}
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                    <div className="min-w-0">
+                      <p
+                        className="text-[11px] sm:text-xs uppercase font-mono tracking-wider"
+                        style={{ color: palette.muted }}
                       >
-                        Билет #{ticketParam} не найден
-                      </h3>
-                      <p className="text-xs sm:text-sm opacity-75 leading-relaxed">
-                        Проверьте правильность шифра или пройдите тест, чтобы получить собственный читательский билет.
+                        Коллекционный экспонат · Документ II
                       </p>
-                      <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                        {myDna || currentTicket ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSearchParams({ tab: "ticket" });
-                              setActiveTab(2);
-                            }}
-                            className={`px-5 py-2.5 rounded-lg text-xs font-bold text-white shadow-md cursor-pointer transition-all ${
-                              isDark
-                                ? "bg-[#8a2433] hover:bg-[#a32b3d]"
-                                : "bg-[#b3412f] hover:bg-[#c94935]"
-                            }`}
-                          >
-                            К моему билету
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleSelectTab(1)}
-                            className={`px-5 py-2.5 rounded-lg text-xs font-bold text-white shadow-md cursor-pointer transition-all ${
-                              isDark
-                                ? "bg-[#8a2433] hover:bg-[#a32b3d]"
-                                : "bg-[#b3412f] hover:bg-[#c94935]"
-                            }`}
-                          >
-                            Пройти тест
-                          </button>
-                        )}
-                      </div>
+                      <h1
+                        className="font-serif text-2xl sm:text-3xl md:text-4xl font-bold leading-tight mt-1"
+                        style={{ color: palette.text }}
+                      >
+                        {isViewingOtherTicket ? "Читательский паспорт" : "Ваш читательский паспорт"}
+                      </h1>
                     </div>
-                  ) : activeTicket ? (
-                    <div className="space-y-3.5">
-                      {isViewingOtherTicket && (
-                        <div
-                          className={`flex flex-wrap items-center justify-between gap-2.5 p-3 sm:p-3.5 rounded-xl border text-xs ${
+                    {activeTicket && !isViewingOtherTicket && (
+                      <div
+                        className="rounded-xl border p-3 flex flex-wrap items-center gap-2.5 shrink-0"
+                        style={{
+                          background: palette.surface,
+                          borderColor: palette.border,
+                        }}
+                      >
+                        <span
+                          className="text-[11px] sm:text-xs leading-snug"
+                          style={{ color: palette.muted }}
+                        >
+                          Пригласите друга: проверить совместимость за 2 мин
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleCopyLink}
+                          className="px-3.5 py-2 rounded-lg text-xs font-bold text-white shadow-sm transition-all cursor-pointer hover:opacity-90 active:scale-[0.98]"
+                          style={{ background: palette.secondary }}
+                        >
+                          Бросить вызов
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div
+                    className="rounded-lg border p-2 sm:p-3.5 shadow-md"
+                    style={{
+                      background: palette.surfaceLow,
+                      borderColor: palette.border,
+                    }}
+                  >
+                    {ticketParam && isLoadedTicketLoading ? (
+                      <div className="py-10 px-4 text-center space-y-3">
+                        <Loader2 className="animate-spin mx-auto opacity-70" size={28} />
+                        <p className="text-xs sm:text-sm opacity-75">
+                          Ищем читательский билет #{ticketParam} в Архиве...
+                        </p>
+                      </div>
+                    ) : ticketParam && (isLoadedTicketError || !loadedTicket) ? (
+                      <div className="py-8 px-3 sm:px-4 text-center max-w-md mx-auto space-y-3">
+                        <h3
+                          className={`text-xl sm:text-2xl font-bold ${
                             isDark
-                              ? "bg-[#2b1d14] border-[rgba(201,163,91,0.4)] text-[#efe3cc]"
-                              : "bg-white border-[rgba(59,110,168,0.35)] text-[#2e2a24]"
+                              ? "font-serif text-[#efe3cc]"
+                              : "font-['Caveat',cursive] text-2xl sm:text-3xl text-[#2e2a24]"
                           }`}
                         >
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-amber-500">Билет читателя:</span>
-                            <span className="font-bold">{activeTicket.customName || activeTicket.ticketNumber}</span>
-                          </div>
-                          <div className="flex items-center gap-2">
+                          Билет #{ticketParam} не найден
+                        </h3>
+                        <p className="text-xs sm:text-sm opacity-75 leading-relaxed">
+                          Проверьте правильность шифра или пройдите тест, чтобы получить собственный читательский билет.
+                        </p>
+                        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                          {myDna || currentTicket ? (
                             <button
                               type="button"
-                              onClick={() => handleOpenDuelWith(activeTicket.ticketNumber)}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-bold text-white shadow-sm transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                              onClick={() => {
+                                setSearchParams({ tab: "ticket" });
+                                setActiveTab(2);
+                              }}
+                              className={`px-5 py-2.5 rounded-lg text-xs font-bold text-white shadow-md cursor-pointer transition-all ${
                                 isDark
                                   ? "bg-[#8a2433] hover:bg-[#a32b3d]"
                                   : "bg-[#b3412f] hover:bg-[#c94935]"
                               }`}
                             >
-                              <Compass size={13} />
-                              <span>Сравнить вкусы</span>
+                              К моему билету
                             </button>
-                            {Boolean(myDna || currentTicket) && (
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleSelectTab(1)}
+                              className={`px-5 py-2.5 rounded-lg text-xs font-bold text-white shadow-md cursor-pointer transition-all ${
+                                isDark
+                                  ? "bg-[#8a2433] hover:bg-[#a32b3d]"
+                                  : "bg-[#b3412f] hover:bg-[#c94935]"
+                              }`}
+                            >
+                              Пройти тест
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ) : activeTicket ? (
+                      <div className="space-y-4">
+                        {isViewingOtherTicket && (
+                          <div
+                            className={`flex flex-wrap items-center justify-between gap-2.5 p-3 sm:p-3.5 rounded-xl border text-xs ${
+                              isDark
+                                ? "bg-[#2b1d14] border-[rgba(201,163,91,0.4)] text-[#efe3cc]"
+                                : "bg-white border-[rgba(59,110,168,0.35)] text-[#2e2a24]"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-amber-500">Билет читателя:</span>
+                              <span className="font-bold">{activeTicket.customName || activeTicket.ticketNumber}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
                               <button
                                 type="button"
-                                onClick={() => handleSelectTab(2)}
-                                className="px-2.5 py-1.5 rounded-lg border border-current/20 hover:bg-black/10 transition-colors cursor-pointer"
+                                onClick={() => handleOpenDuelWith(activeTicket.ticketNumber)}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold text-white shadow-sm transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                                  isDark
+                                    ? "bg-[#8a2433] hover:bg-[#a32b3d]"
+                                    : "bg-[#b3412f] hover:bg-[#c94935]"
+                                }`}
                               >
-                                К моему билету
+                                <Compass size={13} />
+                                <span>Сравнить вкусы</span>
                               </button>
-                            )}
+                              {Boolean(myDna || currentTicket) && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleSelectTab(2)}
+                                  className="px-2.5 py-1.5 rounded-lg border border-current/20 hover:bg-black/10 transition-colors cursor-pointer"
+                                >
+                                  К моему билету
+                                </button>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      )}
+                        )}
 
-                      <div className="w-full">
                         <div ref={ticketCardRef}>
                           <ArchivalTicketCard
                             ticketNumber={activeTicket.ticketNumber}
                             customName={activeTicket.customName}
                             archetypeName={activeTicket.archetypeName}
-                            rarityPercent={
-                              archetypeStats && archetypeStats.totalTickets > 0
-                                ? archetypeStats.distribution[activeTicket.archetype]?.percent ?? null
-                                : null
-                            }
+                            rarityPercent={rarityPercent}
                             axes={activeTicket.axes}
                             favoriteBooks={activeTicket.favoriteBooks}
                             kryptoniteBook={activeTicket.kryptoniteBook}
@@ -1307,17 +1395,14 @@ export default function ReadingDnaPage() {
                           />
                         </div>
 
-                        {/* Кнопки под билетом */}
-                        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center sm:justify-start gap-2 pt-3 sm:pt-4">
+                        {/* Экспорт-бар */}
+                        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center sm:justify-start gap-2">
                           <button
                             type="button"
                             onClick={() => handleDownloadTicket("ticket")}
                             disabled={downloadingFormat !== null}
-                            className={`w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg text-xs font-bold text-white transition-all shadow-md cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed ${
-                              isDark
-                                ? "bg-[#8a2433] hover:bg-[#a32b3d]"
-                                : "bg-[#b3412f] hover:bg-[#c94935]"
-                            }`}
+                            className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg text-xs font-bold text-white transition-all shadow-md cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed hover:opacity-90"
+                            style={{ background: palette.secondary }}
                           >
                             {downloadingFormat === "ticket" ? (
                               <>
@@ -1333,11 +1418,12 @@ export default function ReadingDnaPage() {
                             type="button"
                             onClick={() => handleDownloadTicket("stories")}
                             disabled={downloadingFormat !== null}
-                            className={`w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed ${
-                              isDark
-                                ? "bg-[#2b1d14] border-[rgba(201,163,91,0.35)] text-[#efe3cc] hover:bg-[#c9a35b]/15"
-                                : "bg-white border-[rgba(59,110,168,0.35)] text-[#2e2a24] hover:bg-[#3b6ea8]/10"
-                            }`}
+                            className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+                            style={{
+                              background: palette.surface,
+                              borderColor: palette.border,
+                              color: palette.text,
+                            }}
                           >
                             {downloadingFormat === "stories" ? (
                               <>
@@ -1352,11 +1438,12 @@ export default function ReadingDnaPage() {
                           <button
                             type="button"
                             onClick={handleCopyLink}
-                            className={`w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer inline-flex items-center justify-center ${
-                              isDark
-                                ? "bg-[#2b1d14] border-[rgba(201,163,91,0.3)] text-[#efe3cc] hover:bg-[#c9a35b]/10"
-                                : "bg-white border-[rgba(59,110,168,0.3)] text-[#2e2a24] hover:bg-[#3b6ea8]/10"
-                            }`}
+                            className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer inline-flex items-center justify-center"
+                            style={{
+                              background: palette.surface,
+                              borderColor: palette.border,
+                              color: palette.text,
+                            }}
                           >
                             <span>Скопировать ссылку</span>
                           </button>
@@ -1365,11 +1452,8 @@ export default function ReadingDnaPage() {
                             <button
                               type="button"
                               onClick={() => handleSelectTab(3)}
-                              className={`w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg text-xs font-bold text-white shadow-md transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-                                isDark
-                                  ? "bg-[#8a2433] hover:bg-[#a32b3d]"
-                                  : "bg-[#b3412f] hover:bg-[#c94935]"
-                              }`}
+                              className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg text-xs font-bold text-white shadow-md transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 hover:opacity-90"
+                              style={{ background: palette.secondary }}
                             >
                               <Compass size={13} />
                               <span>Сравнить архетипы</span>
@@ -1378,241 +1462,101 @@ export default function ReadingDnaPage() {
                             <button
                               type="button"
                               onClick={() => handleSelectTab(3)}
-                              className={`w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer inline-flex items-center justify-center ${
-                                isDark
-                                  ? "bg-[#2b1d14] border-[rgba(201,163,91,0.3)] text-[#efe3cc] hover:bg-[#c9a35b]/10"
-                                  : "bg-white border-[rgba(59,110,168,0.3)] text-[#2e2a24] hover:bg-[#3b6ea8]/10"
-                              }`}
+                              className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer inline-flex items-center justify-center"
+                              style={{
+                                background: palette.surface,
+                                borderColor: palette.border,
+                                color: palette.text,
+                              }}
                             >
                               <span>Сравнить с другом</span>
                             </button>
                           )}
                         </div>
-                      </div>
 
-                      {/* Скрытый контейнер 540×960 для экспорта в Stories 9:16 (×2 = 1080×1920) */}
-                      <div
-                        aria-hidden="true"
-                        style={{
-                          position: "fixed",
-                          left: -9999,
-                          top: 0,
-                          pointerEvents: "none",
-                          zIndex: -1,
-                        }}
-                      >
-                        <div ref={storyCardRef}>
-                          <StoryTicketCard
-                            ticketNumber={activeTicket.ticketNumber}
-                            customName={activeTicket.customName}
-                            archetypeName={activeTicket.archetypeName}
-                            motto={activeTicket.motto}
-                            axes={activeTicket.axes}
-                            favoriteBooks={activeTicket.favoriteBooks}
-                            kryptoniteBook={activeTicket.kryptoniteBook}
-                            theme={theme}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Срез дня: только владелец запечатанного билета */}
-                      {isOwnerSealedTicketView && daily.data && (
-                        <DailyDnaCard
-                          state={daily.data}
-                          onAnswer={(templateId, optionIndex) =>
+                        <TicketLabSection
+                          ticket={activeTicket}
+                          axes={adjustedAxes}
+                          adjustmentNote={hasAdjustment ? "Подстроено по срезам дня" : undefined}
+                          excludeBookIds={[
+                            ...(activeTicket.favoriteBooks ?? [])
+                              .map((b) => b.bookId)
+                              .filter((id): id is number => typeof id === "number" && id > 0),
+                            ...(typeof activeTicket.kryptoniteBook?.bookId === "number" &&
+                            activeTicket.kryptoniteBook.bookId > 0
+                              ? [activeTicket.kryptoniteBook.bookId]
+                              : []),
+                          ]}
+                          rarityPercent={rarityPercent}
+                          archetypes={archetypes}
+                          theme={theme}
+                          dailyState={daily.data}
+                          onDailyAnswer={(templateId, optionIndex) =>
                             daily.answerMutation.mutate({ templateId, optionIndex })
                           }
-                          onReplace={() => daily.replaceMutation.mutate()}
-                          isAnswering={daily.answerMutation.isPending}
-                          isReplacing={daily.replaceMutation.isPending}
-                          theme={theme}
+                          onDailyReplace={() => daily.replaceMutation.mutate()}
+                          isDailyAnswering={daily.answerMutation.isPending}
+                          isDailyReplacing={daily.replaceMutation.isPending}
+                          isOwnerSealedTicketView={isOwnerSealedTicketView}
+                          onOpenBukstrazh={handleOpenBukstrazh}
+                          onCopyChallengeLink={handleCopyLink}
+                          onCopyTicketNumber={handleCopyTicketNumber}
                         />
-                      )}
 
-                      {/* Мост в каталог (Book Match) + Букстраж */}
-                      <DnaBookMatchBridge
-                        axes={adjustedAxes}
-                        adjustmentNote={hasAdjustment ? "Подстроено по срезам дня" : undefined}
-                        excludeBookIds={[
-                          ...(activeTicket.favoriteBooks ?? [])
-                            .map((b) => b.bookId)
-                            .filter((id): id is number => typeof id === "number" && id > 0),
-                          ...(typeof activeTicket.kryptoniteBook?.bookId === "number" &&
-                          activeTicket.kryptoniteBook.bookId > 0
-                            ? [activeTicket.kryptoniteBook.bookId]
-                            : []),
-                        ]}
-                        theme={theme}
-                        onOpenBukstrazh={handleOpenBukstrazh}
-                      />
-
-                      {/* Журнал дуэлей: входящие и исходящие сравнения вкусов */}
-                      <DnaDuelsJournal
-                        ticketNumber={activeTicket.ticketNumber}
-                        isOtherTicket={isViewingOtherTicket}
-                        theme={theme}
-                        onCopyChallengeLink={handleCopyLink}
-                        onOpenDuel={handleOpenDuelWith}
-                      />
-
-                      {/* Книжные близнецы: реальные читатели с похожим вкусом */}
-                      <DnaTwinsSection
-                        ticketNumber={activeTicket.ticketNumber}
-                        theme={theme}
-                      />
-
-                      {/* Архивные карточки: Редкость и Анатомия билета */}
-                      {(() => {
-                        const arch =
-                          findArchetypeByIdOrName(archetypes, activeTicket.archetypeName) ||
-                          resolveArchetypeByRanges(archetypes, activeTicket.axes);
-                        const luckySum = activeTicket.ticketNumber
-                          .replace(/\D/g, "")
-                          .split("")
-                          .reduce((acc, d) => acc + parseInt(d, 10), 0);
-                        const dbEntry =
-                          archetypeStats && archetypeStats.totalTickets > 0
-                            ? archetypeStats.distribution[activeTicket.archetype] ||
-                              (arch?.id ? archetypeStats.distribution[arch.id] : undefined)
-                            : undefined;
-                        const displayPercent = dbEntry
-                          ? Number.isInteger(dbEntry.percent)
-                            ? String(dbEntry.percent)
-                            : dbEntry.percent.toFixed(1)
-                          : String(arch?.rarity || 7);
-
-                        return (
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 pt-2">
-                            {/* Карточка 1: Редкость ранга */}
-                            <div
-                              className={`p-3.5 sm:p-5 rounded-xl border flex flex-col justify-between space-y-2.5 sm:space-y-3 ${
-                                isDark
-                                  ? "bg-[#2b1d14]/70 border-[rgba(201,163,91,0.25)] text-[#efe3cc]"
-                                  : "bg-white/80 border-[rgba(59,110,168,0.25)] text-[#2e2a24]"
-                              }`}
-                            >
-                              <div className="flex items-center justify-between">
-                                <span className="text-[11px] sm:text-xs uppercase font-mono tracking-wider opacity-60">
-                                  Редкость архетипа
-                                </span>
-                                <span
-                                  className={`text-xs font-mono font-bold px-2 py-0.5 rounded-md border ${
-                                    isDark
-                                      ? "bg-[#8a2433]/30 border-rose-500/40 text-rose-300"
-                                      : "bg-[#b3412f]/10 border-rose-500/30 text-[#b3412f]"
-                                  }`}
-                                >
-                                  {displayPercent}%
-                                </span>
-                              </div>
-                              <p className="text-xs sm:text-sm leading-relaxed opacity-90">
-                                {dbEntry && archetypeStats ? (
-                                  <>
-                                    Среди <b>{archetypeStats.totalTickets}</b> читателей BookStrata ранг «
-                                    <b>
-                                      {isDark
-                                        ? arch?.names?.dark || activeTicket.archetypeName
-                                        : arch?.names?.craft || activeTicket.archetypeName}
-                                    </b>
-                                    » получили <b>{dbEntry.count}</b> ({displayPercent}%).
-                                  </>
-                                ) : (
-                                  <>
-                                    Из 1000 читателей лишь ~
-                                    <b>{(arch?.rarity || 7) * 10}</b> получают ранг «
-                                    <b>
-                                      {isDark
-                                        ? arch?.names?.dark || activeTicket.archetypeName
-                                        : arch?.names?.craft || activeTicket.archetypeName}
-                                    </b>
-                                    ».
-                                  </>
-                                )}
-                              </p>
-                              {arch?.quote && (
-                                <p
-                                  className={`text-[11px] sm:text-xs italic font-serif border-l-2 pl-2.5 sm:pl-3 ${
-                                    isDark
-                                      ? "border-[#c9a35b] text-[#c9a35b]/90"
-                                      : "border-[#3b6ea8] text-[#3b6ea8]/90"
-                                  }`}
-                                >
-                                  {formatQuote(arch.quote)}
-                                </p>
-                              )}
-                            </div>
-
-                            {/* Карточка 2: Что внутри билета */}
-                            <div
-                              className={`p-3.5 sm:p-5 rounded-xl border space-y-2 sm:space-y-2.5 text-xs ${
-                                isDark
-                                  ? "bg-[#2b1d14]/70 border-[rgba(201,163,91,0.25)] text-[#efe3cc]"
-                                  : "bg-white/80 border-[rgba(59,110,168,0.25)] text-[#2e2a24]"
-                              }`}
-                            >
-                              <div className="text-[11px] sm:text-xs uppercase font-mono tracking-wider opacity-60 mb-1">
-                                Анатомия билета
-                              </div>
-                              <ul className="space-y-1.5 leading-relaxed opacity-85 text-[11px] sm:text-xs">
-                                <li>
-                                  <b className="opacity-100">№ билета:</b> номер{" "}
-                                  <button
-                                    type="button"
-                                    onClick={handleCopyTicketNumber}
-                                    className="font-mono font-bold underline cursor-pointer hover:opacity-100 inline-flex items-center gap-1"
-                                    title="Нажмите, чтобы скопировать номер билета"
-                                  >
-                                    {activeTicket.ticketNumber}
-                                    <Copy size={11} className="opacity-70" />
-                                  </button>
-                                  {luckySum > 0 && ` (сумма цифр ${luckySum})`}.
-                                </li>
-                                <li>
-                                  <b className="opacity-100">Орден:</b> {arch?.caste?.name || "Орден"} (серия «ДНК»).
-                                </li>
-                                <li>
-                                  <b className="opacity-100">Канон:</b> 3 священные книги + 1 криптонит с печатью иммунитета.
-                                </li>
-                                <li>
-                                  <b className="opacity-100">Радар & Паспорт:</b> 6 осей вкуса в координатах [0–100].
-                                </li>
-                                <li>
-                                  <b className="opacity-100">QR-код:</b> прямая ссылка на сравнение читательского вкуса.
-                                </li>
-                              </ul>
-                            </div>
+                        {/* Скрытый контейнер 540×960 для экспорта в Stories 9:16 (×2 = 1080×1920) */}
+                        <div
+                          aria-hidden="true"
+                          style={{
+                            position: "fixed",
+                            left: -9999,
+                            top: 0,
+                            pointerEvents: "none",
+                            zIndex: -1,
+                          }}
+                        >
+                          <div ref={storyCardRef}>
+                            <StoryTicketCard
+                              ticketNumber={activeTicket.ticketNumber}
+                              customName={activeTicket.customName}
+                              archetypeName={activeTicket.archetypeName}
+                              motto={activeTicket.motto}
+                              axes={activeTicket.axes}
+                              favoriteBooks={activeTicket.favoriteBooks}
+                              kryptoniteBook={activeTicket.kryptoniteBook}
+                              theme={theme}
+                            />
                           </div>
-                        );
-                      })()}
-                    </div>
-                  ) : (
-                    /* НАЧАЛЬНОЕ СОСТОЯНИЕ ДОКУМЕНТА II (В ТОЧНОСТИ КАК НА СКРИНШОТЕ!) */
-                    <div className="py-6 sm:py-8 px-3 sm:px-4 text-center max-w-md mx-auto space-y-2.5 sm:space-y-3">
-                      <h3
-                        className={`text-xl sm:text-2xl font-bold ${
-                          isDark
-                            ? "font-serif text-[#efe3cc]"
-                            : "font-['Caveat',cursive] text-2xl sm:text-3xl text-[#2e2a24]"
-                        }`}
-                      >
-                        Бланк пуст
-                      </h3>
-                      <p className="text-xs sm:text-sm opacity-70 leading-relaxed">
-                        Ответьте на вопросы и запечатайте билет в первом документе.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => handleSelectTab(1)}
-                        className={`px-5 sm:px-6 py-2.5 rounded-lg text-xs font-bold text-white shadow-md cursor-pointer transition-all ${
-                          isDark
-                            ? "bg-[#8a2433] hover:bg-[#a32b3d]"
-                            : "bg-[#b3412f] hover:bg-[#c94935]"
-                        }`}
-                      >
-                        К анкете
-                      </button>
-                    </div>
-                  )}
+                        </div>
+                      </div>
+                    ) : (
+                      /* НАЧАЛЬНОЕ СОСТОЯНИЕ ДОКУМЕНТА II (В ТОЧНОСТИ КАК НА СКРИНШОТЕ!) */
+                      <div className="py-6 sm:py-8 px-3 sm:px-4 text-center max-w-md mx-auto space-y-2.5 sm:space-y-3">
+                        <h3
+                          className={`text-xl sm:text-2xl font-bold ${
+                            isDark
+                              ? "font-serif text-[#efe3cc]"
+                              : "font-['Caveat',cursive] text-2xl sm:text-3xl text-[#2e2a24]"
+                          }`}
+                        >
+                          Бланк пуст
+                        </h3>
+                        <p className="text-xs sm:text-sm opacity-70 leading-relaxed">
+                          Ответьте на вопросы и запечатайте билет в первом документе.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectTab(1)}
+                          className={`px-5 sm:px-6 py-2.5 rounded-lg text-xs font-bold text-white shadow-md cursor-pointer transition-all ${
+                            isDark
+                              ? "bg-[#8a2433] hover:bg-[#a32b3d]"
+                              : "bg-[#b3412f] hover:bg-[#c94935]"
+                          }`}
+                        >
+                          К анкете
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </motion.section>
             )}
