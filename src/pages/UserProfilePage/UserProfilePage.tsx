@@ -3,6 +3,7 @@ import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Library } from "lucide-react";
 import { sileo } from "sileo";
+import { ApiRequestError } from "@/lib/api-client";
 import { DashboardLayout } from "@/layouts/DashboardLayout/DashboardLayout";
 import {
   apiGetPublicUser,
@@ -120,10 +121,11 @@ export default function UserProfilePage() {
     isOwner && !isPreview ? "owner" : "visitor";
 
   const isLoading = isOwner ? ownerLoading && !ownerUser : publicUserQuery.isLoading;
-  const hasLoadError =
-    !isOwner &&
-    (publicUserQuery.isError ||
-      (!publicUserQuery.isLoading && !publicUserQuery.data));
+  const isPublicProfileNotFound = !isOwner && (
+    (publicUserQuery.error instanceof ApiRequestError && publicUserQuery.error.status === 404) ||
+    (!publicUserQuery.isLoading && !publicUserQuery.isError && !publicUserQuery.data)
+  );
+  const hasLoadError = !isOwner && publicUserQuery.isError && !isPublicProfileNotFound;
 
   const publicStats = publicUserQuery.data?.stats;
   const username = isOwner ? ownerUser?.username : publicUserQuery.data?.username;
@@ -381,11 +383,22 @@ export default function UserProfilePage() {
     );
   }
 
-  if (hasLoadError || !heroProfile) {
+  if (hasLoadError || isPublicProfileNotFound || !heroProfile) {
+    const shouldShowLoadError = hasLoadError || (!heroProfile && !isPublicProfileNotFound);
     return (
       <DashboardLayout showSearch={false}>
         <div className="min-h-screen flex flex-col items-center justify-center text-[var(--p-on-surface)]">
-          <h1 className="text-lg mb-4">Пользователь не найден</h1>
+          <h1 className="text-lg mb-4">
+            {shouldShowLoadError ? "Не удалось загрузить профиль" : "Пользователь не найден"}
+          </h1>
+          {shouldShowLoadError && (
+            <button
+              onClick={() => void publicUserQuery.refetch()}
+              className="mb-3 text-xs font-bold uppercase tracking-widest text-[var(--p-primary)] hover:opacity-80 transition-opacity"
+            >
+              Попробовать снова
+            </button>
+          )}
           <button
             onClick={handleBack}
             className="text-xs font-bold uppercase tracking-widest text-[var(--p-primary)] hover:opacity-80 transition-opacity"

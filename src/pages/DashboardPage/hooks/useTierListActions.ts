@@ -10,6 +10,8 @@ const logger = createLogger("TierListActions", { color: "magenta" });
 
 interface UseTierListActionsOptions {
   onSuccess?: (tierListId?: string) => void;
+  onRenameSuccess?: () => void;
+  onDeleteSuccess?: () => void;
   onRefetch?: () => void;
 }
 
@@ -28,6 +30,8 @@ interface UseTierListActionsReturn {
  */
 export function useTierListActions({
   onSuccess,
+  onRenameSuccess,
+  onDeleteSuccess,
   onRefetch,
 }: UseTierListActionsOptions): UseTierListActionsReturn {
   const queryClient = useQueryClient();
@@ -91,7 +95,7 @@ export function useTierListActions({
     createNewTierListMutate({ title, description, theme });
   };
 
-  const { mutateAsync: renameMutation, isPending: isRenaming } = useMutation({
+  const { mutate: renameMutation, isPending: isRenaming } = useMutation({
     mutationFn: ({ id, title }: { id: string; title: string }) =>
       updateTierListTitle(id, title),
     onMutate: async ({ id, title }) => {
@@ -115,8 +119,9 @@ export function useTierListActions({
       return { previousTierLists };
     },
     onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["user", "myTierLists"] });
       logger.info("Tier list renamed successfully");
-      onSuccess?.();
+      onRenameSuccess?.();
     },
     onError: (mutationError, _variables, context) => {
       // Откат при ошибке
@@ -129,16 +134,21 @@ export function useTierListActions({
           : new Error(String(mutationError)),
         { action: "renameTierList" },
       );
+      sileo.error({
+        title: "Не удалось переименовать список",
+        description: "Попробуйте снова позже",
+        duration: 3000,
+      });
     },
     onSettled: () => {
-      // Синхронизируем с сервером в любом случае
+      // Синхронизируем кэш списка, используемый редактором и библиотекой.
       queryClient.invalidateQueries({ queryKey: ["userTierLists"] });
       onRefetch?.();
     },
     throwOnError: false,
   });
 
-  const { mutateAsync: deleteMutation, isPending: isDeleting } = useMutation({
+  const { mutate: deleteMutation, isPending: isDeleting } = useMutation({
     mutationFn: (id: string) => deleteTierList(id),
     onMutate: async (id) => {
       await queryClient.cancelQueries({ queryKey: ["userTierLists"] });
@@ -156,8 +166,9 @@ export function useTierListActions({
       return { previousTierLists };
     },
     onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["user", "myTierLists"] });
       logger.info("Tier list deleted successfully");
-      onSuccess?.();
+      onDeleteSuccess?.();
     },
     onError: (mutationError, _id, context) => {
       if (context?.previousTierLists) {
@@ -169,6 +180,11 @@ export function useTierListActions({
           : new Error(String(mutationError)),
         { action: "deleteTierList" },
       );
+      sileo.error({
+        title: "Не удалось удалить список",
+        description: "Попробуйте снова позже",
+        duration: 3000,
+      });
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["user", "stats"] });

@@ -20,6 +20,8 @@ import { TierListGrid } from "./components/TierListGrid";
 import { BookCard } from "./components/BookCard";
 import { EmptyStates } from "./components/EmptyStates";
 import { CreateTierListModal } from "./components/CreateTierListModal";
+import { RenameTierListModal } from "./components/RenameTierListModal";
+import { DeleteTierListModal } from "./components/DeleteTierListModal";
 import { useTierListActions } from "./hooks/useTierListActions";
 import { BookViewModal } from "@/components/BookViewModal/BookViewModal";
 import { SkeletonGrid, SkeletonCard } from "@/ui/Skeleton";
@@ -37,10 +39,8 @@ const MemoizedDashboardHeader = memo(DashboardHeader);
 const MemoizedUserActivityStats = memo(UserActivityStats);
 
 export default function DashboardPage() {
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
-
-  const isGuest = !isAuthenticated;
 
   // Отслеживаем изменения пользователя (например, обновление аватара)
   useEffect(() => {
@@ -62,6 +62,9 @@ export default function DashboardPage() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [createTitle, setCreateTitle] = useState("");
   const [createDescription, setCreateDescription] = useState("");
+  const [tierListToRename, setTierListToRename] = useState<TierListShort | null>(null);
+  const [tierListToDelete, setTierListToDelete] = useState<TierListShort | null>(null);
+  const [renameTitle, setRenameTitle] = useState("");
   const tierListsSectionRef = useRef<HTMLDivElement>(null);
   const booksSectionRef = useRef<HTMLDivElement>(null);
   const shouldScrollToSectionRef = useRef(false);
@@ -81,36 +84,54 @@ export default function DashboardPage() {
   }, [activeStat]);
 
   // Data fetching - User stats
-  const { data: stats } = useQuery({
+  const {
+    data: stats,
+    isError: isStatsError,
+    refetch: refetchStats,
+  } = useQuery({
     queryKey: ["user", "stats"],
     queryFn: apiGetUserStats,
     staleTime: 5 * 60 * 1000,
     retry: 2,
-    enabled: !isGuest,
   });
 
   // Data fetching - Activity timeline (график)
-  const { data: timelineData, isLoading: isTimelineLoading } = useQuery({
+  const {
+    data: timelineData,
+    isLoading: isTimelineLoading,
+    isError: isTimelineError,
+    refetch: refetchTimeline,
+  } = useQuery({
     queryKey: ["user", "activityTimeline"],
     queryFn: () => apiGetActivityTimeline(6),
-    enabled: !isGuest,
     staleTime: 5 * 60 * 1000,
   });
 
   // Data fetching - My tier lists
   const showTierLists = activeStat && activeStat !== "books";
-  const { data: myTierListsData, isLoading: isTierListsLoading } = useQuery({
+  const {
+    data: myTierListsData,
+    isLoading: isTierListsLoading,
+    isError: isTierListsError,
+    error: tierListsError,
+    refetch: refetchTierLists,
+  } = useQuery({
     queryKey: ["user", "myTierLists"],
     queryFn: () => apiGetMyTierLists(1, 100),
-    enabled: !!showTierLists && !isGuest,
+    enabled: !!showTierLists,
     staleTime: 60 * 1000,
   });
 
   // Data fetching - My books
-  const { data: myBooksData, isLoading: isBooksLoading } = useQuery({
+  const {
+    data: myBooksData,
+    isLoading: isBooksLoading,
+    isError: isBooksError,
+    refetch: refetchBooks,
+  } = useQuery({
     queryKey: ["user", "myBooks"],
     queryFn: apiGetMyBooks,
-    enabled: activeStat === "books" && !isGuest,
+    enabled: activeStat === "books",
     staleTime: 60 * 1000,
   });
 
@@ -161,16 +182,11 @@ export default function DashboardPage() {
     navigate("/", { replace: true });
   }, [logout, navigate]);
 
-  // Открытие модалки создания: гостя — на регистрацию, авторизованного — на ввод названия
   const openCreateModal = useCallback(() => {
-    if (isGuest) {
-      navigate("/auth?mode=register&redirect=/dashboard");
-      return;
-    }
     setCreateTitle("");
     setCreateDescription("");
     setIsCreateModalOpen(true);
-  }, [isGuest, navigate]);
+  }, []);
 
   // После создания — сразу в редактор нового тир-листа (минуя /templates)
   const handleCreateSuccess = useCallback(
@@ -185,10 +201,28 @@ export default function DashboardPage() {
     [navigate],
   );
 
-  const { createNewTierList, isCreating } = useTierListActions({
+  const closeTierListModal = useCallback(() => {
+    setTierListToRename(null);
+    setTierListToDelete(null);
+    setRenameTitle("");
+  }, []);
+
+  const { createNewTierList, renameTierList, removeTierList, isCreating, isRenaming, isDeleting } = useTierListActions({
     onSuccess: handleCreateSuccess,
+    onRenameSuccess: closeTierListModal,
+    onDeleteSuccess: closeTierListModal,
     onRefetch: () => {},
   });
+
+  const handleRename = useCallback(() => {
+    if (!tierListToRename || !renameTitle.trim()) return;
+    renameTierList(tierListToRename.id, renameTitle.trim());
+  }, [tierListToRename, renameTitle, renameTierList]);
+
+  const handleDelete = useCallback(() => {
+    if (!tierListToDelete) return;
+    removeTierList(tierListToDelete.id);
+  }, [tierListToDelete, removeTierList]);
 
   const handleCommunityClick = useCallback(
     () => navigate("/community"),
@@ -225,37 +259,14 @@ export default function DashboardPage() {
       <DashboardLayout showSearch={false}>
         <section className="dashboard-home">
           <MemoizedDashboardHeader
-            username={isGuest ? "Гость" : user?.username || ""}
+            username={user?.username || ""}
             onCreateClick={openCreateModal}
             onCommunityClick={handleCommunityClick}
             onLogoutClick={handleLogout}
           />
 
           <div className="dashboard-home__container">
-            {isGuest ? (
-              /* Гостевой блок: CTA */
-              <div className="mx-auto my-8 max-w-3xl px-1 sm:px-0 text-center">
-                <div className="border-2 border-black bg-gray-900 p-8 shadow-[4px_4px_0_0_#000000]">
-                  <h2 className="nb-display-lg text-white mb-4">
-                    Хочешь создавать тир-листы?
-                  </h2>
-                  <p className="text-gray-400 text-sm mb-6 max-w-md mx-auto">
-                    Зарегистрируйся, чтобы собирать визуальные рейтинги книг,
-                    участвовать в баттлах и находить книги по вкусу с помощью
-                    ИИ.
-                  </p>
-                  <button
-                    onClick={() => navigate("/auth?mode=register&redirect=/dashboard")}
-                    className="inline-flex items-center gap-2 rounded-none border-2 border-black bg-[#c1fffe] px-8 py-3 font-bold text-black text-lg shadow-[4px_4px_0_0_#000000] hover:shadow-[6px_6px_0_0_#000000] hover:-translate-x-0.5 hover:-translate-y-0.5 transition-all cursor-pointer"
-                    type="button"
-                  >
-                    Создать аккаунт
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <>
-                {/* Мои тир-листы — сразу на первом экране дашборда */}
+            {/* Мои тир-листы — сразу на первом экране дашборда */}
                 {showTierLists && (
                   <div
                     ref={tierListsSectionRef}
@@ -281,6 +292,17 @@ export default function DashboardPage() {
                       </div>
                       {isTierListsLoading ? (
                         <SkeletonGrid count={6} />
+                      ) : isTierListsError ? (
+                        <EmptyStates
+                          isLoading={false}
+                          hasError
+                          error={tierListsError}
+                          onRetry={() => void refetchTierLists()}
+                          hasSearchQuery={false}
+                          isEmpty={false}
+                          onCreateClick={openCreateModal}
+                          onClearSearch={() => {}}
+                        />
                       ) : filteredTierLists.length === 0 ? (
                         <EmptyStates
                           isLoading={false}
@@ -314,9 +336,12 @@ export default function DashboardPage() {
                         <TierListGrid
                           tierLists={filteredTierLists}
                           onOpen={handleOpenTierList}
-                          onRename={() => {}}
-                          onDelete={() => {}}
-                          isGuest={isGuest}
+                          onRename={(tierList) => {
+                            setTierListToRename(tierList);
+                            setRenameTitle(tierList.title);
+                          }}
+                          onDelete={setTierListToDelete}
+                          isGuest={false}
                           onCreateClick={openCreateModal}
                         />
                       )}
@@ -363,6 +388,13 @@ export default function DashboardPage() {
                             <SkeletonCard key={i} />
                           ))}
                         </div>
+                      ) : isBooksError ? (
+                        <div role="alert" className="rounded-xl border border-white/15 bg-white/5 p-5 text-sm text-gray-200">
+                          <p className="mb-3">Не удалось загрузить книги из тир-листов.</p>
+                          <button type="button" className="text-sky-300 underline" onClick={() => void refetchBooks()}>
+                            Попробовать снова
+                          </button>
+                        </div>
                       ) : myBooksData && myBooksData.length > 0 ? (
                         showBooks && (
                           <div className="dashboard-grid dashboard-grid--books">
@@ -391,25 +423,43 @@ export default function DashboardPage() {
                       Моя активность
                     </h2>
 
-                    <ActivityChart
-                      data={timelineData ?? []}
-                      isLoading={isTimelineLoading}
-                    />
+                    {isTimelineError ? (
+                      <div role="alert" className="activity-chart flex h-32 items-center justify-center gap-3 text-sm">
+                        <span>Не удалось загрузить график активности.</span>
+                        <button type="button" className="text-sky-300 underline" onClick={() => void refetchTimeline()}>
+                          Повторить
+                        </button>
+                      </div>
+                    ) : (
+                      <ActivityChart
+                        data={timelineData ?? []}
+                        isLoading={isTimelineLoading}
+                      />
+                    )}
 
                     <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
                       <div className="space-y-4">
-                        <MemoizedUserActivityStats
-                          tierListsCount={tierListsCount}
-                          publishedCount={publishedCount}
-                          draftsCount={draftsCount}
-                          totalBooks={totalBooks}
-                          likesCount={likesCount}
-                          totalActiveMinutes={stats?.totalActiveMinutes ?? 0}
-                          onPublishedClick={handlePublishedClick}
-                          onDraftsClick={handleDraftsClick}
-                          onBooksClick={handleBooksClick}
-                          activeStat={activeStat}
-                        />
+                        {isStatsError ? (
+                          <div role="alert" className="rounded-xl border border-white/15 bg-white/5 p-5 text-sm text-gray-200">
+                            <p className="mb-3">Не удалось загрузить статистику. Значения не будут подменены нулями.</p>
+                            <button type="button" className="text-sky-300 underline" onClick={() => void refetchStats()}>
+                              Повторить
+                            </button>
+                          </div>
+                        ) : (
+                          <MemoizedUserActivityStats
+                            tierListsCount={tierListsCount}
+                            publishedCount={publishedCount}
+                            draftsCount={draftsCount}
+                            totalBooks={totalBooks}
+                            likesCount={likesCount}
+                            totalActiveMinutes={stats?.totalActiveMinutes ?? 0}
+                            onPublishedClick={handlePublishedClick}
+                            onDraftsClick={handleDraftsClick}
+                            onBooksClick={handleBooksClick}
+                            activeStat={activeStat}
+                          />
+                        )}
                         <LevelCard />
                       </div>
                       <AchievementsPanel />
@@ -420,7 +470,7 @@ export default function DashboardPage() {
                 {/* Любимые книги + AI-библиотекарь: на мобильном — в одну колонку полной шириной */}
                 <div className="mb-8 grid grid-cols-1 items-start gap-4 sm:mb-10 lg:grid-cols-2">
                   <FavoritesCard
-                    isGuest={isGuest}
+                    isGuest={false}
                     onCreateClick={openCreateModal}
                   />
                   <AiLibrarianCard
@@ -428,8 +478,6 @@ export default function DashboardPage() {
                     onAskClick={handleAiLibrarianOpen}
                   />
                 </div>
-              </>
-            )}
 
             {/* Популярные тир-листы сообщества */}
             <PopularCommunityTierLists />
@@ -456,6 +504,22 @@ export default function DashboardPage() {
           createDescription={createDescription}
           onDescriptionChange={setCreateDescription}
           isPending={isCreating}
+        />
+        <RenameTierListModal
+          isOpen={!!tierListToRename}
+          onClose={closeTierListModal}
+          onRename={handleRename}
+          renameTitle={renameTitle}
+          onTitleChange={setRenameTitle}
+          isPending={isRenaming}
+          tierListTitle={tierListToRename?.title}
+        />
+        <DeleteTierListModal
+          isOpen={!!tierListToDelete}
+          onClose={closeTierListModal}
+          onDelete={handleDelete}
+          isPending={isDeleting}
+          tierListTitle={tierListToDelete?.title}
         />
       </DashboardLayout>
     </>

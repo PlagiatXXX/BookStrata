@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { ApiRequestError } from "@/lib/api-client";
 import { BookMarked, Check, ChevronUp, Eye, Flame, Heart, Library, Lock } from "lucide-react";
 import { DashboardLayout } from "@/layouts/DashboardLayout/DashboardLayout";
 import { SEOHead } from "@/components/SEO/SEOHead";
@@ -50,7 +51,7 @@ export default function PublicShelfPage() {
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [dismissed, setDismissed] = useState(false);
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["public-shelf", username],
     queryFn: () => fetchPublicShelf(username),
     enabled: Boolean(username),
@@ -131,11 +132,22 @@ export default function PublicShelfPage() {
           </div>
         ) : isError || !data ? (
           <div className="clay-card p-8 text-center max-w-xl mx-auto mt-10">
-            <h1 className="text-xl font-black mb-2">Пользователь не найден</h1>
+            <h1 className="text-xl font-black mb-2">
+              {error instanceof ApiRequestError && error.status === 404
+                ? "Пользователь не найден"
+                : "Не удалось загрузить полку"}
+            </h1>
             <p className="text-sm text-(--theme-text-muted) mb-5">
-              Возможно, ссылка устарела или имя пользователя указано неверно.
+              {error instanceof ApiRequestError && error.status === 404
+                ? "Возможно, ссылка устарела или имя пользователя указано неверно."
+                : "Проверьте подключение и попробуйте загрузить полку ещё раз."}
             </p>
-            <Link to="/" className="clay-btn clay-btn-primary clay-btn-sm">
+            {!(error instanceof ApiRequestError && error.status === 404) && (
+              <button onClick={() => void refetch()} className="clay-btn clay-btn-primary clay-btn-sm mr-2">
+                Попробовать снова
+              </button>
+            )}
+            <Link to="/" className="clay-btn clay-btn-soft clay-btn-sm">
               На главную
             </Link>
           </div>

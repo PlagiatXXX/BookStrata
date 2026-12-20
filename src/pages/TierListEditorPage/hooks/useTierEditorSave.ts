@@ -44,6 +44,8 @@ interface UseTierEditorSaveParams {
   onFirstSaveSuccess?: (urlPath: string) => void;
   /** Вызывается после любого успешного сохранения на сервер */
   onSaveSuccess?: () => void;
+  /** Монотонная ревизия пользовательских правок для сохранения во время in-flight запроса. */
+  getChangeRevision?: () => number;
 }
 
 /**
@@ -69,6 +71,7 @@ export function useTierEditorSave({
   onTierListCreated,
   onFirstSaveSuccess,
   onSaveSuccess,
+  getChangeRevision,
 }: UseTierEditorSaveParams): UseTierEditorSaveResult {
   const queryClient = useQueryClient();
   const [conflict, setConflict] = useState<SaveConflict | null>(null);
@@ -85,6 +88,9 @@ export function useTierEditorSave({
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const savedSnapshotRef = useRef<string | null>(null);
   const pendingSnapshotRefreshRef = useRef(false);
+  // Keep the post-create success action pending when list creation succeeds but
+  // the first atomic content save fails; retry may now use the numeric ID.
+  const pendingFirstSaveSuccessPathRef = useRef<string | null>(null);
   const prevTierListIdRef = useRef<string | undefined>(undefined);
 
   const getSavePayload = useCallback((): AtomicSavePayload => {
@@ -122,6 +128,7 @@ export function useTierEditorSave({
   const handleSave = useCallback(async (titleOverride?: string): Promise<boolean> => {
     const titleForSave = titleOverride ?? listData.title;
     if (!tierListId || isLoading || isReadOnly || saving.current) return false;
+    const revisionAtSaveStart = getChangeRevision?.();
     saving.current = true;
 
     setSaveStatus("saving");
@@ -133,9 +140,7 @@ export function useTierEditorSave({
       const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       const isNumericId = /^\d+$/.test(listData.id);
       const isUuid = UUID_RE.test(listData.id);
-      const isFirstCreation = !isNumericId && !isUuid;
       let effectiveId = isNumericId || isUuid ? listData.id : tierListId;
-      let createdUrlPath: string | null = null;
 
       // При создании нового tier list: backend создаёт дефолтные тиры (rank 0-4),
       // frontend хранит их с временными ID (tier-1...tier-5). Маппим temp → real,
@@ -166,7 +171,7 @@ export function useTierEditorSave({
         const urlPath = created.slug
           ? `/tier-lists/${created.slug}`
           : `/tier-lists/${effectiveId}`;
-        createdUrlPath = urlPath;
+        pendingFirstSaveSuccessPathRef.current = urlPath;
         window.history.replaceState(null, "", urlPath);
 
         // Обновляем ID в данных редактора
@@ -223,12 +228,19 @@ export function useTierEditorSave({
       }
       setAutoSavePaused(false);
 
-      setHasUnsavedChanges(false);
+      // Не сбрасываем dirty-флаг, если пользователь успел внести правки
+      // после начала запроса: сервер подтвердил только отправленный snapshot.
+      const changedDuringSave = getChangeRevision
+        ? getChangeRevision() !== revisionAtSaveStart
+        : false;
+      setHasUnsavedChanges(changedDuringSave);
       setSaveStatus("saved");
       setLastSaved(new Date());
 
-      if (isFirstCreation && createdUrlPath) {
-        onFirstSaveSuccess?.(createdUrlPath);
+      const firstSaveSuccessPath = pendingFirstSaveSuccessPathRef.current;
+      if (firstSaveSuccessPath) {
+        onFirstSaveSuccess?.(firstSaveSuccessPath);
+        pendingFirstSaveSuccessPathRef.current = null;
       }
 
       // Заменяем временные ID на реальные (атомарно)
@@ -248,6 +260,9 @@ export function useTierEditorSave({
 
       if (payload.deletedBookIds.length > 0) {
         dispatch({ type: "CLEAR_DELETED_BOOK_IDS" });
+      }
+      if (payload.tiers.deletedIds.length > 0) {
+        dispatch({ type: "CLEAR_DELETED_TIER_IDS", payload: payload.tiers.deletedIds });
       }
 
       const missingIdsSet = new Set(
@@ -308,7 +323,7 @@ export function useTierEditorSave({
     } finally {
       saving.current = false;
     }
-  }, [tierListId, isLoading, isReadOnly, setHasUnsavedChanges, dispatch, queryClient, logger, theme, description, listData, onTierListCreated, onFirstSaveSuccess, onSaveSuccess]);
+  }, [tierListId, isLoading, isReadOnly, setHasUnsavedChanges, dispatch, queryClient, logger, theme, description, listData, onTierListCreated, onFirstSaveSuccess, onSaveSuccess, getChangeRevision]);
 
   return {
     conflict, resolveConflict, autoSavePaused,

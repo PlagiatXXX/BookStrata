@@ -197,6 +197,13 @@ export async function getShelfBooks(userId: number): Promise<ShelfBookEntry[]> {
   }));
 }
 
+function redactShelfSessionClientIds(entries: ShelfBookEntry[]): ShelfBookEntry[] {
+  return entries.map((entry) => ({
+    ...entry,
+    readingSessions: entry.readingSessions.map((session) => ({ ...session, clientId: null })),
+  }));
+}
+
 export interface PublicShelfOwner {
   id: number;
   username: string;
@@ -282,12 +289,12 @@ export async function getPublicShelfByUsername(
     return {
       isPublic: false,
       owner,
-      entries,
+      entries: redactShelfSessionClientIds(entries),
       isStaffPreview: staff && !isOwner,
     };
   }
   const entries = await getShelfBooks(user.id);
-  return { isPublic: true, owner, entries };
+  return { isPublic: true, owner, entries: redactShelfSessionClientIds(entries) };
 }
 
 /**

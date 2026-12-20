@@ -6,14 +6,16 @@ import { useAuth } from "@/hooks/useAuthContext";
 import { getMyReadingDna, type ReadingDnaResponseData } from "@/lib/readingDnaApi";
 
 export const READING_DNA_ME_QUERY_KEY = ["reading-dna", "me"] as const;
+export const readingDnaMeQueryKey = (userId: number | undefined) =>
+  [...READING_DNA_ME_QUERY_KEY, userId] as const;
 
 export function useMyReadingDna() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
 
   const query = useQuery<ReadingDnaResponseData | null>({
-    queryKey: READING_DNA_ME_QUERY_KEY,
+    queryKey: readingDnaMeQueryKey(user?.userId),
     queryFn: getMyReadingDna,
-    enabled: Boolean(isAuthenticated),
+    enabled: Boolean(isAuthenticated && user?.userId),
     staleTime: 5 * 60 * 1000, // 5 минут
   });
 

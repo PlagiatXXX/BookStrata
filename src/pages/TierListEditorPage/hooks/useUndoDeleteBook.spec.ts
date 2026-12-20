@@ -97,6 +97,34 @@ describe("useUndoDeleteBook", () => {
     unmount();
   });
 
+  it("восстанавливает исходное место и dirty-состояние при ошибке серверного удаления", () => {
+    const deleteBook = vi.fn();
+    const restoreBook = vi.fn();
+    const setHasUnsavedChanges = vi.fn();
+    const handleDeleteBook = vi.fn((_bookId, options) => options?.onError?.());
+
+    const { result, unmount } = renderHook(() =>
+      useUndoDeleteBook({
+        listData: makeListData(),
+        deleteBook,
+        restoreBook,
+        setHasUnsavedChanges,
+        handleDeleteBook,
+      }),
+    );
+
+    act(() => { result.current.deleteBookWithUnsaved("b-1"); });
+    act(() => { vi.advanceTimersByTime(5000); });
+
+    expect(handleDeleteBook).toHaveBeenCalledWith("b-1", expect.objectContaining({ showSuccessToast: false, onError: expect.any(Function) }));
+    expect(restoreBook).toHaveBeenCalledWith(expect.objectContaining({ id: "b-1" }), "tier-s", 0);
+    expect(setHasUnsavedChanges).toHaveBeenNthCalledWith(1, true);
+    expect(setHasUnsavedChanges).toHaveBeenNthCalledWith(2, true);
+    expect(result.current.pendingDeletedBooksRef.current.size).toBe(0);
+
+    unmount();
+  });
+
   it("восстанавливает книгу и запускает обратную сборку пыли при нажатии Отменить", () => {
     const deleteBook = vi.fn();
     const restoreBook = vi.fn();

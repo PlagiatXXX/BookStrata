@@ -1,7 +1,5 @@
-import { useRef, useState } from "react";
 import { RefreshCw, X, Trash2 } from "lucide-react";
 import { Modal } from "@/ui/Modal";
-import { triggerDustDisintegrate } from "@/components/DustDelete";
 import type { DeleteModalProps } from "../types";
 
 export function DeleteTierListModal({
@@ -11,53 +9,24 @@ export function DeleteTierListModal({
   tierListTitle,
   isPending,
 }: DeleteModalProps) {
-  const modalCardRef = useRef<HTMLDivElement | null>(null);
-  const [isDisintegrating, setIsDisintegrating] = useState(false);
-  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
-  const [prevIsPending, setPrevIsPending] = useState(isPending);
-
-  if (isOpen !== prevIsOpen) {
-    setPrevIsOpen(isOpen);
-    if (!isOpen) {
-      setIsDisintegrating(false);
-    }
-  }
-
-  if (isPending !== prevIsPending) {
-    setPrevIsPending(isPending);
-    if (prevIsPending && !isPending && isOpen) {
-      setIsDisintegrating(false);
-    }
-  }
+  const handleClose = () => {
+    if (!isPending) onClose();
+  };
 
   const handleConfirmDelete = () => {
-    if (isDisintegrating || isPending) return;
-    if (modalCardRef.current) {
-      triggerDustDisintegrate(modalCardRef.current, { stepPx: 3 });
-    }
-    setIsDisintegrating(true);
+    if (isPending) return;
     onDelete();
   };
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      titleId="delete-modal-title"
-      isClosing={isDisintegrating}
-    >
-      <div
-        ref={modalCardRef}
-        className={`dashboard-modal relative bg-[#111111]/95 backdrop-blur-sm border border-slate-700/50 rounded-2xl ${
-          isDisintegrating ? "opacity-0 pointer-events-none" : ""
-        }`}
-      >
+    <Modal isOpen={isOpen} onClose={handleClose} titleId="delete-modal-title">
+      <div className="dashboard-modal relative bg-[#111111]/95 backdrop-blur-sm border border-slate-700/50 rounded-2xl">
         <button
           onClick={onClose}
           className="dashboard-modal__close"
           type="button"
           aria-label="Закрыть"
-          disabled={isDisintegrating || isPending}
+          disabled={isPending}
         >
           <X size={16} />
         </button>
@@ -76,13 +45,13 @@ export function DeleteTierListModal({
             onClick={onClose}
             className="dashboard-btn dashboard-btn--ghost"
             type="button"
-            disabled={isDisintegrating || isPending}
+            disabled={isPending}
           >
             Отмена
           </button>
           <button
             onClick={handleConfirmDelete}
-            disabled={isDisintegrating || isPending}
+            disabled={isPending}
             className="dashboard-btn dashboard-btn--danger"
             type="button"
           >

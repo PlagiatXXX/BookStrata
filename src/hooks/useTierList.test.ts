@@ -370,6 +370,25 @@ describe('useTierList', () => {
       expect(result.current.listData.unrankedBookIds).toEqual([]);
       expect(result.current.listData.books['book-3']).toBeUndefined();
     });
+
+    it('при восстановлении существующей книги удаляет её ID из deletedBookIds', () => {
+      const persistedBook = { id: '123', title: 'Сохранённая книга', author: 'Автор', coverImageUrl: '/cover.jpg' };
+      const persistedList: TierListData = {
+        ...initialData,
+        books: { ...initialData.books, '123': persistedBook },
+        tiers: { ...initialData.tiers, 'tier-1': { ...initialData.tiers['tier-1'], bookIds: ['123'] } },
+        deletedBookIds: [],
+      };
+      const { result } = renderHook(() => useTierList(persistedList));
+
+      act(() => { result.current.deleteBook('123'); });
+      expect(result.current.listData.deletedBookIds).toEqual([123]);
+
+      act(() => { result.current.restoreBook(persistedBook, 'tier-1', 0); });
+      expect(result.current.listData.deletedBookIds).toEqual([]);
+      expect(result.current.listData.books['123']).toEqual(persistedBook);
+      expect(result.current.listData.tiers['tier-1'].bookIds).toEqual(['123']);
+    });
   });
 
   describe('updateBook', () => {

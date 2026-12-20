@@ -307,6 +307,11 @@ export async function getTierListTasteMatch(
     return { matchPercent: 0, commonBooks: 0, totalBooks: 0, matches: [] };
   }
 
+  // Taste-match must not expose any derived information about another user's private list.
+  if (!tierList.isPublic && tierList.userId !== currentUserId) {
+    throw new Error("Tier list not found");
+  }
+
   // Количество уникальных книг в просматриваемом тир-листе (по автору+названию)
   const listBookKeys = new Set<string>();
   for (const p of tierList.placements) {

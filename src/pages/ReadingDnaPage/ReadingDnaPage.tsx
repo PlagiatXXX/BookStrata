@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { sileo } from "sileo";
-import { READING_DNA_ME_QUERY_KEY } from "@/hooks/useMyReadingDna";
+import { readingDnaMeQueryKey } from "@/hooks/useMyReadingDna";
 import { SEOHead } from "@/components/SEO/SEOHead";
 import { Breadcrumbs } from "@/components/SEO/Breadcrumbs";
 import { DnaStepFlow } from "./components/DnaStepFlow";
@@ -49,6 +49,13 @@ import {
   DNA_THEME_KEY,
   LEGACY_DNA_DRAFT_KEY as DNA_DRAFT_KEY,
   LEGACY_DNA_TICKET_KEY as DNA_TICKET_KEY,
+  parseDnaTicket,
+  encodeDnaStorage,
+  decodeDnaStorage,
+  normalizeDnaAxes,
+  normalizeDnaBooks,
+  normalizeDnaTouchedAxes,
+  isDnaBook,
 } from "./utils/dnaStorage";
 import "./readingDna.css";
 
@@ -134,17 +141,16 @@ export default function ReadingDnaPage() {
     try {
       const raw = localStorage.getItem(draftKey);
       if (raw) {
-        const parsed = JSON.parse(raw);
+        const parsed = decodeDnaStorage(JSON.parse(raw));
         if (parsed && typeof parsed === "object") {
+          const draftData = parsed as Record<string, unknown>;
           return {
-            step: typeof parsed.step === "number" ? Math.max(0, Math.min(parsed.step, 6)) : 0,
-            axes: { ...INITIAL_AXES, ...(parsed.axes || {}) },
-            favoriteBooks: Array.isArray(parsed.favoriteBooks)
-              ? [0, 1, 2].map((i) => parsed.favoriteBooks[i] ?? null)
-              : [],
-            kryptonite: parsed.kryptonite || null,
-            touchedAxes: parsed.touchedAxes || {},
-            customName: typeof parsed.customName === "string" ? parsed.customName : undefined,
+            step: typeof draftData.step === "number" ? Math.max(0, Math.min(draftData.step, 6)) : 0,
+            axes: normalizeDnaAxes(draftData.axes),
+            favoriteBooks: normalizeDnaBooks(draftData.favoriteBooks),
+            kryptonite: isDnaBook(draftData.kryptonite) ? draftData.kryptonite : null,
+            touchedAxes: normalizeDnaTouchedAxes(draftData.touchedAxes),
+            customName: typeof draftData.customName === "string" ? draftData.customName : undefined,
           };
         }
       }
@@ -160,6 +166,9 @@ export default function ReadingDnaPage() {
       customName: undefined,
     };
   });
+
+  const draftOwnerKeyRef = useRef(draftKey);
+  const skipDraftSaveRef = useRef(false);
 
   const [currentStep, setCurrentStep] = useState<number>(initialDraft.step);
   const [liveAxes, setLiveAxes] = useState<DnaAxesData>(initialDraft.axes);
@@ -177,8 +186,50 @@ export default function ReadingDnaPage() {
   const [isAiLibrarianOpen, setIsAiLibrarianOpen] = useState(false);
   const dnaStartedTrackedRef = useRef(false);
 
+  // При смене аккаунта перечитываем его черновик и не переносим состояние предыдущего пользователя.
+  useEffect(() => {
+    if (draftOwnerKeyRef.current === draftKey) return;
+    draftOwnerKeyRef.current = draftKey;
+    skipDraftSaveRef.current = true;
+    let draft: ReadingDnaDraft = {
+      step: 0,
+      axes: INITIAL_AXES,
+      favoriteBooks: [],
+      kryptonite: null,
+      touchedAxes: {},
+    };
+    try {
+      const raw = localStorage.getItem(draftKey);
+      const parsed = raw ? decodeDnaStorage(JSON.parse(raw)) : null;
+      if (parsed && typeof parsed === "object") {
+        const draftData = parsed as Record<string, unknown>;
+        draft = {
+          step: typeof draftData.step === "number" ? Math.max(0, Math.min(draftData.step, 6)) : 0,
+          axes: normalizeDnaAxes(draftData.axes),
+          favoriteBooks: normalizeDnaBooks(draftData.favoriteBooks),
+          kryptonite: isDnaBook(draftData.kryptonite) ? draftData.kryptonite : null,
+          touchedAxes: normalizeDnaTouchedAxes(draftData.touchedAxes),
+          customName: typeof draftData.customName === "string" ? draftData.customName : undefined,
+        };
+      }
+    } catch {
+      // Повреждённый черновик сбрасываем к начальному состоянию.
+    }
+    setCurrentStep(draft.step);
+    setLiveAxes(draft.axes);
+    setLiveBooks(draft.favoriteBooks);
+    setLiveKryptonite(draft.kryptonite);
+    setTouchedAxes(draft.touchedAxes || {});
+    setCustomName(draft.customName ?? user?.username ?? "");
+    setCurrentTicket(null);
+  }, [draftKey, user?.username]);
+
   // Автосохранение черновика при любом изменении
   useEffect(() => {
+    if (skipDraftSaveRef.current) {
+      skipDraftSaveRef.current = false;
+      return;
+    }
     try {
       const draftToSave: ReadingDnaDraft = {
         step: currentStep,
@@ -188,7 +239,7 @@ export default function ReadingDnaPage() {
         touchedAxes,
         customName: customName || undefined,
       };
-      localStorage.setItem(draftKey, JSON.stringify(draftToSave));
+      localStorage.setItem(draftKey, JSON.stringify(encodeDnaStorage(draftToSave)));
     } catch {
       // ignore
     }
@@ -199,7 +250,8 @@ export default function ReadingDnaPage() {
     try {
       const raw = localStorage.getItem(ticketKey);
       if (raw) {
-        return JSON.parse(raw);
+        const parsed: unknown = JSON.parse(raw);
+        return parseDnaTicket(parsed);
       }
     } catch {
       // ignore
@@ -211,7 +263,8 @@ export default function ReadingDnaPage() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(ticketKey);
-      setCurrentTicket(raw ? JSON.parse(raw) : null);
+      const parsed: unknown = raw ? JSON.parse(raw) : null;
+      setCurrentTicket(parseDnaTicket(parsed));
     } catch {
       setCurrentTicket(null);
     }
@@ -286,8 +339,9 @@ export default function ReadingDnaPage() {
   const opponentTicketNumber = selectedOpponentTicket;
 
   // Запрос сохраненного ДНК авторизованного пользователя с сервера (единый queryKey с useMyReadingDna)
+  const myDnaQueryKey = useMemo(() => readingDnaMeQueryKey(user?.userId), [user?.userId]);
   const { data: myDna } = useQuery({
-    queryKey: READING_DNA_ME_QUERY_KEY,
+    queryKey: myDnaQueryKey,
     queryFn: getMyReadingDna,
     enabled: Boolean(user?.userId),
     staleTime: 60_000,
@@ -306,7 +360,7 @@ export default function ReadingDnaPage() {
     if (isOutdated) {
       setCurrentTicket(myDna);
       try {
-        localStorage.setItem(ticketKey, JSON.stringify(myDna));
+        localStorage.setItem(ticketKey, JSON.stringify(encodeDnaStorage(myDna)));
       } catch {
         // ignore
       }
@@ -320,20 +374,20 @@ export default function ReadingDnaPage() {
       if (claimedDna) {
         setCurrentTicket(claimedDna);
         try {
-          localStorage.setItem(ticketKey, JSON.stringify(claimedDna));
+          localStorage.setItem(ticketKey, JSON.stringify(encodeDnaStorage(claimedDna)));
         } catch {
           // ignore
         }
-        queryClient.setQueryData(READING_DNA_ME_QUERY_KEY, claimedDna);
+        queryClient.setQueryData(myDnaQueryKey, claimedDna);
       } else {
-        queryClient.invalidateQueries({ queryKey: READING_DNA_ME_QUERY_KEY });
+        queryClient.invalidateQueries({ queryKey: myDnaQueryKey });
       }
     };
     window.addEventListener("reading-dna-claimed", handleDnaClaimed);
     return () => {
       window.removeEventListener("reading-dna-claimed", handleDnaClaimed);
     };
-  }, [queryClient, ticketKey]);
+  }, [queryClient, ticketKey, myDnaQueryKey]);
 
   // Загрузка билета по параметру ?ticket=BS-XXXX-X
   const {
@@ -589,15 +643,15 @@ export default function ReadingDnaPage() {
     onSuccess: async (saved) => {
       setCurrentTicket(saved);
       try {
-        localStorage.setItem(ticketKey, JSON.stringify(saved));
+        localStorage.setItem(ticketKey, JSON.stringify(encodeDnaStorage(saved)));
       } catch {
         // ignore
       }
 
       if (user) {
-        queryClient.setQueryData(READING_DNA_ME_QUERY_KEY, saved);
+        queryClient.setQueryData(myDnaQueryKey, saved);
       }
-      queryClient.invalidateQueries({ queryKey: READING_DNA_ME_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: myDnaQueryKey });
       queryClient.invalidateQueries({ queryKey: ["readingDna", "twins"] });
       queryClient.invalidateQueries({ queryKey: ["readingDna", "stats"] });
 
@@ -645,9 +699,11 @@ export default function ReadingDnaPage() {
       setSearchParams({ tab: "ticket", ticket: saved.ticketNumber });
     },
     onError: (err: Error) => {
-      const message = err?.message || "Не удалось запечатать читательский билет";
+      const message = err?.message || "Попробуйте ещё раз позже.";
       sileo.error({
-        title: "Ошибка перекалибровки",
+        title: isRetesting
+          ? "Не удалось перекалибровать билет"
+          : "Не удалось сохранить читательский билет",
         description: message,
         duration: 4000,
       });
@@ -774,8 +830,14 @@ export default function ReadingDnaPage() {
   );
 
   const handleCopyLink = useCallback(async (): Promise<boolean> => {
-    const num = activeTicket?.ticketNumber;
-    if (!num) return false;
+    if (!activeTicket?.ticketNumber) {
+      sileo.error({
+        title: "Не удалось создать ссылку",
+        description: "Сначала получите читательский билет.",
+      });
+      return false;
+    }
+    const num = activeTicket.ticketNumber;
     const url = `${window.location.origin}/reading-dna?challenge=${num}`;
     try {
       await navigator.clipboard.writeText(url);
@@ -791,6 +853,10 @@ export default function ReadingDnaPage() {
       });
       return true;
     } catch {
+      sileo.error({
+        title: "Не удалось скопировать ссылку",
+        description: "Проверьте разрешение на буфер обмена и попробуйте ещё раз.",
+      });
       return false;
     }
   }, [activeTicket]);

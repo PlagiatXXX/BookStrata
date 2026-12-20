@@ -41,17 +41,17 @@ const AXIS_QUESTIONS = [
   {
     key: "emotionalWeight" as const,
     name: "Легко ↔ Тяжело",
-    question: "Сколько усилий вы готовы вложить?",
-    left: { title: "Легко", desc: "читается за вечер, отдых для ума" },
-    right: { title: "Тяжело", desc: "требует сил и тишины" },
+    question: "Какой эмоциональный отклик вы ищете?",
+    left: { title: "Лёгкий отдых", desc: "уют, комедия и передышка" },
+    right: { title: "Глубокий катарсис", desc: "сильные чувства и непростые темы" },
     marks: ["Лёгкий лист", "Баланс", "Каменная плита"],
   },
   {
     key: "pace" as const,
     name: "Быстро ↔ Погружение",
-    question: "Как вы предпочитаете читать?",
-    left: { title: "Быстро", desc: "по книге за ночь" },
-    right: { title: "Погружение", desc: "растягиваю на недели" },
+    question: "Какой темп повествования вам ближе?",
+    left: { title: "Стремительный темп", desc: "события и короткие главы несут вперёд" },
+    right: { title: "Медленное погружение", desc: "паузы, детали и пространство для размышлений" },
     marks: ["Один присест", "Баланс", "Неспешный омут"],
   },
   {
@@ -304,6 +304,7 @@ export function DnaStepFlow({
               onChange={handleSliderChange}
               theme={isDark ? "dark" : "craft"}
               ariaLabel={currentAxis.name}
+              ariaValueText={getRubricLabel(currentAxis.key, axes[currentAxis.key])}
               caption={
                 <span
                   className={`text-xs sm:text-[13px] leading-snug font-medium transition-colors duration-200 block ${

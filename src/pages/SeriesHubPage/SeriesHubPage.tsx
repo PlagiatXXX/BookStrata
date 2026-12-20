@@ -274,18 +274,30 @@ export default function SeriesHubPage() {
               <Spinner size="lg" />
             </div>
           ) : isError ? (
-            <div className="rounded-2xl border border-white/10 bg-white/3 p-8 text-center space-y-4">
+            <div
+              role="alert"
+              className="rounded-2xl border border-white/10 bg-white/3 p-8 text-center space-y-4"
+            >
               <p className="text-white/70">Не удалось загрузить каталог циклов</p>
+              {isFetching && (
+                <p role="status" className="sr-only">
+                  Повторная загрузка каталога…
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => refetch()}
-                className="bg-amber-400 text-[#101418] font-semibold px-5 py-2.5 rounded-lg text-sm cursor-pointer"
+                disabled={isFetching}
+                className="bg-amber-400 text-[#101418] font-semibold px-5 py-2.5 rounded-lg text-sm cursor-pointer disabled:opacity-60 disabled:cursor-wait"
               >
-                Попробовать снова
+                {isFetching ? "Загружаем…" : "Попробовать снова"}
               </button>
             </div>
           ) : items.length === 0 ? (
-            <div className="rounded-2xl border border-white/10 bg-white/3 p-10 text-center space-y-4">
+            <div
+              role="status"
+              className="rounded-2xl border border-white/10 bg-white/3 p-10 text-center space-y-4"
+            >
               <p className="text-white/70">
                 Циклы по вашему запросу не найдены.
               </p>
@@ -301,7 +313,15 @@ export default function SeriesHubPage() {
             </div>
           ) : (
             <>
+              {isFetching && (
+                <p role="status" className="sr-only">
+                  Обновляем каталог циклов…
+                </p>
+              )}
               <div
+                role="region"
+                aria-label="Результаты каталога циклов"
+                aria-busy={isFetching}
                 className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 transition-opacity ${
                   isFetching ? "opacity-75" : "opacity-100"
                 }`}
@@ -409,18 +429,22 @@ export default function SeriesHubPage() {
                     type="button"
                     disabled={page <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="px-4 py-2 rounded-lg border border-white/15 text-xs font-medium text-white/80 hover:border-white/30 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    className="px-4 py-2 rounded-lg border border-white/15 text-xs font-medium text-white/80 hover:border-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                   >
                     Назад
                   </button>
-                  <span className="text-xs text-white/60">
+                  <span
+                    aria-live="polite"
+                    aria-atomic="true"
+                    className="text-xs text-white/60"
+                  >
                     Страница {page} из {totalPages}
                   </span>
                   <button
                     type="button"
                     disabled={page >= totalPages}
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    className="px-4 py-2 rounded-lg border border-white/15 text-xs font-medium text-white/80 hover:border-white/30 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    className="px-4 py-2 rounded-lg border border-white/15 text-xs font-medium text-white/80 hover:border-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                   >
                     Вперёд
                   </button>

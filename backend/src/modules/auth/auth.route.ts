@@ -71,8 +71,8 @@ export async function authRoutes(fastify: FastifyInstance) {
 
           if (msg.includes("уже зарегистрирован")) {
             fastify.log.warn(
-              { username: request.body.username, email: request.body.email },
-              msg,
+              { event: "registration_conflict" },
+              "Registration rejected because the account already exists",
             );
             return reply.code(409).send(createApiError(ErrorCodes.CONFLICT, msg));
           }
@@ -135,7 +135,7 @@ export async function authRoutes(fastify: FastifyInstance) {
           error.message.includes("Неверное имя пользователя или пароль")
         ) {
           fastify.log.warn(
-            { username: request.body.username },
+            { event: "login_failed" },
             "Failed login attempt",
           );
           return reply.code(401).send(createApiError(ErrorCodes.UNAUTHORIZED, error.message));

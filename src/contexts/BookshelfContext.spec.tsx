@@ -19,6 +19,8 @@ vi.mock("@/lib/analyticsApi", () => ({
   apiTrackEvent: vi.fn(),
 }));
 
+vi.mock("sileo", () => ({ sileo: { error: vi.fn(), success: vi.fn() } }));
+
 vi.mock("@/lib/bookApi", () => ({
   castReadingStatusVote: vi.fn().mockResolvedValue({
     counts: { wantToRead: 0, reading: 0, read: 0 },
@@ -27,8 +29,9 @@ vi.mock("@/lib/bookApi", () => ({
 }));
 
 import { useAuth } from "@/hooks/useAuthContext";
-import { fetchShelf, apiSetShelfStatus, apiRemoveShelfBooks } from "@/lib/shelfApi";
+import { fetchShelf, apiSetShelfStatus, apiRemoveShelfStatus, apiRemoveShelfBooks, apiImportShelf } from "@/lib/shelfApi";
 import { apiTrackEvent } from "@/lib/analyticsApi";
+import { sileo } from "sileo";
 import {
   castReadingStatusVote,
   claimGuestReadingVotes,
@@ -38,10 +41,14 @@ import { useBookshelf } from "@/hooks/useBookshelf";
 import { YM_GOALS } from "@/lib/ym-goals";
 
 function Probe() {
-  const { toggleStatus, setStatus, removeStatus, saveGuestPlan, clearShelf, totalCount } = useBookshelf();
+  const { toggleStatus, setStatus, removeStatus, saveGuestPlan, clearShelf, totalCount, shelf, guestShelfImportStatus, retryGuestShelfImport } = useBookshelf();
   return (
     <>
     <output>Книг {totalCount}</output>
+    <output>Статус книги 5: {shelf["5"] ?? "нет"}</output>
+    <output>Импорт гостевой полки: {guestShelfImportStatus ?? "idle"}</output>
+    <button onClick={retryGuestShelfImport}>Повтор импорта</button>
+    <button onClick={() => setStatus("5", "read", undefined, { source: "shelf_page" })}>Прочитано</button>
     <button onClick={() => setStatus("external", "reading", { slug: "dune" }, { source: "shelf_search" })}>Из поиска</button>
     <button onClick={() => saveGuestPlan?.("5", { title: "Книга" })}>В планы</button>
     <button onClick={() => setStatus("5", "reading", undefined, { source: "shelf_page" })}>Читаю</button>
@@ -205,6 +212,98 @@ describe("BookshelfContext — цель Метрики «Добавление н
     });
   });
 
+  it("авторизованный: при отказе API откатывает статус и сообщает об ошибке", async () => {
+    vi.mocked(useAuth).mockReturnValue({ isAuthenticated: true } as never);
+    vi.mocked(fetchShelf).mockResolvedValue([{}, {}] as never);
+    vi.mocked(apiSetShelfStatus).mockRejectedValueOnce(new Error("offline"));
+    const user = userEvent.setup();
+    renderProvider();
+    await screen.findByText("Книг 0");
+
+    await user.click(screen.getByRole("button", { name: "Читаю" }));
+    await waitFor(() => {
+      expect(screen.getByText("Статус книги 5: нет")).toBeInTheDocument();
+      expect(sileo.error).toHaveBeenCalledWith(expect.objectContaining({
+        title: "Не удалось сохранить статус книги",
+      }));
+    });
+  });
+
+  it("параллельные смены статуса одной книги сходятся к последнему подтверждённому сервером значению", async () => {
+    vi.mocked(useAuth).mockReturnValue({ isAuthenticated: true } as never);
+    vi.mocked(fetchShelf)
+      .mockResolvedValueOnce([{}, {}])
+      .mockResolvedValue([{ "5": "read" }, {}]);
+    let rejectFirst!: (error: Error) => void;
+    let resolveSecond!: (value: { bookId: number; slug: string | null }) => void;
+    let requestNumber = 0;
+    vi.mocked(apiSetShelfStatus).mockImplementation(() => {
+      requestNumber += 1;
+      if (requestNumber === 1) return new Promise((_resolve, reject) => { rejectFirst = reject; });
+      return new Promise((resolve) => { resolveSecond = resolve; });
+    });
+    const user = userEvent.setup();
+    renderProvider();
+    await screen.findByText("Книг 0");
+
+    await user.click(screen.getByRole("button", { name: "Читаю" }));
+    await user.click(screen.getByRole("button", { name: "Прочитано" }));
+    await waitFor(() => expect(rejectFirst).toBeDefined());
+    rejectFirst(new Error("offline"));
+    await waitFor(() => expect(screen.getByText("Статус книги 5: read")).toBeInTheDocument());
+    resolveSecond({ bookId: 5, slug: null });
+
+    await waitFor(() => {
+      expect(screen.getByText("Статус книги 5: read")).toBeInTheDocument();
+    });
+  });
+
+  it("ошибка одиночного удаления не откатывает более позднюю смену статуса", async () => {
+    vi.mocked(useAuth).mockReturnValue({ isAuthenticated: true } as never);
+    vi.mocked(fetchShelf)
+      .mockResolvedValueOnce([{ "5": "read" }, {}])
+      .mockImplementation(() => new Promise(() => undefined));
+    let rejectRemove!: (error: Error) => void;
+    vi.mocked(apiRemoveShelfStatus).mockImplementationOnce(() =>
+      new Promise((_resolve, reject) => { rejectRemove = reject; }),
+    );
+    vi.mocked(apiSetShelfStatus).mockResolvedValue({ bookId: 5, slug: null });
+    const user = userEvent.setup();
+    renderProvider();
+    await screen.findByText("Книг 1");
+
+    await user.click(screen.getByRole("button", { name: "Удалить" }));
+    await waitFor(() => expect(rejectRemove).toBeDefined());
+    await user.click(screen.getByRole("button", { name: "Читаю" }));
+    await waitFor(() => expect(screen.getByText("Статус книги 5: reading")).toBeInTheDocument());
+
+    rejectRemove(new Error("offline"));
+    await waitFor(() => expect(screen.getByText("Статус книги 5: reading")).toBeInTheDocument());
+  });
+
+  it("ошибка массового удаления не откатывает более позднее изменение книги", async () => {
+    vi.mocked(useAuth).mockReturnValue({ isAuthenticated: true } as never);
+    vi.mocked(fetchShelf)
+      .mockResolvedValueOnce([{ "5": "read" }, {}])
+      .mockImplementation(() => new Promise(() => undefined));
+    let rejectBulk!: (error: Error) => void;
+    vi.mocked(apiRemoveShelfBooks).mockImplementationOnce(() =>
+      new Promise((_resolve, reject) => { rejectBulk = reject; }),
+    );
+    vi.mocked(apiSetShelfStatus).mockResolvedValue({ bookId: 5, slug: null });
+    const user = userEvent.setup();
+    renderProvider();
+    await screen.findByText("Книг 1");
+
+    await user.click(screen.getByRole("button", { name: "Очистить" }));
+    await waitFor(() => expect(rejectBulk).toBeDefined());
+    await user.click(screen.getByRole("button", { name: "Читаю" }));
+    await waitFor(() => expect(screen.getByText("Статус книги 5: reading")).toBeInTheDocument());
+
+    rejectBulk(new Error("offline"));
+    await waitFor(() => expect(screen.getByText("Статус книги 5: reading")).toBeInTheDocument());
+  });
+
   it("гость: установка статуса отправляет накопительный голос, снятие — не отправляет", async () => {
     vi.mocked(useAuth).mockReturnValue({ isAuthenticated: false } as never);
     const user = userEvent.setup();
@@ -240,6 +339,26 @@ describe("BookshelfContext — цель Метрики «Добавление н
         expect.any(String),
       ),
     );
+  });
+
+  it("сохраняет гостевые данные при сбое импорта и даёт повторить его без потери данных", async () => {
+    vi.mocked(useAuth).mockReturnValue({ isAuthenticated: true } as never);
+    vi.mocked(fetchShelf).mockResolvedValue([{}, {}] as never);
+    vi.mocked(apiImportShelf)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({} as never);
+    localStorage.setItem("bs-shelf", JSON.stringify({ "5": "read" }));
+    const user = userEvent.setup();
+    renderProvider();
+
+    expect(await screen.findByText("Импорт гостевой полки: error")).toBeInTheDocument();
+    expect(localStorage.getItem("bs-shelf")).toBe(JSON.stringify({ "5": "read" }));
+    await user.click(screen.getByRole("button", { name: "Повтор импорта" }));
+
+    await waitFor(() => {
+      expect(apiImportShelf).toHaveBeenCalledTimes(2);
+      expect(localStorage.getItem("bs-shelf")).toBeNull();
+    });
   });
 
   it("авторизованный: при входе переносит гостевые голоса и не вызывает гостевой голос при смене статуса", async () => {

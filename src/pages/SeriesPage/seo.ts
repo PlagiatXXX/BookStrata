@@ -1,4 +1,5 @@
 import type { SeriesDetail } from "@/lib/seriesApi";
+import { pluralize } from "@/lib/plural";
 import {
   buildSeriesAutoSummary,
   computeSeriesStats,
@@ -6,6 +7,20 @@ import {
 } from "./seriesInsights";
 
 const SITE_URL = import.meta.env.VITE_SITE_URL || "https://bookstrata.ru";
+
+export function buildSeriesMetaDescription(series: SeriesDetail): string {
+  const description = series.description?.trim();
+  if (description) return description;
+
+  const authorPart = series.author ? ` (${series.author.name})` : "";
+  const stats = computeSeriesStats(series);
+  if (stats.totalBooks === 0) {
+    return `В цикле «${series.name}»${authorPart} пока нет опубликованных книг в каталоге BookStrata.`;
+  }
+
+  const booksWord = pluralize(stats.totalBooks, ["книга", "книги", "книг"]);
+  return `Цикл «${series.name}»${authorPart}: ${stats.totalBooks} ${booksWord}, порядок чтения и хронология на BookStrata.`;
+}
 
 export function formatSeriesOrder(order: number): string {
   return Number.isInteger(order) ? String(order) : String(order).replace(".", ",");

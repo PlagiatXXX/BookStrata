@@ -275,6 +275,34 @@ describe('useTierEditorActions', () => {
       });
     });
 
+    it('восстанавливает callback ошибки и показывает пользователю сообщение при отказе API', async () => {
+      vi.mocked(tierListApi.removeBookFromTierList).mockRejectedValueOnce(new Error('Network failure'));
+      const onError = vi.fn();
+      const { result } = renderHook(
+        () => useTierEditorActions({
+          tierListId: '123',
+          dispatch: mockDispatch,
+          updateBook: mockUpdateBook,
+          deletedTierIds: [],
+          setHasUnsavedChanges: mockSetHasUnsavedChanges,
+          setDeletedTierIds: mockSetDeletedTierIds,
+          navigate: mockNavigate,
+        }),
+        { wrapper: createWrapper() }
+      );
+
+      result.current.handleDeleteBook('456', { showSuccessToast: false, onError });
+
+      await waitFor(() => {
+        expect(onError).toHaveBeenCalledOnce();
+        expect(sileo.error).toHaveBeenCalledWith(expect.objectContaining({
+          title: 'Не удалось удалить книгу',
+          description: 'Попробуйте снова позже',
+        }));
+      });
+      expect(logger.error).toHaveBeenCalled();
+    });
+
     it('не должен удалять книги с temp ID', () => {
       const { result } = renderHook(
         () => useTierEditorActions({

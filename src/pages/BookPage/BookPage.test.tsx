@@ -206,6 +206,28 @@ describe("BookPage", () => {
     expect(screen.queryByRole("heading", { name: "Ключевые герои" })).toBeNull();
   });
 
+  it("даёт из карточки книги перейти к циклу и передаёт slug книги для возврата", async () => {
+    mockedUseBook.mockReturnValue({
+      data: {
+        ...bookPageData,
+        book: { ...bookPageData.book, seriesOrder: 2 },
+        series: { id: 9, name: "Летопись севера", slug: "sever" },
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+
+    renderPage();
+
+    const seriesLinks = screen.getAllByRole("link", { name: "Летопись севера" });
+    expect(seriesLinks.length).toBeGreaterThan(0);
+    for (const link of seriesLinks) {
+      expect(link).toHaveAttribute("href", "/series/sever");
+    }
+    expect(seriesLinks[0]).toHaveAttribute("href", "/series/sever");
+  });
+
   it("при наличии characters рендерит блок «Ключевые герои» и якорную ссылку в сайдбаре", async () => {
     mockedUseBook.mockReturnValue({
       data: {

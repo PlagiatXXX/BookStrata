@@ -1,4 +1,4 @@
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuthContext";
 import { Spinner } from "@/components/Spinner";
 
@@ -12,6 +12,7 @@ import { Spinner } from "@/components/Spinner";
  */
 export function ProtectedRoute() {
   const { isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
 
   if (isLoading) {
     return (
@@ -22,7 +23,7 @@ export function ProtectedRoute() {
   }
 
   if (!isAuthenticated) {
-    const redirect = window.location.pathname;
+    const redirect = `${location.pathname}${location.search}${location.hash}`;
     return <Navigate to={`/auth?redirect=${encodeURIComponent(redirect)}`} replace />;
   }
 

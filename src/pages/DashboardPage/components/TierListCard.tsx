@@ -17,41 +17,29 @@ export const TierListCard = memo(
     return (
       <article className="dashboard-card">
         {/* Cover */}
-        <div
-          role="button"
-          tabIndex={0}
+        <button
+          type="button"
+          aria-label={`Открыть тир-лист: ${tierList.title}`}
           onClick={() => onOpen(tierList.slug || tierList.id)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              onOpen(tierList.slug || tierList.id);
-            }
-          }}
-          className="cursor-pointer"
+          className="dashboard-card__cover-button"
         >
           <TierListCover
             coverImageUrl={tierList.coverImageUrl}
             title={tierList.title}
             booksCount={booksCount}
           />
-        </div>
+        </button>
 
         {/* Title */}
-        <h3
-          role="button"
-          tabIndex={0}
-          onClick={() => onOpen(tierList.slug || tierList.id)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              onOpen(tierList.slug || tierList.id);
-            }
-          }}
-          className="dashboard-card__title cursor-pointer"
-          title={`Открыть "${tierList.title}"`}
-          aria-label={`Открыть тир-лист: ${tierList.title}`}
-        >
-          {tierList.title}
+        <h3 className="dashboard-card__title">
+          <button
+            type="button"
+            aria-label={`Открыть тир-лист: ${tierList.title}`}
+            onClick={() => onOpen(tierList.slug || tierList.id)}
+            className="dashboard-card__title-button"
+          >
+            {tierList.title}
+          </button>
         </h3>
 
         {/* Meta + Actions */}

@@ -22,6 +22,7 @@ import { AXIS_LABELS } from "@/features/book-match/domain/types";
 import {
   buildSeriesFaqJsonLd,
   buildSeriesJsonLd,
+  buildSeriesMetaDescription,
   formatSeriesOrder,
 } from "./seo";
 import {
@@ -103,11 +104,7 @@ export default function SeriesPage() {
     { name: series.name, url: `/series/${series.slug}` },
   ];
 
-  const metaDescription =
-    series.description?.trim() ||
-    `В каком порядке читать цикл (серию книг) «${series.name}»${
-      series.author ? ` (${series.author.name})` : ""
-    }: ${booksCount > 0 ? `${booksCount} ${pluralize(booksCount, ["книга", "книги", "книг"])}, разбор Reading DNA и хронология на BookStrata.` : "полный список книг по порядку на BookStrata."}`;
+  const metaDescription = buildSeriesMetaDescription(series);
 
   const jsonLd = buildSeriesJsonLd(series, heroCover);
   const faqJsonLd = buildSeriesFaqJsonLd(faqItems);

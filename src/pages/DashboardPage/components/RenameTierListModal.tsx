@@ -17,6 +17,10 @@ export function RenameTierListModal({
   const trimmedTitle = renameTitle.trim();
   const isSaveDisabled = isPending;
 
+  const handleClose = () => {
+    if (!isPending) onClose();
+  };
+
   const handleRenameClick = () => {
     if (!trimmedTitle) {
       setShowError(true);
@@ -39,7 +43,7 @@ export function RenameTierListModal({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} titleId="rename-modal-title">
+    <Modal isOpen={isOpen} onClose={handleClose} titleId="rename-modal-title">
       <div className="dashboard-modal">
         <button
           onClick={onClose}
