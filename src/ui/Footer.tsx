@@ -316,11 +316,11 @@ export const Footer = ({ variant }: { variant?: "default" | "landing" }) => {
     >
       <style>{footerStyles}</style>
 
-      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
+      <div className="mx-auto flex w-full max-w-360 flex-col gap-4">
         <div className={islandClass}>
           {/* Island Top Bar: Brand + Tabs + Actions */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-4 border-b border-white/[0.08] pb-5 xl:grid xl:grid-cols-[minmax(0,1fr)_auto_auto] xl:items-center">
-            <div className="order-1 flex min-w-0 flex-col items-start gap-1 xl:order-none xl:col-start-1 xl:row-start-1 xl:justify-self-start">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-4 border-b border-white/8 pb-5 xl:grid xl:grid-cols-[minmax(0,1fr)_auto_auto] xl:items-center">
+            <div className="order-1 flex min-w-0 flex-col items-start gap-1 xl:order-0 xl:col-start-1 xl:row-start-1 xl:justify-self-start">
               <div className="h-11 w-40 shrink-0 sm:h-14 sm:w-60">
                 <Fur text="Букстрата" color="#a855f7" className="h-full w-full">
                   <h2 className="sr-only">Букстрата</h2>
@@ -334,7 +334,7 @@ export const Footer = ({ variant }: { variant?: "default" | "landing" }) => {
             <div
               role="tablist"
               aria-label="Разделы футера"
-              className="order-3 inline-flex w-full items-center rounded-full border border-white/[0.08] bg-white/[0.04] p-1 xl:order-none xl:col-start-2 xl:row-start-1 xl:w-auto xl:justify-self-center"
+              className="order-3 inline-flex w-full items-center rounded-full border border-white/8 bg-white/4 p-1 xl:order-0 xl:col-start-2 xl:row-start-1 xl:w-auto xl:justify-self-center"
             >
               {TAB_ORDER.map((key) => {
                 const isActive = activeTab === key;
@@ -370,19 +370,19 @@ export const Footer = ({ variant }: { variant?: "default" | "landing" }) => {
               })}
             </div>
 
-            <div className="contents xl:order-none xl:col-start-3 xl:row-start-1 xl:flex xl:items-center xl:justify-self-end xl:gap-2.5">
-              <div className="order-4 w-full xl:order-none xl:w-auto">
+            <div className="contents xl:order-0 xl:col-start-3 xl:row-start-1 xl:flex xl:items-center xl:justify-self-end xl:gap-2.5">
+              <div className="order-4 w-full xl:order-0 xl:w-auto">
                 <FooterSocials />
               </div>
 
               {cardNumber ? (
-                <div className="relative order-2 ml-auto flex justify-center xl:order-none xl:ml-0" data-nosnippet>
+                <div className="relative order-2 ml-auto flex justify-center xl:order-0 xl:ml-0" data-nosnippet>
                   <button
                     type="button"
                     id="donate-button"
                     data-analytics="cta.footer.donate"
                     onClick={toggleDonate}
-                    className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full border border-white/10 bg-[#f5ead6] px-3 py-2 text-[12px] font-semibold text-[#281b0e] shadow-[3px_3px_0_rgba(255,255,255,0.18)] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:bg-[#faefd9] hover:shadow-[1px_1px_0_rgba(255,255,255,0.18)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 sm:px-4 sm:text-[13px]"
+                    className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full border border-white/10 bg-[#f5ead6] px-3 py-2 text-[12px] font-semibold text-[#281b0e] shadow-[3px_3px_0_rgba(255,255,255,0.18)] transition-all hover:translate-x-0.5 hover:translate-y-0.5 hover:bg-[#faefd9] hover:shadow-[1px_1px_0_rgba(255,255,255,0.18)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 sm:px-4 sm:text-[13px]"
                     aria-expanded={isDonateOpen}
                     aria-controls="donate-menu"
                   >
@@ -551,7 +551,7 @@ export const Footer = ({ variant }: { variant?: "default" | "landing" }) => {
               {pick && (
                 <div
                   data-testid="random-pick"
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4"
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-white/8 bg-white/4 p-4"
                 >
                   <div className="min-w-0">
                     <div className="footer-display text-[11px] font-semibold uppercase tracking-wider text-sky-400">
@@ -592,7 +592,7 @@ export const Footer = ({ variant }: { variant?: "default" | "landing" }) => {
               <span className="footer-display shrink-0 text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:text-[11px]">
                 Меценаты проекта:
               </span>
-              <div className="footer-marquee relative min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]">
+              <div className="footer-marquee relative min-w-0 flex-1 overflow-hidden mask-[linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]">
                 <div className="footer-marquee-track w-max text-[12px] text-slate-300">
                   <div className="flex w-max items-center gap-6">
                     {donors.map((name, i) => (
@@ -612,7 +612,7 @@ export const Footer = ({ variant }: { variant?: "default" | "landing" }) => {
             </div>
           )}
 
-          <div className="flex flex-col items-center gap-3 border-t border-white/[0.08] pt-4 text-center">
+          <div className="flex flex-col items-center gap-3 border-t border-white/8 pt-4 text-center">
             <p className="max-w-4xl text-[11px] leading-relaxed text-slate-400">
               Все права на представленные на сайте изображения обложек, названия и
               цитируемые материалы принадлежат их законным правообладателям. Материалы
