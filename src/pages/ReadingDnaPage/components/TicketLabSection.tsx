@@ -196,13 +196,14 @@ export function TicketLabSection({
         </div>
       </div>
 
-      {labMode === "pulse" && (
-        <div
-          id="ticket-lab-panel-pulse"
-          role="tabpanel"
-          aria-labelledby="ticket-lab-tab-pulse"
-          className="grid grid-cols-1 gap-4 lg:grid-cols-2"
-        >
+      <div className="min-h-[420px] lg:min-h-[520px]">
+      <div
+        id="ticket-lab-panel-pulse"
+        role="tabpanel"
+        aria-labelledby="ticket-lab-tab-pulse"
+        hidden={labMode !== "pulse"}
+        className="grid grid-cols-1 gap-4 lg:grid-cols-2"
+      >
           <div className="flex flex-col gap-4">
             {isOwnerSealedTicketView && dailyState && (
               <DailyDnaCard
@@ -224,37 +225,35 @@ export function TicketLabSection({
             adjustmentNote={adjustmentNote}
           />
         </div>
-      )}
 
-      {labMode === "social" && (
-        <div
-          id="ticket-lab-panel-social"
-          role="tabpanel"
-          aria-labelledby="ticket-lab-tab-social"
-        >
-          <DuelsTwinsTab
-            ticketNumber={ticket.ticketNumber}
-            theme={theme}
-            onCopyChallengeLink={onCopyChallengeLink}
-          />
-        </div>
-      )}
+      <div
+        id="ticket-lab-panel-social"
+        role="tabpanel"
+        aria-labelledby="ticket-lab-tab-social"
+        hidden={labMode !== "social"}
+      >
+        <DuelsTwinsTab
+          ticketNumber={ticket.ticketNumber}
+          theme={theme}
+          onCopyChallengeLink={onCopyChallengeLink}
+        />
+      </div>
 
-      {labMode === "anatomy" && (
-        <div
-          id="ticket-lab-panel-anatomy"
-          role="tabpanel"
-          aria-labelledby="ticket-lab-tab-anatomy"
-        >
-          <AnatomyTab
-            ticket={ticket}
-            rarityPercent={rarityPercent}
-            archetypes={archetypes}
-            theme={theme}
-            onCopyTicketNumber={onCopyTicketNumber}
-          />
-        </div>
-      )}
+      <div
+        id="ticket-lab-panel-anatomy"
+        role="tabpanel"
+        aria-labelledby="ticket-lab-tab-anatomy"
+        hidden={labMode !== "anatomy"}
+      >
+        <AnatomyTab
+          ticket={ticket}
+          rarityPercent={rarityPercent}
+          archetypes={archetypes}
+          theme={theme}
+          onCopyTicketNumber={onCopyTicketNumber}
+        />
+      </div>
+      </div>
     </section>
   );
 }

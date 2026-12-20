@@ -133,6 +133,22 @@ describe("TicketLabSection", () => {
     vi.mocked(readingDnaApi.getReadingTwins).mockResolvedValue({ twins: [] });
   });
 
+  it("панели подрежимов остаются смонтированными при переключении (без ремаунта)", async () => {
+    renderLab();
+    const pulsePanel = document.getElementById("ticket-lab-panel-pulse");
+    expect(pulsePanel).not.toBeNull();
+    expect(pulsePanel?.hasAttribute("hidden")).toBe(false);
+
+    fireEvent.click(screen.getByRole("tab", { name: /Дуэли и близнецы/i }));
+
+    // Панель «Пульс» не размонтировалась, а скрыта — состояние и аналитика не сбрасываются
+    expect(document.getElementById("ticket-lab-panel-pulse")).not.toBeNull();
+    expect(document.getElementById("ticket-lab-panel-pulse")?.hasAttribute("hidden")).toBe(true);
+    const socialPanel = document.getElementById("ticket-lab-panel-social");
+    expect(socialPanel?.hasAttribute("hidden")).toBe(false);
+    expect(await screen.findByText(/Дуэлей пока нет/i)).toBeInTheDocument();
+  });
+
   it("по умолчанию открывает вкладку «Пульс и подбор» и показывает карточку подбора и Букстража", async () => {
     renderLab();
 
@@ -177,8 +193,8 @@ describe("TicketLabSection", () => {
       screen.getByRole("heading", { name: "Книжные близнецы" })
     ).toBeInTheDocument();
     expect(
-      screen.queryByText("3 книги под ваше настроение")
-    ).not.toBeInTheDocument();
+      screen.getByText("3 книги под ваше настроение").closest("[hidden]")
+    ).not.toBeNull();
   });
 
   it("переключает на вкладку «Эволюция и анатомия» и рендерит AnatomyTab", () => {
@@ -194,8 +210,8 @@ describe("TicketLabSection", () => {
     expect(screen.getByText("Эволюция ДНК за месяц")).toBeInTheDocument();
     expect(screen.getByText("Анатомия билета")).toBeInTheDocument();
     expect(
-      screen.queryByText("3 книги под ваше настроение")
-    ).not.toBeInTheDocument();
+      screen.getByText("3 книги под ваше настроение").closest("[hidden]")
+    ).not.toBeNull();
   });
 
   it("поддерживает переключение табов клавиатурой (стрелки)", () => {
