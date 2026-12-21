@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 // escapeHtml экспортируется из prerender.mjs для тестирования
 // (импорт файла не запускает prerender: main() вызывается только напрямую)
-import { escapeHtml, filterRoutes, parseOnlyArgs, parseCoreOnlyArg, stripToastMarkup, stripDynamicModulepreloads, tuneBookFontPreloads, stripPreviewOrigin, selectTopicRoutes } from "./prerender.mjs";
+import { escapeHtml, filterRoutes, parseOnlyArgs, parseCoreOnlyArg, stripToastMarkup, stripDynamicModulepreloads, tuneBookFontPreloads, stripPreviewOrigin, selectTopicRoutes, strictPrerenderFailed } from "./prerender.mjs";
 
 describe("escapeHtml (prerender fallback XSS-гвард)", () => {
   it("экранирует HTML-инъекцию в заголовке тир-листа", () => {
@@ -443,5 +443,29 @@ describe("pruneStaleUserShelfPages (закрытая полка не остаё�
     expect(pruneStaleUserShelfPages(usersDir, undefined)).toEqual([]);
     expect(pruneStaleUserShelfPages(join(usersDir, "nope"), new Set())).toEqual([]);
     expect(existsSync(join(usersDir, "someone", "shelf", "index.html"))).toBe(true);
+  });
+});
+
+describe("strictPrerenderFailed (--strict на деплое)", () => {
+  const clean = {
+    noindexGuardHits: [],
+    fallbackDynamicHits: [],
+    skeletonGuardHits: [],
+    topicsUnavailable: false,
+  };
+
+  it("чистый прогон не падает", () => {
+    expect(strictPrerenderFailed(clean)).toBe(false);
+    expect(strictPrerenderFailed({})).toBe(false);
+  });
+
+  it("guard-хиты роняют strict", () => {
+    expect(strictPrerenderFailed({ ...clean, noindexGuardHits: ["/x"] })).toBe(true);
+    expect(strictPrerenderFailed({ ...clean, fallbackDynamicHits: ["/y"] })).toBe(true);
+    expect(strictPrerenderFailed({ ...clean, skeletonGuardHits: ["/z"] })).toBe(true);
+  });
+
+  it("недоступный /api/topics роняет strict (молчаливый пропуск топиков = деградация)", () => {
+    expect(strictPrerenderFailed({ ...clean, topicsUnavailable: true })).toBe(true);
   });
 });

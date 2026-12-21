@@ -1140,6 +1140,20 @@ describe("BookPage: мобильная адаптивность действий
         expect(link).toHaveAttribute("href", "/rankings");
       }
     });
+
+    it("жанр без хаба топика (ромэнтези) → крошки и чип ведут на /rankings, не на /topics/romantasy", async () => {
+      renderWithGenre("Ромэнтези");
+
+      const { labels, hrefs } = await breadcrumbHrefs();
+      expect(hrefs.some((h) => h.startsWith("/topics/"))).toBe(false);
+      expect(hrefs[2]).toBe("/rankings");
+      expect(labels[2]).toBe("Ромэнтези");
+
+      const chipLinks = await screen.findAllByRole("link", { name: "Ромэнтези" });
+      for (const link of chipLinks) {
+        expect(link).toHaveAttribute("href", "/rankings");
+      }
+    });
   });
 
   it("hero-блок — bento-сетка с обложкой, метаданными и сайдбаром", async () => {

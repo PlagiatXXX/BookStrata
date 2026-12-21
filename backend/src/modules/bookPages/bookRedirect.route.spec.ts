@@ -175,6 +175,22 @@ describe("GET /books/:slug (публичный роут)", () => {
     expect(res.statusCode).toBe(404);
   });
 
+  it("слитая книга с сохранённым slug (mergedIntoId, draft) → 301 на канон", async () => {
+    mocks.prisma.bookSlugHistory.findUnique.mockResolvedValue(null);
+    mocks.prisma.book.findUnique
+      .mockResolvedValueOnce({
+        ...publishedBook,
+        status: "draft",
+        mergedIntoId: 1888,
+      })
+      .mockResolvedValueOnce({ slug: "lekarstvo-ot-melanholii-kanon", status: "published" });
+
+    const res = await app.inject({ method: "GET", url: "/books/anna-karenina-lev-tolstoj" });
+
+    expect(res.statusCode).toBe(301);
+    expect(res.headers.location).toBe("/books/lekarstvo-ot-melanholii-kanon");
+  });
+
   it("небезопасный slug (path traversal) → 404, файл не читается", async () => {
     const res = await app.inject({ method: "GET", url: "/books/..%2F..%2Fetc%2Fpasswd" });
 

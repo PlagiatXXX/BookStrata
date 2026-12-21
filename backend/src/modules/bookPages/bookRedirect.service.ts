@@ -50,6 +50,34 @@ export async function resolveSlugRedirect(slug: string): Promise<string | null> 
 
 /** Published-книга по актуальному slug (не по истории). */
 export async function findPublishedBookBySlug(slug: string): Promise<PublishedBookMeta | null> {
+  const book = await findBookBySlugForRedirect(slug);
+  if (!book || book.status !== "published" || book.mergedIntoId) {
+    return null;
+  }
+  return {
+    slug: book.slug,
+    title: book.title,
+    author: book.author,
+    description: book.description,
+    coverImageUrl: book.coverImageUrl,
+    ogImageUrl: book.ogImageUrl,
+  };
+}
+
+export interface BookRedirectMeta extends PublishedBookMeta {
+  status: string;
+  mergedIntoId: number | null;
+}
+
+/**
+ * Книга по slug для публичного роута — одним запросом, включая mergedIntoId.
+ * Слитая книга в норме теряет slug (mergeGroup: slug=null + BookSlugHistory),
+ * но у легаси-записей slug мог остаться — такой URL обязан уходить 301 на канон,
+ * а не 404 и не 200-дублем (findPublishedBookBySlug её уже не отдаёт).
+ */
+export async function findBookBySlugForRedirect(
+  slug: string,
+): Promise<BookRedirectMeta | null> {
   const book = await prisma.book.findUnique({
     where: { slug },
     select: {
@@ -60,9 +88,10 @@ export async function findPublishedBookBySlug(slug: string): Promise<PublishedBo
       coverImageUrl: true,
       ogImageUrl: true,
       status: true,
+      mergedIntoId: true,
     },
   });
-  if (!book || book.status !== "published" || !book.slug) return null;
+  if (!book || !book.slug) return null;
   return {
     slug: book.slug,
     title: book.title,
@@ -70,7 +99,19 @@ export async function findPublishedBookBySlug(slug: string): Promise<PublishedBo
     description: book.description,
     coverImageUrl: book.coverImageUrl,
     ogImageUrl: book.ogImageUrl,
+    status: book.status,
+    mergedIntoId: book.mergedIntoId ?? null,
   };
+}
+
+/** Актуальный slug книги-канона по id (если она published) — цель 301 для слитой. */
+export async function resolveCanonSlugById(id: number): Promise<string | null> {
+  const canon = await prisma.book.findUnique({
+    where: { id },
+    select: { slug: true, status: true },
+  });
+  if (!canon?.slug || canon.status !== "published") return null;
+  return canon.slug;
 }
 
 /**

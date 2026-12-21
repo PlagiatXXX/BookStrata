@@ -17,6 +17,7 @@ import { useAddBookToTierList, useBook, useMyTierLists } from "@/hooks/useBook";
 import type { ShelfStatus } from "@/lib/shelfApi";
 import { createTierList } from "@/lib/tierListApi";
 import { GENRE_CATEGORIES, parseBookGenre } from "@/data/genre-taxonomy";
+import { CATEGORY_IDS } from "@/data/categories";
 import { buildBookJsonLd, buildDescriptionSnippet } from "./seo";
 import { useBookPageVariant } from "./ab/useBookPageVariant";
 import { useBookPageDwellTime } from "./ab/useBookPageDwellTime";
@@ -115,9 +116,13 @@ export default function BookPage() {
     : undefined;
 
   const [firstGenreId] = parseBookGenre(book.genre);
-  const genreCategory = firstGenreId
-    ? GENRE_CATEGORIES.find((c) => c.id === firstGenreId)
-    : undefined;
+  // Хаб /topics/:id существует только для категорий из category-ids.json.
+  // Жанры таксономии вне списка (romantasy, psychology, philosophy, …)
+  // не линковать на /topics/* — там честный 404; ведём на /rankings.
+  const genreCategory =
+    firstGenreId && CATEGORY_IDS.includes(firstGenreId)
+      ? GENRE_CATEGORIES.find((c) => c.id === firstGenreId)
+      : undefined;
   const genreHref = genreCategory
     ? `/topics/${genreCategory.id}`
     : book.genre

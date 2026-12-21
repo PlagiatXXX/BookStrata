@@ -499,6 +499,13 @@ fastify.register(readingDnaRedirectRoutes);
 import { seriesRedirectRoutes } from "./modules/series/seriesRedirect.route.js";
 fastify.register(seriesRedirectRoutes);
 
+// Публичные хабы жанров (/topics/:categoryId[/:tropeId]): пререндер при наличии,
+// иначе SEO-фолбэк при опубликованных коллекциях, иначе честный 404.
+// Раньше nginx отдавал =404 любому топику без файла, даже если категория
+// появилась в БД после деплоя (sitemap при этом уже ссылался на URL).
+import { topicRedirectRoutes } from "./modules/collections/topicRedirect.route.js";
+fastify.register(topicRedirectRoutes);
+
 // Инициализация подписок на события
 registerAchievementSubscriptions();
 registerAnalyticsSubscriptions();

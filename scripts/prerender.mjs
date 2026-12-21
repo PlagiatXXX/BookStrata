@@ -554,6 +554,7 @@ async function checkBackend() {
  */
 async function addTopicRoutes() {
   if (!backendAvailable) {
+    topicsUnavailable = true;
     log("⚠️  Пропускаю /topics/*: бэкенд недоступен (иначе хабы сохранятся с noindex)");
     return;
   }
@@ -562,6 +563,7 @@ async function addTopicRoutes() {
       headers: { "x-prerender-secret": PRERENDER_SECRET },
     });
     if (!res.ok) {
+      topicsUnavailable = true;
       log(`⚠️  GET /api/topics ответил ${res.status} — /topics/* пропущены`);
       return;
     }
@@ -597,6 +599,7 @@ async function addTopicRoutes() {
       }
     }
   } catch (err) {
+    topicsUnavailable = true;
     log(`⚠️  Не удалось получить список жанров: ${err.message} — /topics/* пропущены`);
   }
 }
@@ -1026,6 +1029,28 @@ const fallbackDynamicHits = [];
 
 /** Маршруты, снятые skeleton-guard'ом (недогруженный снапшот) */
 const skeletonGuardHits = [];
+
+/**
+ * /api/topics был недоступен при сборе маршрутов: топики молча пропущены.
+ * Раньше деплой это не замечал (раздел просто не пререндерился); теперь
+ * в --strict это фейл, как guard-хиты. В обычном режиме — только warn.
+ */
+let topicsUnavailable = false;
+
+/** Падает ли --strict-прогон при данных итогах (чистая функция — для тестов). */
+export function strictPrerenderFailed({
+  noindexGuardHits: noindex = [],
+  fallbackDynamicHits: fallback = [],
+  skeletonGuardHits: skeleton = [],
+  topicsUnavailable: topicsDown = false,
+} = {}) {
+  return (
+    noindex.length > 0 ||
+    fallback.length > 0 ||
+    skeleton.length > 0 ||
+    topicsDown === true
+  );
+}
 
 /**
  * Кэш успешных GET-ответов API во время всего прогона пререндера.
@@ -1904,8 +1929,19 @@ async function prerender() {
   if (skeletonGuardHits.length > 0) {
     log(`  🧭 skeleton-guard: ${skeletonGuardHits.length} маршрутов не сохранено: ${skeletonGuardHits.join(", ")}`);
   }
-  if (strict && (noindexGuardHits.length > 0 || fallbackDynamicHits.length > 0 || skeletonGuardHits.length > 0)) {
-    log("❌ --strict: есть noindex-guard/fallback на динамических маршрутах — exit 1");
+  if (topicsUnavailable) {
+    log(`  🧭 /api/topics был недоступен — маршруты топиков пропущены`);
+  }
+  if (
+    strict &&
+    strictPrerenderFailed({
+      noindexGuardHits,
+      fallbackDynamicHits,
+      skeletonGuardHits,
+      topicsUnavailable,
+    })
+  ) {
+    log("❌ --strict: есть noindex-guard/fallback на динамических маршрутах или пропущены топики — exit 1");
     process.exitCode = 1;
   }
   log("═══════════════════════════════════");
