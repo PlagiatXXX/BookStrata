@@ -201,4 +201,20 @@ describe("BookReadingGuide", () => {
       screen.getByRole("region", { name: /гид по чтению/i }),
     ).toBeInTheDocument();
   });
+
+  it("ставит «Ключевые акценты» перед «Параметрами чтения» и отдаёт им более широкую колонку", () => {
+    render(<BookReadingGuide guide={guide} />);
+    const takeaways = screen.getByText("Ключевые акценты");
+    const metrics = screen.getByText("Параметры чтения");
+
+    // DOM-порядок: акценты левее/раньше параметров чтения
+    expect(
+      takeaways.compareDocumentPosition(metrics) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    // Размеры поменялись местами: акценты шире (4 колонки), параметры — уже (3)
+    expect(takeaways.closest("div")?.className).toContain("lg:col-span-4");
+    expect(metrics.closest("div")?.className).toContain("lg:col-span-3");
+  });
 });
