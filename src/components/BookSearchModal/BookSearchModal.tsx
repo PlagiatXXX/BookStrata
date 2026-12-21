@@ -30,6 +30,11 @@ import { Spinner } from "@/components/Spinner";
 import { BookRequestForm } from "./BookRequestForm";
 import { apiTrackEvent } from "@/lib/analyticsApi";
 import {
+  BOOK_SEARCH_NOT_FOUND_PS,
+  BOOK_SEARCH_NOT_FOUND_TEXT,
+  bookSearchNotFoundTitle,
+} from "@/utils/bookNotFoundCopy";
+import {
   formatCooldown,
   useLiveLibRefreshCooldown,
 } from "@/hooks/useLiveLibRefreshCooldown";
@@ -976,14 +981,16 @@ export const BookSearchModal = ({
                       results.length === 0 &&
                       !isLoading &&
                       state.hasSearched && (
-                        <div className="border-2 border-dashed border-(--theme-border) bg-(--theme-surface-2) py-12 text-center">
-                          <BookOpen className="mx-auto mb-3 h-12 w-12 text-(--theme-text-muted)" />
+                        <div className="border-2 border-dashed border-(--theme-border) bg-(--theme-surface-2) py-8 text-center">
+                          <BookOpen className="mx-auto mb-2 h-10 w-10 text-(--theme-text-muted)" />
                           <p className="text-(--theme-text)">
-                            Ничего не найдено
+                            {bookSearchNotFoundTitle(state.query)}
+                          </p>
+                          <p className="mx-auto mt-2 max-w-md text-sm text-(--theme-text-muted)">
+                            {BOOK_SEARCH_NOT_FOUND_TEXT}
                           </p>
                           <p className="mt-1 text-sm text-(--theme-text-muted)">
-                            Проверьте правильность названия или попробуйте
-                            другой запрос
+                            {BOOK_SEARCH_NOT_FOUND_PS}
                           </p>
                           {isGuest ? (
                             <button

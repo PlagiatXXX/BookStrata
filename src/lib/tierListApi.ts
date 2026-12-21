@@ -40,13 +40,6 @@ export const SEASONAL_THEMES = [
 
 export type SeasonalTheme = (typeof SEASONAL_THEMES)[number];
 
-/** Темы, временно доступные только администраторам (находятся в доработке) */
-export const ADMIN_ONLY_THEMES = ['autumn-leaves', 'winter-newyear'] as const;
-
-export function isAdminOnlyTheme(theme: string | null | undefined): boolean {
-  return Boolean(theme && (ADMIN_ONLY_THEMES as readonly string[]).includes(theme));
-}
-
 export function isSeasonalTheme(theme: string | null | undefined): theme is SeasonalTheme {
   return Boolean(theme && (SEASONAL_THEMES as readonly string[]).includes(theme));
 }
@@ -60,20 +53,14 @@ export function normalizeTheme(theme: string | null | undefined): TierListTheme 
 }
 
 /**
- * Приводит тему к отображаемой с учётом прав доступа.
- * Для не-админов темы из ADMIN_ONLY_THEMES подменяются на открытые сезонные:
- * 'autumn-leaves' -> 'autumn-rain'
- * 'winter-newyear' -> 'winter-frost'
+ * Приводит тему к отображаемой: все темы (включая сезонные
+ * 'autumn-leaves' и 'winter-newyear') доступны всем пользователям
+ * без подмены на аналоги.
  */
 export function resolveDisplayTheme(
   theme: string | null | undefined,
-  isAdmin = false,
 ): TierListTheme {
-  const normalized = normalizeTheme(theme);
-  if (!isAdmin && isAdminOnlyTheme(normalized)) {
-    return normalized === 'winter-newyear' ? 'winter-frost' : 'autumn-rain';
-  }
-  return normalized;
+  return normalizeTheme(theme);
 }
 
 // Все темы бесплатны

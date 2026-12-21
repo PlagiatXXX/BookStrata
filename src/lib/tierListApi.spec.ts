@@ -2,9 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import {
   transformApiToState,
   isSeasonalTheme,
-  isAdminOnlyTheme,
   resolveDisplayTheme,
-  ADMIN_ONLY_THEMES,
   SEASONAL_THEMES,
   THEME_LABELS,
   THEME_COLORS,
@@ -131,26 +129,13 @@ describe("tierListApi seasonal themes", () => {
     expect(isSeasonalTheme(undefined)).toBe(false);
   });
 
-  it("correctly identifies admin-only locked themes", () => {
-    expect(isAdminOnlyTheme("autumn-leaves")).toBe(true);
-    expect(isAdminOnlyTheme("winter-newyear")).toBe(true);
-    expect(isAdminOnlyTheme("autumn-rain")).toBe(false);
-    expect(isAdminOnlyTheme("winter-frost")).toBe(false);
-    expect(isAdminOnlyTheme("winter-aurora")).toBe(false);
-    expect(isAdminOnlyTheme("default")).toBe(false);
-    expect(ADMIN_ONLY_THEMES).toEqual(["autumn-leaves", "winter-newyear"]);
-  });
-
-  it("resolveDisplayTheme protects admin themes from non-admin users", () => {
-    // Не-админ: подмена на открытые аналоги
-    expect(resolveDisplayTheme("autumn-leaves", false)).toBe("autumn-rain");
-    expect(resolveDisplayTheme("winter-newyear", false)).toBe("winter-frost");
-    expect(resolveDisplayTheme("autumn-rain", false)).toBe("autumn-rain");
-    expect(resolveDisplayTheme("winter-frost", false)).toBe("winter-frost");
-
-    // Админ: видит оригинальные темы
-    expect(resolveDisplayTheme("autumn-leaves", true)).toBe("autumn-leaves");
-    expect(resolveDisplayTheme("winter-newyear", true)).toBe("winter-newyear");
+  it("resolveDisplayTheme возвращает сезонные темы как есть — без подмены для не-админов", () => {
+    // Новогодняя («winter-newyear») и осенняя («autumn-leaves») открыты всем:
+    // resolveDisplayTheme больше не подменяет их на открытые аналоги.
+    expect(resolveDisplayTheme("autumn-leaves")).toBe("autumn-leaves");
+    expect(resolveDisplayTheme("winter-newyear")).toBe("winter-newyear");
+    expect(resolveDisplayTheme("autumn-rain")).toBe("autumn-rain");
+    expect(resolveDisplayTheme("winter-frost")).toBe("winter-frost");
   });
 
   it("contains labels and colors for all seasonal themes", () => {

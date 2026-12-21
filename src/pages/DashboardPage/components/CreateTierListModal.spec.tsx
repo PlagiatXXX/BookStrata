@@ -189,8 +189,8 @@ describe("CreateTierListModal", () => {
     expect(screen.getByText("Северное сияние")).toBeInTheDocument();
   });
 
-  it("должен выбирать тему 'autumn-leaves' для администратора и передавать её в onCreate", () => {
-    render(<CreateTierListModal {...defaultProps} createTitle="Мой осенний список" isAdmin={true} />);
+  it("должен выбирать тему 'autumn-leaves' и передавать её в onCreate", () => {
+    render(<CreateTierListModal {...defaultProps} createTitle="Мой осенний список" />);
     fireEvent.click(
       screen.getByRole("button", { name: /оформление и описание/i }),
     );
@@ -210,8 +210,8 @@ describe("CreateTierListModal", () => {
     expect(mockOnCreate).toHaveBeenCalledWith("Мой осенний список", "", "autumn-leaves");
   });
 
-  it("скрывает темы только для админов ('autumn-leaves' и 'winter-newyear') от обычных пользователей", () => {
-    render(<CreateTierListModal {...defaultProps} createTitle="Тест скрытия" isAdmin={false} />);
+  it("показывает все сезонные темы любому пользователю ('autumn-leaves' и 'winter-newyear' не скрыты)", () => {
+    render(<CreateTierListModal {...defaultProps} createTitle="Тест сезонных тем" />);
     fireEvent.click(
       screen.getByRole("button", { name: /оформление и описание/i }),
     );
@@ -219,15 +219,15 @@ describe("CreateTierListModal", () => {
     // Открываем таб "Осень"
     fireEvent.click(screen.getByRole("tab", { name: /осень/i }));
 
-    expect(screen.queryByRole("radio", { name: /золотой листопад/i })).toBeNull();
+    expect(screen.getByRole("radio", { name: /золотой листопад/i })).toBeInTheDocument();
     expect(screen.queryByText(/в разработке/i)).toBeNull();
 
     const autumnRainCard = screen.getByRole("radio", { name: /осенний дождь/i });
-    expect(autumnRainCard).toHaveAttribute("aria-checked", "true");
+    expect(autumnRainCard).toBeInTheDocument();
 
     // Открываем таб "Зима"
     fireEvent.click(screen.getByRole("tab", { name: /зима/i }));
-    expect(screen.queryByRole("radio", { name: /новогодняя сказка/i })).toBeNull();
+    expect(screen.getByRole("radio", { name: /новогодняя сказка/i })).toBeInTheDocument();
   });
 
   it("должен выбирать тему 'winter-aurora' и передавать её в onCreate", () => {
@@ -251,8 +251,8 @@ describe("CreateTierListModal", () => {
     expect(mockOnCreate).toHaveBeenCalledWith("Зимние книги", "", "winter-aurora");
   });
 
-  it("должен выбирать тему 'winter-newyear' в зимнем табе для администратора", () => {
-    render(<CreateTierListModal {...defaultProps} createTitle="Новогодние книги" isAdmin={true} />);
+  it("должен выбирать тему 'winter-newyear' в зимнем табе", () => {
+    render(<CreateTierListModal {...defaultProps} createTitle="Новогодние книги" />);
     fireEvent.click(
       screen.getByRole("button", { name: /оформление и описание/i }),
     );

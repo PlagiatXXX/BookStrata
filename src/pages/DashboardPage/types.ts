@@ -93,7 +93,6 @@ export interface CreateModalProps {
   onDescriptionChange?: (description: string) => void;
   isPending: boolean;
   defaultTheme?: TierListTheme;
-  isAdmin?: boolean;
 }
 
 export interface RenameModalProps {

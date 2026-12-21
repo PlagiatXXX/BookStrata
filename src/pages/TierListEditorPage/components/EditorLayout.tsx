@@ -67,7 +67,6 @@ interface EditorLayoutProps {
   onThemeChanged?: (theme: string) => void;
   ownerUserId?: number;
   currentUserId?: number | null;
-  isAdmin?: boolean;
   breadcrumbItems?: { label: string; href?: string }[];
   /** Модалки, которым нужны токены темы (рендерятся внутри main[data-theme]) */
   modals?: React.ReactNode;
@@ -97,7 +96,6 @@ export const EditorLayout = ({
   onThemeChanged,
   ownerUserId,
   currentUserId,
-  isAdmin,
   breadcrumbItems,
   modals,
 }: EditorLayoutProps) => {
@@ -258,7 +256,6 @@ export const EditorLayout = ({
                         onThemeChanged={(t) => onThemeChanged?.(t)}
                         effectsEnabled={effectsEnabled}
                         onToggleEffects={setEffectsEnabled}
-                        isAdmin={isAdmin}
                       />
                     </div>
                   )}

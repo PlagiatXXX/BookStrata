@@ -1,14 +1,12 @@
-import { useState, useRef, useEffect, useCallback, useContext, type ReactNode } from "react"
+import { useState, useRef, useEffect, useCallback, type ReactNode } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { sileo } from "sileo"
-import { AuthContext } from "@/contexts/auth.context"
 import {
   type TierListTheme,
   THEME_LABELS,
   THEME_COLORS,
   updateTierListTheme,
   isSeasonalTheme,
-  isAdminOnlyTheme,
   SEASONAL_THEMES,
 } from "@/lib/tierListApi"
 
@@ -18,7 +16,6 @@ interface ThemePickerProps {
   onThemeChanged: (theme: string) => void
   effectsEnabled?: boolean
   onToggleEffects?: (enabled: boolean) => void
-  isAdmin?: boolean
 }
 
 // Стили — кардинально меняют оформление редактора
@@ -141,10 +138,7 @@ export function ThemePicker({
   onThemeChanged,
   effectsEnabled: effectsEnabledProp,
   onToggleEffects,
-  isAdmin: isAdminProp,
 }: ThemePickerProps) {
-  const authContext = useContext(AuthContext)
-  const isAdmin = isAdminProp !== undefined ? isAdminProp : authContext?.user?.role === "admin"
   const [saving, setSaving] = useState(false)
   const [internalEffectsEnabled, setInternalEffectsEnabled] = useState(() => {
     try {
@@ -211,19 +205,15 @@ export function ThemePicker({
   }
 
   const renderSwatch = (id: TierListTheme) => {
-    const isLocked = !isAdmin && isAdminOnlyTheme(id)
     const colors = THEME_COLORS[id]
     return (
       <button
         key={id}
-        onClick={() => !isLocked && handleSelect(id)}
-        disabled={saving || isLocked}
-        className={`theme-picker__swatch ${currentTheme === id ? "theme-picker__swatch--active" : ""} ${
-          isLocked ? "opacity-45 cursor-not-allowed hover:border-transparent" : ""
-        }`}
+        onClick={() => handleSelect(id)}
+        disabled={saving}
+        className={`theme-picker__swatch ${currentTheme === id ? "theme-picker__swatch--active" : ""}`}
         type="button"
-        title={isLocked ? `${THEME_LABELS[id]} (в разработке — только для администраторов)` : THEME_LABELS[id]}
-        aria-disabled={isLocked}
+        title={THEME_LABELS[id]}
       >
         <div
           className="theme-picker__preview relative overflow-hidden"
@@ -232,23 +222,16 @@ export function ThemePicker({
             borderColor: colors.tier,
           }}
         >
-          {isLocked ? (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/50 text-xs select-none">
-              🔒
-            </div>
-          ) : (
-            <div className="theme-picker__bars">
-              <span style={{ background: colors.tier }} />
-              <span style={{ background: colors.tier }} />
-              <span style={{ background: colors.tier }} />
-            </div>
-          )}
+          <div className="theme-picker__bars">
+            <span style={{ background: colors.tier }} />
+            <span style={{ background: colors.tier }} />
+            <span style={{ background: colors.tier }} />
+          </div>
         </div>
         <span className="theme-picker__name flex items-center justify-center gap-1">
           {THEME_LABELS[id]}
-          {isLocked && <span className="text-[10px] text-amber-400">🔒</span>}
         </span>
-        {currentTheme === id && !isLocked && <span className="theme-picker__dot" />}
+        {currentTheme === id && <span className="theme-picker__dot" />}
       </button>
     )
   }
@@ -292,7 +275,7 @@ export function ThemePicker({
         headerRight={
           <button
             type="button"
-            onClick={() => handleSelect(isAdmin ? "autumn-leaves" : "autumn-rain")}
+            onClick={() => handleSelect("autumn-leaves")}
             className="text-xs px-2.5 py-1 rounded-md border border-amber-500/30 hover:border-amber-500/60 transition-colors bg-amber-500/10 text-amber-300 font-medium cursor-pointer flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--theme-focus)"
           >
             <span>🍂❄️ Сезонные темы</span>

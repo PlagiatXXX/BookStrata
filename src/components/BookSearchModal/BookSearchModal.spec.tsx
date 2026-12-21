@@ -516,6 +516,24 @@ describe("BookSearchModal", () => {
     },
   );
 
+  it("после пустого поиска показывает дружелюбное сообщение с названием запроса", async () => {
+    renderModal();
+
+    fireEvent.change(screen.getByLabelText("Поиск книг"), {
+      target: { value: "уоллес белая полоса" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Найти" }));
+
+    expect(
+      await screen.findByText(/Книги «уоллес белая полоса» сегодня нет/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/молодой сайт/i)).toBeInTheDocument();
+    expect(screen.getByText(/ps\. Если она существует ;\)\)/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/проверьте правильность написания запроса/i),
+    ).toBeInTheDocument();
+  });
+
   it("после пустого поиска показывает кнопку «Предложить книгу»", async () => {
     renderModal();
 

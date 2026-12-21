@@ -219,12 +219,10 @@ const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
       ? userThemeOverride
       : (apiData?.theme ?? (isDemo ? DEMO_DEFAULT_THEME : "default"));
 
-  const isAdmin = authUser?.role === "admin";
-
-  // Старые темы из БД (midnight, frost и т.д.) приводятся к "default",
-  // а темы в разработке (autumn-leaves, winter-newyear) для не-админов подменяются на открытые аналоги
+  // Старые темы из БД (midnight, frost и т.д.) приводятся к "default";
+  // все сезонные темы (включая autumn-leaves и winter-newyear) открыты всем.
   const normalizedDisplayTheme =
-    displayTheme !== null ? resolveDisplayTheme(displayTheme, isAdmin) : "default";
+    displayTheme !== null ? resolveDisplayTheme(displayTheme) : "default";
 
   const [isAiLibrarianOpen, setAiLibrarianOpen] = useState(false);
 
@@ -1274,7 +1272,6 @@ const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
           onThemeChanged={handleThemeChanged}
           ownerUserId={ownerUserId}
           currentUserId={currentUserId}
-          isAdmin={isAdmin}
           breadcrumbItems={[
             { label: "Тир-листы", href: "/templates" },
             { label: apiData?.title || "Тир-лист" },

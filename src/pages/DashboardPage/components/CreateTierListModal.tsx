@@ -1,9 +1,8 @@
-import { useState, useContext } from "react";
+import { useState } from "react";
 import { RefreshCw, X, PlusCircle, Check, ChevronDown } from "lucide-react";
 import { motion } from "motion/react";
 import { Modal } from "@/ui/Modal";
-import { AuthContext } from "@/contexts/auth.context";
-import { type TierListTheme, isAdminOnlyTheme } from "@/lib/tierListApi";
+import { type TierListTheme } from "@/lib/tierListApi";
 import type { CreateModalProps } from "../types";
 
 type SeasonTab = "classic" | "autumn" | "winter";
@@ -114,10 +113,7 @@ export function CreateTierListModal({
   onDescriptionChange,
   isPending,
   defaultTheme = "default",
-  isAdmin: isAdminProp,
 }: CreateModalProps) {
-  const authContext = useContext(AuthContext);
-  const isAdmin = isAdminProp !== undefined ? isAdminProp : authContext?.user?.role === "admin";
   const [showError, setShowError] = useState(false);
   const [selectedTheme, setSelectedTheme] = useState<TierListTheme>(defaultTheme);
   const [activeTab, setActiveTab] = useState<SeasonTab>(() =>
@@ -134,7 +130,7 @@ export function CreateTierListModal({
     setPrevIsOpen(isOpen);
     setPrevDefaultTheme(defaultTheme);
     if (isOpen) {
-      const initialTheme = !isAdmin && isAdminOnlyTheme(defaultTheme) ? "autumn-rain" : defaultTheme;
+      const initialTheme = defaultTheme;
       setSelectedTheme(initialTheme);
       setActiveTab(getTabForTheme(initialTheme));
       setIsOptionsOpen(initialTheme !== "default");
@@ -146,9 +142,7 @@ export function CreateTierListModal({
 
   const handleTabChange = (tab: SeasonTab) => {
     setActiveTab(tab);
-    const availableThemes = TAB_THEMES_DATA[tab]
-      .map((c) => c.theme)
-      .filter((t) => isAdmin || !isAdminOnlyTheme(t));
+    const availableThemes = TAB_THEMES_DATA[tab].map((c) => c.theme);
     if (!availableThemes.includes(selectedTheme)) {
       setSelectedTheme(availableThemes[0] ?? "default");
     }
@@ -305,7 +299,6 @@ export function CreateTierListModal({
                     className={`grid gap-2.5 ${activeTab === "classic" ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"}`}
                   >
                     {TAB_THEMES_DATA[activeTab]
-                      .filter((card) => isAdmin || !isAdminOnlyTheme(card.theme))
                       .map((card) => {
                         const isSelected = selectedTheme === card.theme;
                         return (

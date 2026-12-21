@@ -29,7 +29,6 @@ describe("ThemePicker", () => {
           tierListId="tl-1"
           currentTheme="default"
           onThemeChanged={onThemeChanged}
-          isAdmin={true}
         />,
       );
 
@@ -48,14 +47,13 @@ describe("ThemePicker", () => {
       expect(onThemeChanged).toHaveBeenCalledWith("autumn-leaves");
     });
 
-    it("для не-админа кнопка сезонных тем открывает доступную тему 'autumn-rain'", async () => {
+    it("кнопка сезонных тем открывает тему 'autumn-leaves'", async () => {
       const onThemeChanged = vi.fn();
       render(
         <ThemePicker
           tierListId="tl-1"
           currentTheme="default"
           onThemeChanged={onThemeChanged}
-          isAdmin={false}
         />,
       );
 
@@ -65,7 +63,7 @@ describe("ThemePicker", () => {
       await act(async () => {
         fireEvent.click(seasonalBtn);
       });
-      expect(onThemeChanged).toHaveBeenCalledWith("autumn-rain");
+      expect(onThemeChanged).toHaveBeenCalledWith("autumn-leaves");
     });
   });
 
@@ -84,13 +82,13 @@ describe("ThemePicker", () => {
       expect(screen.queryByText("Классическая")).toBeNull();
     });
 
-    it("отображает сезонные темы и блокирует 'Золотой листопад' и 'Новогодняя сказка' для не-админов", () => {
+    it("отображает сезонные темы и не блокирует 'Золотой листопад' и 'Новогодняя сказка'", async () => {
+      const onThemeChanged = vi.fn();
       render(
         <ThemePicker
           tierListId="tl-1"
           currentTheme="autumn-rain"
-          onThemeChanged={vi.fn()}
-          isAdmin={false}
+          onThemeChanged={onThemeChanged}
         />,
       );
 
@@ -104,11 +102,14 @@ describe("ThemePicker", () => {
       const newYearBtn = screen.getByRole("button", { name: /новогодняя сказка/i });
       const rainBtn = screen.getByRole("button", { name: /осенний дождь/i });
 
-      expect(leavesBtn).toBeDisabled();
-      expect(leavesBtn).toHaveAttribute("aria-disabled", "true");
-      expect(newYearBtn).toBeDisabled();
-      expect(newYearBtn).toHaveAttribute("aria-disabled", "true");
+      expect(leavesBtn).not.toBeDisabled();
+      expect(newYearBtn).not.toBeDisabled();
       expect(rainBtn).not.toBeDisabled();
+
+      await act(async () => {
+        fireEvent.click(leavesBtn);
+      });
+      expect(onThemeChanged).toHaveBeenCalledWith("autumn-leaves");
     });
 
     it("кнопка 'Классические темы' переключает на тему 'default'", async () => {

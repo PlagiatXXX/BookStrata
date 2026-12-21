@@ -118,6 +118,32 @@ describe("ShelfBookSearchModal", () => {
     expect(apiTrackEvent).not.toHaveBeenCalled();
   });
 
+  it("показывает дружелюбное сообщение о молодом каталоге при пустой выдаче", async () => {
+    vi.mocked(useBookSearch).mockReturnValue({
+      search: mockSearch,
+      loadMore: vi.fn(),
+      results: [],
+      isLoading: false,
+      searchFailed: false,
+      isLoadingMore: false,
+      hasMore: false,
+      totalResults: 0,
+      clearResults: mockClearResults,
+    });
+    mockSearch.mockResolvedValueOnce(0);
+    render(<ShelfBookSearchModal isOpen initialStatus="reading" onClose={vi.fn()} />);
+    fireEvent.change(screen.getByPlaceholderText(/название книги или автора/i), { target: { value: "Секретный Запрос" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Найти" })); });
+    await waitFor(() => {
+      expect(screen.getByText(/Книги «Секретный Запрос» сегодня нет/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/молодой сайт/i)).toBeInTheDocument();
+    expect(screen.getByText(/ps\. Если она существует ;\)\)/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/проверьте правильность написания запроса/i),
+    ).toBeInTheDocument();
+  });
+
   it("отправляет текст запроса и количество результатов поиска на полке", async () => {
     mockSearch.mockResolvedValueOnce(0);
     render(<ShelfBookSearchModal isOpen initialStatus="reading" onClose={vi.fn()} />);

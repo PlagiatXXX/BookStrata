@@ -9,6 +9,11 @@ import { searchAuthors, type AuthorResult } from "@/lib/authorsApi";
 import { RetryableImage } from "@/ui/RetryableImage";
 import { BookCoverPlaceholder } from "@/components/BookCoverPlaceholder/BookCoverPlaceholder";
 import { pluralize } from "@/lib/plural";
+import {
+  BOOK_SEARCH_NOT_FOUND_PS,
+  BOOK_SEARCH_NOT_FOUND_TEXT,
+  bookSearchNotFoundTitle,
+} from "@/utils/bookNotFoundCopy";
 
 export default function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -286,10 +291,14 @@ export default function SearchPage() {
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-slate-800 text-slate-400">
               <Search size={28} />
             </div>
-            <h2 className="mb-2 text-xl font-bold text-white">Ничего не нашлось</h2>
-            <p className="mb-6 text-sm text-slate-400">
-              По запросу «<span className="text-slate-200">{trimmedQuery}</span>» не
-              найдено книг или авторов. Проверьте правильность написания или попробуйте другой запрос.
+            <h2 className="mb-2 text-xl font-bold text-white">
+              {bookSearchNotFoundTitle(trimmedQuery)}
+            </h2>
+            <p className="mb-2 text-sm text-slate-400">
+              {BOOK_SEARCH_NOT_FOUND_TEXT}
+            </p>
+            <p className="mb-6 text-sm text-slate-500">
+              {BOOK_SEARCH_NOT_FOUND_PS}
             </p>
             <div className="flex justify-center gap-3">
               <button

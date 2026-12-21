@@ -93,8 +93,15 @@ describe("SearchPage", () => {
     renderSearchPage("/search?q=несуществующаякнига");
 
     await waitFor(() => {
-      expect(screen.getByText(/ничего не нашлось/i)).toBeInTheDocument();
+      expect(
+        screen.getByText(/Книги «несуществующаякнига» сегодня нет/i),
+      ).toBeInTheDocument();
     });
+    expect(screen.getByText(/молодой сайт/i)).toBeInTheDocument();
+    expect(screen.getByText(/ps\. Если она существует ;\)\)/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/проверьте правильность написания запроса/i),
+    ).toBeInTheDocument();
   });
 
   it("должен показывать подсказку, если поисковый запрос пустой", () => {

@@ -26,6 +26,11 @@ import {
 } from "@/lib/liveLibShelfImport";
 import type { ShelfStatus } from "@/lib/shelfApi";
 import { shelfBookKey, shelfStatusFor } from "@/lib/shelfIdentity";
+import {
+  BOOK_SEARCH_NOT_FOUND_PS,
+  BOOK_SEARCH_NOT_FOUND_TEXT,
+  bookSearchNotFoundTitle,
+} from "@/utils/bookNotFoundCopy";
 import { createLogger } from "@/lib/logger";
 import {
   formatCooldown,
@@ -461,7 +466,11 @@ export function ShelfBookSearchModal({
                 <p role="alert">Поиск временно недоступен. Попробуйте ещё раз.</p>
               ) : hasSearched ? (
                 <div className="py-10 text-center text-sm text-(--theme-text-muted)">
-                  Ничего не найдено. Попробуйте уточнить название или автора.
+                  <p className="font-bold text-(--theme-text)">
+                    {bookSearchNotFoundTitle(query)}
+                  </p>
+                  <p className="mx-auto mt-2 max-w-md">{BOOK_SEARCH_NOT_FOUND_TEXT}</p>
+                  <p className="mt-1">{BOOK_SEARCH_NOT_FOUND_PS}</p>
                 </div>
               ) : (
                 <div className="py-10 text-center text-xs text-(--theme-text-muted)">
