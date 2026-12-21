@@ -124,14 +124,19 @@ export interface TierListIndexabilityInput {
 /**
  * Определяет, должен ли тир-лист индексироваться поисковыми системами,
  * попадать в sitemap.xml и статический пререндер.
+ *
+ * Критерий — наполнение, а не название: публичный тир-лист индексируется,
+ * если в тирах расставлено >= MIN_BOOKS_FOR_SEO осмысленных книг
+ * (placedBooksCount на стороне вызова уже посчитан через
+ * countMeaningfulPlacedBooks). Короткие/цифровые/шаблонные названия
+ * («2026», «Тир-лист», «да») индексацию не блокируют — в выдаче их
+ * дифференцируют SEO-title «Книжный тир-лист — {название}» и автор.
+ * Поля description/hasThoughts оставлены в интерфейсе для совместимости
+ * вызовов, на решение больше не влияют.
  */
 export function isTierListIndexable(input: TierListIndexabilityInput): boolean {
   if (!input.isPublic) return false;
   if (!input.title || input.title.trim().length === 0) return false;
   if (input.placedBooksCount < MIN_BOOKS_FOR_SEO) return false;
-  const hasAuthorContent = Boolean(
-    input.description?.trim() || input.hasThoughts,
-  );
-  if (!hasAuthorContent && isLowValueTierListTitle(input.title)) return false;
   return true;
 }

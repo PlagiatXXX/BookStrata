@@ -126,15 +126,19 @@ export default function CommunityPage() {
             <div className="community-rule flex-1" />
           </Reveal>
 
-          <Suspense fallback={<div className="h-48" />}>
+          {/* Fallback'и размечены data-loading: пока lazy-чанк секции не
+              загрузился, pageHasContent() в prerender.mjs должен считать
+              страницу недогруженной (иначе снимок /community ловит
+              skeleton-guard на смонтировавшемся скелетоне секции). */}
+          <Suspense fallback={<div className="h-48" data-loading aria-busy="true" />}>
             <LazyNewsSection />
           </Suspense>
 
-          <Suspense fallback={<div className="h-48" />}>
+          <Suspense fallback={<div className="h-48" data-loading aria-busy="true" />}>
             <LazyExternalNewsSection />
           </Suspense>
 
-          <Suspense fallback={<div className="h-32" />}>
+          <Suspense fallback={<div className="h-32" data-loading aria-busy="true" />}>
             <LazyCollectionsSection />
           </Suspense>
         </main>

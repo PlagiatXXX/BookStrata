@@ -109,22 +109,24 @@ export function isMeaningfulBookForSeo(book: MeaningfulBookSeoInput): boolean {
 
 /**
  * Определяет, нужно ли ставить noindex на тир-лист.
- * Черновики, приватные списки, списки с менее 5 расставленными в тирах книгами
- * и неинформативные названия без описания/мыслей закрываются от индексации.
+ * Черновики, приватные списки и списки с менее чем MIN_BOOKS_FOR_SEO
+ * осмысленными расставленными книгами закрываются от индексации.
+ * Название на решение не влияет (критерий — наполнение): короткие /
+ * цифровые названия («2026») индексируются, их дифференцируют
+ * SEO-title «Книжный тир-лист — {название}» и автор. Параметр signals
+ * оставлен для совместимости вызовов.
  */
 export function shouldNoindexTierList(
   tierListId: string | undefined,
   isPublic: boolean | undefined,
   placedBooksCount: number,
   title?: string | null,
-  signals?: TierListSeoSignals,
+  _signals?: TierListSeoSignals,
 ): boolean {
   if (tierListId === "new") return true;
   if (isPublic === false) return true;
   if (!title || title.trim().length === 0) return true;
   if (placedBooksCount < MIN_BOOKS_FOR_SEO) return true;
-  const hasAuthorContent = Boolean(signals?.hasDescription || signals?.hasThoughts);
-  if (!hasAuthorContent && isLowValueTierListTitle(title)) return true;
   return false;
 }
 export function buildTierListSeoTitle(
@@ -132,14 +134,14 @@ export function buildTierListSeoTitle(
   username?: string | null,
   booksCount?: number,
 ): string {
-  if (!title) return DEFAULT_TITLE;
+  if (!title?.trim()) return DEFAULT_TITLE;
   const safeAuthor = sanitizePublicAuthorName(username);
   const authorPart = safeAuthor ? ` от ${safeAuthor}` : "";
   const booksPart =
     booksCount && booksCount > 0
-      ? ` из ${booksCount} ${pluralize(booksCount, ["книга", "книги", "книг"])}`
+      ? `: ${booksCount} ${pluralize(booksCount, ["книга", "книги", "книг"])}`
       : "";
-  return `${title} — книжный тир-лист${booksPart}${authorPart}`;
+  return `Книжный тир-лист — ${title.trim()}${booksPart}${authorPart}`;
 }
 
 /** «Тир-лист "Название" от пользователя @автор — N книг, топ: …». */

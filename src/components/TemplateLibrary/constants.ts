@@ -2,7 +2,9 @@
 export const COVER_HEIGHTS = [320, 420, 360, 500, 390, 460];
 
 // === Pagination ===
-export const PUBLIC_PAGE_SIZE = 8;
+// Синхронно с PUBLIC_PAGE_SIZE в src/constants/pagination.ts:
+// 9 = 3 строки × 3 колонки на десктопе (1280–1799px), без висячей строки.
+export const PUBLIC_PAGE_SIZE = 9;
 export const PUBLIC_TIER_LISTS_STALE_TIME_MS = 30000;
 export const PUBLIC_TIER_LISTS_GC_TIME_MS = 300000;
 

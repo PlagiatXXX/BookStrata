@@ -10,27 +10,27 @@ import {
 } from "./seo";
 
 describe("buildTierListSeoTitle", () => {
-  it("добавляет автора в заголовок — уникализирует одинаковые названия", () => {
-    expect(buildTierListSeoTitle("2026", "fedora")).toBe("2026 — книжный тир-лист от fedora");
+  it("ставит «Книжный тир-лист — {название}» и автора — уникализирует одинаковые названия", () => {
+    expect(buildTierListSeoTitle("2026", "fedora")).toBe("Книжный тир-лист — 2026 от fedora");
   });
 
   it("не добавляет автора, если никнейм отсутствует", () => {
-    expect(buildTierListSeoTitle("2026", null)).toBe("2026 — книжный тир-лист");
-    expect(buildTierListSeoTitle("2026", undefined)).toBe("2026 — книжный тир-лист");
+    expect(buildTierListSeoTitle("2026", null)).toBe("Книжный тир-лист — 2026");
+    expect(buildTierListSeoTitle("2026", undefined)).toBe("Книжный тир-лист — 2026");
   });
 
   it("добавляет количество книг в заголовок", () => {
     expect(buildTierListSeoTitle("2026", "fedora", 12)).toBe(
-      "2026 — книжный тир-лист из 12 книг от fedora",
+      "Книжный тир-лист — 2026: 12 книг от fedora",
     );
     expect(buildTierListSeoTitle("2026", null, 5)).toBe(
-      "2026 — книжный тир-лист из 5 книг",
+      "Книжный тир-лист — 2026: 5 книг",
     );
   });
 
   it("игнорирует нулевое/отрицательное количество книг", () => {
     expect(buildTierListSeoTitle("2026", "fedora", 0)).toBe(
-      "2026 — книжный тир-лист от fedora",
+      "Книжный тир-лист — 2026 от fedora",
     );
   });
 
@@ -121,7 +121,7 @@ describe("sanitizePublicAuthorName", () => {
 describe("buildTierListSeoTitle / Description с email-логином", () => {
   it("скрывает доменную часть email в title и description", () => {
     expect(buildTierListSeoTitle("Мой топ", "nazar199947@gmail.com", 10)).toBe(
-      "Мой топ — книжный тир-лист из 10 книг от nazar199947",
+      "Книжный тир-лист — Мой топ: 10 книг от nazar199947",
     );
     expect(buildTierListSeoDescription("Мой топ", "nazar199947@gmail.com", 10)).toBe(
       "Тир-лист «Мой топ» от пользователя nazar199947: 10 книг — визуальный рейтинг книг, созданный на BookStrata",
@@ -130,21 +130,25 @@ describe("buildTierListSeoTitle / Description с email-логином", () => {
 });
 
 describe("shouldNoindexTierList — расширенные фильтры качества", () => {
-  it("возвращает true для слишком коротких, цифровых и шаблонных названий без описания и мыслей", () => {
-    expect(shouldNoindexTierList("tl-1", true, 8, "да")).toBe(true);
-    expect(shouldNoindexTierList("tl-1", true, 20, "мяу")).toBe(true);
-    expect(shouldNoindexTierList("tl-1", true, 19, "1747")).toBe(true);
-    expect(shouldNoindexTierList("tl-1", true, 23, "Тир-лист")).toBe(true);
-    expect(shouldNoindexTierList("tl-1", true, 13, "Без названия")).toBe(true);
-    expect(shouldNoindexTierList("tl-1", true, 10, "Моя библиотека (копия)")).toBe(true);
+  it("не блокирует по названию: короткие/цифровые/шаблонные названия с >= 5 осмысленными книгами индексируются", () => {
+    expect(shouldNoindexTierList("tl-1", true, 8, "да")).toBe(false);
+    expect(shouldNoindexTierList("tl-1", true, 20, "мяу")).toBe(false);
+    expect(shouldNoindexTierList("tl-1", true, 19, "1747")).toBe(false);
+    expect(shouldNoindexTierList("tl-1", true, 21, "2026")).toBe(false);
+    expect(shouldNoindexTierList("tl-1", true, 23, "Тир-лист")).toBe(false);
+    expect(shouldNoindexTierList("tl-1", true, 13, "Без названия")).toBe(false);
+    expect(shouldNoindexTierList("tl-1", true, 10, "Моя библиотека (копия)")).toBe(false);
   });
 
-  it("возвращает false для шаблонного названия, если есть описание или мысли автора", () => {
+  it("возвращает false для шаблонного названия независимо от описания и мыслей автора", () => {
     expect(
       shouldNoindexTierList("tl-1", true, 10, "Тир-лист", { hasDescription: true }),
     ).toBe(false);
     expect(
       shouldNoindexTierList("tl-1", true, 10, "Без названия", { hasThoughts: true }),
+    ).toBe(false);
+    expect(
+      shouldNoindexTierList("tl-1", true, 10, "Тир-лист", { hasDescription: false, hasThoughts: false }),
     ).toBe(false);
   });
 

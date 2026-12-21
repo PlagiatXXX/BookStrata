@@ -3,7 +3,8 @@
  */
 export const DEFAULT_PAGE_SIZE = 10;
 export const PUBLIC_CATALOG_PAGE_SIZE = 6;
-export const PUBLIC_PAGE_SIZE = 8;
+// 9 = 3 строки × 3 колонки на десктопе (1280–1799px), без висячей строки
+export const PUBLIC_PAGE_SIZE = 9;
 
 // Template Library specific constants
 export const COVER_HEIGHTS_MAP = {

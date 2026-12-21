@@ -226,11 +226,13 @@ export function buildTierListSeoFallbackHtml(tierList: TierListMeta): string {
 
   let title = tierList.title;
   if (count > 0 && author) {
-    title = `${tierList.title} — книжный тир-лист из ${count} книг от ${author} | BookStrata`;
+    title = `Книжный тир-лист — ${tierList.title}: ${count} книг от ${author} | BookStrata`;
   } else if (author) {
-    title = `${tierList.title} — книжный тир-лист от ${author} | BookStrata`;
+    title = `Книжный тир-лист — ${tierList.title} от ${author} | BookStrata`;
+  } else if (count > 0) {
+    title = `Книжный тир-лист — ${tierList.title}: ${count} книг | BookStrata`;
   } else {
-    title = `${tierList.title} — книжный тир-лист | BookStrata`;
+    title = `Книжный тир-лист — ${tierList.title} | BookStrata`;
   }
 
   const description =

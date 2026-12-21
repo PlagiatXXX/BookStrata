@@ -202,7 +202,7 @@ describe("generateSitemap — тир-листы", () => {
     expect(xml).toContain("/tier-lists/ten-books");
   });
 
-  it("исключает из sitemap тир-листы с коротким или шаблонным названием без описания и мыслей", async () => {
+  it("включает в sitemap тир-листы по наполнению независимо от короткого/шаблонного названия", async () => {
     mocks.prisma.tierList.findMany.mockResolvedValue([
       {
         id: "tl-short",
@@ -232,8 +232,8 @@ describe("generateSitemap — тир-листы", () => {
 
     const xml = await generateSitemap();
 
-    expect(xml).not.toContain("/tier-lists/da-fbe89u");
-    expect(xml).not.toContain("/tier-lists/tir-list-6q2uc6");
+    expect(xml).toContain("/tier-lists/da-fbe89u");
+    expect(xml).toContain("/tier-lists/tir-list-6q2uc6");
     expect(xml).toContain("/tier-lists/prochitano-regular");
   });
 

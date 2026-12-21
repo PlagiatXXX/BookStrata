@@ -174,9 +174,9 @@ describe("GET /tier-lists/:slug (публичный серверный роут)
     const res = await app.inject({ method: "GET", url: "/tier-lists/fresh-books" });
 
     expect(res.statusCode).toBe(200);
-    expect(res.body).toContain("<title>Свежие книги — книжный тир-лист из 7 книг от fedor | BookStrata</title>");
+    expect(res.body).toContain("<title>Книжный тир-лист — Свежие книги: 7 книг от fedor | BookStrata</title>");
     expect(res.body).toContain('<link rel="canonical" href="https://bookstrata.ru/tier-lists/fresh-books" />');
-    expect(res.body).toContain('meta property="og:title" content="Свежие книги — книжный тир-лист из 7 книг от fedor | BookStrata"');
+    expect(res.body).toContain('meta property="og:title" content="Книжный тир-лист — Свежие книги: 7 книг от fedor | BookStrata"');
     expect(res.body).toContain('meta property="og:image" content="https://bookstrata.ru/img/cover.webp"');
     expect(res.body).toContain('meta name="twitter:card" content="summary_large_image"');
   });
@@ -268,7 +268,7 @@ describe("GET /tier-lists/:slug (публичный серверный роут)
     expect(res.body).toContain('name="robots" content="noindex, nofollow"');
   });
 
-  it("тир-лист с коротким/шаблонным названием без описания и мыслей отдаёт noindex, nofollow", async () => {
+  it("тир-лист с коротким/шаблонным названием и >= 5 осмысленными книгами индексируется (по наполнению, не по названию)", async () => {
     mocks.fs.existsSync.mockImplementation((file: string) => file.endsWith("spa-index.html"));
     mocks.fs.readFileSync.mockReturnValue(SPA_SHELL);
 
@@ -291,7 +291,8 @@ describe("GET /tier-lists/:slug (публичный серверный роут)
     const res = await app.inject({ method: "GET", url: "/tier-lists/tir-list-6q2uc6" });
 
     expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('name="robots" content="noindex, nofollow"');
+    expect(res.body).toContain('name="robots" content="index, follow"');
+    expect(res.body).not.toContain('name="robots" content="noindex');
   });
 
   it("тир-лист с шаблонным названием, но с мыслями автора и >= 5 книгами индексируется", async () => {

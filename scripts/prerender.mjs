@@ -1523,7 +1523,7 @@ async function processRoute(browser, route) {
         const authorName = route.authorName && route.authorName !== "Anonymous" ? escapeHtml(route.authorName) : "";
         const authorTitlePart = authorName ? ` от @${authorName}` : "";
         const authorDescPart = authorName ? ` от пользователя ${authorName}` : "";
-        fallbackTitle = `${readableTitle} — книжный тир-лист${authorTitlePart} | BookStrata`;
+        fallbackTitle = `Книжный тир-лист — ${readableTitle}${authorTitlePart} | BookStrata`;
         fallbackDesc = `Тир-лист «${readableTitle}»${authorDescPart} — визуальный рейтинг книг, составленный читателем на BookStrata. Оценивайте и сортируйте любимые книги.`;
         canonicalPath = route.path;
         fallbackBodyHtml = `
