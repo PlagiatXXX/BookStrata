@@ -17,7 +17,7 @@ interface MoodCard {
 }
 
 const MOODS: MoodCard[] = [
-  { emoji: "😂", title: "Посмеяться", description: "Юмористические книги и комедийные романы", slug: "what-to-read-funny", image: "/funny_small.webp" },
+  { emoji: "😂", title: "Посмеяться", description: "Юмористические книги и комедийные романы", slug: "top-smeshnyh-knig-luchshie-vesyolye-knigi-dlya-nastroeniya-3tjad8", image: "/funny_small.webp" },
   { emoji: "😱", title: "Испугаться", description: "Хорроры и мистика", slug: "horror-books", image: "/scary_small.webp" },
   { emoji: "🤔", title: "Задуматься", description: "Философская проза и интеллектуальные романы", slug: "best-books-ever", image: "/philosoph.webp" },
   { emoji: "💕", title: "Влюбиться", description: "Любовные романы и истории", slug: "top-romance", image: "/loveis.webp" },
