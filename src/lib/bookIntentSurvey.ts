@@ -34,7 +34,7 @@ const SEARCH_ENGINE_HOSTS = [
 ] as const;
 
 const BOT_USER_AGENT_PATTERN =
-  /bot|crawl|spider|slurp|headless|meta-externalagent|preview|monitor|scrapy|phantomjs|python-requests|wget|curl\/|go-http-client|okhttp|axios|node-fetch/i;
+  /bot|crawl|spider|slurp|headless|meta-externalagent|preview|monitor|scrapy|phantomjs|python-requests|wget|curl\/|go-http-client|okhttp|axios|node-fetch|inspectiontool|google-inspection|chrome-lighthouse|lighthouse|pagespeed/i;
 
 function isSearchEngineHost(hostname: string): boolean {
   return SEARCH_ENGINE_HOSTS.some(

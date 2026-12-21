@@ -17,6 +17,7 @@ Allow: /api/celebrities
 Allow: /api/series
 Allow: /api/tier-lists
 Allow: /api/ai/librarian/status
+Allow: /api/images/
 Disallow: /api/
 Clean-param: __bust
 Clean-param: template
@@ -47,6 +48,7 @@ Allow: /api/celebrities
 Allow: /api/series
 Allow: /api/tier-lists
 Allow: /api/ai/librarian/status
+Allow: /api/images/
 Disallow: /api/
 Clean-param: __bust
 Clean-param: template
@@ -77,6 +79,7 @@ Allow: /api/celebrities
 Allow: /api/series
 Allow: /api/tier-lists
 Allow: /api/ai/librarian/status
+Allow: /api/images/
 Disallow: /api/
 Clean-param: __bust
 Clean-param: template
@@ -117,6 +120,7 @@ Allow: /api/celebrities
 Allow: /api/series
 Allow: /api/tier-lists
 Allow: /api/ai/librarian/status
+Allow: /api/images/
 Disallow: /api/
 Clean-param: __bust
 Clean-param: template
