@@ -1,4 +1,5 @@
 import { memo, useState, useRef, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import {
   Plus,
   Search,
@@ -237,12 +238,14 @@ export const MobileToolbar = memo(function MobileToolbar({
     return "text-gray-400";
   };
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <>
       {/* Основная панель */}
       <div
         data-mobile-bottom-bar
-        className="fixed left-0 right-0 z-50 block border-t border-white/6 bg-black/85 backdrop-blur-2xl lg:hidden pb-[env(safe-area-inset-bottom,0px)]"
+        className="fixed left-0 right-0 z-[90] block border-t border-white/6 bg-black/85 backdrop-blur-2xl lg:hidden pb-[env(safe-area-inset-bottom,0px)]"
         style={{ bottom: bottomOffset }}
       >
         {/* Индикатор времени последнего сохранения — как на iPhone (Dynamic Island style) */}
@@ -314,7 +317,7 @@ export const MobileToolbar = memo(function MobileToolbar({
       {showMore && (
         <div
           ref={moreRef}
-          className="fixed left-1/2 z-50 w-[min(90vw,18rem)] -translate-x-1/2 rounded-2xl border border-white/10 bg-[#0e0e0e]/95 backdrop-blur-xl p-4 shadow-lg shadow-black/50 lg:hidden"
+          className="fixed left-1/2 z-[95] w-[min(90vw,18rem)] -translate-x-1/2 rounded-2xl border border-white/10 bg-[#0e0e0e]/95 backdrop-blur-xl p-4 shadow-lg shadow-black/50 lg:hidden"
           style={{ bottom: bottomOffset + 60 }}
         >
           <div className="flex flex-col gap-2">
@@ -398,7 +401,7 @@ export const MobileToolbar = memo(function MobileToolbar({
       {/* Share popover — отображается поверх по клику на "Поделиться" в "Ещё" */}
       {showSharePopover && shareUrl && (
         <div
-          className="fixed left-1/2 z-60 w-[min(90vw,16rem)] -translate-x-1/2 rounded-2xl border border-white/10 bg-[#0e0e0e]/95 backdrop-blur-xl p-4 shadow-lg shadow-black/50 lg:hidden"
+          className="fixed left-1/2 z-[95] w-[min(90vw,16rem)] -translate-x-1/2 rounded-2xl border border-white/10 bg-[#0e0e0e]/95 backdrop-blur-xl p-4 shadow-lg shadow-black/50 lg:hidden"
           style={{ bottom: bottomOffset + 60 }}
         >
           <div className="relative">
@@ -472,7 +475,7 @@ export const MobileToolbar = memo(function MobileToolbar({
       {tierPanelOpen && activeTier && onUpdateTier && (
         <div
           ref={tierPanelRef}
-          className="fixed left-1/2 z-50 w-[min(90vw,18rem)] -translate-x-1/2 rounded-2xl border border-white/10 bg-[#0e0e0e]/95 backdrop-blur-xl p-4 shadow-lg shadow-black/50 lg:hidden"
+          className="fixed left-1/2 z-[95] w-[min(90vw,18rem)] -translate-x-1/2 rounded-2xl border border-white/10 bg-[#0e0e0e]/95 backdrop-blur-xl p-4 shadow-lg shadow-black/50 lg:hidden"
           style={{ bottom: bottomOffset + 60 }}
         >
           <div className="mb-3 text-[10px] font-black uppercase tracking-widest text-[#ffbd58]">
@@ -656,6 +659,7 @@ export const MobileToolbar = memo(function MobileToolbar({
           </div>
         </div>
       )}
-    </>
+    </>,
+    document.body,
   );
 });

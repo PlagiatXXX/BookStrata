@@ -61,6 +61,29 @@
   }
 }
 
+.ai-widget--newyear .ai-widget__avatar {
+  width: 4rem;
+  height: auto;
+  animation: ai-newyear-float 4.5s ease-in-out infinite;
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.45));
+}
+
+@media (min-width: 768px) {
+  .ai-widget--newyear .ai-widget__avatar {
+    width: 5.5rem;
+  }
+}
+
+@keyframes ai-newyear-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-0.5rem) rotate(2deg);
+  }
+}
+
 @keyframes ai-float {
   0%   { transform: translateX(0) translateY(0); }
   25%  { transform: translateY(-0.8em) translateX(-0.5em); rotate: -6deg; }

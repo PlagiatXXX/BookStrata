@@ -301,12 +301,12 @@ export function WinterAuroraAtmosphere() {
       {/* 1. Слой за полками (z-0): базовый ночной градиент и волны северного сияния */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
         <div className="absolute inset-0 bg-gradient-to-b from-teal-950/[0.12] via-purple-950/[0.08] to-transparent pointer-events-none" />
-        <canvas ref={auroraCanvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
+        <canvas ref={auroraCanvasRef} className="absolute inset-0 w-full h-full pointer-events-none" data-atmosphere-canvas="back" />
       </div>
 
       {/* 2. Слой поверх полок тир-листа (z-20): снежная метель и боке */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-20">
-        <canvas ref={snowCanvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
+        <canvas ref={snowCanvasRef} className="absolute inset-0 w-full h-full pointer-events-none" data-atmosphere-canvas="front" />
       </div>
     </div>
   );

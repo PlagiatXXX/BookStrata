@@ -7,10 +7,19 @@ interface AiLibrarianWidgetProps {
 
 export function AiLibrarianWidget({ onClick, theme }: AiLibrarianWidgetProps) {
   const isRainTheme = theme === 'autumn-rain'
-  const avatarSrc = isRainTheme ? '/bukstrazh-rain-avatar.webp' : '/cosmo2.webp'
+  const isNewYearTheme = theme === 'winter-newyear'
+  const avatarSrc = isNewYearTheme
+    ? '/bukstrazh-newyear.webp'
+    : isRainTheme
+      ? '/bukstrazh-rain-avatar.webp'
+      : '/cosmo2.webp'
 
   return (
-    <div className={`ai-widget ${isRainTheme ? 'ai-widget--rain' : ''}`}>
+    <div
+      className={`ai-widget ${
+        isNewYearTheme ? 'ai-widget--newyear' : isRainTheme ? 'ai-widget--rain' : ''
+      }`}
+    >
       <button
         type="button"
         className="ai-widget__button"

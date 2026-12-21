@@ -1257,6 +1257,12 @@ main.grid:has(> .neo-brutalist-editor) {
   --theme-font-body: 'Inter Variable', Inter, system-ui, sans-serif;
 }
 
+/* Оставляем слева полосу под верёвочную лестницу и Деда Мороза,
+   чтобы ступеньки не перекрывали названия рангов */
+.neo-brutalist-editor[data-theme="winter-newyear"] {
+  padding-left: 4.5rem;
+}
+
 /* Снежные шапки на рангах с новогодним свечением */
 .neo-brutalist-editor[data-theme="winter-newyear"] .nb-rank-box {
   position: relative;

@@ -12,6 +12,7 @@ import { StorageService } from "@/lib/storage";
 import { sileo } from "sileo";
 import { THEME_COLORS, normalizeTheme } from "@/lib/tierListApi";
 import { yieldToBrowser } from "@/utils/yieldToBrowser";
+import { attachExportAtmosphere } from "../exportAtmosphere";
 
 // Логгер для хука drag-and-drop
 const logger = createLogger("TierEditorDrag", { color: "orange" });
@@ -151,11 +152,16 @@ export function useTierEditorDrag({
       if (tierGridRef.current === null) return;
 
       // Тема редактора — из data-theme на предке (main[data-theme])
-      const themeAttr =
-        tierGridRef.current.closest?.("[data-theme]")?.getAttribute("data-theme") ??
-        "default";
+      const themeRoot = tierGridRef.current.closest?.("[data-theme]") as HTMLElement | null;
+      const themeAttr = themeRoot?.getAttribute("data-theme") ?? "default";
       const theme = normalizeTheme(themeAttr);
-      const themeBg = THEME_COLORS[theme]?.bg ?? THEME_COLORS.default.bg;
+      // Берём фактический фон темы из CSS-переменной: THEME_COLORS может
+      // расходиться с --theme-bg у сезонных тем (autumn-rain, winter-frost, winter-aurora)
+      const cssThemeBg = themeRoot
+        ? getComputedStyle(themeRoot).getPropertyValue("--theme-bg").trim()
+        : "";
+      const themeBg =
+        cssThemeBg || THEME_COLORS[theme]?.bg || THEME_COLORS.default.bg;
 
       logger.info("Downloading tier list as image", {
         title: listData.title,
@@ -167,6 +173,7 @@ export function useTierEditorDrag({
       const inlineMap = new Map<HTMLElement, string>();
       let titleBar: HTMLDivElement | null = null;
       let watermark: HTMLDivElement | null = null;
+      let atmosphereHandle: ReturnType<typeof attachExportAtmosphere> = null;
 
       try {
         const { toPng } = await import("html-to-image");
@@ -234,6 +241,9 @@ export function useTierEditorDrag({
         }
         element.appendChild(watermark);
 
+        // 4.5. Переносим фон и погоду сезонной темы (снег, дождь, листья, иней, сияние)
+        atmosphereHandle = attachExportAtmosphere(element, theme);
+
         // 5. Ждем немного для применения стилей и шрифтов
         await new Promise((resolve) => setTimeout(resolve, 100));
         // Отдаём управление браузеру перед тяжёлым toPng (снижает INP)
@@ -250,6 +260,7 @@ export function useTierEditorDrag({
 
         // 7. Очищаем временные изменения
         element.classList.remove("is-exporting");
+        atmosphereHandle?.cleanup();
         if (titleBar) {
           element.removeChild(titleBar);
         }
@@ -313,6 +324,7 @@ export function useTierEditorDrag({
       } catch (err) {
         // Пытаемся очистить в случае ошибки
         element.classList.remove("is-exporting");
+        atmosphereHandle?.cleanup();
         if (titleBar && element.contains(titleBar)) {
           element.removeChild(titleBar);
         }

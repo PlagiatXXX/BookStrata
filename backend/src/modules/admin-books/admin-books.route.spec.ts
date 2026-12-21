@@ -320,6 +320,7 @@ describe("Admin Books Routes", () => {
         externalId: null,
         comments: 2,
         placements: 3,
+        statuses: 5,
       };
       mocks.prisma.$queryRaw
         .mockResolvedValueOnce([{ count: 1 }]) // count — тоже raw (нормализация ё→е)
@@ -338,7 +339,7 @@ describe("Admin Books Routes", () => {
           title: "Война и мир",
           coverImageUrl: "/cover.jpg",
           author: null,
-          _count: { comments: 2, placements: 3 },
+          _count: { comments: 2, placements: 3, statuses: 5 },
         }),
       ]);
       expect(res.json().data.total).toBe(1);

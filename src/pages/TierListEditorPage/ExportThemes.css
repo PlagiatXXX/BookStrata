@@ -1,5 +1,115 @@
 /* --- EXPORT (тема берётся из редактора — data-theme на main) --- */
 
+.is-exporting {
+  position: relative;
+  isolation: isolate;
+}
+
+/* html-to-image (SVG foreignObject) заливает border-image всего строки,
+   поэтому в экспорте заменяем градиентную рамку обычным бордером + ::after */
+.is-exporting .nb-tier-row,
+.is-exporting .nb-tier-row-active {
+  border-image: none !important;
+  position: relative;
+}
+
+.neo-brutalist-editor[data-theme="winter-newyear"] .is-exporting .nb-tier-row::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--theme-border-width);
+  background: linear-gradient(90deg, #dc2626, #fbbf24, #15803d);
+  pointer-events: none;
+}
+
+.neo-brutalist-editor[data-theme="winter-aurora"] .is-exporting .nb-tier-row::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--theme-border-width);
+  background: linear-gradient(90deg, #2dd4bf, #a855f7, #06b6d4);
+  pointer-events: none;
+}
+
+/* Слои темы и погоды, переносимые в экспорт */
+.export-atmosphere {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.export-atmosphere--back {
+  z-index: -1;
+}
+
+.export-atmosphere--front {
+  z-index: 20;
+}
+
+.export-atmosphere__fill {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.export-atmosphere--autumn-leaves .export-atmosphere__fill {
+  background-image: linear-gradient(
+    to bottom,
+    rgba(245, 158, 11, 0.04),
+    rgba(0, 0, 0, 0) 50%,
+    rgba(69, 26, 3, 0.07)
+  );
+}
+
+.export-atmosphere--autumn-rain .export-atmosphere__fill {
+  background-image: linear-gradient(
+    to bottom,
+    rgba(2, 5, 12, 0.85) 0%,
+    rgba(6, 13, 27, 0.35) 28%,
+    rgba(0, 0, 0, 0) 55%,
+    rgba(14, 19, 27, 0.35) 72%,
+    var(--theme-bg, #0e131b) 100%
+  );
+}
+
+.export-atmosphere--winter-frost .export-atmosphere__fill {
+  box-shadow: inset 0 0 100px rgba(186, 230, 253, 0.12);
+}
+
+.export-atmosphere--winter-aurora .export-atmosphere__fill {
+  background-image: linear-gradient(
+    to bottom,
+    rgba(4, 47, 46, 0.12),
+    rgba(59, 7, 100, 0.08) 45%,
+    rgba(0, 0, 0, 0) 75%
+  );
+}
+
+.export-atmosphere--winter-newyear .export-atmosphere__fill {
+  background-image: linear-gradient(
+    to bottom,
+    rgba(2, 44, 34, 0.18),
+    rgba(2, 44, 34, 0.08) 50%,
+    rgba(2, 6, 23, 0.14)
+  );
+}
+
+.export-atmosphere__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+  max-width: none;
+}
+
 /* Hide editor-only elements during export */
 .is-exporting .group\/label button,
 .is-exporting [role="listitem"] > div:last-child,
@@ -7,12 +117,7 @@
   display: none !important;
 }
 
-.neo-brutalist-editor .is-exporting .nb-rank-box {
-  width: clamp(128px, 22vw, 184px);
-}
-
 .is-exporting .nb-rank-box .nb-label-text {
-  font-size: clamp(12px, 2vw, 17px);
   hyphens: none;
   text-wrap: balance;
 }
@@ -27,7 +132,7 @@
   line-height: 1.2;
   border-bottom: 2px solid currentColor;
   border-bottom-color: inherit;
-  color: #f6f1e8;
+  color: var(--theme-text, #f6f1e8);
 }
 
 /* Watermark Styles */

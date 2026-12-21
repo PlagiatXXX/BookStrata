@@ -269,12 +269,12 @@ export function WinterFrostAtmosphere() {
             boxShadow: "inset 0 0 100px rgba(186, 230, 253, 0.12)",
           }}
         />
-        <canvas ref={frostCanvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
+        <canvas ref={frostCanvasRef} className="absolute inset-0 w-full h-full pointer-events-none" data-atmosphere-canvas="back" />
       </div>
 
       {/* 2. Слой поверх полок тир-листа (z-20): парящие кристальные снежинки */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-20">
-        <canvas ref={snowCanvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
+        <canvas ref={snowCanvasRef} className="absolute inset-0 w-full h-full pointer-events-none" data-atmosphere-canvas="front" />
       </div>
     </div>
   );

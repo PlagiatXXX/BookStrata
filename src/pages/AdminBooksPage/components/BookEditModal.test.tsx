@@ -49,7 +49,7 @@ const baseBook = {
   updatedAt: "2024-01-01",
   ownerUsername: null,
   tierListNames: [],
-  _count: { comments: 0, placements: 0 },
+  _count: { comments: 0, placements: 0, statuses: 0 },
   authorRel: null,
 } as any;
 

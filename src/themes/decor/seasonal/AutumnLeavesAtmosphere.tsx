@@ -242,7 +242,7 @@ export function AutumnLeavesAtmosphere() {
         aria-hidden="true"
         data-testid="autumn-leaves-atmosphere"
       >
-        <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
+        <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" data-atmosphere-canvas="front" />
       </div>
     </>
   );

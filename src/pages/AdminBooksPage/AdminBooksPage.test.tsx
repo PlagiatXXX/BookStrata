@@ -52,7 +52,7 @@ const bookRow: AdminBookListItem = {
   externalId: null,
   ownerUsername: null,
   tierListNames: [],
-  _count: { comments: 2, placements: 0 },
+  _count: { comments: 2, placements: 0, statuses: 0 },
   isTrending: false,
 };
 
@@ -144,12 +144,23 @@ describe("AdminBooksPage (Фаза 7)", () => {
 
   it("бейдж «в тир-листах» показывается для книг с вхождениями", async () => {
     mockedList.mockResolvedValue({
-      items: [{ ...bookRow, _count: { comments: 0, placements: 3 } }],
+      items: [{ ...bookRow, _count: { comments: 0, placements: 3, statuses: 0 } }],
       total: 1,
     });
     renderPage();
 
     expect(await screen.findByText("в тир-листах: 3")).toBeInTheDocument();
+  });
+
+  it("бейдж «на полках» показывается отдельно от «в тир-листах»", async () => {
+    mockedList.mockResolvedValue({
+      items: [{ ...bookRow, _count: { comments: 0, placements: 3, statuses: 5 } }],
+      total: 1,
+    });
+    renderPage();
+
+    expect(await screen.findByText("в тир-листах: 3")).toBeInTheDocument();
+    expect(screen.getByText("на полках: 5")).toBeInTheDocument();
   });
 
   it("без вхождений бейдж «в тир-листах» не показывается", async () => {

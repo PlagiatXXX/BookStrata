@@ -106,7 +106,7 @@ const BOOK_LIST_SELECT = {
   source: true,
   externalId: true,
   userId: true,
-  _count: { select: { comments: true, placements: true } },
+  _count: { select: { comments: true, placements: true, statuses: true } },
 } satisfies Prisma.BookSelect;
 
 /** Строка результата $queryRaw в searchBooksByRelevance. */
@@ -129,6 +129,7 @@ interface BookSearchRow {
   user_id: number | null;
   comments: number;
   placements: number;
+  statuses: number;
 }
 
 /** Сворачивает группы AnalyticsEvent в map slug → просмотры.
@@ -294,7 +295,8 @@ async function searchBooksByRelevance(params: BookListParams) {
              b."updated_at", b."mergedIntoId", b.source, b."externalId",
              b.user_id,
              (SELECT COUNT(*)::int FROM "book_comments" c WHERE c."bookId" = b.id) AS comments,
-             (SELECT COUNT(*)::int FROM "BookPlacement" p WHERE p."bookId" = b.id) AS placements
+             (SELECT COUNT(*)::int FROM "BookPlacement" p WHERE p."bookId" = b.id) AS placements,
+             (SELECT COUNT(*)::int FROM book_statuses s WHERE s."bookId" = b.id) AS statuses
       FROM "Book" b
       ${searchWhere}
       ORDER BY CASE
@@ -325,7 +327,11 @@ async function searchBooksByRelevance(params: BookListParams) {
       source: r.source,
       externalId: r.externalId,
       userId: r.user_id,
-      _count: { comments: r.comments, placements: r.placements },
+      _count: {
+        comments: r.comments,
+        placements: r.placements,
+        statuses: r.statuses,
+      },
     })),
     total,
   };

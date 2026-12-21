@@ -70,7 +70,7 @@ export interface AdminBookListItem {
   ownerUsername: string | null;
   /** Названия тир-листов, где книга размещена (≤5) */
   tierListNames: string[];
-  _count: { comments: number; placements: number };
+  _count: { comments: number; placements: number; statuses: number };
   isTrending: boolean;
   ageRating?: string | null;
   /** Первая цитата лонгрида (блок format_quote) — автозаполнение

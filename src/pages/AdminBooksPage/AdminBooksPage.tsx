@@ -211,6 +211,14 @@ export default function AdminBooksPage() {
                               в тир-листах: {b._count.placements}
                             </span>
                           )}
+                          {b._count.statuses > 0 && (
+                            <span
+                              title="Книга добавлена на полки пользователей"
+                              className="inline-block whitespace-nowrap rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-medium text-emerald-300"
+                            >
+                              на полках: {b._count.statuses}
+                            </span>
+                          )}
                           {b.animatedCoverUrl && (
                             <span
                               title="Живая анимированная обложка книги"

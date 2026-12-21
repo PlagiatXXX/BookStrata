@@ -86,7 +86,6 @@ export function WinterNewYearAtmosphere() {
 
   // ── DOM refs для 60 FPS аппаратной анимации Деда Мороза ──
   const santaWrapperRef = useRef<HTMLDivElement>(null);
-  const snowdriftRef = useRef<HTMLDivElement>(null);
 
   // ── Состояние фазы (для UI/мимики лица и плашек) ──
   const [phase, setPhase] = useState<SantaPhase>("climbing");
@@ -388,11 +387,6 @@ export function WinterNewYearAtmosphere() {
 
         wrapper.style.transform = `translate3d(0, ${(s.ladderBottomY + 12).toFixed(2)}px, 0) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
 
-        if (snowdriftRef.current) {
-          const driftSquash = 1 - Math.max(0, spring) * 0.42;
-          snowdriftRef.current.style.transform = `scaleY(${driftSquash.toFixed(2)})`;
-        }
-
         if (t >= 1) {
           s.phase = "recovering";
           s.recoveringStartTime = now;
@@ -406,10 +400,6 @@ export function WinterNewYearAtmosphere() {
         const elapsed = now - s.recoveringStartTime;
         const duration = 2100;
         const t = Math.min(1, elapsed / duration);
-
-        if (snowdriftRef.current) {
-          snowdriftRef.current.style.transform = "scaleY(1)";
-        }
 
         // Подфаза 1 (0..950мс): сидит в сугробе, кружатся звёздочки головокружения
         if (elapsed < 950) {
@@ -589,11 +579,11 @@ export function WinterNewYearAtmosphere() {
 
       {/* ── СЛОЙ 2: Падающий снег и золотые конфетти поверх полок (z-20) ── */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-20">
-        <canvas ref={snowCanvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
+        <canvas ref={snowCanvasRef} className="absolute inset-0 w-full h-full pointer-events-none" data-atmosphere-canvas="front" />
       </div>
 
       {/* ── СЛОЙ 3: Мерцающая гирлянда вдоль верха экрана (z-20) ── */}
-      <div className="fixed top-0 left-0 right-0 pointer-events-none z-20 select-none overflow-visible">
+      <div className="fixed top-0 left-0 right-0 pointer-events-none z-20 select-none overflow-visible" data-atmosphere-garland="">
         <svg
           viewBox="0 0 1200 48"
           preserveAspectRatio="none"
@@ -640,7 +630,7 @@ export function WinterNewYearAtmosphere() {
 
       {/* ── СЛОЙ 3.5: Снеговик у подножия лестницы (z-25, поверх фона и полок) ── */}
       <div
-        className="fixed left-16 sm:left-20 md:left-24 bottom-1 z-25 pointer-events-auto cursor-pointer select-none transition-transform duration-300 hover:scale-110 drop-shadow-[0_4px_12px_rgba(0,0,0,0.55)]"
+        className="hidden md:block fixed left-0 bottom-1 z-40 pointer-events-auto cursor-pointer select-none transition-transform duration-300 hover:scale-110 drop-shadow-[0_4px_12px_rgba(0,0,0,0.55)]"
         onMouseEnter={() => setIsSnowmanWinking(true)}
         onMouseLeave={() => setIsSnowmanWinking(false)}
         onClick={() => setIsSnowmanWinking((v) => !v)}
@@ -741,7 +731,7 @@ export function WinterNewYearAtmosphere() {
 
       {/* ── СЛОЙ 4: Дед Мороз на верёвочной лестнице слева (z-30) ── */}
       <div
-        className="fixed left-2 sm:left-4 md:left-6 top-0 bottom-0 pointer-events-auto z-30 select-none flex flex-col items-center justify-between"
+        className="fixed left-0 top-0 bottom-0 pointer-events-auto z-30 select-none flex flex-col items-center justify-between"
         style={{ width: "54px" }}
       >
         {/* Верёвочная лестница с деревянными перекладинами */}
@@ -758,14 +748,6 @@ export function WinterNewYearAtmosphere() {
               />
             ))}
           </div>
-        </div>
-
-        {/* Сугроб внизу лестницы с эффектом пружинящего проминания */}
-        <div
-          ref={snowdriftRef}
-          className="absolute bottom-0 w-24 h-11 bg-gradient-to-t from-emerald-100 to-white/95 rounded-t-full shadow-lg border-t border-emerald-300/40 pointer-events-none transition-transform duration-100 will-change-transform"
-        >
-          <div className="absolute inset-x-2 -top-1.5 h-3.5 bg-white rounded-full blur-[1px]" />
         </div>
 
         {/* Интерактивный персонаж Деда Мороза (60 FPS субпиксельное позиционирование) */}

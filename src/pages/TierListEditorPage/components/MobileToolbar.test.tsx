@@ -37,6 +37,13 @@ describe("MobileToolbar — настройки полки по шестерён�
     setViewport(390);
   });
 
+  it("рендерится порталом в body, чтобы быть поверх атмосферы", () => {
+    const { container } = render(<MobileToolbar {...defaultProps} />);
+    const bar = document.body.querySelector("[data-mobile-bottom-bar]");
+    expect(bar).not.toBeNull();
+    expect(container.contains(bar)).toBe(false);
+  });
+
   it('просит сохранить черновик вместо публикации ссылки на редактор', () => {
     const onShareDraft = vi.fn();
     render(<MobileToolbar {...defaultProps} onShareDraft={onShareDraft} />);
@@ -183,8 +190,8 @@ describe("MobileToolbar — настройки полки по шестерён�
   });
 
   it("содержит атрибут data-mobile-bottom-bar на панели", () => {
-    const { container } = render(<MobileToolbar {...defaultProps} />);
-    const bar = container.querySelector("[data-mobile-bottom-bar]");
+    render(<MobileToolbar {...defaultProps} />);
+    const bar = document.body.querySelector("[data-mobile-bottom-bar]");
     expect(bar).toBeInTheDocument();
   });
 

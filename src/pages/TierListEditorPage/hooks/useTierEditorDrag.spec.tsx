@@ -466,6 +466,51 @@ describe('useTierEditorDrag', () => {
       );
     });
 
+    it('добавляет фон и погоду сезонной темы на время экспорта и убирает их после', async () => {
+      const canvas = document.createElement('canvas');
+      canvas.setAttribute('data-atmosphere-canvas', 'front');
+      canvas.width = 16;
+      canvas.height = 16;
+      Object.defineProperty(canvas, 'toDataURL', {
+        configurable: true,
+        value: vi.fn(() => 'data:image/png;base64,SNOW'),
+      });
+      const themeRoot = document.createElement('main');
+      themeRoot.setAttribute('data-theme', 'winter-newyear');
+      const el = document.createElement('div');
+      themeRoot.appendChild(el);
+      document.body.appendChild(themeRoot);
+      document.body.appendChild(canvas);
+
+      const hook = renderHook(() =>
+        useTierEditorDrag({
+          listData: mockListData,
+          setActiveItem: mockSetActiveItem,
+          handleDragEndWithUnsaved: mockHandleDragEndWithUnsaved,
+        })
+      );
+      hook.result.current.tierGridRef.current = el;
+
+      let backDuringExport = false;
+      let frontDuringExport = false;
+      mockToPng.mockImplementationOnce(async (target) => {
+        const targetEl = target as HTMLElement;
+        backDuringExport = targetEl.querySelector('.export-atmosphere--back') !== null;
+        frontDuringExport = targetEl.querySelector('.export-atmosphere--front') !== null;
+        return 'data:image/png;base64,test';
+      });
+
+      try {
+        await hook.result.current.onDownloadImage();
+        expect(backDuringExport).toBe(true);
+        expect(frontDuringExport).toBe(true);
+        expect(el.querySelector('.export-atmosphere')).toBeNull();
+      } finally {
+        themeRoot.remove();
+        canvas.remove();
+      }
+    });
+
     it('не должен добавлять export-theme классы (стиль берётся из редактора)', async () => {
       const { result } = renderHookWithRef();
       const el = result.current.tierGridRef.current!;
