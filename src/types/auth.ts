@@ -16,6 +16,7 @@ export interface ValidateTokenResponse {
 export interface User {
   userId: number;
   username: string;
+  livelibUsername?: string | null;
   avatarUrl?: string | null;
   role?: string;
   feedbackDismissedAt?: string | null;
@@ -41,6 +42,7 @@ export interface AdminUser {
   userId: number;
   email: string;
   username: string;
+  livelibUsername?: string | null;
   isPro: boolean;
   isDonor: boolean;
   proExpiresAt: string | null;

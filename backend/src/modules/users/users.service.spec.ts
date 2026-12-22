@@ -100,6 +100,7 @@ describe("users.service", () => {
       id: mockUserId,
       email: "user@example.com",
       username: "testuser",
+      livelibUsername: "xlilrina",
       avatarUrl: "https://example.com/avatar.jpg",
       isPro: false,
       proExpiresAt: null,
@@ -121,6 +122,7 @@ describe("users.service", () => {
           id: true,
           email: true,
           username: true,
+          livelibUsername: true,
           avatarUrl: true,
           bio: true,
           socialLinks: true,
@@ -158,6 +160,48 @@ describe("users.service", () => {
       const result = await userService.getMe(mockUserId);
 
       expect(result.avatarUrl).toBeNull();
+    });
+
+    it("должен вернуть сохранённый ник LiveLib", async () => {
+      (prisma.user.findUnique as any).mockResolvedValue({
+        ...mockUser,
+        livelibUsername: "xlilrina",
+      });
+      (prisma.userBadge.findMany as any).mockResolvedValue([]);
+
+      const result = await userService.getMe(mockUserId);
+
+      expect(result.livelibUsername).toBe("xlilrina");
+    });
+  });
+
+  describe("getAllUsers", () => {
+    it("должен вернуть ник LiveLib в списке пользователей", async () => {
+      (prisma.user.findMany as any).mockResolvedValue([
+        {
+          id: 1,
+          email: "user@example.com",
+          username: "testuser",
+          livelibUsername: "xlilrina",
+          isPro: false,
+          proExpiresAt: null,
+          isDonor: false,
+          lastActivityAt: null,
+          totalActiveMinutes: 0,
+          role: { name: "user" },
+          createdAt: new Date("2024-01-01"),
+          badges: [],
+        },
+      ]);
+
+      const result = await userService.getAllUsers();
+
+      expect(result[0].livelibUsername).toBe("xlilrina");
+      expect(prisma.user.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          select: expect.objectContaining({ livelibUsername: true }),
+        }),
+      );
     });
   });
 
@@ -198,6 +242,7 @@ describe("users.service", () => {
           id: true,
           email: true,
           username: true,
+          livelibUsername: true,
           avatarUrl: true,
           bio: true,
           socialLinks: true,
@@ -260,6 +305,7 @@ describe("users.service", () => {
           id: true,
           email: true,
           username: true,
+          livelibUsername: true,
           avatarUrl: true,
           bio: true,
           socialLinks: true,
@@ -309,6 +355,7 @@ describe("users.service", () => {
           id: true,
           email: true,
           username: true,
+          livelibUsername: true,
           avatarUrl: true,
           bio: true,
           socialLinks: true,
