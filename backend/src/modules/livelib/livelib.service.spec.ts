@@ -60,10 +60,84 @@ function redirectToUser(): Response {
 
 describe("livelib: защита от зависания и кэширование пустых результатов", () => {
   beforeEach(() => {
+    vi.useRealTimers();
     vi.clearAllMocks();
     cacheMock.getFromCache.mockResolvedValue(null);
     cacheMock.acquireLock.mockResolvedValue(true);
     fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
+  });
+
+  it("ретраит страницу при 429 и дочитывает список до конца", async () => {
+    vi.useFakeTimers();
+    let page1Attempts = 0;
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/reader/")) return redirectToUser();
+      const u = String(url);
+      if (u.includes("/books/read") && !u.includes("page=")) {
+        page1Attempts += 1;
+        if (page1Attempts === 1) {
+          return new Response("Too Many Requests", { status: 429 });
+        }
+        return new Response(pageWithBooks("read"), { status: 200 });
+      }
+      if (u.includes("/books/read") && u.includes("page=2")) {
+        return new Response(pageWithBooks("read-2"), { status: 200 });
+      }
+      if (u.includes("/books/wish")) {
+        return new Response("no books", { status: 200 });
+      }
+      return new Response("no books", { status: 200 });
+    });
+
+    const promise = fetchUserBooks("testuser");
+    await vi.runAllTimersAsync();
+    const { books, truncated } = await promise;
+
+    expect(page1Attempts).toBe(2);
+    expect(truncated).toBe(false);
+    expect(books.map((b) => b.title)).toEqual(["read 1", "read-2 1"]);
+    vi.useRealTimers();
+  });
+
+  it("после двух неудач страницы помечает результат truncated и не ретраит третью попытку", async () => {
+    vi.useFakeTimers();
+    let readPage1Attempts = 0;
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/reader/")) return redirectToUser();
+      const u = String(url);
+      if (u.includes("/books/read") && !u.includes("page=")) {
+        readPage1Attempts += 1;
+        return new Response("fail", { status: 429 });
+      }
+      return new Response("no books", { status: 200 });
+    });
+
+    const promise = fetchUserBooks("testuser");
+    await vi.runAllTimersAsync();
+    const { books, truncated, pagesFetched } = await promise;
+
+    expect(readPage1Attempts).toBe(2);
+    expect(books).toEqual([]);
+    expect(truncated).toBe(true);
+    expect(pagesFetched).toBe(0);
+    vi.useRealTimers();
+  });
+
+  it("возвращает pagesFetched — число успешно загруженных страниц", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/reader/")) return redirectToUser();
+      const u = String(url);
+      if (u.includes("/books/read") && u.includes("page=2")) {
+        return new Response("no books", { status: 200 });
+      }
+      if (u.includes("/books/read")) {
+        return new Response(pageWithBooks("read"), { status: 200 });
+      }
+      return new Response("no books", { status: 200 });
+    });
+
+    const { pagesFetched } = await fetchUserBooks("testuser");
+    expect(pagesFetched).toBe(1);
   });
 
   it("НЕ кэширует только непустые результаты: пустой список тоже попадает в кэш (короткий TTL)", async () => {
@@ -160,7 +234,7 @@ describe("livelib: защита от зависания и кэшировани�
     );
   });
 
-  it("упор в лимит 30 страниц помечает результат truncated", async () => {
+  it("упор в лимит 50 страниц помечает результат truncated", async () => {
     fetchMock.mockImplementation(async (url: string) => {
       if (String(url).includes("/reader/")) return redirectToUser();
       const u = String(url);
@@ -175,7 +249,7 @@ describe("livelib: защита от зависания и кэшировани�
     const { books, truncated } = await fetchUserBooks("testuser");
 
     expect(truncated).toBe(true);
-    expect(books).toHaveLength(30);
+    expect(books).toHaveLength(50);
     expect(cacheMock.setToCache).toHaveBeenCalledWith(
       "livelib:user:testuser",
       { books, truncated: true },

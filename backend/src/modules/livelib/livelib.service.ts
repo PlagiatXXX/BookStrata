@@ -13,7 +13,9 @@ const logger = createLogger("LiveLib", { color: "magenta" });
 
 const LIVELIB_BASE = "https://www.livelib.ru";
 const CACHE_TTL = 300;
-const MAX_PAGES_PER_LIST = 30; // до ~600 книг на список
+const MAX_PAGES_PER_LIST = 50; // до ~1000 книг на список
+const PAGE_ATTEMPTS = 2;
+const PAGE_RETRY_DELAY_MS = 400;
 
 /**
  * @deprecated LiveLib перешёл на Next.js SPA — данные больше не в HTML.
@@ -329,6 +331,34 @@ async function fetchRscListPage(
 }
 
 /**
+ * Загружает страницу списка с одной повторной попыткой.
+ * 429/403/5xx от LiveLib — временный сбой, поэтому страницу имеет смысл
+ * перезапросить. Повтор не начинается, если общий дедлайн импорта истёк.
+ */
+async function fetchRscListPageWithRetry(
+  userId: number,
+  list: string,
+  page: number,
+  deadline: number,
+): Promise<{ books: LiveLibApiBook[]; error: boolean }> {
+  let lastError = false;
+  for (let attempt = 1; attempt <= PAGE_ATTEMPTS; attempt++) {
+    if (attempt > 1) {
+      if (Date.now() > deadline) break;
+      await sleep(PAGE_RETRY_DELAY_MS);
+    }
+    const result = await fetchRscListPage(userId, list, page);
+    if (!result.error) return result;
+    lastError = true;
+  }
+  return { books: [], error: lastError };
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
  * Загружает все страницы одного списка (read / wish) для пользователя.
  * Страницы запрашиваются последовательно, чтобы не нагружать LiveLib.
  * Дубликаты (из React Query cache) отфильтровываются по art_edition.url.
@@ -338,10 +368,15 @@ async function fetchListWithPagination(
   userId: number,
   list: string,
   deadline: number,
-): Promise<{ books: BookSearchResult[]; truncated: boolean }> {
+): Promise<{
+  books: BookSearchResult[];
+  truncated: boolean;
+  pagesFetched: number;
+}> {
   const seenUrls = new Set<string>();
   const allBooks: BookSearchResult[] = [];
   let truncated = false;
+  let pagesFetched = 0;
   let page = 1;
 
   for (; page <= MAX_PAGES_PER_LIST; page++) {
@@ -354,10 +389,11 @@ async function fetchListWithPagination(
       break;
     }
 
-    const { books: apiBooks, error } = await fetchRscListPage(
+    const { books: apiBooks, error } = await fetchRscListPageWithRetry(
       userId,
       list,
       page,
+      deadline,
     );
 
     if (error) {
@@ -399,6 +435,7 @@ async function fetchListWithPagination(
     logger.info(
       `Страница ${page} списка ${list}: +${newCount} новых (всего ${allBooks.length})`,
     );
+    pagesFetched += 1;
 
     // Если не появилось новых книг — конец списка
     if (newCount === 0) break;
@@ -407,14 +444,14 @@ async function fetchListWithPagination(
   // Цикл исчерпал лимит страниц, не дойдя до конца списка
   if (page > MAX_PAGES_PER_LIST) truncated = true;
 
-  return { books: allBooks, truncated };
+  return { books: allBooks, truncated, pagesFetched };
 }
 
 /**
  * Загрузка книг пользователя из его списков на LiveLib.
  * Собирает все страницы /read (прочитанное) и /wish (хочу прочитать).
  */
-// Дедлайн на весь импорт: без него 62 последовательных fetch (30 стр × 2 списка)
+// Дедлайн на весь импорт: без него 100 последовательных fetch (50 стр × 2 списка)
 // при медленном LiveLib держат воркер до ~12 минут.
 const IMPORT_DEADLINE_MS = 90_000;
 // Минимальный интервал между forceRefresh одного username (setnx-лок в Redis):
@@ -427,6 +464,8 @@ const EMPTY_RESULT_TTL = 60;
 export interface LiveLibImportResult {
   books: BookSearchResult[];
   truncated: boolean;
+  /** Сколько страниц реально удалось загрузить (для логов/диагностики) */
+  pagesFetched: number;
 }
 
 export async function fetchUserBooks(
@@ -486,7 +525,7 @@ async function fetchUserBooksWithDeadline(
       `Cache HIT for LiveLib user "${username}": ${books.length} books` +
         (truncated ? " (неполный)" : ""),
     );
-    return { books, truncated };
+    return { books, truncated, pagesFetched: 0 };
   }
 
   // Получаем userId через редирект
@@ -496,10 +535,12 @@ async function fetchUserBooksWithDeadline(
   const seenKeys = new Set<string>();
   const allResults: BookSearchResult[] = [];
   let truncated = false;
+  let pagesFetched = 0;
 
   for (const list of ["read", "wish"]) {
     const result = await fetchListWithPagination(userId, list, deadline);
     if (result.truncated) truncated = true;
+    pagesFetched += result.pagesFetched;
     for (const b of result.books) {
       const key = b.openLibraryKey;
       if (seenKeys.has(key)) continue;
@@ -519,7 +560,8 @@ async function fetchUserBooksWithDeadline(
 
   logger.info(
     `Загружено всего ${allResults.length} книг для "${username}"` +
-      (truncated ? " (результат неполный)" : ""),
+      (truncated ? " (результат неполный)" : "") +
+      ` (страниц: ${pagesFetched})`,
   );
-  return { books: allResults, truncated };
+  return { books: allResults, truncated, pagesFetched };
 }
