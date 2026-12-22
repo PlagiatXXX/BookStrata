@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { fetchUserBooks } from "./livelib.service.js";
 import { authMiddleware } from "../auth/auth.middleware.js";
+import { prisma } from "../../lib/prisma.js";
 import {
   ErrorCodes,
   createApiError,
@@ -48,12 +49,41 @@ export async function livelibRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       const { username, forceRefresh } = request.body;
+      const startedAt = Date.now();
+      const trimmedUsername = username.trim();
 
       try {
-        const { books, truncated } = await fetchUserBooks(
+        const { books, truncated, pagesFetched } = await fetchUserBooks(
           username,
           forceRefresh,
         );
+        const readCount = books.filter(
+          (b) => b.shelfStatus !== "want_to_read",
+        ).length;
+        const wishCount = books.length - readCount;
+        try {
+          await Promise.all([
+            prisma.user.update({
+              where: { id: request.user!.userId },
+              data: { livelibUsername: trimmedUsername },
+              select: { id: true },
+            }),
+            prisma.livelibImport.create({
+              data: {
+                userId: request.user!.userId,
+                username: trimmedUsername,
+                booksCount: books.length,
+                readCount,
+                wishCount,
+                pagesFetched,
+                truncated,
+                durationMs: Date.now() - startedAt,
+              },
+            }),
+          ]);
+        } catch (metaErr) {
+          fastify.log.warn(metaErr, "Не удалось сохранить метаданные импорта LiveLib");
+        }
         return reply
           .code(200)
           .send(createSuccessResponse({ books, username, truncated }));
