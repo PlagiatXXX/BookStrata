@@ -23,7 +23,7 @@ export async function livelibRoutes(fastify: FastifyInstance) {
       preHandler: [authMiddleware],
       config: {
         rateLimit: {
-          max: 3,
+          max: 5,
           timeWindow: "10 minutes",
         },
       },

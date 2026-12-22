@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import Fastify from "fastify";
+import rateLimit from "@fastify/rate-limit";
 
 vi.mock("../../lib/prisma.js", () => ({
   prisma: {
@@ -38,6 +39,11 @@ describe("POST /api/books/livelib-import", () => {
     vi.mocked(prisma.user.update).mockResolvedValue({} as never);
     vi.mocked(prisma.livelibImport.create).mockResolvedValue({} as never);
     app = Fastify({ logger: false });
+    await app.register(rateLimit, {
+      global: true,
+      max: 1000,
+      timeWindow: "1 minute",
+    });
     await app.register(livelibRoutes, { prefix: "/api/books" });
     await app.ready();
   });
@@ -92,5 +98,26 @@ describe("POST /api/books/livelib-import", () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.json().data.truncated).toBe(true);
+  });
+
+  it("ограничивает импорт пятью запросами за 10 минут", async () => {
+    vi.mocked(fetchUserBooks).mockResolvedValue({
+      books: [book("read", 1)],
+      truncated: false,
+      pagesFetched: 1,
+    });
+
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/books/livelib-import",
+        payload: { username: "xlilrina" },
+      });
+      statuses.push(res.statusCode);
+    }
+
+    expect(statuses.slice(0, 5)).toEqual([200, 200, 200, 200, 200]);
+    expect(statuses[5]).toBe(429);
   });
 });
