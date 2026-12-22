@@ -22,6 +22,9 @@ model User {
   vkId                           String?    @unique @map("vk_id")
   googleId                       String?    @unique @map("google_id")
    username             String     @unique
+  /// Ник на LiveLib для импорта полки (виден только владельцу и staff)
+  livelibUsername      String?    @map("livelib_username") @db.VarChar(64)
+  livelibImports       LivelibImport[]
    avatarUrl            String?    @map("avatar_url")
    bio                  String?    @map("bio")
    socialLinks          Json?      @map("social_links")
@@ -1127,4 +1130,23 @@ model BookCharacterRelation {
   @@unique([fromId, toId, label])
   @@index([toId])
   @@map("book_character_relations")
+}
+
+/// История импортов LiveLib: диагностика неполных/пустых импортов
+model LivelibImport {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @map("user_id")
+  username     String   @db.VarChar(64)
+  booksCount   Int      @map("books_count")
+  readCount    Int      @map("read_count")
+  wishCount    Int      @map("wish_count")
+  pagesFetched Int      @map("pages_fetched")
+  truncated    Boolean  @default(false)
+  durationMs   Int      @map("duration_ms")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("livelib_imports")
 }
