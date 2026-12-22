@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, useEffect, useCallback } from "react";
-import { useParams, useSearchParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useSearchParams, Link } from "react-router-dom";
 import { Tag } from "lucide-react";
 import { DashboardLayout } from "@/layouts/DashboardLayout/DashboardLayout";
 import { SEOHead } from "@/components/SEO/SEOHead";
@@ -34,7 +34,6 @@ export default function CollectionPage() {
   const { slug } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
   const isPreview = searchParams.get("preview") === "1";
-  const navigate = useNavigate();
   const { collection, isLoading: loading, isError } = useCollection(slug, isPreview);
   const { shelf, slugShelf } = useBookshelf();
   const statuses = collectionShelf(collection?.books as Record<string, Book>, shelf, slugShelf);
@@ -187,12 +186,12 @@ export default function CollectionPage() {
                     { label: collection.title },
                   ]}
                 />
-                <button
-                  onClick={() => navigate(-1)}
-                  className="text-xs text-slate-500 hover:text-orange-600 transition-colors cursor-pointer mt-1"
+                <Link
+                  to="/collections"
+                  className="inline-block text-xs text-slate-500 hover:text-orange-600 transition-colors cursor-pointer mt-1"
                 >
                   ← Назад к подборкам
-                </button>
+                </Link>
               </div>
 
               {/* Byline автора для литературных коллекций */}

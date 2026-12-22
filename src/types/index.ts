@@ -16,6 +16,10 @@ export interface Book {
   slug?: string | null; // Slug каталоговой страницы /books/{slug} (Фаза 5.3, только published)
   authorSlug?: string | null; // Slug страницы автора /authors/{authorSlug}
   status?: string | null; // "published" | "draft" | null — из каталога Book
+  /** «Кому зайдёт» из readingGuide книги каталога (обогащается в снимке коллекции) */
+  targetAudience?: string | null;
+  /** Цитата из блока format_quote в contextChain книги (обогащается в снимке коллекции) */
+  quote?: string | null;
 }
 
 export interface Tier {

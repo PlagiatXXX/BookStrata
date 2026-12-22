@@ -1,7 +1,7 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Tag, Calendar, BookOpen, Home, ArrowLeft, Star, Sparkles } from "lucide-react";
+import { Tag, Calendar, BookOpen, Home, ArrowLeft, Star, Dices } from "lucide-react";
 import DOMPurify from "dompurify";
 import { Helmet } from "react-helmet-async";
 
@@ -19,6 +19,8 @@ import {
   type StrazhChip,
 } from "./christmasMoods";
 import { CollectionBooksGuide } from "./components/CollectionBooksGuide";
+import { BookSpreadInspector, type SpreadTier } from "./components/BookSpreadInspector";
+import { ShelfProgressBar } from "./components/ShelfProgressBar";
 import { CollectionCard } from "@/components/CommunityComponents/CollectionCard";
 import { useAuth } from "@/hooks/useAuthContext";
 import { useBookshelf } from "@/hooks/useBookshelf";
@@ -37,6 +39,35 @@ interface DefaultCollectionLayoutProps {
   collection: CollectionItem;
 }
 
+/** Данные книги для find-or-create на полке (единый формат для всех кнопок) */
+function shelfBookDataFor(book: Book) {
+  return {
+    title: book.title,
+    author: book.author ?? undefined,
+    coverImageUrl: book.coverImageUrl || undefined,
+    genre: book.genre ?? undefined,
+    description: book.description ?? undefined,
+    slug: book.slug ?? undefined,
+  };
+}
+
+/** Ярус (название + цвет) книги по данным коллекции; null — книга вне ярусов */
+function findBookTier(
+  tiers: CollectionItem["tiers"],
+  tierOrder: string[] | undefined,
+  bookId: string,
+): SpreadTier | null {
+  if (!tiers || !tierOrder) return null;
+  const tiersMap = tiers as Record<string, import("@/types").Tier>;
+  for (const tierId of tierOrder) {
+    const tier = tiersMap[tierId];
+    if (tier?.bookIds?.includes(bookId)) {
+      return { title: tier.title, color: tier.color || "#f59e0b" };
+    }
+  }
+  return null;
+}
+
 export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutProps) {
   const navigate = useNavigate();
   const { user: authUser } = useAuth();
@@ -49,6 +80,8 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
   const [aiPrompt, setAiPrompt] = useState<string | undefined>(undefined);
   const [shelfFilter, setShelfFilter] = useState<"all" | "planned">("all");
   const [mood, setMood] = useState<ChristmasMoodFilter>("all");
+  const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
+  const inspectorRef = useRef<HTMLElement | null>(null);
 
   const currentUserId = authUser?.userId ?? null;
 
@@ -71,14 +104,10 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
         setViewedBook(book);
         return;
       }
-      toggleStatus(shelfBookKey(book), targetStatus, {
-        title: book.title,
-        author: book.author ?? undefined,
-        coverImageUrl: book.coverImageUrl || undefined,
-        genre: book.genre ?? undefined,
-        description: book.description ?? undefined,
-        slug: book.slug ?? undefined,
-      }, { source: "collection" });
+      toggleStatus(shelfBookKey(book), targetStatus, shelfBookDataFor(book), {
+        pulse: true,
+        source: "collection",
+      });
       if (targetStatus === "want_to_read") {
         sileo.success({
           title: "«Хочу прочитать»",
@@ -121,6 +150,73 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
   }, [collection.tiers, collection.tierOrder, collection.books]);
 
   const savedSlugs = useMemo(() => new Set(Object.keys(slugShelf)), [slugShelf]);
+
+  // Разворот-инспектор: новый вид для обычных curated-коллекций (кроме рождественской)
+  const showSpread = Boolean(
+    collection.type === "curated" &&
+      !isChristmasCollection &&
+      collection.tiers &&
+      collection.tierOrder &&
+      orderedBooks.length > 0,
+  );
+
+  const selectedBook = useMemo<Book | null>(() => {
+    if (!showSpread || !collection.books) return null;
+    const booksMap = collection.books as Record<string, Book>;
+    const fallbackId = orderedBooks[0]?.id;
+    const id = selectedBookId && booksMap[selectedBookId] ? selectedBookId : fallbackId;
+    return (id && booksMap[id]) || null;
+  }, [showSpread, collection.books, orderedBooks, selectedBookId]);
+
+  const selectedTier: SpreadTier | null = selectedBook
+    ? findBookTier(collection.tiers, collection.tierOrder, selectedBook.id)
+    : null;
+
+  const selectedStatus = selectedBook ? shelf[selectedBook.id] : undefined;
+  const plannedCount = useMemo(
+    () => Object.values(shelf).filter((status) => status === "want_to_read").length,
+    [shelf],
+  );
+
+  const scrollToInspectorOnMobile = useCallback(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    if (window.matchMedia("(min-width: 1024px)").matches) return;
+    inspectorRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }, []);
+
+  const handleSelectBook = useCallback(
+    (book: Book) => {
+      setSelectedBookId(book.id);
+      scrollToInspectorOnMobile();
+    },
+    [scrollToInspectorOnMobile],
+  );
+
+  const handleRandomBook = useCallback(() => {
+    if (orderedBooks.length === 0) return;
+    const candidates = orderedBooks.filter((b) => b.id !== selectedBook?.id);
+    const pool = candidates.length > 0 ? candidates : orderedBooks;
+    const next = pool[Math.floor(Math.random() * pool.length)];
+    if (!next) return;
+    setSelectedBookId(next.id);
+    scrollToInspectorOnMobile();
+  }, [orderedBooks, selectedBook, scrollToInspectorOnMobile]);
+
+  const handleSpreadToggleShelf = useCallback(
+    (book: Book) => {
+      const status = shelf[book.id];
+      if (!status) {
+        handleToggleShelf(book, "want_to_read");
+        return;
+      }
+      // Повторный клик по активному статусу снимает отметку (контракт useBookshelf);
+      // source: "collection" — чтобы снятие попало в аналитику с тем же источником
+      toggleStatus(shelfBookKey(book), status, shelfBookDataFor(book), {
+        source: "collection",
+      });
+    },
+    [shelf, handleToggleShelf, toggleStatus],
+  );
 
   const dimmedBookIds = useMemo<ReadonlySet<string> | undefined>(() => {
     if (!isChristmasCollection || mood === "all") return undefined;
@@ -196,6 +292,48 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
       ? CATEGORIES.find((c) => c.id === collection.categoryId)
       : undefined;
 
+  const heroActionButtons = (
+    <>
+      {showSpread && (
+        <button
+          type="button"
+          onClick={handleRandomBook}
+          className="collection-random-btn"
+        >
+          <Dices size={18} aria-hidden="true" />
+          <span>Случайная книга</span>
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={handleAiOpen}
+        className={`relative group overflow-hidden inline-flex items-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 rounded-full text-sm font-semibold transition-all duration-300 active:scale-95 cursor-pointer${isHalloween ? " collection-ai-cta--halloween" : ""}`}
+        style={isHalloween ? undefined : {
+          background: "linear-gradient(90deg, #f59e0b, #d97722, #ff9837)",
+          color: "#0b0f19",
+          fontFamily: "'Plus Jakarta Sans', sans-serif",
+          boxShadow: "0 0 28px rgba(245, 158, 11, 0.45)",
+        }}
+      >
+        {isHalloween && (
+          <img
+            aria-hidden="true"
+            alt=""
+            className="collection-ai-cta-pumpkin"
+            src="/halloween-pumpkin.webp"
+          />
+        )}
+        <span>Спросить у Букстража</span>
+        <span
+          className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px]${isHalloween ? " collection-ai-cta-badge" : ""}`}
+          style={isHalloween ? undefined : { background: "rgba(10, 14, 24, 0.3)", color: "#0b0f19" }}
+        >
+          AI
+        </span>
+      </button>
+    </>
+  );
+
   return (
     <>
       <Helmet>
@@ -256,9 +394,8 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
             <span className="truncate max-w-[150px] sm:max-w-[340px]" style={{ color: '#dfe2f1' }}>{collection.title}</span>
           </nav>
 
-          <a
-            href="#"
-            onClick={(e) => { e.preventDefault(); navigate(-1); }}
+          <Link
+            to="/collections"
             className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full transition-all duration-300 shadow-sm backdrop-blur-md group"
             style={{
               background: 'rgba(23, 27, 38, 0.7)',
@@ -267,13 +404,13 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
           >
             <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
             <span style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: '0.8125rem' }}>Назад к подборкам</span>
-          </a>
+          </Link>
         </div>
 
         {/* Header */}
         <header className="mt-4 sm:mt-space-md mb-6 sm:mb-space-2xl">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 sm:gap-space-xl">
-            <div className="max-w-3xl flex flex-col">
+          <div className={showSpread ? "collection-hero-grid" : "flex flex-col lg:flex-row lg:items-end justify-between gap-4 sm:gap-space-xl"}>
+            <div className="collection-hero-grid__intro max-w-3xl flex flex-col">
               {collection.type === "curated" && (
                 <div className="flex items-center gap-2 mb-2">
                   <span
@@ -333,40 +470,41 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
                   </span>
                 </h1>
               )}
+              {showSpread && (
+                <div className="flex flex-wrap items-center gap-3 mt-5">
+                  {heroActionButtons}
+                </div>
+              )}
+              {showSpread && (
+                <div className="collection-hero-notes">
+                  <NotesBlock
+                    excerpt={collection.excerpt}
+                    editorialNote={collection.editorialNote}
+                  />
+                </div>
+              )}
             </div>
 
-            {/* AI Assistant CTA */}
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 self-start lg:self-end mt-4 lg:mt-0">
-              <button
-                type="button"
-                onClick={handleAiOpen}
-                className={`relative group overflow-hidden inline-flex items-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 rounded-full text-sm font-semibold transition-all duration-300 active:scale-95 cursor-pointer${isHalloween ? " collection-ai-cta--halloween" : ""}`}
-                style={isHalloween ? undefined : {
-                  background: "linear-gradient(90deg, #f59e0b, #d97722, #ff9837)",
-                  color: "#0b0f19",
-                  fontFamily: "'Plus Jakarta Sans', sans-serif",
-                  boxShadow: "0 0 28px rgba(245, 158, 11, 0.45)",
-                }}
-              >
-                {isHalloween ? (
-                  <img
-                    aria-hidden="true"
-                    alt=""
-                    className="collection-ai-cta-pumpkin"
-                    src="/halloween-pumpkin.webp"
+            {showSpread ? (
+              /* Разворот выбранной книги — в шапке-герое (как в референсе) */
+              <div className="collection-hero-grid__spread" ref={inspectorRef}>
+                {selectedBook && (
+                  <BookSpreadInspector
+                    book={selectedBook}
+                    tier={selectedTier}
+                    isOnShelf={Boolean(selectedStatus)}
+                    onToggleShelf={handleSpreadToggleShelf}
+                    onViewBook={handleViewBook}
+                    onRandomBook={handleRandomBook}
                   />
-                ) : (
-                  <Sparkles size={20} style={{ color: "#0b0f19" }} />
                 )}
-                <span>Спросить у Букстража</span>
-                <span
-                  className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px]${isHalloween ? " collection-ai-cta-badge" : ""}`}
-                  style={isHalloween ? undefined : { background: "rgba(10, 14, 24, 0.3)", color: "#0b0f19" }}
-                >
-                  AI
-                </span>
-              </button>
-            </div>
+              </div>
+            ) : (
+              /* AI Assistant CTA */
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 self-start lg:self-end mt-4 lg:mt-0">
+                {heroActionButtons}
+              </div>
+            )}
           </div>
         </header>
 
@@ -403,69 +541,9 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
           </div>
         )}
 
-        {/* Полка с настроениями (рождественская подборка) */}
-        {isChristmasCollection && orderedBooks.length > 0 && (
-          <MoodShelf
-            books={orderedBooks}
-            mood={mood}
-            onMoodChange={setMood}
-            savedSlugs={savedSlugs}
-            onSelectBook={handleViewBook}
-            onAskStrazh={handleAskStrazh}
-          />
-        )}
-
-        {/* Bento Grid: Notes + Interactive Shelf (side by side on desktop) */}
-        <div className="collection-bento-grid">
-          <NotesBlock
-            excerpt={collection.excerpt}
-            editorialNote={collection.editorialNote}
-          />
-
-          {collection.type === "curated" &&
-            (isChristmasCollection && orderedBooks.length > 0 ? (
-              <AdventCalendar
-                books={orderedBooks}
-                savedSlugs={savedSlugs}
-                onSelectBook={handleViewBook}
-              />
-            ) : (
-              <InteractiveShelfBlock
-                books={collection.books as Record<string, import("@/types").Book>}
-                shelfFilter={shelfFilter}
-                onShelfFilterChange={setShelfFilter}
-              />
-            ))}
-        </div>
-
-        {/* Value callout */}
-        {collection.type === "curated" && markedCount === 0 && (
-          <div className="brutal-card brutal-border p-5 mb-8 border-l-4" style={{ borderLeftColor: "var(--accent-main)" }}>
-            <p className="text-sm text-(--ink-1) leading-relaxed">
-              <span className="font-bold">Сохраняйте понравившиеся книги на полку</span> —{' '}
-              нажмите на книгу и добавьте её кнопкой «На полку».{' '}
-              Подборка всегда будет под рукой, а из сохранённых книг соберётся ваш личный список чтения.
-            </p>
-          </div>
-        )}
-
-        {/* Tier list */}
-        {collection.type === "curated" && collection.tiers && collection.tierOrder && collection.books && (
-          <div className="mb-8">
-            <StaticTierView
-              tiers={collection.tiers as Record<string, import("@/types").Tier>}
-              tierOrder={collection.tierOrder}
-              books={filteredBooks as Record<string, import("@/types").Book>}
-              onViewBook={handleViewBook}
-              statuses={shelf}
-              unrankedBookIds={collection.unrankedBookIds}
-              linkToBook
-            />
-          </div>
-        )}
-
+        {/* Теги — строкой под шапкой */}
         {collection.tags.length > 0 && (
-          <div className="mb-8 flex items-center gap-2 flex-wrap">
+          <div className="mb-6 flex items-center gap-2 flex-wrap">
             <Tag size={16} className="text-(--ink-1)" />
             <span className="text-sm text-(--ink-1)">Теги:</span>
             {collection.tags.map((tag) => {
@@ -492,6 +570,90 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
               );
             })}
           </div>
+        )}
+
+        {/* Полка с настроениями (рождественская подборка) */}
+        {isChristmasCollection && orderedBooks.length > 0 && (
+          <MoodShelf
+            books={orderedBooks}
+            mood={mood}
+            onMoodChange={setMood}
+            savedSlugs={savedSlugs}
+            onSelectBook={handleViewBook}
+            onAskStrazh={handleAskStrazh}
+          />
+        )}
+
+        {/* Bento Grid: Notes + Interactive Shelf (для рождественской и fallback) */}
+        {!showSpread && (
+          <div className="collection-bento-grid">
+            <NotesBlock
+              excerpt={collection.excerpt}
+              editorialNote={collection.editorialNote}
+            />
+
+            {collection.type === "curated" &&
+              (isChristmasCollection && orderedBooks.length > 0 ? (
+                <AdventCalendar
+                  books={orderedBooks}
+                  savedSlugs={savedSlugs}
+                  onSelectBook={handleViewBook}
+                />
+              ) : (
+                <InteractiveShelfBlock
+                  books={collection.books as Record<string, import("@/types").Book>}
+                  shelfFilter={shelfFilter}
+                  onShelfFilterChange={setShelfFilter}
+                />
+              ))}
+          </div>
+        )}
+
+        {/* Value callout */}
+        {collection.type === "curated" && markedCount === 0 && (
+          <div className="brutal-card brutal-border p-5 mb-8 border-l-4" style={{ borderLeftColor: "var(--accent-main)" }}>
+            <p className="text-sm text-(--ink-1) leading-relaxed">
+              <span className="font-bold">Сохраняйте понравившиеся книги на полку</span> —{' '}
+              нажмите на книгу и добавьте её кнопкой «На полку».{' '}
+              Подборка всегда будет под рукой, а из сохранённых книг соберётся ваш личный список чтения.
+            </p>
+          </div>
+        )}
+
+        {/* Рабочее пространство: прогресс полки + тир-лист */}
+        {showSpread ? (
+          <section className="collection-workspace" aria-label="Тир-лист коллекции">
+            <ShelfProgressBar
+              markedCount={markedCount}
+              plannedCount={plannedCount}
+              totalBooks={stats.totalBooks}
+              shelfFilter={shelfFilter}
+              onShelfFilterChange={setShelfFilter}
+            />
+            <StaticTierView
+              tiers={collection.tiers as Record<string, import("@/types").Tier>}
+              tierOrder={collection.tierOrder ?? []}
+              books={filteredBooks as Record<string, import("@/types").Book>}
+              onSelectBook={handleSelectBook}
+              selectedBookId={selectedBook?.id}
+              statuses={shelf}
+              unrankedBookIds={collection.unrankedBookIds}
+            />
+          </section>
+        ) : (
+          collection.type === "curated" && collection.tiers && collection.tierOrder && collection.books && (
+            <div className="mb-8">
+              <StaticTierView
+                tiers={collection.tiers as Record<string, import("@/types").Tier>}
+                tierOrder={collection.tierOrder}
+                books={filteredBooks as Record<string, import("@/types").Book>}
+                onViewBook={handleViewBook}
+                statuses={shelf}
+                unrankedBookIds={collection.unrankedBookIds}
+                linkToBook
+              />
+            </div>
+          )
         )}
 
         {/* Гид по книгам рейтинга (для читателей и Googlebot / Search Console) */}

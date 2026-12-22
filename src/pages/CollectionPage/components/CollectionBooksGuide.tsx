@@ -1,4 +1,4 @@
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { BookOpen, Check, Heart, ArrowRight, Star } from "lucide-react";
 import type { Tier, Book } from "@/types";
@@ -7,6 +7,7 @@ import { SHELF_STATUS_LABELS } from "@/lib/shelfStatusMeta";
 import { proxyImageUrl } from "@/utils/imageProxy";
 import { getPrimaryTierColor } from "@/utils/colorUtils";
 import { BookCoverPlaceholder } from "@/components/BookCoverPlaceholder/BookCoverPlaceholder";
+import { formatGuideRating, truncateBookAnnotation } from "../bookText";
 
 const TIER_CRITERIA_MAP: Record<string, string> = {
   шедевр: "Эталоны жанра, определившие литературу — обязательно к прочтению",
@@ -16,54 +17,6 @@ const TIER_CRITERIA_MAP: Record<string, string> = {
   "на любителя": "Специфические книги с необычными акцентами, которые подойдут не всем",
   "must read": "Главные книги направления, мимо которых нельзя пройти",
 };
-
-/** Лимит аннотации в гиде: дальше — страница книги, не дамп издательского текста */
-const ANNOTATION_MAX_LENGTH = 280;
-const ANNOTATION_MAX_SENTENCES = 2;
-
-/**
- * Обрезает аннотацию книги до первых двух предложений (в пределах ~280
- * символов, по границе слова, если предложения длиннее), с многоточием.
- * Короткие аннотации возвращаются как есть.
- */
-function truncateBookAnnotation(description: string): string {
-  const text = description.replace(/\s+/g, " ").trim();
-
-  // Ищем границы предложений (запасное третье — чтобы знать, что текст длиннее двух)
-  const sentenceEnds: number[] = [];
-  for (
-    let i = 0;
-    i < text.length && sentenceEnds.length < ANNOTATION_MAX_SENTENCES + 1;
-    i++
-  ) {
-    const ch = text[i];
-    if (ch !== "." && ch !== "!" && ch !== "?") continue;
-    const after = text[i + 1];
-    if (after !== undefined && after !== " ") continue;
-    let j = i + 1;
-    while (text[j] === " ") j++;
-    if (j >= text.length || /[A-ZА-ЯЁ0-9«"“]/.test(text[j])) {
-      sentenceEnds.push(i + 1);
-    }
-  }
-
-  const hasMoreThanMaxSentences = sentenceEnds.length > ANNOTATION_MAX_SENTENCES;
-  if (!hasMoreThanMaxSentences && text.length <= ANNOTATION_MAX_LENGTH) return text;
-
-  const firstSentences =
-    sentenceEnds.length >= ANNOTATION_MAX_SENTENCES
-      ? text.slice(0, sentenceEnds[ANNOTATION_MAX_SENTENCES - 1]).trim()
-      : "";
-  if (firstSentences && firstSentences.length <= ANNOTATION_MAX_LENGTH) {
-    return `${firstSentences}…`;
-  }
-  return `${text.slice(0, ANNOTATION_MAX_LENGTH).replace(/\s+\S*$/, "")}…`;
-}
-
-/** Оценка редакции 0–10: целое — как есть, дробное — с запятой («7,1») */
-function formatGuideRating(rating: number): string {
-  return Number.isInteger(rating) ? String(rating) : rating.toFixed(1).replace(".", ",");
-}
 
 export interface CollectionBooksGuideProps {
   tiers: Record<string, Tier>;
@@ -136,6 +89,11 @@ export const CollectionBooksGuide = memo(function CollectionBooksGuide({
     return groupedSections.reduce((acc, sec) => acc + sec.tierBooks.length, 0);
   }, [groupedSections]);
 
+  const [tierFilter, setTierFilter] = useState<string | null>(null);
+  const visibleSections = tierFilter
+    ? groupedSections.filter((section) => section.tierId === tierFilter)
+    : groupedSections;
+
   if (totalBooksCount === 0) return null;
 
   return (
@@ -166,9 +124,46 @@ export const CollectionBooksGuide = memo(function CollectionBooksGuide({
         </span>
       </div>
 
+      {/* Фильтр по ярусам */}
+      {groupedSections.length > 1 && (
+        <div
+          className="flex flex-wrap items-center gap-2 mb-8"
+          role="group"
+          aria-label="Фильтр по ярусам"
+        >
+          <button
+            type="button"
+            aria-pressed={tierFilter === null}
+            className={`collection-filter-chip${tierFilter === null ? " collection-filter-chip--active" : ""}`}
+            onClick={() => setTierFilter(null)}
+          >
+            Все ({totalBooksCount})
+          </button>
+          {groupedSections.map((section) => {
+            const isActive = tierFilter === section.tierId;
+            return (
+              <button
+                key={section.tierId}
+                type="button"
+                aria-pressed={isActive}
+                className={`collection-filter-chip collection-filter-chip--tier${isActive ? " collection-filter-chip--active" : ""}`}
+                onClick={() => setTierFilter(section.tierId)}
+              >
+                <span
+                  aria-hidden="true"
+                  className="collection-filter-chip__dot"
+                  style={{ backgroundColor: section.tierColor }}
+                />
+                {section.tierTitle} ({section.tierBooks.length})
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Секции по тирам */}
       <div className="space-y-10">
-        {groupedSections.map((section) => {
+        {visibleSections.map((section) => {
           const lowerTitle = section.tierTitle.toLowerCase().trim();
           const tierCriteria = section.tierDescription || TIER_CRITERIA_MAP[lowerTitle];
 

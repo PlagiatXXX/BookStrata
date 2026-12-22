@@ -114,7 +114,7 @@ describe("DefaultCollectionLayout — byline автора", () => {
       books: { b1: { id: "b1", title: "Дюна", coverImageUrl: "" } } as never,
     }));
     fireEvent.click(await screen.findByRole("button", { name: /хочу прочитать/i }));
-    expect(toggleStatus).toHaveBeenCalledWith("b1", "want_to_read", expect.any(Object), { source: "collection" });
+    expect(toggleStatus).toHaveBeenCalledWith("b1", "want_to_read", expect.any(Object), { pulse: true, source: "collection" });
   });
 
   it("curated без отметок: призыв добавлять книги на полку, а не «отмечать прочитанные»", async () => {
@@ -152,5 +152,124 @@ describe("DefaultCollectionLayout — byline автора", () => {
     );
     expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
     expect(screen.queryByText("Автор: Фёдор")).toBeNull();
+  });
+});
+
+function makeCurated(overrides: Partial<CollectionItem> = {}): CollectionItem {
+  return makeCollection({
+    type: "curated",
+    content: undefined,
+    tiers: {
+      t1: { id: "t1", title: "Шедевр", color: "#E6B655", bookIds: ["b1"] },
+      t2: { id: "t2", title: "Хорошо", color: "#6899D1", bookIds: ["b2"] },
+    },
+    tierOrder: ["t1", "t2"],
+    books: {
+      b1: {
+        id: "b1",
+        title: "Книга один",
+        author: "Автор первый",
+        coverImageUrl: "/1.jpg",
+        description: "Описание первой книги.",
+        quote: "Цитата первой книги",
+        targetAudience: "Любителям первой книги",
+      },
+      b2: {
+        id: "b2",
+        title: "Книга два",
+        author: "Автор второй",
+        coverImageUrl: "/2.jpg",
+        description: "Описание второй книги.",
+      },
+    } as never,
+    ...overrides,
+  });
+}
+
+describe("DefaultCollectionLayout — разворот-инспектор коллекции", () => {
+  it("кнопка «Назад к подборкам» ведёт в каталог подборок, а не назад по истории", async () => {
+    renderLayout(makeCurated());
+    const back = await screen.findByRole("link", { name: /Назад к подборкам/ });
+    expect(back).toHaveAttribute("href", "/collections");
+  });
+
+  it("разворот находится в шапке-герое наверху, а не в колонке рядом с тир-листом", async () => {
+    const { container } = renderLayout(makeCurated());
+    const spread = (await screen.findByRole("heading", { level: 2, name: "Книга один" }))
+      .closest(".book-spread");
+    expect(spread).not.toBeNull();
+    expect(container.querySelector("header .book-spread")).toBe(spread);
+    expect(container.querySelector(".collection-workspace .book-spread")).toBeNull();
+  });
+
+  it("заметки кураторской коллегии — в шапке под бейджем, заголовком и кнопками", async () => {
+    const { container } = renderLayout(
+      makeCurated({ editorialNote: "Заметка кураторской коллегии." }),
+    );
+    const noteHeading = await screen.findByRole("heading", {
+      level: 2,
+      name: "Заметки кураторской коллегии",
+    });
+    expect(container.querySelector("header")?.contains(noteHeading)).toBe(true);
+    expect(container.querySelector(".collection-workspace")?.contains(noteHeading)).toBe(false);
+
+    const badge = screen.getByText(/КУРАТОРСКИЙ ВЫБОР/i);
+    const title = screen.getByRole("heading", { level: 1 });
+    const askButton = screen.getByRole("button", { name: /Спросить у Букстража/ });
+    expect(badge.compareDocumentPosition(noteHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(title.compareDocumentPosition(noteHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(askButton.compareDocumentPosition(noteHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("по умолчанию показывает в развороте первую книгу верхнего яруса", async () => {
+    renderLayout(makeCurated());
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Книга один" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Шедевр", { selector: ".book-spread__tier" })).toBeInTheDocument();
+  });
+
+  it("клик по книге в тир-листе переключает разворот", async () => {
+    renderLayout(makeCurated());
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Выбрать книгу «Книга два»" }),
+    );
+    expect(screen.getByRole("heading", { level: 2, name: "Книга два" })).toBeInTheDocument();
+    expect(screen.getByText("Хорошо", { selector: ".book-spread__tier" })).toBeInTheDocument();
+  });
+
+  it("кнопка «Случайная книга» выбирает другую книгу и не повторяет текущую", async () => {
+    renderLayout(makeCurated());
+    fireEvent.click(await screen.findByRole("button", { name: /Случайная книга/ }));
+    expect(screen.getByRole("heading", { level: 2, name: "Книга два" })).toBeInTheDocument();
+  });
+
+  it("кнопка «На полку» в развороте добавляет книгу в планы", async () => {
+    toggleStatus.mockClear();
+    renderLayout(makeCurated());
+    fireEvent.click(await screen.findByRole("button", { name: "На полку" }));
+    expect(toggleStatus).toHaveBeenCalledWith(
+      "b1",
+      "want_to_read",
+      expect.objectContaining({ title: "Книга один" }),
+      { pulse: true, source: "collection" },
+    );
+  });
+
+  it("рождественская коллекция остаётся без разворота и случайной книги", async () => {
+    renderLayout(
+      makeCurated({
+        slug: "top-15-rozhdestvenskih-knig-rejting-luchshih-i-chto-pochitat-2026-2027-wcs2dx",
+      }),
+    );
+    expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Случайная книга/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Выбрать книгу/ })).toBeNull();
+  });
+
+  it("literary-подборка не получает разворот", async () => {
+    renderLayout(makeCollection());
+    expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Случайная книга/ })).toBeNull();
   });
 });

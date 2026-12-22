@@ -296,3 +296,36 @@ describe("CollectionBooksGuide", () => {
     expect(normal?.className).not.toContain("opacity-25");
   });
 });
+
+describe("CollectionBooksGuide — фильтр по ярусам", () => {
+  const renderGuide = () =>
+    render(
+      <MemoryRouter>
+        <CollectionBooksGuide
+          tiers={mockTiers}
+          tierOrder={["tier_master", "tier_great"]}
+          books={mockBooks}
+        />
+      </MemoryRouter>,
+    );
+
+  it("рендерит чипы «Все» и по ярусу с количеством книг", () => {
+    renderGuide();
+    expect(screen.getByRole("button", { name: "Все (3)" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Шедевр (2)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Отлично (1)" })).toBeInTheDocument();
+  });
+
+  it("клик по ярусу оставляет только его книги, «Все» возвращает список", () => {
+    renderGuide();
+    fireEvent.click(screen.getByRole("button", { name: "Шедевр (2)" }));
+
+    expect(screen.getByRole("button", { name: "Шедевр (2)" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("heading", { level: 3, name: /Ведьмак/i })).toBeNull();
+    expect(screen.getByRole("heading", { level: 3, name: /Властелин Колец/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: /Имя ветра/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Все (3)" }));
+    expect(screen.getByRole("heading", { level: 3, name: /Ведьмак/i })).toBeInTheDocument();
+  });
+});
