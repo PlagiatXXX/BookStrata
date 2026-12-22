@@ -1000,6 +1000,21 @@ export const BookSearchModal = ({
                       !isLoading &&
                       state.hasSearched && (
                         <div className="border-2 border-dashed border-(--theme-border) bg-(--theme-surface-2) py-8 text-center">
+                          {isGuest && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                reachYmGoal(YM_GOALS.GUEST_EXPAND);
+                                onRequireAuth?.({
+                                  intent: "search",
+                                  query: state.query,
+                                });
+                              }}
+                              className="mb-4 cursor-pointer nb-heavy-border bg-(--theme-accent-primary) px-5 py-2 text-sm font-black text-(--theme-on-accent)"
+                            >
+                              Войти и расширить поиск через Google Books
+                            </button>
+                          )}
                           <BookOpen className="mx-auto mb-2 h-10 w-10 text-(--theme-text-muted)" />
                           <p className="text-(--theme-text)">
                             {bookSearchNotFoundTitle(state.query)}
@@ -1010,33 +1025,20 @@ export const BookSearchModal = ({
                           <p className="mt-1 text-sm text-(--theme-text-muted)">
                             {BOOK_SEARCH_NOT_FOUND_PS}
                           </p>
-                          {isGuest ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                reachYmGoal(YM_GOALS.GUEST_EXPAND);
-                                onRequireAuth?.({
-                                  intent: "search",
-                                  query: state.query,
-                                });
-                              }}
-                              className="mt-4 cursor-pointer nb-heavy-border bg-(--theme-accent-primary) px-5 py-2 text-sm font-black text-(--theme-on-accent)"
-                            >
-                              Войти и расширить поиск через Google Books
-                            </button>
-                          ) : isRequestFormOpen ? (
-                            <BookRequestForm
-                              onCancel={() => setIsRequestFormOpen(false)}
-                            />
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setIsRequestFormOpen(true)}
-                              className="mt-4 cursor-pointer nb-heavy-border bg-(--theme-accent-primary) px-5 py-2 text-sm font-black text-(--theme-on-accent) transition-colors hover:bg-(--theme-accent-primary)/85 focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus:outline-none"
-                            >
-                              Предложить книгу
-                            </button>
-                          )}
+                          {!isGuest &&
+                            (isRequestFormOpen ? (
+                              <BookRequestForm
+                                onCancel={() => setIsRequestFormOpen(false)}
+                              />
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setIsRequestFormOpen(true)}
+                                className="mt-4 cursor-pointer nb-heavy-border bg-(--theme-accent-primary) px-5 py-2 text-sm font-black text-(--theme-on-accent) transition-colors hover:bg-(--theme-accent-primary)/85 focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus:outline-none"
+                              >
+                                Предложить книгу
+                              </button>
+                            ))}
                         </div>
                       )}
 

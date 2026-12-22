@@ -577,6 +577,34 @@ describe("BookSearchModal", () => {
     ).toBeInTheDocument();
   });
 
+  it("гостю при пустом поиске кнопка входа стоит выше сообщения", async () => {
+    render(
+      <MemoryRouter>
+        <BookSearchModal
+          isOpen
+          onClose={vi.fn()}
+          tierListId="new"
+          localMode
+          isGuest
+          onRequireAuth={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+
+    fireEvent.change(screen.getByLabelText("Поиск книг"), {
+      target: { value: "Дюна" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Найти" }));
+
+    const button = await screen.findByRole("button", {
+      name: /расширить поиск/i,
+    });
+    const title = screen.getByText(/Книги «Дюна» сегодня нет/i);
+    expect(
+      button.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("по кнопке открывает форму заявки с полем названия", async () => {
     renderModal();
 
