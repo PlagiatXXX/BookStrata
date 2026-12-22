@@ -655,6 +655,17 @@ describe("users.service", () => {
       );
     });
 
+    it("публичный профиль не отдаёт livelibUsername", async () => {
+      (prisma.user.findUnique as any).mockResolvedValue({
+        ...mockUser,
+        livelibUsername: "xlilrina",
+      });
+
+      const result = await userService.getUserById({ id: mockUserId });
+
+      expect(result).not.toHaveProperty("livelibUsername");
+    });
+
     it("должен бросить ошибку при невалидном ID", async () => {
       await expect(
         userService.getUserById({ id: "invalid" }),
@@ -1150,6 +1161,25 @@ describe("users.service", () => {
         { id: 1, username: "testuser", avatarUrl: null, xp: 100, title: "Новичок", icon: null, isDonor: false, role: "user" },
         { id: 2, username: "testmaster", avatarUrl: "https://example.com/av.jpg", xp: 500, title: "Мастер", icon: null, isDonor: true, role: "admin" },
       ]);
+    });
+
+    it("не отдаёт livelibUsername в результатах поиска", async () => {
+      (prisma.user.findMany as any).mockResolvedValue([
+        {
+          id: 1,
+          username: "testuser",
+          avatarUrl: null,
+          xp: 100,
+          title: "Новичок",
+          isDonor: false,
+          livelibUsername: "xlilrina",
+          role: { name: "user" },
+        },
+      ]);
+
+      const result = await userService.searchUsers("test");
+
+      expect(result[0]).not.toHaveProperty("livelibUsername");
     });
 
     it("должен вернуть пустой массив если запрос пустой", async () => {
