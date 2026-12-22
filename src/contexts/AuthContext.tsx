@@ -28,6 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const mapApiUserToAuthUser = (fullUserData: any): User => ({
     userId: fullUserData.id,
     username: fullUserData.username,
+    livelibUsername: fullUserData.livelibUsername ?? null,
     avatarUrl: fullUserData.avatarUrl,
     role: fullUserData.role || "user",
     feedbackDismissedAt: fullUserData.feedbackDismissedAt ?? null,
