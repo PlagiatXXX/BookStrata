@@ -505,6 +505,8 @@ export async function fetchUserBooks(
 interface CachedLiveLibResult {
   books: BookSearchResult[];
   truncated: boolean;
+  /** Сколько страниц было загружено при наполнении кэша (нет в старых записях) */
+  pagesFetched?: number;
 }
 
 async function fetchUserBooksWithDeadline(
@@ -521,11 +523,16 @@ async function fetchUserBooksWithDeadline(
   if (cached) {
     const books = Array.isArray(cached) ? cached : cached.books;
     const truncated = Array.isArray(cached) ? false : cached.truncated === true;
+    // Для старых записей без pagesFetched считаем 0 (страницы не загружались)
+    const pagesFetched = Array.isArray(cached)
+      ? 0
+      : (cached.pagesFetched ?? 0);
     logger.info(
       `Cache HIT for LiveLib user "${username}": ${books.length} books` +
-        (truncated ? " (неполный)" : ""),
+        (truncated ? " (неполный)" : "") +
+        ` (страниц в кэше: ${pagesFetched})`,
     );
-    return { books, truncated, pagesFetched: 0 };
+    return { books, truncated, pagesFetched };
   }
 
   // Получаем userId через редирект
@@ -554,7 +561,7 @@ async function fetchUserBooksWithDeadline(
   // в кэше — иначе кэш-хит «прячет» предупреждение о неполных книгах
   await setToCache(
     cacheKey,
-    { books: allResults, truncated } satisfies CachedLiveLibResult,
+    { books: allResults, truncated, pagesFetched } satisfies CachedLiveLibResult,
     allResults.length > 0 && !truncated ? CACHE_TTL : EMPTY_RESULT_TTL,
   );
 

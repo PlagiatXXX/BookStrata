@@ -160,7 +160,7 @@ describe("livelib: защита от зависания и кэшировани�
     // Пустой результат ДОЛЖЕН быть закэширован (иначе каждый запрос = полный проход по LiveLib)
     expect(cacheMock.setToCache).toHaveBeenCalledWith(
       "livelib:user:testuser",
-      { books: [], truncated: false },
+      { books: [], truncated: false, pagesFetched: 0 },
       expect.any(Number),
     );
   });
@@ -178,12 +178,15 @@ describe("livelib: защита от зависания и кэшировани�
         },
       ],
       truncated: true,
+      pagesFetched: 3,
     });
 
-    const { books, truncated } = await fetchUserBooks("testuser");
+    const { books, truncated, pagesFetched } =
+      await fetchUserBooks("testuser");
 
     expect(books).toHaveLength(1);
     expect(truncated).toBe(true);
+    expect(pagesFetched).toBe(3);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -198,10 +201,12 @@ describe("livelib: защита от зависания и кэшировани�
       },
     ]);
 
-    const { books, truncated } = await fetchUserBooks("testuser");
+    const { books, truncated, pagesFetched } =
+      await fetchUserBooks("testuser");
 
     expect(books).toHaveLength(1);
     expect(truncated).toBe(false);
+    expect(pagesFetched).toBe(0);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -221,15 +226,18 @@ describe("livelib: защита от зависания и кэшировани�
       return new Response("", { status: 200 });
     });
 
-    const { books, truncated } = await fetchUserBooks("testuser");
+    const { books, truncated, pagesFetched } =
+      await fetchUserBooks("testuser");
 
     expect(truncated).toBe(true);
     // Книга со страницы до ошибки сохранена, wish-список тоже собран
     expect(books.map((b) => b.title)).toEqual(["read 1", "wish 1"]);
+    // read: стр. 1; wish: стр. 1 и 2 (вторая — дубликат, но страница загружена)
+    expect(pagesFetched).toBe(3);
     // Частичный результат кэшируется с коротким TTL (60 с) и флагом truncated
     expect(cacheMock.setToCache).toHaveBeenCalledWith(
       "livelib:user:testuser",
-      { books, truncated: true },
+      { books, truncated: true, pagesFetched: 3 },
       60,
     );
   });
@@ -246,13 +254,15 @@ describe("livelib: защита от зависания и кэшировани�
       return new Response("no books", { status: 200 });
     });
 
-    const { books, truncated } = await fetchUserBooks("testuser");
+    const { books, truncated, pagesFetched } =
+      await fetchUserBooks("testuser");
 
     expect(truncated).toBe(true);
     expect(books).toHaveLength(50);
+    expect(pagesFetched).toBe(50);
     expect(cacheMock.setToCache).toHaveBeenCalledWith(
       "livelib:user:testuser",
-      { books, truncated: true },
+      { books, truncated: true, pagesFetched: 50 },
       60,
     );
   });
@@ -271,13 +281,15 @@ describe("livelib: защита от зависания и кэшировани�
         return new Response(pageWithBooks("other"), { status: 200 });
       });
 
-      const { books, truncated } = await fetchUserBooks("testuser");
+      const { books, truncated, pagesFetched } =
+        await fetchUserBooks("testuser");
 
       expect(truncated).toBe(true);
       expect(books).toHaveLength(1);
+      expect(pagesFetched).toBe(1);
       expect(cacheMock.setToCache).toHaveBeenCalledWith(
         "livelib:user:testuser",
-        { books, truncated: true },
+        { books, truncated: true, pagesFetched: 1 },
         60,
       );
     } finally {
@@ -298,13 +310,15 @@ describe("livelib: защита от зависания и кэшировани�
       return new Response("no books", { status: 200 });
     });
 
-    const { books, truncated } = await fetchUserBooks("testuser");
+    const { books, truncated, pagesFetched } =
+      await fetchUserBooks("testuser");
 
     expect(truncated).toBe(false);
     expect(books).toHaveLength(2);
+    expect(pagesFetched).toBe(2);
     expect(cacheMock.setToCache).toHaveBeenCalledWith(
       "livelib:user:testuser",
-      { books, truncated: false },
+      { books, truncated: false, pagesFetched: 2 },
       300,
     );
   });
