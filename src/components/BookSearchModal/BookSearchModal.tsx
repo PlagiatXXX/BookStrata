@@ -448,6 +448,44 @@ export const BookSearchModal = ({
     setViewBook(book);
   }, []);
 
+  const loadLiveLib = useCallback(
+    async (username: string) => {
+      setLiveLibLoading(true);
+      setLiveLibError(null);
+      setLiveLibResults([]);
+      setLiveLibTruncated(false);
+      setLiveLibSelected(new Set());
+
+      try {
+        const { books, truncated } = await importFromLiveLib(username);
+        void refreshUser({ silent: true });
+        setLiveLibResults(books);
+        setLiveLibTruncated(truncated);
+        if (books.length === 0) {
+          setLiveLibError(
+            "На LiveLib не найдено книг в списках «Прочитано» и «Хочу прочитать»",
+          );
+        }
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Не удалось загрузить книги";
+        if (message.includes("не найден")) {
+          setLiveLibError(
+            "Пользователь не найден на LiveLib. Проверьте ник и попробуйте снова.",
+          );
+        } else {
+          setLiveLibError(
+            message || "Не удалось загрузить книги с LiveLib. Попробуйте ещё раз.",
+          );
+        }
+        logger.error(err as Error, { action: "handleLiveLibImport", username });
+      } finally {
+        setLiveLibLoading(false);
+      }
+    },
+    [refreshUser],
+  );
+
   const handleLiveLibImport = () => {
     const username = liveLibUsername.trim();
     if (!username) return;
@@ -473,41 +511,6 @@ export const BookSearchModal = ({
     void loadLiveLib(username);
   };
 
-  const loadLiveLib = async (username: string) => {
-    setLiveLibLoading(true);
-    setLiveLibError(null);
-    setLiveLibResults([]);
-    setLiveLibTruncated(false);
-    setLiveLibSelected(new Set());
-
-    try {
-      const { books, truncated } = await importFromLiveLib(username);
-      void refreshUser({ silent: true });
-      setLiveLibResults(books);
-      setLiveLibTruncated(truncated);
-      if (books.length === 0) {
-        setLiveLibError(
-          "На LiveLib не найдено книг в списках «Прочитано» и «Хочу прочитать»",
-        );
-      }
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Не удалось загрузить книги";
-      if (message.includes("не найден")) {
-        setLiveLibError(
-          "Пользователь не найден на LiveLib. Проверьте ник и попробуйте снова.",
-        );
-      } else {
-        setLiveLibError(
-          message || "Не удалось загрузить книги с LiveLib. Попробуйте ещё раз.",
-        );
-      }
-      logger.error(err as Error, { action: "handleLiveLibImport", username });
-    } finally {
-      setLiveLibLoading(false);
-    }
-  };
-
   useEffect(() => {
     if (!isOpen || isGuest || !resumeAction || resumed.current === resumeAction)
       return;
@@ -520,7 +523,7 @@ export const BookSearchModal = ({
       setLiveLibUsername(resumeAction.username);
       void loadLiveLib(resumeAction.username);
     }
-  }, [isOpen, isGuest, resumeAction, runSearch]);
+  }, [isOpen, isGuest, resumeAction, runSearch, loadLiveLib]);
 
   const handleLiveLibToggleBook = useCallback(
     (book: OpenLibraryBook | LiveLibBook) => {
