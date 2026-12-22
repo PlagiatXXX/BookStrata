@@ -18,6 +18,18 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
 }));
 
+const { mockRefreshUser, mockAuthUser } = vi.hoisted(() => ({
+  mockRefreshUser: vi.fn().mockResolvedValue(undefined),
+  mockAuthUser: { value: { livelibUsername: "xlilrina" as string | null } },
+}));
+vi.mock("@/hooks/useAuthContext", () => ({
+  useAuth: () => ({
+    user: { userId: 1, username: "xlilrina", ...mockAuthUser.value },
+    isAuthenticated: true,
+    refreshUser: mockRefreshUser,
+  }),
+}));
+
 vi.mock("@/lib/bookSearchApi", () => ({
   importFromLiveLib: vi.fn(),
 }));
@@ -54,6 +66,7 @@ describe("ShelfBookSearchModal", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockAuthUser.value.livelibUsername = "xlilrina";
     vi.mocked(useBookSearch).mockReturnValue({
       search: mockSearch,
       loadMore: vi.fn(),
@@ -249,8 +262,61 @@ describe("ShelfBookSearchModal", () => {
         screen.getByText(/уже есть на полке, пропускаются/i),
       ).toBeInTheDocument();
       expect(
-        screen.getByText(/до 30 страниц каждого списка.*примерно 600 книг/i),
+        screen.getByText(/до 50 страниц каждого списка.*примерно 1000 книг/i),
       ).toBeInTheDocument();
+    });
+
+    it("подставляет сохранённый ник LiveLib при открытии", () => {
+      renderModal();
+      openLiveLibTab();
+      expect(screen.getByLabelText("Ник на LiveLib")).toHaveValue("xlilrina");
+    });
+
+    it("ник можно очистить и ввести другой", async () => {
+      vi.mocked(importFromLiveLib).mockResolvedValueOnce({
+        books: [],
+        truncated: false,
+      });
+      renderModal();
+      openLiveLibTab();
+
+      fireEvent.click(screen.getByRole("button", { name: "Очистить ник" }));
+      const input = screen.getByLabelText("Ник на LiveLib");
+      expect(input).toHaveValue("");
+
+      fireEvent.change(input, { target: { value: "second_account" } });
+      fireEvent.click(screen.getByRole("button", { name: "Загрузить" }));
+
+      await waitFor(() =>
+        expect(importFromLiveLib).toHaveBeenCalledWith(
+          "second_account",
+          false,
+        ),
+      );
+    });
+
+    it("с предупреждением показывает число полученных книг при truncated", async () => {
+      const liveBook: LiveLibBook = {
+        openLibraryKey: "livelib:/book/1",
+        title: "Книга 1",
+        author: "Автор",
+        coverUrl: null,
+        coverUrlLarge: null,
+        shelfStatus: "read",
+      };
+      vi.mocked(importFromLiveLib).mockResolvedValueOnce({
+        books: [liveBook],
+        truncated: true,
+      });
+      renderModal();
+      openLiveLibTab();
+      fireEvent.click(screen.getByRole("button", { name: "Загрузить" }));
+
+      await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent(
+          "Получено книг: 1 — LiveLib отдал не все страницы",
+        ),
+      );
     });
 
     it("гостю показывает предложение войти вместо формы импорта", () => {
@@ -380,10 +446,12 @@ describe("ShelfBookSearchModal", () => {
       await loadBooks();
 
       expect(
-        await screen.findByText(/Показаны не все книги/i),
+        await screen.findByText(
+          /Получено книг: 1 — LiveLib отдал не все страницы/i,
+        ),
       ).toBeInTheDocument();
       expect(
-        screen.getByText(/Обновить список можно не чаще раза в 5 минут/i),
+        screen.getByText(/Нажмите «Обновить» \(не чаще раза в 5 минут\)/i),
       ).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: /Обновить/i }));
 

@@ -24,6 +24,7 @@ import { reachYmGoal } from "@/lib/ym";
 import { BookViewModal } from "@/components/BookViewModal/BookViewModal";
 import { ImageUploader } from "@/components/ImageUploader/ImageUploader";
 import { useBookSearch } from "@/hooks/useBookSearch";
+import { useAuth } from "@/hooks/useAuthContext";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { RetryableImage } from "@/ui/RetryableImage";
 import { Spinner } from "@/components/Spinner";
@@ -353,6 +354,7 @@ export const BookSearchModal = ({
 }: BookSearchModalProps) => {
   useBodyScrollLock(isOpen);
   const navigate = useNavigate();
+  const { user, refreshUser } = useAuth();
 
   const [state, dispatch] = useReducer(searchReducer, initialSearchState);
   const [viewBook, setViewBook] = useState<OpenLibraryBook | null>(null);
@@ -388,6 +390,11 @@ export const BookSearchModal = ({
     clearResults,
   } = useBookSearch({ siteOnly: isGuest });
   const resumed = useRef<BookAuthAction | undefined>(undefined);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setLiveLibUsername((prev) => prev || user?.livelibUsername || "");
+  }, [isOpen, user?.livelibUsername]);
 
   const handleClose = useCallback(() => {
     dispatch({ type: "RESET_SEARCH" });
@@ -475,6 +482,7 @@ export const BookSearchModal = ({
 
     try {
       const { books, truncated } = await importFromLiveLib(username);
+      void refreshUser();
       setLiveLibResults(books);
       setLiveLibTruncated(truncated);
       if (books.length === 0) {
@@ -811,6 +819,16 @@ export const BookSearchModal = ({
                     aria-label="LiveLib username"
                     className="w-full nb-heavy-border bg-(--theme-surface-4) py-2.5 pl-9 pr-9 text-sm text-(--theme-text) placeholder:text-(--theme-text-muted) outline-none transition-colors focus:border-(--theme-accent-primary) focus-within:ring-2 focus-within:ring-(--theme-focus)"
                   />
+                  {liveLibUsername && (
+                    <button
+                      type="button"
+                      onClick={() => setLiveLibUsername("")}
+                      aria-label="Очистить ник"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-(--theme-text-muted) hover:text-(--theme-text) focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus:outline-none"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -841,7 +859,7 @@ export const BookSearchModal = ({
                       не импортируются
                     </li>
                     <li>
-                      Загружаем до 30 страниц каждого списка (примерно 600
+                      Загружаем до 50 страниц каждого списка (примерно 1000
                       книг). Если книг больше, покажем предупреждение и
                       предложим обновить список
                     </li>
@@ -1140,9 +1158,9 @@ export const BookSearchModal = ({
                     role="status"
                     className="mb-4 nb-heavy-border border-(--theme-accent-tertiary) bg-(--theme-surface-2) px-4 py-2 text-xs text-(--theme-text-muted) animate-fade-in"
                   >
-                    Показаны не все книги: LiveLib ограничил выдачу или ответил
-                    с ошибкой. Обновить список можно не чаще раза в 5 минут —
-                    нажмите «Обновить», чтобы попробовать дочитать остальные.
+                    Получено книг: {liveLibResults.length} — LiveLib отдал не
+                    все страницы. Нажмите «Обновить» (не чаще раза в 5 минут),
+                    чтобы дочитать остальные.
                   </p>
                 )}
 

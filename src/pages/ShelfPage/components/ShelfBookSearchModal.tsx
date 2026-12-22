@@ -14,6 +14,7 @@ import { Modal } from "@/ui/Modal";
 import { Spinner } from "@/components/Spinner";
 import { useBookSearch } from "@/hooks/useBookSearch";
 import { useBookshelf } from "@/hooks/useBookshelf";
+import { useAuth } from "@/hooks/useAuthContext";
 import { apiTrackEvent } from "@/lib/analyticsApi";
 import {
   importFromLiveLib,
@@ -63,6 +64,7 @@ export function ShelfBookSearchModal({
     cacheEnabled: true,
   });
   const { shelf, slugShelf, setStatus, isLoading: shelfLoading } = useBookshelf();
+  const { user, refreshUser } = useAuth();
   const queryClient = useQueryClient();
 
   // LiveLib-импорт на полку
@@ -89,6 +91,11 @@ export function ShelfBookSearchModal({
     startCooldown: startRefreshCooldown,
     isCoolingDown: isRefreshCoolingDown,
   } = useLiveLibRefreshCooldown();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setLiveLibUsername(user?.livelibUsername ?? "");
+  }, [isOpen, user?.livelibUsername]);
 
   const resetLiveLib = () => {
     setLiveLibUsername("");
@@ -177,6 +184,7 @@ export function ShelfBookSearchModal({
         trimmed,
         forceRefresh,
       );
+      void refreshUser();
       if (forceRefresh) startRefreshCooldown();
       setLiveLibBooks(books);
       setLiveLibTruncated(truncated);
@@ -519,7 +527,7 @@ export function ShelfBookSearchModal({
                         статусы не меняются
                       </li>
                       <li>
-                        Загружаем до 30 страниц каждого списка (примерно 600
+                        Загружаем до 50 страниц каждого списка (примерно 1000
                         книг). Если книг больше, покажем предупреждение и
                         предложим обновить список
                       </li>
@@ -545,8 +553,18 @@ export function ShelfBookSearchModal({
                       onChange={(e) => setLiveLibUsername(e.target.value)}
                       placeholder="Ник на LiveLib..."
                       aria-label="Ник на LiveLib"
-                      className="w-full rounded-xl border border-black/10 bg-white/80 py-2.5 pl-9 pr-3 text-sm text-(--theme-text) placeholder:text-(--theme-text-muted) focus:outline-none focus:ring-2 focus:ring-(--theme-accent-primary)"
+                      className="w-full rounded-xl border border-black/10 bg-white/80 py-2.5 pl-9 pr-9 text-sm text-(--theme-text) placeholder:text-(--theme-text-muted) focus:outline-none focus:ring-2 focus:ring-(--theme-accent-primary)"
                     />
+                    {liveLibUsername && (
+                      <button
+                        type="button"
+                        onClick={() => setLiveLibUsername("")}
+                        aria-label="Очистить ник"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-(--theme-text-muted) hover:text-(--theme-text)"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
                   </div>
                   <button
                     type="submit"
@@ -614,10 +632,9 @@ export function ShelfBookSearchModal({
                         role="status"
                         className="rounded-xl border border-(--theme-accent-primary)/40 bg-white/60 px-3 py-2 text-xs text-(--theme-text-muted)"
                       >
-                        Показаны не все книги: LiveLib ограничил выдачу или
-                        ответил с ошибкой. Обновить список можно не чаще раза в
-                        5 минут — нажмите «Обновить», чтобы попробовать
-                        дочитать остальные.
+                        Получено книг: {liveLibBooks.length} — LiveLib отдал не
+                        все страницы. Нажмите «Обновить» (не чаще раза в 5
+                        минут), чтобы дочитать остальные.
                       </p>
                     )}
 

@@ -23,6 +23,18 @@ import { getDemoInitialData } from "@/pages/TierListEditorPage/_initialData";
 
 vi.mock("@/lib/ym", () => ({ reachYmGoal: vi.fn() }));
 
+const { mockRefreshUser, mockAuthUser } = vi.hoisted(() => ({
+  mockRefreshUser: vi.fn().mockResolvedValue(undefined),
+  mockAuthUser: { value: { livelibUsername: "xlilrina" as string | null } },
+}));
+vi.mock("@/hooks/useAuthContext", () => ({
+  useAuth: () => ({
+    user: { userId: 1, username: "xlilrina", ...mockAuthUser.value },
+    isAuthenticated: true,
+    refreshUser: mockRefreshUser,
+  }),
+}));
+
 const searchMock = vi.fn().mockResolvedValue(0);
 const results: OpenLibraryBook[] = [];
 const livelibBook: LiveLibBook = {
@@ -85,6 +97,7 @@ vi.mock("@/lib/analyticsApi", () => ({
 
 describe("BookSearchModal", () => {
   it("открывает LiveLib со стартового экрана без запроса до ввода имени", () => {
+    mockAuthUser.value.livelibUsername = null;
     render(
       <MemoryRouter>
         <BookSearchModal
@@ -101,6 +114,7 @@ describe("BookSearchModal", () => {
   });
   beforeEach(() => {
     vi.clearAllMocks();
+    mockAuthUser.value.livelibUsername = "xlilrina";
     results.length = 0;
     searchMock.mockResolvedValue(0);
   });
@@ -217,8 +231,21 @@ describe("BookSearchModal", () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/до 30 страниц каждого списка.*примерно 600 книг/i),
+      screen.getByText(/до 50 страниц каждого списка.*примерно 1000 книг/i),
     ).toBeInTheDocument();
+  });
+
+  it("подставляет сохранённый ник LiveLib в поле импорта", () => {
+    renderModal();
+    fireEvent.click(screen.getByText("LiveLib"));
+    expect(screen.getByLabelText("LiveLib username")).toHaveValue("xlilrina");
+  });
+
+  it("позволяет очистить сохранённый ник LiveLib", () => {
+    renderModal();
+    fireEvent.click(screen.getByText("LiveLib"));
+    fireEvent.click(screen.getByRole("button", { name: "Очистить ник" }));
+    expect(screen.getByLabelText("LiveLib username")).toHaveValue("");
   });
 
   it("показывает сводку по спискам LiveLib и статус каждой книги", async () => {
@@ -278,10 +305,12 @@ describe("BookSearchModal", () => {
     fireEvent.click(screen.getByText("Загрузить"));
 
     expect(
-      await screen.findByText(/Показаны не все книги/),
+      await screen.findByText(
+        /Получено книг: 1 — LiveLib отдал не все страницы/,
+      ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Обновить список можно не чаще раза в 5 минут/),
+      screen.getByText(/Нажмите «Обновить» \(не чаще раза в 5 минут\)/),
     ).toBeInTheDocument();
   });
 
@@ -295,7 +324,7 @@ describe("BookSearchModal", () => {
       target: { value: "reader" },
     });
     fireEvent.click(screen.getByText("Загрузить"));
-    await screen.findByText(/Показаны не все книги/);
+    await screen.findByText(/Получено книг: 1 — LiveLib отдал не все страницы/);
 
     fireEvent.click(screen.getByRole("button", { name: /Обновить/i }));
     await waitFor(() =>
@@ -319,7 +348,7 @@ describe("BookSearchModal", () => {
     fireEvent.click(screen.getByText("Загрузить"));
 
     expect(await screen.findByText(/1 книг из LiveLib/)).toBeInTheDocument();
-    expect(screen.queryByText(/Показаны не все книги/)).toBeNull();
+    expect(screen.queryByText(/получено книг:/i)).toBeNull();
   });
 
   it("гость видит пустую выдачу и может расширить поиск после входа с тем же запросом", async () => {
