@@ -11,7 +11,7 @@ export interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   logout: () => void;
-  refreshUser: () => Promise<void>;
+  refreshUser: (options?: { silent?: boolean }) => Promise<void>;
   /** Мгновенно установить пользователя из данных ответа API (регистрация/вход)
    *  без лишнего запроса /users/me — обходит гонку с ProtectedRoute. */
   loginWithData: (data: { userId: number; username: string; role?: string }) => void;

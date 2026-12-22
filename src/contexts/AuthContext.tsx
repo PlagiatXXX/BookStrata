@@ -35,17 +35,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     createdAt: fullUserData.createdAt,
   });
 
-  const fetchUser = useCallback(async (force = false) => {
-    const token = getAuthToken();
-    if (!token) {
-      setUser(null);
-      setIsLoading(false);
-      return;
-    }
+  const fetchUser = useCallback(
+    async (force = false, options: { silent?: boolean } = {}) => {
+      const token = getAuthToken();
+      if (!token) {
+        setUser(null);
+        if (!options.silent) setIsLoading(false);
+        return;
+      }
 
-    setIsLoading(true);
+      if (!options.silent) setIsLoading(true);
 
-    try {
+      try {
       authLogger.info(`Fetching user profile (force=${force})`);
       const fullUserData = await apiGetMe();
       setUser(mapApiUserToAuthUser(fullUserData));
@@ -89,14 +90,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
     }
-    setIsLoading(false);
+    if (!options.silent) setIsLoading(false);
   }, []);
 
-  const refreshUser = useCallback(async () => {
-    authLogger.info("Refresh user called");
-    setIsLoading(true);
-    await fetchUser(true);
-  }, [fetchUser]);
+  const refreshUser = useCallback(
+    async (options?: { silent?: boolean }) => {
+      authLogger.info("Refresh user called");
+      await fetchUser(true, options);
+    },
+    [fetchUser],
+  );
 
   /** Установить пользователя напрямую из данных ответа API.
    *  Используется после регистрации/входа чтобы мгновенно сделать isAuthenticated=true

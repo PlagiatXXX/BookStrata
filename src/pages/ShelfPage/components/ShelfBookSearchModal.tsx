@@ -184,7 +184,7 @@ export function ShelfBookSearchModal({
         trimmed,
         forceRefresh,
       );
-      void refreshUser();
+      void refreshUser({ silent: true });
       if (forceRefresh) startRefreshCooldown();
       setLiveLibBooks(books);
       setLiveLibTruncated(truncated);

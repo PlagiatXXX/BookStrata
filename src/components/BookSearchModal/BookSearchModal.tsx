@@ -482,7 +482,7 @@ export const BookSearchModal = ({
 
     try {
       const { books, truncated } = await importFromLiveLib(username);
-      void refreshUser();
+      void refreshUser({ silent: true });
       setLiveLibResults(books);
       setLiveLibTruncated(truncated);
       if (books.length === 0) {
