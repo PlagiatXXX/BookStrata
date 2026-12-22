@@ -171,7 +171,7 @@ describe("BookSpreadInspector", () => {
     renderInspector();
     fireEvent.click(screen.getByRole("button", { name: /На полку/ }));
     expect(flyToShelf).toHaveBeenCalledTimes(1);
-    expect(flyToShelf.mock.calls[0]?.[0]).toBeInstanceOf(HTMLElement);
+    expect(vi.mocked(flyToShelf).mock.calls[0]?.[0]).toBeInstanceOf(HTMLElement);
   });
 
   it("при снятии с полки полёт не запускается", () => {

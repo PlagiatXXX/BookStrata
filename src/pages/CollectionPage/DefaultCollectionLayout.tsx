@@ -81,7 +81,7 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
   const [shelfFilter, setShelfFilter] = useState<"all" | "planned">("all");
   const [mood, setMood] = useState<ChristmasMoodFilter>("all");
   const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
-  const inspectorRef = useRef<HTMLElement | null>(null);
+  const inspectorRef = useRef<HTMLDivElement | null>(null);
 
   const currentUserId = authUser?.userId ?? null;
 
