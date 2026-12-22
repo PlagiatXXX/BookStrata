@@ -1018,6 +1018,7 @@ const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
     title: listData.title,
     isDemo,
     onBackClick: handleMyRatingsClick,
+    isPublic,
     ...(isReadOnly && {
       author: apiData?.user,
       likesCount: likesData?.likesCount || 0,

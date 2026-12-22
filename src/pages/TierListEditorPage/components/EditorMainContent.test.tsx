@@ -12,7 +12,24 @@ vi.mock("@/components/UnrankedItems/UnrankedItems", () => ({
 }));
 
 vi.mock("@/components/SettingsSidebar/SettingsSidebar", () => ({
-  SettingsSidebar: () => <div data-testid="settings-sidebar" />,
+  SettingsSidebar: ({
+    onTogglePublic,
+  }: {
+    onTogglePublic?: (value: boolean) => void;
+  }) => (
+    <div data-testid="settings-sidebar">
+      {onTogglePublic && (
+        <>
+          <button type="button" onClick={() => onTogglePublic(false)}>
+            Переключить в приватный
+          </button>
+          <button type="button" onClick={() => onTogglePublic(true)}>
+            Переключить в публичный
+          </button>
+        </>
+      )}
+    </div>
+  ),
 }));
 
 vi.mock("./MobileToolbar", () => ({
@@ -191,5 +208,86 @@ describe("EditorMainContent — isReadOnly режим", () => {
 
     expect(screen.queryByTestId("settings-sidebar")).not.toBeInTheDocument();
     expect(screen.queryByTestId("mobile-toolbar")).not.toBeInTheDocument();
+  });
+});
+
+describe("EditorMainContent — подтверждение приватного режима", () => {
+  it("при переключении в приватный спрашивает подтверждение и не скрывает список сразу", () => {
+    const onTogglePublic = vi.fn();
+    render(
+      <EditorMainContent
+        {...defaultProps}
+        isPublic
+        onTogglePublic={onTogglePublic}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Переключить в приватный" }),
+    );
+
+    expect(onTogglePublic).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("Сделать тир-лист приватным?"),
+    ).toBeInTheDocument();
+  });
+
+  it("отмена в подтверждении оставляет список публичным", () => {
+    const onTogglePublic = vi.fn();
+    render(
+      <EditorMainContent
+        {...defaultProps}
+        isPublic
+        onTogglePublic={onTogglePublic}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Переключить в приватный" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Отмена" }));
+
+    expect(onTogglePublic).not.toHaveBeenCalled();
+    expect(
+      screen.queryByText("Сделать тир-лист приватным?"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("подтверждение скрывает список (onTogglePublic(false))", () => {
+    const onTogglePublic = vi.fn();
+    render(
+      <EditorMainContent
+        {...defaultProps}
+        isPublic
+        onTogglePublic={onTogglePublic}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Переключить в приватный" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Сделать приватным" }));
+
+    expect(onTogglePublic).toHaveBeenCalledWith(false);
+  });
+
+  it("возврат в публичный режим — без подтверждения", () => {
+    const onTogglePublic = vi.fn();
+    render(
+      <EditorMainContent
+        {...defaultProps}
+        isPublic={false}
+        onTogglePublic={onTogglePublic}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Переключить в публичный" }),
+    );
+
+    expect(onTogglePublic).toHaveBeenCalledWith(true);
+    expect(
+      screen.queryByText("Сделать тир-лист приватным?"),
+    ).not.toBeInTheDocument();
   });
 });

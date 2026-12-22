@@ -4,6 +4,7 @@ import { UnrankedItems } from "@/components/UnrankedItems/UnrankedItems";
 import { SettingsSidebar } from "@/components/SettingsSidebar/SettingsSidebar";
 import { PanelRightOpen, PanelRightClose } from "lucide-react";
 import { MobileToolbar } from "./MobileToolbar";
+import { EditorConfirmModal } from "@/components/EditorModals/EditorConfirmModal";
 import type { Book, TierListData } from "@/types";
 import type { SaveStatus } from "../hooks/useTierEditorSave";
 
@@ -135,6 +136,25 @@ export const EditorMainContent = memo(
       }
     });
 
+    // Скрытие списка — необратимо заметное действие: просим подтверждение,
+    // возврат в публичный доступ — без лишних шагов.
+    const [isPrivateConfirmOpen, setIsPrivateConfirmOpen] = useState(false);
+    const handleTogglePublicRequest = useCallback(
+      (next: boolean) => {
+        if (!onTogglePublic) return;
+        if (next) {
+          onTogglePublic(true);
+          return;
+        }
+        setIsPrivateConfirmOpen(true);
+      },
+      [onTogglePublic],
+    );
+    const confirmMakePrivate = useCallback(() => {
+      setIsPrivateConfirmOpen(false);
+      onTogglePublic?.(false);
+    }, [onTogglePublic]);
+
     useEffect(() => {
       localStorage.setItem(
         "tier-editor-sidebar-collapsed",
@@ -245,7 +265,7 @@ export const EditorMainContent = memo(
                     onShareDraft={onShareDraft}
                     title={title}
                     isPublic={isPublic}
-                    onTogglePublic={isReadOnly ? undefined : onTogglePublic}
+                    onTogglePublic={isReadOnly ? undefined : handleTogglePublicRequest}
                     isTogglingPublic={isTogglingPublic}
                     onFindBook={isReadOnly ? undefined : () => onFindBook?.()}
                     saveStatus={saveStatus}
@@ -306,13 +326,27 @@ export const EditorMainContent = memo(
             title={title}
             onClearRows={() => onClearRows?.()}
             isPublic={isPublic}
-            onTogglePublic={onTogglePublic}
+            onTogglePublic={handleTogglePublicRequest}
             isTogglingPublic={isTogglingPublic}
             activeTier={activeTierData || undefined}
             onUpdateTier={isReadOnly ? undefined : onUpdateTier}
             onDeactivateTier={
               isReadOnly ? undefined : () => onSetActiveTier(null)
             }
+          />
+        )}
+
+        {onTogglePublic && (
+          <EditorConfirmModal
+            isOpen={isPrivateConfirmOpen}
+            onClose={() => setIsPrivateConfirmOpen(false)}
+            onConfirm={confirmMakePrivate}
+            title="Сделать тир-лист приватным?"
+            description="Тир-лист будет виден только вам — другие пользователи и поисковые системы его не увидят. Вернуть публичный доступ можно в любой момент."
+            confirmLabel="Сделать приватным"
+            titleId="private-confirm-modal-title"
+            confirmVariant="primary"
+            isProcessing={isTogglingPublic}
           />
         )}
       </>

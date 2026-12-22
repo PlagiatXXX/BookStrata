@@ -17,7 +17,7 @@ export interface EditorHeaderProps {
   ownerUserId?: number;
   currentUserId?: number;
   isReadOnly?: boolean;
-  /** Видимость списка — для пометки «Приватный» в режиме просмотра */
+  /** Видимость списка — для пометки «Приватный» (просмотр и редактирование) */
   isPublic?: boolean;
   /** Демо-режим (без авторизации) */
   isDemo?: boolean;
@@ -57,7 +57,10 @@ export const EditorHeader = ({
       duration: 10000,
       button: {
         title: "Создать аккаунт",
-        onClick: () => navigate(`/auth?mode=register&redirect=${encodeURIComponent(window.location.pathname)}`),
+        onClick: () =>
+          navigate(
+            `/auth?mode=register&redirect=${encodeURIComponent(window.location.pathname)}`,
+          ),
       },
     });
   }, [navigate]);
@@ -78,7 +81,9 @@ export const EditorHeader = ({
           title: "Версия создана",
           description: "Теперь вы можете редактировать этот список под себя",
         });
-        navigate(`/tier-lists/${newTierList.slug ?? newTierList.id}`, { state: { justCreated: true } });
+        navigate(`/tier-lists/${newTierList.slug ?? newTierList.id}`, {
+          state: { justCreated: true },
+        });
       }
     } catch (error) {
       console.error(error);
@@ -132,7 +137,9 @@ export const EditorHeader = ({
                 Не H1: мобильная версия (md:hidden) уже содержит H1 — Google
                 индексирует мобильную вёрстку, дубль создавал h1_multiple. */}
             <div className="hidden min-w-0 flex-1 text-center md:block">
-              <div className="text-lg font-bold text-(--theme-text)">{title}</div>
+              <div className="text-lg font-bold text-(--theme-text)">
+                {title}
+              </div>
               {author && (
                 <button
                   onClick={() => navigate(`/users/${author.id}`)}
@@ -193,6 +200,12 @@ export const EditorHeader = ({
               {title}
             </h1>
           </div>
+          {/* Приватный список: владелец всегда видит, что список скрыт от посторонних */}
+          {isPublic === false && (
+            <div className="mt-1 flex justify-center">
+              <PrivateBadge />
+            </div>
+          )}
           {isDemo && (
             <span className="block w-fit mx-auto mt-1 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs font-semibold text-amber-400">
               Демо-режим

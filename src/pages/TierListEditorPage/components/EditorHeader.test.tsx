@@ -77,3 +77,21 @@ describe("EditorHeader (read-only)", () => {
     expect(screen.queryByTestId("private-badge")).toBeNull();
   });
 });
+
+describe("EditorHeader (редактирование, владелец)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("владелец видит пометку «Приватный» после названия, когда список скрыт", () => {
+    render(<EditorHeader {...baseProps} isReadOnly={false} isPublic={false} />);
+
+    expect(screen.getByTestId("private-badge")).toHaveTextContent("Приватный");
+  });
+
+  it("владелец не видит пометку у публичного списка", () => {
+    render(<EditorHeader {...baseProps} isReadOnly={false} isPublic />);
+
+    expect(screen.queryByTestId("private-badge")).toBeNull();
+  });
+});
