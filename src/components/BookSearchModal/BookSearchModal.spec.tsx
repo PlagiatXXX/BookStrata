@@ -241,6 +241,43 @@ describe("BookSearchModal", () => {
     expect(screen.getByLabelText("LiveLib username")).toHaveValue("xlilrina");
   });
 
+  it("не запускает повторный импорт LiveLib, пока идёт предыдущий, и показывает статус", async () => {
+    let finishImport: (value: { books: LiveLibBook[]; truncated: boolean }) => void = () => {};
+    vi.mocked(importFromLiveLib).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishImport = resolve;
+      }),
+    );
+    renderModal();
+    fireEvent.click(screen.getByText("LiveLib"));
+    const input = screen.getByLabelText("LiveLib username");
+    const loadButton = screen.getByRole("button", { name: "Загрузить" });
+
+    fireEvent.click(loadButton);
+    expect(importFromLiveLib).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.click(loadButton);
+    expect(importFromLiveLib).toHaveBeenCalledTimes(1);
+    expect(loadButton).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent(/Загружаем книги из LiveLib/);
+
+    await act(async () => {
+      finishImport({ books: [], truncated: false });
+    });
+  });
+
+  it("не запускает повторный поиск, пока идёт предыдущий", async () => {
+    searchMock.mockReturnValueOnce(new Promise(() => {}));
+    renderModal();
+    const input = screen.getByLabelText("Поиск книг");
+    fireEvent.change(input, { target: { value: "Дюна" } });
+
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(searchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("позволяет очистить сохранённый ник LiveLib", () => {
     renderModal();
     fireEvent.click(screen.getByText("LiveLib"));

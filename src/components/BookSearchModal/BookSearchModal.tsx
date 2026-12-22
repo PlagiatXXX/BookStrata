@@ -390,6 +390,9 @@ export const BookSearchModal = ({
     clearResults,
   } = useBookSearch({ siteOnly: isGuest });
   const resumed = useRef<BookAuthAction | undefined>(undefined);
+  // Синхронные guard'ы от повторного запуска, пока предыдущий запрос не завершён
+  const searchInFlightRef = useRef(false);
+  const liveLibInFlightRef = useRef(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -417,21 +420,30 @@ export const BookSearchModal = ({
   const runSearch = useCallback(
     async (query: string) => {
       if (query.trim().length < 2) return;
+      if (searchInFlightRef.current) return;
+      searchInFlightRef.current = true;
 
       dispatch({ type: "SET_SEARCHED" });
       setIsRequestFormOpen(false);
-      const resultsCount = await search(query);
-      if (resultsCount == null) return;
-      if (isGuest) {
-        reachYmGoal(YM_GOALS.GUEST_SEARCH);
-        if (!resultsCount) reachYmGoal(YM_GOALS.GUEST_EMPTY);
+      try {
+        const resultsCount = await search(query);
+        if (resultsCount == null) return;
+        if (isGuest) {
+          reachYmGoal(YM_GOALS.GUEST_SEARCH);
+          if (!resultsCount) reachYmGoal(YM_GOALS.GUEST_EMPTY);
+        }
+        reachYmGoal(YM_GOALS.BOOK_SEARCH);
+        apiTrackEvent("book_search", { query, resultsCount });
+      } finally {
+        searchInFlightRef.current = false;
       }
-      reachYmGoal(YM_GOALS.BOOK_SEARCH);
-      apiTrackEvent("book_search", { query, resultsCount });
     },
     [search, isGuest],
   );
-  const handleSearch = () => runSearch(state.query);
+  const handleSearch = () => {
+    if (isLoading || isAddingBooks) return;
+    void runSearch(state.query);
+  };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter") {
@@ -450,6 +462,8 @@ export const BookSearchModal = ({
 
   const loadLiveLib = useCallback(
     async (username: string) => {
+      if (liveLibInFlightRef.current) return;
+      liveLibInFlightRef.current = true;
       setLiveLibLoading(true);
       setLiveLibError(null);
       setLiveLibResults([]);
@@ -480,6 +494,7 @@ export const BookSearchModal = ({
         }
         logger.error(err as Error, { action: "handleLiveLibImport", username });
       } finally {
+        liveLibInFlightRef.current = false;
         setLiveLibLoading(false);
       }
     },
@@ -487,6 +502,7 @@ export const BookSearchModal = ({
   );
 
   const handleLiveLibImport = () => {
+    if (liveLibLoading) return;
     const username = liveLibUsername.trim();
     if (!username) return;
 
@@ -802,6 +818,14 @@ export const BookSearchModal = ({
                   {isLoading ? <Spinner size="sm" /> : "Найти"}
                 </button>
               </div>
+              {isLoading && (
+                <p
+                  role="status"
+                  className="mt-2 text-xs text-(--theme-text-muted)"
+                >
+                  Ищем книги…
+                </p>
+              )}
             </div>
           )}
 
@@ -845,6 +869,14 @@ export const BookSearchModal = ({
               {liveLibError && (
                 <p className="mt-2 text-xs text-(--theme-danger)">
                   {liveLibError}
+                </p>
+              )}
+              {liveLibLoading && (
+                <p
+                  role="status"
+                  className="mt-2 text-xs text-(--theme-text-muted)"
+                >
+                  Загружаем книги из LiveLib…
                 </p>
               )}
               {liveLibResults.length === 0 && (
