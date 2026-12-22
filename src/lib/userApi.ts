@@ -10,6 +10,7 @@ export interface User {
   id: number;
   email: string;
   username: string;
+  livelibUsername?: string | null;
   avatarUrl: string | null;
   bio: string | null;
   socialLinks: SocialLink[] | null;
