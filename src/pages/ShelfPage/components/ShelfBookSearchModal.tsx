@@ -94,7 +94,7 @@ export function ShelfBookSearchModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    setLiveLibUsername(user?.livelibUsername ?? "");
+    setLiveLibUsername((prev) => prev || user?.livelibUsername || "");
   }, [isOpen, user?.livelibUsername]);
 
   const resetLiveLib = () => {

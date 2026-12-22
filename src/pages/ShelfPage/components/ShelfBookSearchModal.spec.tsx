@@ -343,6 +343,7 @@ describe("ShelfBookSearchModal", () => {
 
       expect(importFromLiveLib).toHaveBeenCalledWith("reader", false);
       expect(await screen.findByText("Прочитано: 1")).toBeInTheDocument();
+      expect(mockRefreshUser).toHaveBeenCalled();
       expect(screen.getByText("Хочу прочитать: 1")).toBeInTheDocument();
       // При выданном результате правила скрываются — списку книг больше места
       expect(screen.queryByText(/Что перенесётся на полку/i)).toBeNull();

@@ -269,6 +269,7 @@ describe("BookSearchModal", () => {
     fireEvent.click(screen.getByText("Загрузить"));
 
     expect(await screen.findByText("Прочитано: 1")).toBeInTheDocument();
+    expect(mockRefreshUser).toHaveBeenCalled();
     expect(screen.getByText("Хочу прочитать: 1")).toBeInTheDocument();
     // При выданном результате правила скрываются — списку книг больше места
     expect(screen.queryByText("Что импортируется")).toBeNull();
