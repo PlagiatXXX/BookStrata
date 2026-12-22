@@ -58,6 +58,8 @@ describe("enrichBookSnapshots", () => {
         author: true,
         slug: true,
         coverImageUrl: true,
+        readingGuide: true,
+        contextChain: true,
         authorRel: { select: { slug: true } },
       },
     });
@@ -152,5 +154,93 @@ describe("enrichBookSnapshots", () => {
         authorSlug: "stiven-king",
       },
     });
+  });
+});
+
+describe("enrichBookSnapshots — данные лонгрида (цитата и аудитория)", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("достаёт targetAudience из readingGuide и quote из блока «Цитата» contextChain", async () => {
+    mockFindMany.mockResolvedValue([
+      {
+        title: "Анна Каренина",
+        author: "Лев Толстой",
+        slug: "anna-karenina",
+        coverImageUrl: "https://catalog/anna.jpg",
+        readingGuide: { short_hook: "Хук", target_audience: "Тем, кто любит сагу" },
+        contextChain: [
+          { icon: "history", title: "Эпоха", text: "1870-е" },
+          { icon: "format_quote", title: "Цитата", text: "Все счастливые семьи похожи друг на друга" },
+        ],
+      },
+    ]);
+
+    const result = (await enrichBookSnapshots({
+      a1: { id: "a1", title: "Анна Каренина", author: "Лев Толстой" },
+    })) as Record<string, Record<string, unknown>>;
+
+    expect(result.a1.targetAudience).toBe("Тем, кто любит сагу");
+    expect(result.a1.quote).toBe("Все счастливые семьи похожи друг на друга");
+  });
+
+  it("не добавляет поля, если readingGuide и contextChain пустые", async () => {
+    mockFindMany.mockResolvedValue([
+      {
+        title: "Анна Каренина",
+        author: "Лев Толстой",
+        slug: "anna-karenina",
+        coverImageUrl: "",
+        readingGuide: null,
+        contextChain: null,
+      },
+    ]);
+
+    const result = (await enrichBookSnapshots({
+      a1: { id: "a1", title: "Анна Каренина", author: "Лев Толстой" },
+    })) as Record<string, Record<string, unknown>>;
+
+    expect(result.a1).not.toHaveProperty("targetAudience");
+    expect(result.a1).not.toHaveProperty("quote");
+  });
+
+  it("пустая строка/пробелы в target_audience не попадают в снимок", async () => {
+    mockFindMany.mockResolvedValue([
+      {
+        title: "Анна Каренина",
+        author: "Лев Толстой",
+        slug: "anna-karenina",
+        coverImageUrl: "",
+        readingGuide: { short_hook: "Хук", target_audience: "   " },
+        contextChain: [{ icon: "format_quote", title: "Цитата", text: "  " }],
+      },
+    ]);
+
+    const result = (await enrichBookSnapshots({
+      a1: { id: "a1", title: "Анна Каренина", author: "Лев Толстой" },
+    })) as Record<string, Record<string, unknown>>;
+
+    expect(result.a1).not.toHaveProperty("targetAudience");
+    expect(result.a1).not.toHaveProperty("quote");
+  });
+
+  it("не падает на неожиданной форме readingGuide/contextChain", async () => {
+    mockFindMany.mockResolvedValue([
+      {
+        title: "Анна Каренина",
+        author: "Лев Толстой",
+        slug: "anna-karenina",
+        coverImageUrl: "",
+        readingGuide: "строка",
+        contextChain: { icon: "format_quote" },
+      },
+    ]);
+
+    const result = (await enrichBookSnapshots({
+      a1: { id: "a1", title: "Анна Каренина", author: "Лев Толстой" },
+    })) as Record<string, Record<string, unknown>>;
+
+    expect(result.a1.slug).toBe("anna-karenina");
+    expect(result.a1).not.toHaveProperty("targetAudience");
+    expect(result.a1).not.toHaveProperty("quote");
   });
 });

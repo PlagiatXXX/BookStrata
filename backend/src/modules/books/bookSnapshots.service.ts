@@ -17,6 +17,31 @@ export function normalizeSnapshotText(value: string): string {
   return value.toLowerCase().trim().replace(/ё/g, "е").replace(/\s+/g, " ");
 }
 
+/** Непустая строка или undefined (пробелы считаем пустотой). */
+function nonEmptyString(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+/** «Кому зайдёт» из AI-паспорта книги (Book.readingGuide.target_audience). */
+function extractTargetAudience(readingGuide: unknown): string | undefined {
+  if (!readingGuide || typeof readingGuide !== "object" || Array.isArray(readingGuide)) {
+    return undefined;
+  }
+  return nonEmptyString((readingGuide as Record<string, unknown>).target_audience);
+}
+
+/** Цитата из блока «Погружение в контекст» (Book.contextChain, icon = format_quote). */
+function extractContextQuote(contextChain: unknown): string | undefined {
+  if (!Array.isArray(contextChain)) return undefined;
+  const quoteItem = contextChain.find(
+    (item): item is Record<string, unknown> =>
+      !!item && typeof item === "object" && (item as Record<string, unknown>).icon === "format_quote",
+  );
+  return quoteItem ? nonEmptyString(quoteItem.text) : undefined;
+}
+
 /**
  * Добавляет slug опубликованных каталоговых книг в снимки.
  * Возвращает новый объект (исходный не мутируется). Не найдено → снимок без изменений.
@@ -52,6 +77,8 @@ export async function enrichBookSnapshots(
         author: true,
         slug: true,
         coverImageUrl: true,
+        readingGuide: true,
+        contextChain: true,
         authorRel: { select: { slug: true } },
       },
     }),
@@ -63,14 +90,27 @@ export async function enrichBookSnapshots(
     if (a.slug) authorSlugByName.set(normalizeSnapshotText(a.name), a.slug);
   }
 
-  const matchByKey = new Map<string, { slug: string; coverImageUrl: string; authorRelSlug?: string | null }>();
+  const matchByKey = new Map<
+    string,
+    {
+      slug: string;
+      coverImageUrl: string;
+      authorRelSlug?: string | null;
+      targetAudience?: string;
+      quote?: string;
+    }
+  >();
   for (const b of catalog) {
     if (!b.slug) continue;
     const author = b.author ? normalizeSnapshotText(b.author) : "";
+    const targetAudience = extractTargetAudience(b.readingGuide);
+    const quote = extractContextQuote(b.contextChain);
     matchByKey.set(`${normalizeSnapshotText(b.title)}|${author}`, {
       slug: b.slug,
       coverImageUrl: b.coverImageUrl,
       authorRelSlug: b.authorRel?.slug ?? null,
+      ...(targetAudience ? { targetAudience } : {}),
+      ...(quote ? { quote } : {}),
     });
   }
 
@@ -92,6 +132,8 @@ export async function enrichBookSnapshots(
               status: "published",
               // Обложка — из каталога (единый источник), фолбэк — редакторская карточка
               coverImageUrl: match.coverImageUrl || (snap as { coverImageUrl?: unknown }).coverImageUrl,
+              ...(match.targetAudience ? { targetAudience: match.targetAudience } : {}),
+              ...(match.quote ? { quote: match.quote } : {}),
             }
           : {}),
         ...(authorSlug ? { authorSlug } : {}),
