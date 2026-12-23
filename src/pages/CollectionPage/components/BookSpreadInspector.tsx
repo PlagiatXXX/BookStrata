@@ -209,17 +209,13 @@ export function BookSpreadInspector({
               aria-labelledby={tabs.length > 1 ? `spread-tab-${activeTab.id}` : undefined}
               className="book-spread__page"
             >
-              {activeTab.id === "quote" ? (
-                <p className="book-spread__text book-spread__text--quote">
-                  «{activeTab.text}»
-                </p>
-              ) : (
-                <p className="book-spread__text">
-                  {activeTab.id === "plot"
-                    ? truncateBookAnnotation(activeTab.text)
-                    : activeTab.text}
-                </p>
-              )}
+              <p
+                className={`book-spread__text${activeTab.id === "quote" ? " book-spread__text--quote" : ""}`}
+              >
+                {activeTab.id === "plot"
+                  ? truncateBookAnnotation(activeTab.text)
+                  : activeTab.text}
+              </p>
             </div>
           )}
 

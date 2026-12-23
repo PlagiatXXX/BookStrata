@@ -61,6 +61,15 @@ describe("BookSpreadInspector", () => {
     expect(screen.getByRole("tabpanel")).toHaveTextContent("Тем, кто любит сатиру и добрый юмор");
   });
 
+  it("не добавляет лишние кавычки к цитате, которая уже в кавычках", () => {
+    renderInspector({
+      book: { ...baseBook, quote: "«Жил-был стрелец — и был он молодец»" },
+    });
+    fireEvent.click(screen.getByRole("tab", { name: "Цитата" }));
+    expect(screen.getByRole("tabpanel")).toHaveTextContent("«Жил-был стрелец — и был он молодец»");
+    expect(screen.getByRole("tabpanel").textContent).toBe("«Жил-был стрелец — и был он молодец»");
+  });
+
   it("не рисует вкладки, если кроме сюжета ничего нет", () => {
     renderInspector({ book: { ...baseBook, quote: null, targetAudience: null } });
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
