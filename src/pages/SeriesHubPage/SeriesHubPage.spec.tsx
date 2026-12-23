@@ -322,6 +322,31 @@ describe("SeriesHubPage", () => {
     expect(listSeriesMock).toHaveBeenCalledTimes(2);
   });
 
+  it("при первой загрузке показывает skeleton с резервом места под счётчик и жанры, а не спиннер", async () => {
+    let resolveList!: (value: PublicSeriesListResult) => void;
+    listSeriesMock.mockImplementationOnce(
+      () =>
+        new Promise<PublicSeriesListResult>((resolve) => {
+          resolveList = resolve;
+        }),
+    );
+    const { container } = renderHub();
+
+    // Спиннера во всю страницу нет — layout не «прыгает» при появлении данных:
+    // счётчик и блок жанров занимают место уже в loading-состоянии.
+    expect(container.querySelector("[data-loading]")).toBeNull();
+    expect(screen.getByTestId("series-count-placeholder")).toBeInTheDocument();
+    expect(screen.getByTestId("genre-filters-skeleton")).toBeInTheDocument();
+    expect(screen.getByTestId("series-grid-skeleton")).toBeInTheDocument();
+
+    resolveList(SAMPLE_LIST);
+    expect(await screen.findByRole("link", { name: /Гарри Поттер/i })).toHaveAttribute(
+      "href",
+      "/series/garri-potter",
+    );
+    expect(screen.queryByTestId("series-grid-skeleton")).not.toBeInTheDocument();
+  });
+
   it("показывает пустое состояние при отсутствии совпадений", async () => {
     listSeriesMock.mockResolvedValue({
       items: [],

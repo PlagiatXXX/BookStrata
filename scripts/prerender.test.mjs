@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 // escapeHtml экспортируется из prerender.mjs для тестирования
 // (импорт файла не запускает prerender: main() вызывается только напрямую)
-import { escapeHtml, filterRoutes, parseOnlyArgs, parseCoreOnlyArg, stripToastMarkup, stripDynamicModulepreloads, tuneBookFontPreloads, stripPreviewOrigin, selectTopicRoutes, strictPrerenderFailed } from "./prerender.mjs";
+import { escapeHtml, filterRoutes, parseOnlyArgs, parseCoreOnlyArg, stripToastMarkup, stripDynamicModulepreloads, tuneBookFontPreloads, stripFooterStylesheet, stripPreviewOrigin, selectTopicRoutes, strictPrerenderFailed } from "./prerender.mjs";
 
 describe("escapeHtml (prerender fallback XSS-гвард)", () => {
   it("экранирует HTML-инъекцию в заголовке тир-листа", () => {
@@ -192,8 +192,11 @@ describe("tuneBookFontPreloads (шрифты на страницах книг)",
     expect(tuneBookFontPreloads(result, "/")).toBe(result);
   });
 
-  it("для остальных маршрутов ничего не меняет", () => {
-    expect(tuneBookFontPreloads(page, "/collections/horror")).toBe(page);
+  it("для остальных маршрутов убирает preload space-grotesk (нужен только лендингу)", () => {
+    const result = tuneBookFontPreloads(page, "/collections/horror");
+    expect(result).not.toContain("space-grotesk-latin.woff2");
+    expect(result).toContain('href="/fonts.css"');
+    expect(result).toContain("</head>");
   });
 
   it("не дублирует шрифты, если они уже предзагружены", () => {
@@ -209,6 +212,21 @@ describe("tuneBookFontPreloads (шрифты на страницах книг)",
   it("обрабатывает пустой html и нестроковый путь", () => {
     expect(tuneBookFontPreloads("", "/books/x")).toBe("");
     expect(tuneBookFontPreloads(page, undefined)).toBe(page);
+  });
+});
+
+describe("stripFooterStylesheet (Footer CSS не блокирует первый рендер)", () => {
+  it("убирает блокирующий link Footer CSS из снимка, остальные стили не трогает", () => {
+    const raw = `<head><link rel="stylesheet" href="/assets/index-ceYduPmD.css"><link rel="stylesheet" crossorigin="" href="/assets/Footer-B_UboFnS.css"><link rel="stylesheet" href="/fonts.css"></head>`;
+    const result = stripFooterStylesheet(raw);
+    expect(result).not.toContain("Footer-B_UboFnS.css");
+    expect(result).toContain('href="/assets/index-ceYduPmD.css"');
+    expect(result).toContain('href="/fonts.css"');
+  });
+
+  it("обрабатывает пустую строку или undefined", () => {
+    expect(stripFooterStylesheet("")).toBe("");
+    expect(stripFooterStylesheet(undefined)).toBe("");
   });
 });
 

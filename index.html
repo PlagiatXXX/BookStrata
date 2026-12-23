@@ -48,8 +48,11 @@
     <meta property="og:locale" content="ru_RU" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="telegram:channel" content="@bookstrata" />
-    <!-- Preload критических шрифтов (hero LCP) -->
+    <!-- Preload критических шрифтов: Space Grotesk — hero лендинга, Montserrat/Onest cyrillic —
+         основной интерфейс кириллицей (без preload swap сдвигал layout, CLS) -->
     <link rel="preload" as="font" type="font/woff2" href="/fonts/space-grotesk-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/montserrat-cyrillic.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/onest-cyrillic.woff2" crossorigin />
     <!-- Self-hosted fonts (кэшируемый CSS для всех гарнитур сайта) -->
     <link rel="stylesheet" href="/fonts.css" />
 

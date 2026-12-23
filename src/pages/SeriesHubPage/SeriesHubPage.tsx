@@ -6,7 +6,6 @@ import { Breadcrumbs } from "@/components/SEO/Breadcrumbs";
 import { Header } from "@/ui/Header";
 import { Footer } from "@/ui/Footer";
 import { MobileBottomNav } from "@/ui/MobileBottomNav";
-import { Spinner } from "@/components/Spinner";
 import { pluralize } from "@/lib/plural";
 import type { PublicSeriesSort, PublicSeriesSummary } from "@/lib/seriesApi";
 import { resolveGenreTopicHref } from "@/pages/SeriesPage/seriesInsights";
@@ -14,6 +13,9 @@ import { useSeriesHub } from "./hooks/useSeriesHub";
 
 const SITE_URL = import.meta.env.VITE_SITE_URL || "https://bookstrata.ru";
 const PAGE_SIZE = 48;
+
+/** Ширины skeleton-пилюль жанров при первой загрузке: высота ряда как у реальных кнопок. */
+const GENRE_SKELETON_WIDTHS = [110, 80, 150, 95, 70, 130, 105, 85, 140, 90, 75, 120];
 
 const SORT_OPTIONS: { value: PublicSeriesSort; label: string }[] = [
   { value: "popular", label: "По рейтингу" },
@@ -43,6 +45,8 @@ function SeriesCoversCollage({ item }: { item: PublicSeriesSummary }) {
         <img
           src={covers[0]}
           alt={item.name}
+          width={80}
+          height={120}
           loading="lazy"
           className="w-full h-full object-cover"
         />
@@ -61,6 +65,8 @@ function SeriesCoversCollage({ item }: { item: PublicSeriesSummary }) {
           <img
             src={src}
             alt={idx === 0 ? item.name : ""}
+            width={64}
+            height={96}
             loading="lazy"
             className="w-full h-full object-cover"
           />
@@ -168,12 +174,18 @@ export default function SeriesHubPage() {
             <p className="text-[15px] leading-relaxed text-white/75 max-w-2xl">
               {description}
             </p>
-            {data && (
-              <p className="mt-4 text-xs text-white/55">
-                В каталоге {total}{" "}
-                {pluralize(total, ["цикл", "цикла", "циклов"])}
-              </p>
-            )}
+            {/* Строка счётчика рендерится всегда (min-h = высота строки text-xs):
+                без неё появление текста после загрузки данных сдвигало фильтры вниз (CLS). */}
+            <p className="mt-4 min-h-4 text-xs text-white/55">
+              {data ? (
+                <>
+                  В каталоге {total}{" "}
+                  {pluralize(total, ["цикл", "цикла", "циклов"])}
+                </>
+              ) : (
+                <span data-testid="series-count-placeholder">&nbsp;</span>
+              )}
+            </p>
           </header>
 
           {/* Панель поиска, сортировки и жанров */}
@@ -222,7 +234,7 @@ export default function SeriesHubPage() {
               </div>
             </div>
 
-            {availableGenres.length > 0 && (
+            {availableGenres.length > 0 ? (
               <div
                 role="group"
                 aria-label="Фильтр по жанру"
@@ -265,13 +277,59 @@ export default function SeriesHubPage() {
                   );
                 })}
               </div>
-            )}
+            ) : isLoading && !data ? (
+              /* Skeleton жанров при первой загрузке: те же высота ряда и отступы,
+                 что у реальных кнопок, — блок не «появляется» после данных (CLS). */
+              <div
+                role="group"
+                aria-label="Фильтр по жанру"
+                aria-busy="true"
+                data-testid="genre-filters-skeleton"
+                className="flex flex-wrap items-center gap-2"
+              >
+                {GENRE_SKELETON_WIDTHS.map((width, idx) => (
+                  <span
+                    key={idx}
+                    aria-hidden="true"
+                    className="h-7 rounded-full border border-white/10 bg-white/4"
+                    style={{ width }}
+                  />
+                ))}
+              </div>
+            ) : null}
           </section>
 
           {/* Контент: загрузка / ошибка / пусто / сетка карточек */}
           {isLoading ? (
-            <div className="py-16 flex justify-center" data-loading>
-              <Spinner size="lg" />
+            /* Skeleton сетки вместо спиннера: без него блок результатов появлялся
+               после загрузки и сдвигался относительно prerender-разметки (CLS). */
+            <div
+              role="region"
+              aria-label="Результаты каталога циклов"
+              aria-busy="true"
+              data-testid="series-grid-skeleton"
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
+            >
+              {Array.from({ length: 6 }, (_, idx) => (
+                <div
+                  key={idx}
+                  aria-hidden="true"
+                  className="rounded-2xl border border-white/10 bg-white/3 p-5 animate-pulse"
+                >
+                  <div className="flex items-start gap-4">
+                    <div className="w-16 aspect-2/3 shrink-0 rounded-lg bg-white/5" />
+                    <div className="flex-1 space-y-2.5">
+                      <div className="h-5 w-3/4 rounded bg-white/5" />
+                      <div className="h-3.5 w-1/2 rounded bg-white/5" />
+                      <div className="h-3.5 w-2/5 rounded bg-white/5" />
+                    </div>
+                  </div>
+                  <div className="mt-4 space-y-2 border-t border-white/8 pt-3">
+                    <div className="h-3.5 w-full rounded bg-white/5" />
+                    <div className="h-3.5 w-4/5 rounded bg-white/5" />
+                  </div>
+                </div>
+              ))}
             </div>
           ) : isError ? (
             <div

@@ -98,9 +98,22 @@ export function stripDynamicModulepreloads(html) {
 }
 
 /**
+ * Убирает блокирующий `<link rel="stylesheet">` Footer CSS из статичного снимка.
+ * Vite вставляет его в head (Footer — ниже первого экрана), и он попадает в
+ * аудит render-blocking, хотя футер не нужен для FCP/LCP. При старте приложения
+ * Vite-preload-хелпер сам добавит стили при загрузке чанка Footer — как в SPA.
+ */
+export function stripFooterStylesheet(html) {
+  if (!html) return "";
+  return html.replace(/<link\b[^>]*href="\/assets\/Footer-[^"]+\.css"[^>]*>\s*/gi, "");
+}
+
+/**
  * На главной первый экран использует Space Grotesk и Manrope (включая S и D).
  * Страница книги (вариант A, для пререндера и ботов) использует
  * Cormorant Garamond и PT Sans — их и предзагружаем.
+ * На всех остальных маршрутах preload Space Grotesk (нужен только лендингу)
+ * снимаем — он конкурирует за канал с основным Montserrat/Onest cyrillic.
  */
 export function tuneBookFontPreloads(html, routePath) {
   if (!html) return "";
@@ -111,8 +124,16 @@ export function tuneBookFontPreloads(html, routePath) {
     if (!preloads.length) return html;
     return html.replace(/<link\b[^>]*rel="(?:preload|stylesheet)"[^>]*>|<\/head>/i, `${preloads.join("\n    ")}\n    $&`);
   }
-  if (typeof routePath !== "string" || !routePath.startsWith("/books/")) {
+  if (typeof routePath !== "string") {
     return html;
+  }
+  if (!routePath.startsWith("/books/")) {
+    // Space Grotesk нужен только hero лендинга — на остальных маршрутах
+    // его preload лишь конкурирует за канал с Montserrat/Onest cyrillic.
+    return html.replace(
+      /<link[^>]*rel="preload"[^>]*space-grotesk-latin\.woff2[^>]*>\s*/gi,
+      "",
+    );
   }
 
   let result = html.replace(
@@ -1714,7 +1735,7 @@ async function processRoute(browser, route) {
 
     // Очищаем тоасты (sileo), дублирующиеся теги в <head> и служебные
     // modulepreload-ссылки, добавленные Vite во время исполнения страницы.
-    html = stripPreviewOrigin(stripDynamicModulepreloads(stripToastMarkup(deduplicateHeadTags(html))));
+    html = stripPreviewOrigin(stripFooterStylesheet(stripDynamicModulepreloads(stripToastMarkup(deduplicateHeadTags(html)))));
     // Предзагрузка шрифтов первого экрана для главной и страниц книг.
     html = tuneBookFontPreloads(html, route.path);
 

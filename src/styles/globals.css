@@ -51,8 +51,8 @@
   --global-border: #000000;
   --global-border-width: 2px;
   --global-shadow-offset: 2px;
-  --global-font-display: "Montserrat", "Space Grotesk", sans-serif;
-  --global-font-body: "Onest", "Manrope", sans-serif;
+  --global-font-display: "Montserrat", "Montserrat Fallback", "Space Grotesk", sans-serif;
+  --global-font-body: "Onest", "Onest Fallback", "Manrope", sans-serif;
   --global-font-mono: "JetBrains Mono", ui-monospace, monospace;
   --global-surface-lowest: #000000;
   --global-surface-low: #1a1a1a;
@@ -126,8 +126,8 @@
   --color-primary: #8b5cf6;
 
   /* ── Font families ── */
-  --font-body: "Onest", "Manrope", system-ui, -apple-system, sans-serif;
-  --font-display: "Montserrat", "Space Grotesk", "Manrope", system-ui, sans-serif;
+  --font-body: "Onest", "Onest Fallback", "Manrope", system-ui, -apple-system, sans-serif;
+  --font-display: "Montserrat", "Montserrat Fallback", "Space Grotesk", "Manrope", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   /* ── Fluid type scale ── */
