@@ -88,7 +88,7 @@ export async function getShelf(userId: number): Promise<ShelfEntry[]> {
         },
       },
     },
-    orderBy: { createdAt: "asc" },
+    orderBy: [{ sortOrder: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
   });
   return rows.map((row) => {
     const edition = row.book.externalId ? row.book : row.book.editionMatch;
@@ -119,6 +119,16 @@ export interface ShelfBookEntry {
     clientId: string | null;
   }>;
   reason: string | null;
+  /** Порядок во вкладке «Все книги» (null — в конец) */
+  sortOrder: number | null;
+  /** Порядок во вкладке своего статуса (null — в конец) */
+  statusSortOrder: number | null;
+  /** Явный разрыв ряда во вкладке «Все книги» */
+  rowStart?: boolean;
+  /** Явный разрыв ряда внутри вкладки статуса */
+  statusRowStart?: boolean;
+  /** Дата добавления на полку — tie-break для null-порядков */
+  createdAt: Date;
   book: {
     id: number;
     title: string;
@@ -168,13 +178,18 @@ export async function getShelfBooks(userId: number): Promise<ShelfBookEntry[]> {
         },
       },
     },
-    orderBy: { createdAt: "asc" },
+    orderBy: [{ sortOrder: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
   });
   return rows.map((row) => ({
     bookId: row.bookId,
     status: row.status as ShelfStatus,
     plannedStartAt: row.plannedStartAt ?? null,
     reason: row.reason ?? null,
+    sortOrder: row.sortOrder ?? null,
+    statusSortOrder: row.statusSortOrder ?? null,
+    rowStart: row.rowStart ?? false,
+    statusRowStart: row.statusRowStart ?? false,
+    createdAt: row.createdAt,
     readingSessions: row.readingSessions ?? [],
     book: {
       id: row.book.id,
@@ -333,6 +348,31 @@ export async function setShelfStatus(
     select: { status: true },
   });
 
+  // Новая книга или смена статуса — книга встаёт в конец «Всех книг» и в конец
+  // нового статуса; прежние разрывы рядов не переносим. Повторная установка
+  // того же статуса порядок не меняет.
+  const statusChanged = previous != null && previous.status !== status;
+  const needsAppend = previous == null || statusChanged;
+  let appendOrder:
+    | { sortOrder: number; statusSortOrder: number }
+    | undefined;
+  if (needsAppend) {
+    const [globalMax, statusMax] = await Promise.all([
+      prisma.bookStatus.aggregate({
+        where: { userId },
+        _max: { sortOrder: true },
+      }),
+      prisma.bookStatus.aggregate({
+        where: { userId, status },
+        _max: { statusSortOrder: true },
+      }),
+    ]);
+    appendOrder = {
+      sortOrder: (globalMax?._max?.sortOrder ?? -1) + 1,
+      statusSortOrder: (statusMax?._max?.statusSortOrder ?? -1) + 1,
+    };
+  }
+
   const trimmedReason = reason?.trim() ? reason.trim().slice(0, 500) : null;
   const row = await prisma.bookStatus.upsert({
     where: { bookId_userId: { bookId, userId } },
@@ -340,10 +380,21 @@ export async function setShelfStatus(
       bookId,
       userId,
       status,
+      ...(appendOrder ?? {}),
+      rowStart: false,
+      statusRowStart: false,
       reason: status === "anhol" ? trimmedReason : null,
     },
     update: {
       status,
+      ...(statusChanged && appendOrder
+        ? {
+            sortOrder: appendOrder.sortOrder,
+            statusSortOrder: appendOrder.statusSortOrder,
+            rowStart: false,
+            statusRowStart: false,
+          }
+        : {}),
       ...(status === "want_to_read" ? {} : { plannedStartAt: null }),
       // Причина живёт только в «Анхоле»: ушла из него — очищаем;
       // в «Анхоле» без нового текста (undefined) — сохраняем прежнюю
@@ -697,4 +748,52 @@ export async function importShelf(
   }
 
   return { imported, skipped };
+}
+
+/**
+ * Переупорядочивание полки после drag-and-drop. Вкладки независимы:
+ * - без status: порядок «Всех книг» — sortOrder, разрывы рядов — rowStart;
+ * - со status: порядок вкладки статуса — statusSortOrder, разрывы —
+ *   statusRowStart; остальные книги и глобальный порядок не трогаются.
+ * Не попавшие в список книги дописываются в прежнем порядке, чужие id
+ * игнорируются. Возвращает число книг в изменённой области.
+ */
+export async function reorderShelf(
+  userId: number,
+  bookIds: number[],
+  status?: ShelfStatus,
+  rowStartIds?: number[],
+): Promise<number> {
+  const rows = await prisma.bookStatus.findMany({
+    where: status ? { userId, status } : { userId },
+    select: { bookId: true },
+    orderBy: status
+      ? [
+          { statusSortOrder: { sort: "asc", nulls: "last" } },
+          { createdAt: "asc" },
+        ]
+      : [{ sortOrder: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
+  });
+
+  const existing = new Set(rows.map((row) => row.bookId));
+  const seen = new Set<number>();
+  const ordered = [
+    ...bookIds.filter((id) => existing.has(id) && !seen.has(id) && seen.add(id)),
+    ...rows.map((row) => row.bookId).filter((id) => !seen.has(id)),
+  ];
+
+  const rowStartSet = rowStartIds ? new Set(rowStartIds) : null;
+  const orderKey = status ? "statusSortOrder" : "sortOrder";
+  const flagKey = status ? "statusRowStart" : "rowStart";
+
+  await prisma.$transaction(async (tx) => {
+    for (const [index, bookId] of ordered.entries()) {
+      const data = {
+        [orderKey]: index,
+        ...(rowStartSet ? { [flagKey]: rowStartSet.has(bookId) } : {}),
+      };
+      await tx.bookStatus.updateMany({ where: { userId, bookId }, data });
+    }
+  });
+  return ordered.length;
 }

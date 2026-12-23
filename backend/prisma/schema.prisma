@@ -290,6 +290,14 @@ model BookStatus {
   bookId    Int
   userId    Int
   status    String   // "read" | "want_to_read" | "reading" | "anhol"
+  // Порядок книг во вкладке «Все книги» (drag-and-drop); null — в конец
+  sortOrder Int?     @map("sort_order")
+  // Порядок книг внутри вкладки своего статуса (drag-and-drop); null — в конец
+  statusSortOrder Int? @map("status_sort_order")
+  // Книга начинает новый ряд шкафа во вкладке «Все книги» (явный разрыв ряда)
+  rowStart  Boolean  @default(false) @map("row_start")
+  // Разрыв ряда внутри вкладки статуса (у вкладок свой срез порядка книг)
+  statusRowStart Boolean @default(false) @map("status_row_start")
   plannedStartAt DateTime? @map("planned_start_at")
   // Причина попадания в «Анхол» (короткое описание от пользователя)
   reason    String?  @map("reason")

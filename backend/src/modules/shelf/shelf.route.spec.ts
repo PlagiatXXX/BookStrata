@@ -16,6 +16,8 @@ vi.mock("../../lib/prisma.js", () => {
       findUnique: vi.fn(),
       upsert: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
+      aggregate: vi.fn(),
       deleteMany: vi.fn(),
     },
     bookReadingVote: {
@@ -199,6 +201,8 @@ describe("Shelf Routes", () => {
     it("должен установить статус книги по числовому ключу", async () => {
       const { prisma } = await import("../../lib/prisma.js");
       vi.mocked(prisma.book.findUnique).mockResolvedValue({ id: 10 } as any);
+      vi.mocked(prisma.bookStatus.findUnique).mockResolvedValue(null);
+      vi.mocked(prisma.bookStatus.aggregate).mockResolvedValue(null as any);
       vi.mocked(prisma.bookStatus.upsert).mockResolvedValue({
         bookId: 10,
         status: "read",
@@ -217,7 +221,16 @@ describe("Shelf Routes", () => {
       expect(prisma.bookStatus.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { bookId_userId: { bookId: 10, userId: 1 } },
-          create: { bookId: 10, userId: 1, status: "read", reason: null },
+          create: {
+            bookId: 10,
+            userId: 1,
+            status: "read",
+            sortOrder: 0,
+            statusSortOrder: 0,
+            rowStart: false,
+            statusRowStart: false,
+            reason: null,
+          },
         }),
       );
     });
@@ -290,6 +303,84 @@ describe("Shelf Routes", () => {
 
       expect(res.statusCode).toBe(200);
       expect(res.json().data.status).toBe("reading");
+    });
+  });
+
+  describe("PUT /api/shelf/reorder", () => {
+    it("переупорядочивает полку и возвращает число книг", async () => {
+      const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.bookStatus.findMany).mockResolvedValue([
+        { bookId: 1, status: "read" },
+        { bookId: 2, status: "want_to_read" },
+      ] as any);
+      vi.mocked(prisma.bookStatus.updateMany).mockResolvedValue({ count: 1 } as any);
+      vi.mocked(prisma.$transaction).mockImplementationOnce(async (cb: any) =>
+        cb(prisma),
+      );
+
+      const res = await app.inject({
+        method: "PUT",
+        url: "/api/shelf/reorder",
+        headers: { authorization: "Bearer user-token" },
+        payload: { bookIds: [2, 1], rowStartIds: [2] },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().data).toEqual({ updated: 2 });
+      expect(prisma.bookStatus.updateMany).toHaveBeenNthCalledWith(1, {
+        where: { userId: 1, bookId: 2 },
+        data: { sortOrder: 0, rowStart: true },
+      });
+    });
+
+    it("переупорядочивает вкладку статуса через statusSortOrder", async () => {
+      const { prisma } = await import("../../lib/prisma.js");
+      vi.mocked(prisma.bookStatus.findMany).mockResolvedValue([
+        { bookId: 1, status: "read" },
+        { bookId: 2, status: "read" },
+      ] as any);
+      vi.mocked(prisma.bookStatus.updateMany).mockResolvedValue({ count: 1 } as any);
+      vi.mocked(prisma.$transaction).mockImplementationOnce(async (cb: any) =>
+        cb(prisma),
+      );
+
+      const res = await app.inject({
+        method: "PUT",
+        url: "/api/shelf/reorder",
+        headers: { authorization: "Bearer user-token" },
+        payload: { bookIds: [2, 1], status: "read", rowStartIds: [2] },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().data).toEqual({ updated: 2 });
+      expect(prisma.bookStatus.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: 1, status: "read" } }),
+      );
+      expect(prisma.bookStatus.updateMany).toHaveBeenNthCalledWith(1, {
+        where: { userId: 1, bookId: 2 },
+        data: { statusSortOrder: 0, statusRowStart: true },
+      });
+    });
+
+    it("требует авторизацию", async () => {
+      const res = await app.inject({
+        method: "PUT",
+        url: "/api/shelf/reorder",
+        payload: { bookIds: [1] },
+      });
+
+      expect(res.statusCode).toBe(401);
+    });
+
+    it("отклоняет пустой список книг", async () => {
+      const res = await app.inject({
+        method: "PUT",
+        url: "/api/shelf/reorder",
+        headers: { authorization: "Bearer user-token" },
+        payload: { bookIds: [] },
+      });
+
+      expect(res.statusCode).toBe(400);
     });
   });
 

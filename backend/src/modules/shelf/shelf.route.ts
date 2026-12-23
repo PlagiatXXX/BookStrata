@@ -5,6 +5,7 @@ import {
   setShelfStatusSchema,
   importShelfSchema,
   removeShelfBooksSchema,
+  reorderShelfSchema,
   updateReadingSessionSchema,
   createReadingSessionSchema,
   updatePlannedStartDateSchema,
@@ -13,6 +14,7 @@ import type {
   SetShelfStatusBody,
   ShelfImportBody,
   ShelfRemoveBooksBody,
+  ReorderShelfBody,
   UpdateReadingSessionBody,
   UpdatePlannedStartDateBody,
 } from "./shelf.schema.js";
@@ -32,6 +34,7 @@ import {
   getShelfVisibility,
   setShelfVisibility,
   getPublicShelfByUsername,
+  reorderShelf,
 } from "./shelf.service.js";
 import {
   buildPublicShelfSeoHtml,
@@ -279,6 +282,25 @@ export async function shelfRoutes(fastify: FastifyInstance) {
       const userId = (request as FastifyRequest).user!.userId;
       const result = await removeShelfBooks(userId, request.body.bookKeys);
       return reply.send(createSuccessResponse(result));
+    },
+  );
+
+  // PUT /api/shelf/reorder — переупорядочить полку после drag-and-drop
+  fastify.put<{ Body: ReorderShelfBody }>(
+    "/reorder",
+    {
+      preHandler: [authMiddleware],
+      schema: reorderShelfSchema,
+    },
+    async (request, reply) => {
+      const userId = (request as FastifyRequest).user!.userId;
+      const updated = await reorderShelf(
+        userId,
+        request.body.bookIds,
+        request.body.status,
+        request.body.rowStartIds,
+      );
+      return reply.send(createSuccessResponse({ updated }));
     },
   );
 

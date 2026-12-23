@@ -20,6 +20,8 @@ export interface Book {
   targetAudience?: string | null;
   /** Цитата из блока format_quote в contextChain книги (обогащается в снимке коллекции) */
   quote?: string | null;
+  /** Полка: книга начинает новый ряд шкафа (явный разрыв ряда) */
+  rowStart?: boolean;
 }
 
 export interface Tier {

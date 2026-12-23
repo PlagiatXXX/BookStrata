@@ -125,6 +125,16 @@ export interface ShelfBookEntry {
   plannedStartAt: string | null;
   /** Причина книги в «Анхоле» (только для статуса anhol) */
   reason?: string | null;
+  /** Порядок во вкладке «Все книги» */
+  sortOrder?: number | null;
+  /** Порядок во вкладке своего статуса */
+  statusSortOrder?: number | null;
+  /** Книга начинает новый ряд шкафа во вкладке «Все книги» */
+  rowStart?: boolean;
+  /** Разрыв ряда внутри вкладки статуса (у вкладок свой срез порядка) */
+  statusRowStart?: boolean;
+  /** Дата добавления на полку (ISO) — tie-break для null-порядков */
+  createdAt?: string;
   book: ShelfBook;
   readingSessions: ShelfReadingSession[];
 }
@@ -269,6 +279,24 @@ export async function apiUpdatePlannedStartDate(
 /** Снять отметку с книги (по ключу; числовые ключи удаляют, остальные — no-op) */
 export async function apiRemoveShelfStatus(bookKey: string): Promise<void> {
   await apiClient.delete(`/shelf/books/${encodeURIComponent(bookKey)}`);
+}
+
+interface ApiReorderResponse {
+  updated: number;
+}
+
+/** Переупорядочить книги полки после drag-and-drop (в пределах статуса) */
+export async function apiReorderShelf(
+  bookIds: number[],
+  status?: ShelfStatus,
+  rowStartIds?: number[],
+): Promise<number> {
+  const result = await apiClient.put<ApiReorderResponse>("/shelf/reorder", {
+    bookIds,
+    ...(status ? { status } : {}),
+    ...(rowStartIds ? { rowStartIds } : {}),
+  });
+  return result.updated;
 }
 
 /** Снять отметки с набора книг одним запросом (секция/вся полка) */

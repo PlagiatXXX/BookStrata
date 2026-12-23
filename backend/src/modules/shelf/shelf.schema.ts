@@ -303,6 +303,43 @@ export const removeShelfBooksSchema = {
   },
 } as const;
 
+// Используется только для вывода типа ReorderShelfBody — body валидируется JSON Schema ниже
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const reorderBodySchema = z.object({
+  bookIds: z.array(z.number().int().positive()).min(1).max(10000),
+  status: shelfStatusSchema.optional(),
+  rowStartIds: z.array(z.number().int().positive()).max(10000).optional(),
+});
+
+export const reorderShelfSchema = {
+  description: "Переупорядочить книги полки drag-and-drop (порядок внутри статуса)",
+  tags: ["Shelf"],
+  body: {
+    type: "object",
+    required: ["bookIds"],
+    properties: {
+      bookIds: {
+        type: "array",
+        minItems: 1,
+        maxItems: 10000,
+        items: { type: "integer", minimum: 1 },
+      },
+      status: {
+        type: "string",
+        enum: ["read", "want_to_read", "reading", "anhol"],
+      },
+      rowStartIds: {
+        type: "array",
+        maxItems: 10000,
+        items: { type: "integer", minimum: 1 },
+        description: "Книги, начинающие новый ряд шкафа (явные разрывы рядов)",
+      },
+    },
+    additionalProperties: false,
+  },
+} as const;
+
+export type ReorderShelfBody = z.infer<typeof reorderBodySchema>;
 export type SetShelfStatusBody = z.infer<typeof setStatusBodySchema>;
 export type ShelfImportBody = z.infer<typeof importBodySchema>;
 export type ShelfRemoveBooksBody = z.infer<typeof removeBooksBodySchema>;
