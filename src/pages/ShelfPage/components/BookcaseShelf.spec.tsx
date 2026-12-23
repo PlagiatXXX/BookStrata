@@ -25,4 +25,51 @@ describe("BookcaseShelf — плотность ряда", () => {
     // шестая книга (279) уже не влезает — ждём 5 книг в первом ряду
     expect(firstRow?.querySelectorAll(".bc-book")).toHaveLength(5);
   });
+
+  it("книга с rowStart=true начинает новый ряд, даже если в текущем есть место", () => {
+    Object.defineProperty(window, "innerWidth", {
+      value: 1200,
+      configurable: true,
+    });
+    const marked: Book[] = books.slice(0, 2).map((book, index) =>
+      index === 1 ? { ...book, rowStart: true } : book,
+    );
+
+    const { container } = render(
+      <BookcaseShelf books={marked} onSelect={vi.fn()} onHover={vi.fn()} />,
+    );
+
+    const rows = container.querySelectorAll(".bc-rw");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.querySelectorAll(".bc-book")).toHaveLength(1);
+    expect(rows[1]?.querySelectorAll(".bc-book")).toHaveLength(1);
+  });
+
+  it("по умолчанию все ряды закрыты и добавление книги в конец не раскрывает ряд", () => {
+    Object.defineProperty(window, "innerWidth", {
+      value: 1200,
+      configurable: true,
+    });
+    const { container, rerender } = render(
+      <BookcaseShelf
+        books={books.slice(0, 2)}
+        onSelect={vi.fn()}
+        onHover={vi.fn()}
+      />,
+    );
+
+    expect(container.querySelectorAll(".bc-book.is-open")).toHaveLength(0);
+    expect(
+      container.querySelectorAll('.bc-hit[aria-pressed="true"]'),
+    ).toHaveLength(0);
+
+    rerender(
+      <BookcaseShelf books={books.slice(0, 3)} onSelect={vi.fn()} onHover={vi.fn()} />,
+    );
+
+    expect(container.querySelectorAll(".bc-book.is-open")).toHaveLength(0);
+    expect(
+      container.querySelectorAll('.bc-hit[aria-pressed="true"]'),
+    ).toHaveLength(0);
+  });
 });

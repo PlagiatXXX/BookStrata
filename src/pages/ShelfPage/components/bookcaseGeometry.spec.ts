@@ -4,8 +4,10 @@ import {
   colorFor,
   GAP,
   layoutRow,
+  moveBook,
   pickBreakpoint,
   readableText,
+  reflowRows,
   rowOffset,
   SPINE_PALETTE,
   thicknessFor,
@@ -32,11 +34,91 @@ describe("chunkRows", () => {
     expect(chunkRows(many, 1000).map((row) => row.length)).toEqual([8]);
   });
 
+  it("начинает новый ряд с книги, помеченной rowStart, даже если место осталось", () => {
+    const items = [
+      { thickness: 10 },
+      { thickness: 10 },
+      { thickness: 10, rowStart: true },
+      { thickness: 10 },
+    ];
+    expect(chunkRows(items, 1000).map((r) => r.length)).toEqual([2, 2]);
+    // Первая книга с rowStart не создаёт пустой ряд
+    expect(
+      chunkRows([{ thickness: 10, rowStart: true }, { thickness: 10 }], 1000).map(
+        (r) => r.length,
+      ),
+    ).toEqual([2]);
+  });
+
   it("учитывает зазор GAP между книгами", () => {
     const items = [40, 40].map((thickness) => ({ thickness }));
     // 40 + GAP + 40 = 83 > 82 — вторая книга уходит на следующий ряд
     expect(chunkRows(items, 80 + GAP - 1).map((r) => r.length)).toEqual([1, 1]);
     expect(chunkRows(items, 80 + GAP).map((r) => r.length)).toEqual([2]);
+  });
+});
+
+describe("reflowRows", () => {
+  const b = (id: string, thickness = 50) => ({ id, thickness });
+
+  it("вытесняет хвост переполненного ряда в начало следующего, сохраняя неполные ряды", () => {
+    const rows = [[b("a"), b("b"), b("c")], [b("d")]];
+    // maxWidth 110: в ряд влезают 2 книги (50+3+50=103), третья уходит к d
+    const out = reflowRows(rows, 110, (x) => x.thickness);
+    expect(out.map((r) => r.map((x) => x.id))).toEqual([
+      ["a", "b"],
+      ["c", "d"],
+    ]);
+  });
+
+  it("каскадно вытесняет вниз до нового ряда в конце", () => {
+    const rows = [[b("a", 60), b("b", 60)], [b("c", 60), b("d", 60)]];
+    const out = reflowRows(rows, 70, (x) => x.thickness);
+    expect(out.map((r) => r.map((x) => x.id))).toEqual([
+      ["a"],
+      ["b"],
+      ["c"],
+      ["d"],
+    ]);
+  });
+
+  it("сохраняет неполный ряд, если он не переполнен", () => {
+    const rows = [[b("a")], [b("b"), b("c")]];
+    const out = reflowRows(rows, 110, (x) => x.thickness);
+    expect(out.map((r) => r.map((x) => x.id))).toEqual([
+      ["a"],
+      ["b", "c"],
+    ]);
+  });
+
+  it("не теряет и не дублирует книги, порядок в плоском списке сохраняется", () => {
+    const ids = ["a", "b", "c", "d", "e", "f", "g"];
+    const rows = [[b("a", 40), b("b", 40)], [b("c", 40), b("d", 40)], [b("e", 40), b("f", 40), b("g", 40)]];
+    const out = reflowRows(rows, 100, (x) => x.thickness);
+    expect(out.flat().map((x) => x.id)).toEqual(ids);
+    expect(out.every((r) => r.length > 0)).toBe(true);
+  });
+});
+
+describe("moveBook", () => {
+  const books = [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }];
+
+  it("переставляет активную книгу на позицию целевой, исходный массив не мутирует", () => {
+    expect(moveBook(books, "a", "c").map((b) => b.id)).toEqual(["b", "c", "a", "d"]);
+    expect(moveBook(books, "d", "a").map((b) => b.id)).toEqual(["d", "a", "b", "c"]);
+    expect(books.map((b) => b.id)).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("с after=true ставит книгу ПОСЛЕ целевой (drop справа от её центра)", () => {
+    expect(moveBook(books, "d", "a", true).map((b) => b.id)).toEqual(["a", "d", "b", "c"]);
+    expect(moveBook(books, "a", "c", true).map((b) => b.id)).toEqual(["b", "c", "a", "d"]);
+    expect(moveBook(books, "a", "d", true).map((b) => b.id)).toEqual(["b", "c", "d", "a"]);
+  });
+
+  it("возвращает копию без изменений при равных или неизвестных id", () => {
+    expect(moveBook(books, "b", "b")).toEqual(books);
+    expect(moveBook(books, "b", "missing")).toEqual(books);
+    expect(moveBook(books, "missing", "a")).toEqual(books);
   });
 });
 

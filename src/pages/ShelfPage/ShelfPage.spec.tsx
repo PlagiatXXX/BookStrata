@@ -214,12 +214,26 @@ describe("ShelfPage — создание тир-листа", () => {
       );
     });
 
+    it("не показывает пометку про перетаскивание книг", async () => {
+      render(<ShelfPage />, { wrapper: createWrapper() });
+
+      expect(
+        await screen.findByRole("heading", { name: "Моя книжная полка" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText(/книги можно перетаскивать/i),
+      ).not.toBeInTheDocument();
+    });
+
     it("новая добавленная книга открывается, а прежняя открытая закрывается", async () => {
       const wrapper = createWrapper();
       const { container, rerender } = render(<ShelfPage />, { wrapper });
 
       fireEvent.click(await screen.findByRole("tab", { name: /хочу прочитать/i }));
-      // Во «Хочу прочитать» по умолчанию открыта последняя книга — «Солярис»
+      // Пользователь сам открыл «Солярис»
+      fireEvent.click(
+        screen.getByRole("button", { name: /солярис, станислав/i }),
+      );
       expect(
         await screen.findByRole("heading", { name: "Солярис" }),
       ).toBeInTheDocument();
@@ -266,6 +280,14 @@ describe("ShelfPage — создание тир-листа", () => {
         shelf: { "42": "reading", "43": "want_to_read" },
         guestBookMeta: {},
       } as unknown as ReturnType<typeof useBookshelf>);
+    });
+
+    it("показывает мелкую пометку, что книги можно перетаскивать", async () => {
+      render(<ShelfPage />, { wrapper: createWrapper() });
+
+      expect(
+        await screen.findByText(/книги можно перетаскивать/i),
+      ).toBeInTheDocument();
     });
 
     it("не показывает пустую полку при ошибке загрузки и позволяет повторить запрос", async () => {
@@ -498,20 +520,101 @@ describe("ShelfPage — создание тир-листа", () => {
       expect(apiTrackEvent).toHaveBeenCalledTimes(1);
     });
 
-    it("автоматически выбирает правую книгу активной вкладки без клика", async () => {
+    it("при первом заходе все книги закрыты до клика", async () => {
       render(<ShelfPage />, { wrapper: createWrapper() });
 
-      // Дефолтная вкладка — «Все книги»: выбрана самая правая книга, карточка видна сразу
+      const solaris = await screen.findByRole("button", {
+        name: /солярис, .*288 страниц/i,
+      });
+      expect(solaris).toHaveAttribute("aria-pressed", "false");
+      expect(
+        screen.queryByRole("heading", { name: "Солярис" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByText(/выберите книгу на полке/i),
+      ).toBeInTheDocument();
+
+      fireEvent.click(solaris);
       expect(
         await screen.findByRole("heading", { name: "Солярис" }),
       ).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: /солярис, .*288 страниц/i }),
-      ).toHaveAttribute("aria-pressed", "true");
+      expect(solaris).toHaveAttribute("aria-pressed", "true");
+
       // Хлебные крошки как на остальных страницах
       const crumbs = screen.getByRole("navigation", { name: "Хлебные крошки" });
       expect(within(crumbs).getByRole("link", { name: "Главная" })).toHaveAttribute("href", "/");
       expect(within(crumbs).getByText("Моя книжная полка")).toBeInTheDocument();
+    });
+
+    it("запоминает открытую книгу и закрытое состояние после перезагрузки", async () => {
+      const wrapper = createWrapper();
+      const { unmount } = render(<ShelfPage />, { wrapper });
+
+      const solaris = await screen.findByRole("button", {
+        name: /солярис, .*288 страниц/i,
+      });
+      fireEvent.click(solaris);
+      expect(
+        await screen.findByRole("heading", { name: "Солярис" }),
+      ).toBeInTheDocument();
+      unmount();
+
+      // После перезагрузки открытая книга и карточка восстановлены
+      const restored = render(<ShelfPage />, { wrapper });
+      expect(
+        await screen.findByRole("heading", { name: "Солярис" }),
+      ).toBeInTheDocument();
+      const restoredSolaris = screen.getByRole("button", {
+        name: /солярис, .*288 страниц/i,
+      });
+      expect(restoredSolaris).toHaveAttribute("aria-pressed", "true");
+
+      // Явное закрытие книги переживает следующую перезагрузку
+      fireEvent.click(restoredSolaris);
+      restored.unmount();
+      render(<ShelfPage />, { wrapper });
+      expect(
+        await screen.findByRole("button", {
+          name: /солярис, .*288 страниц/i,
+        }),
+      ).toHaveAttribute("aria-pressed", "false");
+      expect(
+        screen.queryByRole("heading", { name: "Солярис" }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByText(/выберите книгу на полке/i)).toBeInTheDocument();
+    });
+
+    it("хранит открытое состояние отдельно для каждой вкладки", async () => {
+      render(<ShelfPage />, { wrapper: createWrapper() });
+
+      // «Все книги»: открываем «Солярис»
+      fireEvent.click(
+        await screen.findByRole("button", { name: /солярис, .*288 страниц/i }),
+      );
+      expect(
+        await screen.findByRole("heading", { name: "Солярис" }),
+      ).toBeInTheDocument();
+
+      // «Читаю»: своё состояние — всё закрыто
+      fireEvent.click(screen.getByRole("tab", { name: /^читаю \d+$/i }));
+      const dune = screen.getByRole("button", {
+        name: /дюна, .*560 страниц/i,
+      });
+      expect(dune).toHaveAttribute("aria-pressed", "false");
+      expect(
+        screen.queryByRole("heading", { name: "Дюна" }),
+      ).not.toBeInTheDocument();
+
+      fireEvent.click(dune);
+      expect(
+        await screen.findByRole("heading", { name: "Дюна" }),
+      ).toBeInTheDocument();
+
+      // Возврат во «Все книги»: «Солярис» остался открыт
+      fireEvent.click(screen.getByRole("tab", { name: /все книги/i }));
+      expect(
+        screen.getByRole("button", { name: /солярис, .*288 страниц/i }),
+      ).toHaveAttribute("aria-pressed", "true");
     });
 
     it("виджет «?» открывает справку о полке", async () => {
@@ -706,6 +809,52 @@ describe("ShelfPage — создание тир-листа", () => {
       expect(removeStatus).toHaveBeenCalledWith("42");
     });
 
+    it("вкладка статуса сортируется по statusSortOrder, а «Все книги» — по sortOrder", async () => {
+      const shelfBook = (
+        bookId: number,
+        status: "read" | "want_to_read",
+        title: string,
+        sortOrder: number,
+        statusSortOrder: number,
+      ) => ({
+        bookId,
+        status,
+        plannedStartAt: null,
+        sortOrder,
+        statusSortOrder,
+        book: {
+          id: bookId,
+          title,
+          author: "Автор",
+          authorSlug: null,
+          coverImageUrl: "",
+          genre: null,
+          description: null,
+          slug: null,
+          pageCount: 200,
+          series: null,
+        },
+        readingSessions: [],
+      });
+      vi.mocked(fetchShelfBooks).mockResolvedValueOnce([
+        shelfBook(1, "read", "Альфа", 0, 1),
+        shelfBook(2, "want_to_read", "Бета", 1, 0),
+        shelfBook(3, "read", "Гамма", 2, 0),
+      ] as never);
+
+      const { container } = render(<ShelfPage />, { wrapper: createWrapper() });
+      await screen.findByRole("tab", { name: /все книги/i });
+      const titles = () =>
+        Array.from(container.querySelectorAll(".bc-hit")).map(
+          (el) => el.getAttribute("aria-label")?.split(",")[0],
+        );
+
+      expect(titles()).toEqual(["Альфа", "Бета", "Гамма"]);
+
+      fireEvent.click(screen.getByRole("tab", { name: /прочитано/i }));
+      expect(titles()).toEqual(["Гамма", "Альфа"]);
+    });
+
     it("вкладка «Все книги» показывает книги всех статусов", async () => {
       render(<ShelfPage />, { wrapper: createWrapper() });
 
@@ -716,7 +865,13 @@ describe("ShelfPage — создание тир-листа", () => {
       ).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /1984/i })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /солярис, .*288 страниц/i })).toBeInTheDocument();
-      // По умолчанию выбрана самая правая книга — она и в панели, и открыта
+      // До клика пользователя книги закрыты
+      expect(
+        screen.getByRole("button", { name: /солярис, .*288 страниц/i }),
+      ).toHaveAttribute("aria-pressed", "false");
+      fireEvent.click(
+        screen.getByRole("button", { name: /солярис, .*288 страниц/i }),
+      );
       expect(
         await screen.findByRole("heading", { name: "Солярис" }),
       ).toBeInTheDocument();

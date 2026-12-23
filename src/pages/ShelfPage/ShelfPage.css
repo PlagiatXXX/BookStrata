@@ -215,6 +215,16 @@ main.grid:has(.clay-shelf) {
   padding-top: 0.5rem;
 }
 
+.shelf-drag-hint {
+  color: inherit;
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: none;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
 .shelf-tabs {
   display: flex;
   gap: 0.55rem;

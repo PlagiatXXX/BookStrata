@@ -24,6 +24,16 @@ interface BookcasePreviewProps {
   showFilters?: boolean;
   onBookSelect?: (book: Book, isAlreadyOpen: boolean) => void;
   /**
+   * Новый порядок видимых книг после drag-and-drop. Не задан — перетаскивание
+   * выключено (публичная полка).
+   */
+  onReorder?: (books: Book[]) => void;
+  /**
+   * Глобальный порядок всех книг (серверный sortOrder) для фильтра «Все книги».
+   * Не задан — «Все книги» собираются из групп статусов по порядку.
+   */
+  allBooksOrder?: Book[];
+  /**
    * Controlled-синхронизация с панелью книги: id открытой книги.
    * "" — книга не выбрана (панель закрыта). Не задан — превью само
    * выбирает открытую книгу (последнюю, а после клика — кликнутую).
@@ -31,6 +41,36 @@ interface BookcasePreviewProps {
   selectedBookId?: string;
   /** Звук управляется снаружи (виджет в шапке страницы); не задан — включён */
   soundEnabled?: boolean;
+  /**
+   * Ключ localStorage для открытых книг по вкладкам и рядам. Не задан —
+   * состояние живёт только в памяти (публичная полка).
+   */
+  openBooksStorageKey?: string;
+}
+
+const EMPTY_OPEN_BOOK_IDS: string[] = [];
+
+function readOpenBooks(storageKey?: string): Record<string, string[]> {
+  if (!storageKey || typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return {};
+    }
+    const result: Record<string, string[]> = {};
+    for (const [tab, ids] of Object.entries(
+      parsed as Record<string, unknown>,
+    )) {
+      if (Array.isArray(ids)) {
+        result[tab] = ids.filter((id): id is string => typeof id === "string");
+      }
+    }
+    return result;
+  } catch {
+    return {};
+  }
 }
 
 export function BookcasePreview({
@@ -44,10 +84,23 @@ export function BookcasePreview({
   showHeader = true,
   showFilters = activeStatus === undefined,
   onBookSelect,
+  onReorder,
+  allBooksOrder,
   selectedBookId,
   soundEnabled: externalSoundEnabled,
+  openBooksStorageKey,
 }: BookcasePreviewProps) {
   const [filter, setFilter] = useState<ShelfFilter>("all");
+  const [openBooksState, setOpenBooksState] = useState(() => ({
+    storageKey: openBooksStorageKey,
+    byTab: readOpenBooks(openBooksStorageKey),
+  }));
+  if (openBooksState.storageKey !== openBooksStorageKey) {
+    setOpenBooksState({
+      storageKey: openBooksStorageKey,
+      byTab: readOpenBooks(openBooksStorageKey),
+    });
+  }
   const [internalSoundEnabled] = useState(true);
   const soundEnabled = externalSoundEnabled ?? internalSoundEnabled;
   const soundPlayerRef = useRef<BookcaseSoundPlayer | null>(null);
@@ -57,17 +110,18 @@ export function BookcasePreview({
     [readBooks, readingBooks, wantToReadBooks, anholBooks],
   );
 
+  const currentFilter = activeStatus ?? filter;
+
   const visibleBooks = useMemo(() => {
-    const currentFilter = activeStatus ?? filter;
     if (currentFilter === "read") return readBooks;
     if (currentFilter === "reading") return readingBooks;
     if (currentFilter === "want_to_read") return wantToReadBooks;
     if (currentFilter === "anhol") return anholBooks;
-    return allBooks;
+    return allBooksOrder ?? allBooks;
   }, [
-    activeStatus,
+    currentFilter,
     allBooks,
-    filter,
+    allBooksOrder,
     readBooks,
     readingBooks,
     wantToReadBooks,
@@ -75,10 +129,23 @@ export function BookcasePreview({
   ]);
 
   // Controlled-книга (из панели) открывает только свой ряд; остальные
-  // ряды сами помнят свою открытую книгу. Без controlled — каждый ряд
-  // открывает последнюю свою книгу (логика в BookcaseShelf).
+  // ряды живут по набору открытых книг этой вкладки.
   const openBookId =
     selectedBookId !== undefined ? selectedBookId || undefined : undefined;
+  const currentOpenBookIds =
+    openBooksState.byTab[currentFilter] ?? EMPTY_OPEN_BOOK_IDS;
+
+  useEffect(() => {
+    if (!openBooksStorageKey || typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(
+        openBooksStorageKey,
+        JSON.stringify(openBooksState.byTab),
+      );
+    } catch {
+      // localStorage недоступен (приватный режим/квота) — состояние живёт в памяти
+    }
+  }, [openBooksStorageKey, openBooksState.byTab]);
 
   useEffect(() => {
     const soundPlayer = createBookcaseSoundPlayer();
@@ -164,6 +231,14 @@ export function BookcasePreview({
             <BookcaseShelf
               books={visibleBooks}
               openBookId={openBookId}
+              openBookIds={currentOpenBookIds}
+              onOpenBookIdsChange={(ids) =>
+                setOpenBooksState((current) => ({
+                  ...current,
+                  byTab: { ...current.byTab, [currentFilter]: ids },
+                }))
+              }
+              onReorder={onReorder}
               onSelect={(book, isAlreadyOpen) => {
                 userInteractedRef.current = true;
                 if (!isAlreadyOpen) playSound("pull");

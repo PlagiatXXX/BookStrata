@@ -35,8 +35,12 @@ export function pickBreakpoint(
   return picked;
 }
 
-/** Жадно раскладывает книги по рядам: ряд заполняется до maxWidth целиком */
-export function chunkRows<T extends { thickness: number }>(
+/**
+ * Раскладывает книги по рядам: ряд заполняется до maxWidth целиком, но книга
+ * с rowStart=true начинает новый ряд (явный разрыв ряда после drag-and-drop
+ * между рядами — ряд может остаться неполным).
+ */
+export function chunkRows<T extends { thickness: number; rowStart?: boolean }>(
   items: readonly T[],
   maxWidth: number,
 ): T[][] {
@@ -45,7 +49,7 @@ export function chunkRows<T extends { thickness: number }>(
   let width = 0;
   for (const item of items) {
     const add = (row.length ? GAP : 0) + item.thickness;
-    if (row.length && width + add > maxWidth) {
+    if (row.length && (item.rowStart || width + add > maxWidth)) {
       rows.push(row);
       row = [];
       width = 0;
@@ -55,6 +59,86 @@ export function chunkRows<T extends { thickness: number }>(
   }
   if (row.length) rows.push(row);
   return rows;
+}
+
+/**
+ * Пересобирает ряды после drop с учётом ширины:
+ * - неполные ряды (явные разрывы) сохраняются, если влезают;
+ * - хвост переполненного ряда переносится в начало следующего ряда;
+ * - если следующего ряда нет — хвост образует новые ряды в конце;
+ * - порядок книг в плоском списке не меняется.
+ * Чистая функция.
+ */
+export function reflowRows<T>(
+  rows: readonly (readonly T[])[],
+  maxWidth: number,
+  thicknessOf: (item: T) => number,
+  gap: number = GAP,
+): T[][] {
+  const result: T[][] = [];
+  let carry: T[] = [];
+
+  for (const row of rows) {
+    const items = [...carry, ...row];
+    carry = [];
+    if (items.length === 0) continue;
+
+    const fits: T[] = [];
+    let width = 0;
+    for (const item of items) {
+      const t = thicknessOf(item);
+      const add = (fits.length ? gap : 0) + t;
+      if (fits.length === 0 || width + add <= maxWidth) {
+        fits.push(item);
+        width += add;
+      } else {
+        carry.push(item);
+      }
+    }
+    if (fits.length > 0) result.push(fits);
+  }
+
+  // Остаток последнего ряда раскладываем по maxWidth без сохранения границ
+  while (carry.length > 0) {
+    const row: T[] = [];
+    let width = 0;
+    while (carry.length > 0) {
+      const item = carry[0]!;
+      const add = (row.length ? gap : 0) + thicknessOf(item);
+      if (row.length > 0 && width + add > maxWidth) break;
+      row.push(carry.shift()!);
+      width += add;
+    }
+    result.push(row);
+  }
+  return result;
+}
+
+/**
+ * Перестановка книги drag-and-drop.
+ * - after не задан: arrayMove-семантика (взял позицию цели в итоговом массиве) —
+ *   при движении вправо книга встаёт после цели, при влево — перед ней.
+ * - after=true/false: строго после/перед целевой книги (drop справа/слева
+ *   от её центра).
+ * Чистая функция — исходный массив не мутируется; при равных/неизвестных id
+ * возвращает копию без изменений.
+ */
+export function moveBook<T extends { id: string }>(
+  items: readonly T[],
+  activeId: string,
+  overId: string,
+  after?: boolean,
+): T[] {
+  const result = [...items];
+  const from = result.findIndex((item) => item.id === activeId);
+  const toOriginal = result.findIndex((item) => item.id === overId);
+  if (from === -1 || toOriginal === -1 || from === toOriginal) return result;
+  const [moved] = result.splice(from, 1);
+  const to = result.findIndex((item) => item.id === overId);
+  const insertAt =
+    after === true ? to + 1 : after === false ? to : toOriginal;
+  result.splice(insertAt, 0, moved!);
+  return result;
 }
 
 export interface RowLayout {

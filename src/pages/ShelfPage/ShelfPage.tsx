@@ -13,7 +13,9 @@ import { useShelfReading } from "@/hooks/useShelfReading";
 import { sileo } from "sileo";
 import { pluralize } from "@/lib/plural";
 import { createLogger } from "@/lib/logger";
+import { applyReorderToEntries } from "./shelfOrder";
 import {
+  apiReorderShelf,
   fetchShelfBooks,
   fetchShelfVisibility,
   updateShelfVisibility,
@@ -76,7 +78,40 @@ function readActiveTab(storageKey: string): ShelfTab {
   }
 }
 
-function toBook(entry: ShelfBookEntry): Book {
+function getSelectionStorageKey(activeTabStorageKey: string) {
+  return `${activeTabStorageKey}:selection`;
+}
+
+function readSelection(
+  storageKey: string,
+): Partial<Record<ShelfTab, string>> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return {};
+    }
+    const result: Partial<Record<ShelfTab, string>> = {};
+    for (const tab of SHELF_TABS) {
+      const value = (parsed as Record<string, unknown>)[tab.status];
+      if (typeof value === "string") result[tab.status] = value;
+    }
+    return result;
+  } catch (error) {
+    shelfLogger.warn("Не удалось прочитать открытую книгу полки", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return {};
+  }
+}
+
+/**
+ * scope: "all" — вкладка «Все книги» (глобальный порядок, флаг rowStart),
+ * "status" — вкладка статуса (свой срез порядка, флаг statusRowStart).
+ */
+function toBook(entry: ShelfBookEntry, scope: "all" | "status" = "all"): Book {
   return {
     id: String(entry.bookId),
     title: entry.book.title,
@@ -86,6 +121,10 @@ function toBook(entry: ShelfBookEntry): Book {
     description: entry.book.description ?? "",
     slug: entry.book.slug,
     pageCount: entry.book.pageCount,
+    rowStart:
+      scope === "status"
+        ? (entry.statusRowStart ?? false)
+        : (entry.rowStart ?? false),
   };
 }
 
@@ -182,9 +221,23 @@ function ShelfPageContent({
     readActiveTab(activeTabStorageKey),
   );
   const shelfTabRefs = useRef(new Map<ShelfTab, HTMLButtonElement>());
+  const selectionStorageKey = getSelectionStorageKey(activeTabStorageKey);
   const [selectedBookByStatus, setSelectedBookByStatus] = useState<
     Partial<Record<ShelfTab, string>>
-  >({});
+  >(() => readSelection(selectionStorageKey));
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(
+        selectionStorageKey,
+        JSON.stringify(selectedBookByStatus),
+      );
+    } catch (error) {
+      shelfLogger.warn("Не удалось сохранить открытую книгу полки", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }, [selectedBookByStatus, selectionStorageKey]);
   const [isClearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [isVisibilityConfirmOpen, setVisibilityConfirmOpen] = useState(false);
   const [isSearchOpen, setSearchOpen] = useState(false);
@@ -288,9 +341,46 @@ function ShelfPageContent({
     shelf,
   ]);
 
-  // Порядок появления книги в статусе ("статус:bookId" → seq): новая книга
-  // в статусе встаёт в его конец (справа), а не по изначальному порядку на полке
+  // Локальный порядок появления книги в статусе ("статус:bookId" → seq):
+  // нужен только там, где серверного statusSortOrder ещё нет (гостевая полка,
+  // книга только что добавлена до инвалидации). Новая книга встаёт в конец.
   const [statusSeq, setStatusSeq] = useState<Record<string, number>>({});
+
+  // Drag-and-drop на полке: optimistic-переупорядочивание кэша, серверные
+  // порядки (sortOrder для «Всех книг», statusSortOrder для вкладки статуса) —
+  // источник правды после инвалидации.
+  const reorderMutation = useMutation({
+    mutationFn: (variables: {
+      bookIds: number[];
+      status: ShelfStatus | undefined;
+      rowStartIds: number[];
+    }) =>
+      apiReorderShelf(variables.bookIds, variables.status, variables.rowStartIds),
+    onMutate: async ({ bookIds, status, rowStartIds }) => {
+      await queryClient.cancelQueries({ queryKey: ["shelf", "books"] });
+      const previous = queryClient.getQueryData<ShelfBookEntry[]>([
+        "shelf",
+        "books",
+      ]);
+      if (previous) {
+        // Вкладки независимы: status меняет только statusSortOrder/
+        // statusRowStart, «Все книги» — порядок массива и rowStart.
+        queryClient.setQueryData<ShelfBookEntry[]>(
+          ["shelf", "books"],
+          applyReorderToEntries(previous, { bookIds, status, rowStartIds }),
+        );
+      }
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["shelf", "books"], context.previous);
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["shelf", "books"] });
+    },
+  });
 
   const booksByStatus = useMemo(() => {
     const grouped: Record<ShelfStatus, ShelfBookEntry[]> = {
@@ -300,43 +390,31 @@ function ShelfPageContent({
       anhol: [],
     };
     for (const entry of entries) grouped[entry.status].push(entry);
+    // statusSortOrder null — в конец; при равенстве (в т.ч. у гостя, где
+    // серверного порядка нет) стабильная сортировка сохраняет порядок entries
+    // (он уже отсортирован сервером по sortOrder/createdAt).
     const seqOf = (entry: ShelfBookEntry) =>
       statusSeq[`${entry.status}:${entry.bookId}`] ?? -1;
-    for (const list of Object.values(grouped)) {
-      list.sort((a, b) => seqOf(a) - seqOf(b));
-    }
+    const compare = (a: ShelfBookEntry, b: ShelfBookEntry) => {
+      const ao = a.statusSortOrder;
+      const bo = b.statusSortOrder;
+      if (ao == null && bo == null) return seqOf(a) - seqOf(b);
+      return (
+        (ao ?? Number.POSITIVE_INFINITY) - (bo ?? Number.POSITIVE_INFINITY)
+      );
+    };
+    for (const list of Object.values(grouped)) list.sort(compare);
     return grouped;
   }, [entries, statusSeq]);
   const activeEntries =
-    activeStatus === "all"
-      ? [...entries].sort(
-          (a, b) =>
-            (statusSeq[`${a.status}:${a.bookId}`] ?? -1) -
-            (statusSeq[`${b.status}:${b.bookId}`] ?? -1),
-        )
-      : booksByStatus[activeStatus];
-  // "" — пользователь закрыл карточку для этого статуса: автовыбор не нужен
+    activeStatus === "all" ? entries : booksByStatus[activeStatus];
+  // "" — пользователь закрыл карточку/книгу для этого статуса; книги
+  // по умолчанию закрыты и открываются только кликом.
   const selectedForStatus = selectedBookByStatus[activeStatus];
   const selectedBookId = selectedForStatus || undefined;
-  const storedEntry = activeEntries.find(
+  const selectedEntry = activeEntries.find(
     (entry) => String(entry.bookId) === selectedBookId,
   );
-  // Автовыбор без эффекта: выбранной книги нет (или она уехала в другой
-  // статус) — показываем самую правую на полке (последнюю), как в превью.
-  // "" означает «пользователь закрыл карточку» — тогда ничего не выбираем.
-  // Одна-единственная книга на вкладке стоит закрытым корешком и
-  // открывается только по клику.
-  const selectedEntry =
-    storedEntry ??
-    (selectedForStatus === "" || activeEntries.length === 1
-      ? undefined
-      : activeEntries[activeEntries.length - 1]);
-
-  // Последняя книга, показанная в панели: при закрытии панели она
-  // остаётся визуально открытой на шкафу (панель закрыта — книга не складывается)
-  const [lastOpenBookIdByStatus, setLastOpenBookIdByStatus] = useState<
-    Partial<Record<ShelfTab, string>>
-  >({});
 
   // Новая книга в статусе (добавлена поиском или перемещена) становится
   // выбранной и открытой на полке, прежняя закрывается — даже если панель
@@ -350,8 +428,7 @@ function ShelfPageContent({
     const prevKeys = new Set(prevEntriesKey ? prevEntriesKey.split(",") : []);
     const updates: Partial<Record<ShelfTab, string>> = {};
     const seqUpdates: Record<string, number> = {};
-    let nextSeq =
-      Math.max(-1, ...Object.values(statusSeq)) + 1;
+    let nextSeq = Math.max(-1, ...Object.values(statusSeq)) + 1;
     for (const entry of entries) {
       const key = `${entry.status}:${entry.bookId}`;
       if (!prevKeys.has(key)) {
@@ -359,26 +436,16 @@ function ShelfPageContent({
         seqUpdates[key] = nextSeq++;
       }
     }
-    // Первая загрузка с пустого состояния — не выбираем единственную
-    // книгу статуса: она стоит корешком до клика (как у гостя при монтировании).
-    // Позднее добавленная первая в статус книга — как раньше, открывается сама.
+    // Первая загрузка с пустого состояния: книги закрыты до клика
     const isInitialLoad = prevEntriesKey === "";
-    const selectionUpdates: Partial<Record<ShelfTab, string>> = { ...updates };
-    if (isInitialLoad) {
-      const countsByStatus: Record<string, number> = {};
-      for (const entry of entries) {
-        countsByStatus[entry.status] = (countsByStatus[entry.status] ?? 0) + 1;
-      }
-      for (const status of Object.keys(selectionUpdates) as ShelfTab[]) {
-        if (countsByStatus[status] === 1) delete selectionUpdates[status];
-      }
-    }
+    const selectionUpdates: Partial<Record<ShelfTab, string>> = isInitialLoad
+      ? {}
+      : { ...updates };
     if (Object.keys(seqUpdates).length > 0) {
       setStatusSeq((current) => ({ ...current, ...seqUpdates }));
     }
     if (Object.keys(selectionUpdates).length > 0) {
       setSelectedBookByStatus((current) => ({ ...current, ...selectionUpdates }));
-      setLastOpenBookIdByStatus((current) => ({ ...current, ...selectionUpdates }));
       setSheetExpanded(false);
     }
   }
@@ -412,14 +479,8 @@ function ShelfPageContent({
   };
 
   const handleCloseDetails = useCallback(() => {
-    if (selectedEntry) {
-      setLastOpenBookIdByStatus((current) => ({
-        ...current,
-        [activeStatus]: String(selectedEntry.bookId),
-      }));
-    }
     setSelectedBookByStatus((current) => ({ ...current, [activeStatus]: "" }));
-  }, [activeStatus, selectedEntry]);
+  }, [activeStatus]);
 
   const handleCollapseSheet = useCallback(() => {
     restoreSheetFocusRef.current = true;
@@ -499,18 +560,29 @@ function ShelfPageContent({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [selectedEntry, sheetExpanded, handleCollapseSheet, handleCloseDetails]);
-  const readBooks = useMemo(() => booksByStatus.read.map(toBook), [booksByStatus.read]);
+  const toStatusBook = (entry: ShelfBookEntry) => toBook(entry, "status");
+  const readBooks = useMemo(
+    () => booksByStatus.read.map(toStatusBook),
+    [booksByStatus.read],
+  );
   const readingBooks = useMemo(
-    () => booksByStatus.reading.map(toBook),
+    () => booksByStatus.reading.map(toStatusBook),
     [booksByStatus.reading],
   );
   const wantToReadBooks = useMemo(
-    () => booksByStatus.want_to_read.map(toBook),
+    () => booksByStatus.want_to_read.map(toStatusBook),
     [booksByStatus.want_to_read],
   );
   const anholBooks = useMemo(
-    () => booksByStatus.anhol.map(toBook),
+    () => booksByStatus.anhol.map(toStatusBook),
     [booksByStatus.anhol],
+  );
+  // «Все книги» — общий порядок полки (серверный sortOrder): без этого
+  // перетаскивание между рядами на этой вкладке визуально не срабатывало —
+  // книги пересобирались группами статусов (read → reading → want_to_read).
+  const allBooksFlat = useMemo(
+    () => entries.map((entry) => toBook(entry, "all")),
+    [entries],
   );
 
   const selectShelfTab = (status: ShelfTab) => {
@@ -566,7 +638,7 @@ function ShelfPageContent({
   };
 
   const handleCreateTierList = () => {
-    const books = activeEntries.map(toBook);
+    const books = activeEntries.map((entry) => toBook(entry));
     if (books.length === 0) return;
     if (!isAuthenticated) {
       const section =
@@ -624,7 +696,15 @@ function ShelfPageContent({
           </button>
           <header className="shelf-page-header">
             <div className="min-w-0">
-              <p className="bookcase-preview__eyebrow">ЛИЧНАЯ БИБЛИОТЕКА</p>
+              <p className="bookcase-preview__eyebrow">
+                ЛИЧНАЯ БИБЛИОТЕКА
+                {isAuthenticated && totalCount > 1 && (
+                  <span className="shelf-drag-hint">
+                    {" "}
+                    (книги можно перетаскивать)
+                  </span>
+                )}
+              </p>
               <h1 className="text-xl font-black leading-tight sm:text-2xl text-(--theme-text)">
                 Моя книжная полка
               </h1>
@@ -859,11 +939,32 @@ function ShelfPageContent({
                 <div className="shelf-layout">
                   <div className="shelf-layout__main">
                     <BookcasePreview
+                      key={activeStatus}
                       readBooks={readBooks}
                       readingBooks={readingBooks}
                       wantToReadBooks={wantToReadBooks}
                       anholBooks={anholBooks}
+                      allBooksOrder={allBooksFlat}
                       activeStatus={activeStatus}
+                      openBooksStorageKey={`${activeTabStorageKey}:open-books`}
+                      onReorder={
+                        isAuthenticated
+                          ? (books) =>
+                              reorderMutation.mutate({
+                                bookIds: books
+                                  .map((book) => Number(book.id))
+                                  .filter((id) => Number.isFinite(id)),
+                                rowStartIds: books
+                                  .filter((book) => book.rowStart)
+                                  .map((book) => Number(book.id))
+                                  .filter((id) => Number.isFinite(id)),
+                                status:
+                                  activeStatus === "all"
+                                    ? undefined
+                                    : activeStatus,
+                              })
+                          : undefined
+                      }
                       showHeader={false}
                       showFilters={false}
                       isLoading={false}
@@ -871,12 +972,8 @@ function ShelfPageContent({
                       onBookSelect={(book, isAlreadyOpen) => {
                         if (isAlreadyOpen) {
                           // Обратный клик: книга складывается к корешку,
-                          // панель снимает выбор и забывает «последнюю открытую»
+                          // панель снимает выбор
                           setSelectedBookByStatus((current) => ({
-                            ...current,
-                            [activeStatus]: "",
-                          }));
-                          setLastOpenBookIdByStatus((current) => ({
                             ...current,
                             [activeStatus]: "",
                           }));
@@ -896,7 +993,7 @@ function ShelfPageContent({
                       selectedBookId={
                         selectedEntry
                           ? String(selectedEntry.bookId)
-                          : (lastOpenBookIdByStatus[activeStatus] ?? "")
+                          : undefined
                       }
                       soundEnabled={soundEnabled}
                     />

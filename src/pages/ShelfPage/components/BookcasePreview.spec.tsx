@@ -68,8 +68,20 @@ describe("BookcasePreview", () => {
     expect(thinSpine?.querySelector("b")?.textContent).toBe("Тонкая книга");
     expect(thickSpine?.querySelector("i")?.textContent).toBe("Фрэнк Герберт");
     expect(thicknessForBook("thick", 560)).toBeGreaterThan(thicknessForBook("thin", 120));
+    // До клика пользователя все книги закрыты
+    expect(thinBook).toHaveAttribute("aria-pressed", "false");
+    expect(thickBook).toHaveAttribute("aria-pressed", "false");
+    expect(container.querySelector(".bc-book.is-open")).toBeNull();
+
+    const bookOrder = Array.from(
+      container.querySelectorAll(".bc-hit"),
+      (book) => book.getAttribute("aria-label"),
+    );
+    fireEvent.click(thickBook);
+
     expect(thickBook).toHaveAttribute("aria-pressed", "true");
     expect(thickBook.parentElement).toHaveClass("is-open");
+    expect(thickBook.parentElement?.querySelector(".bc-cover")).not.toBeNull();
     // Открытая книга позиционируется через left и занимает ширину обложки ряда
     expect(
       Number.parseFloat(thickBook.parentElement?.style.left ?? "-1"),
@@ -78,17 +90,6 @@ describe("BookcasePreview", () => {
     expect(Number.parseFloat(row?.style.getPropertyValue("--bc-cw") ?? "0")).toBeGreaterThan(
       thicknessForBook("thick", 560),
     );
-
-    const bookOrder = Array.from(
-      container.querySelectorAll(".bc-hit"),
-      (book) => book.getAttribute("aria-label"),
-    );
-    fireEvent.click(thinBook);
-
-    expect(thinBook).toHaveAttribute("aria-pressed", "true");
-    expect(thinBook.parentElement).toHaveClass("is-open");
-    expect(thickBook).toHaveAttribute("aria-pressed", "false");
-    expect(thinBook.parentElement?.querySelector(".bc-cover")).not.toBeNull();
     expect(
       Array.from(
         container.querySelectorAll(".bc-hit"),
@@ -96,10 +97,36 @@ describe("BookcasePreview", () => {
       ),
     ).toEqual(bookOrder);
 
+    fireEvent.click(thinBook);
+    expect(thinBook).toHaveAttribute("aria-pressed", "true");
+    expect(thinBook.parentElement).toHaveClass("is-open");
+    expect(thickBook).toHaveAttribute("aria-pressed", "false");
+    expect(thinBook.parentElement?.querySelector(".bc-cover")).not.toBeNull();
+
     fireEvent.click(thickBook);
     expect(thickBook).toHaveAttribute("aria-pressed", "true");
     expect(thinBook).toHaveAttribute("aria-pressed", "false");
     expect(thickBook.parentElement?.querySelector(".bc-cover")).not.toBeNull();
+  });
+
+  it("на фильтре «Все книги» показывает книги в переданном общем порядке, а не сгруппированными по статусу", () => {
+    const { container } = render(
+      <MemoryRouter>
+        <BookcasePreview
+          readBooks={[books[1]!]}
+          wantToReadBooks={[books[0]!]}
+          allBooksOrder={[books[0]!, books[1]!]}
+          isLoading={false}
+          onAddBook={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+
+    const order = Array.from(
+      container.querySelectorAll(".bc-hit"),
+      (el) => el.getAttribute("aria-label")?.split(",")[0],
+    );
+    expect(order).toEqual(["Тонкая книга", "Дюна"]);
   });
 
   it("opens book search from the preview", () => {
@@ -136,6 +163,7 @@ describe("BookcasePreview", () => {
       </MemoryRouter>,
     );
 
+    fireEvent.click(container.querySelector(".bc-hit")!);
     // Обложка — только в развёрнутой части книги; корешок цветной, без картинки
     const coverImages = container.querySelectorAll<HTMLImageElement>(".bc-cover img");
     expect(coverImages).toHaveLength(1);
@@ -148,7 +176,7 @@ describe("BookcasePreview", () => {
     }
   });
 
-  it("keeps a single book closed and opens the newest book added to a shelf", () => {
+  it("держит одиночную книгу закрытой и не открывает закрытый ряд при добавлении книги", () => {
     const thirdBook: Book = {
       id: "newest",
       title: "Новая книга",
@@ -188,7 +216,9 @@ describe("BookcasePreview", () => {
     const thickBook = screen.getByRole("button", {
       name: /дюна, .*560 страниц/i,
     });
-    expect(thickBook).toHaveAttribute("aria-pressed", "true");
+    // Добавление книги само по себе не раскрывает закрытый ряд
+    expect(thinBook).toHaveAttribute("aria-pressed", "false");
+    expect(thickBook).toHaveAttribute("aria-pressed", "false");
 
     fireEvent.click(thinBook);
     expect(thinBook).toHaveAttribute("aria-pressed", "true");
@@ -207,8 +237,9 @@ describe("BookcasePreview", () => {
     const newestBook = screen.getByRole("button", {
       name: /новая книга, .*300 страниц/i,
     });
-    expect(newestBook).toHaveAttribute("aria-pressed", "true");
-    expect(thinBook).toHaveAttribute("aria-pressed", "false");
+    // Уже открытая книга остаётся открытой, новая сама не раскрывается
+    expect(thinBook).toHaveAttribute("aria-pressed", "true");
+    expect(newestBook).toHaveAttribute("aria-pressed", "false");
   });
 
   it("обратный клик по открытой книге складывает её к корешку", () => {
@@ -226,7 +257,10 @@ describe("BookcasePreview", () => {
     const thickBook = screen.getByRole("button", {
       name: /дюна, .*560 страниц/i,
     });
-    // По умолчанию открыта последняя книга ряда
+    // До клика пользователя книга закрыта
+    expect(thickBook).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(thickBook);
     expect(thickBook).toHaveAttribute("aria-pressed", "true");
 
     fireEvent.click(thickBook);
@@ -313,31 +347,93 @@ describe("BookcasePreview", () => {
     expect(firstShelfBooks.length).toBeGreaterThan(1);
     expect(secondShelfBooks.length).toBeGreaterThan(1);
 
-    const secondShelfInitiallyOpen = secondShelfBooks.find(
-      (book) => book.getAttribute("aria-pressed") === "true",
-    );
     const firstShelfLastBook = firstShelfBooks[firstShelfBooks.length - 1];
     const firstShelfFirstBook = firstShelfBooks[0];
     const secondShelfFirstBook = secondShelfBooks[0];
+    const secondShelfSecondBook = secondShelfBooks[1];
 
     if (
-      !secondShelfInitiallyOpen ||
       !firstShelfLastBook ||
       !firstShelfFirstBook ||
-      !secondShelfFirstBook
+      !secondShelfFirstBook ||
+      !secondShelfSecondBook
     ) {
       throw new Error("Expected books to be present on two shelves");
     }
 
-    // У каждого ряда изначально открыта своя последняя книга
-    fireEvent.keyDown(firstShelfLastBook, { key: "ArrowRight" });
-    expect(firstShelfFirstBook).toHaveAttribute("aria-pressed", "true");
-    // Открытие в верхнем ряду не закрыло нижний
-    expect(secondShelfInitiallyOpen).toHaveAttribute("aria-pressed", "true");
+    // Изначально все ряды закрыты
+    expect(
+      container.querySelectorAll(".bc-book.is-open").length,
+    ).toBe(0);
 
+    // Открываем книгу в нижнем ряду
     fireEvent.click(secondShelfFirstBook);
     expect(secondShelfFirstBook).toHaveAttribute("aria-pressed", "true");
-    // И наоборот: выбор в нижнем ряду не закрыл верхний
+
+    // Стрелки открывают книгу в верхнем ряду, не трогая нижний
+    fireEvent.keyDown(firstShelfLastBook, { key: "ArrowRight" });
     expect(firstShelfFirstBook).toHaveAttribute("aria-pressed", "true");
+    expect(secondShelfFirstBook).toHaveAttribute("aria-pressed", "true");
+
+    // Выбор в нижнем ряду не закрывает верхний
+    fireEvent.click(secondShelfSecondBook);
+    expect(secondShelfSecondBook).toHaveAttribute("aria-pressed", "true");
+    expect(firstShelfFirstBook).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("сохраняет открытые книги и закрытое состояние по вкладкам в localStorage", () => {
+    const storageKey = "test-shelf-open-books";
+    const renderTab = (
+      status: "read" | "want_to_read",
+      readBooks: Book[],
+      wantToReadBooks: Book[],
+    ) => (
+      <MemoryRouter>
+        <BookcasePreview
+          readBooks={readBooks}
+          wantToReadBooks={wantToReadBooks}
+          isLoading={false}
+          onAddBook={vi.fn()}
+          activeStatus={status}
+          openBooksStorageKey={storageKey}
+        />
+      </MemoryRouter>
+    );
+
+    const first = render(renderTab("read", books, []));
+    const thinBook = screen.getByRole("button", {
+      name: /тонкая книга, .*120 страниц/i,
+    });
+    fireEvent.click(thinBook);
+    expect(thinBook).toHaveAttribute("aria-pressed", "true");
+    first.unmount();
+
+    // После перезагрузки открытая книга восстанавливается
+    const second = render(renderTab("read", books, []));
+    expect(
+      screen.getByRole("button", { name: /тонкая книга, .*120 страниц/i }),
+    ).toHaveAttribute("aria-pressed", "true");
+
+    // Соседняя вкладка имеет своё состояние — закрыта
+    second.rerender(renderTab("want_to_read", [], books));
+    expect(
+      screen.getByRole("button", { name: /тонкая книга, .*120 страниц/i }),
+    ).toHaveAttribute("aria-pressed", "false");
+
+    // Возврат во вкладку «Прочитано» сохраняет открытую книгу
+    second.rerender(renderTab("read", books, []));
+    expect(
+      screen.getByRole("button", { name: /тонкая книга, .*120 страниц/i }),
+    ).toHaveAttribute("aria-pressed", "true");
+
+    // Явное закрытие тоже переживает перезагрузку
+    fireEvent.click(
+      screen.getByRole("button", { name: /тонкая книга, .*120 страниц/i }),
+    );
+    second.unmount();
+    render(renderTab("read", books, []));
+    expect(
+      screen.getByRole("button", { name: /тонкая книга, .*120 страниц/i }),
+    ).toHaveAttribute("aria-pressed", "false");
   });
 });
