@@ -789,3 +789,14 @@ body {
 .theme-container .collection-books-guide-more-link:hover {
   color: var(--theme-primary-container) !important;
 }
+
+/* ── Предотвращение авто-зума iOS Safari при фокусе на поле ввода ──
+   Safari автоматически приближает страницу, если у input/textarea/select
+   шрифт меньше 16px. Правило глобальное — распространяется и на новые поля. */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
