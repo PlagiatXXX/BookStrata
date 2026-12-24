@@ -49,6 +49,7 @@ import { BookCharactersEditor } from "./BookCharactersEditor";
 import { BookInsightsPrompt } from "./BookInsightsPrompt";
 import { BookInsightsEditor } from "./BookInsightsEditor";
 import { ContextChainEditor } from "./ContextChainEditor";
+import { ContextChainPrompts } from "./ContextChainPrompts";
 import { sourcePolicyIssue } from "@/lib/sourcePolicy";
 import { PasteFromClipboardButton } from "./PasteFromClipboardButton";
 import { validateBookInsights } from "./bookInsightsUtils";
@@ -1200,6 +1201,27 @@ export function BookEditModal({
             onErrorChange={(err) => setBookInsightsError(err)}
           />
         </section>
+
+        {/* «За страницами книги»: три шага — факты → фактчек → ревью */}
+        <ContextChainPrompts
+          bookTitle={currentBookTitle}
+          bookAuthor={currentBookAuthor}
+          genre={form.genre !== undefined ? form.genre : book.genre}
+          tags={
+            form.tags !== undefined
+              ? form.tags
+              : tagsInput
+                  .split(",")
+                  .map((t) => t.trim())
+                  .filter(Boolean)
+          }
+          description={
+            form.description !== undefined ? form.description : book.description
+          }
+          items={chain}
+          onApply={(items) => setChain(items)}
+          onError={setChainError}
+        />
 
         {/* «За страницами книги»: факты с источниками и цитата */}
         <ContextChainEditor

@@ -9,6 +9,8 @@ interface BannedHost {
   match: string;
   /** Как назвать площадку в сообщении редактору */
   label: string;
+  /** Имя площадки для промптов и подсказок (по умолчанию — label) */
+  promptLabel?: string;
 }
 
 const BANNED_HOSTS: BannedHost[] = [
@@ -26,10 +28,18 @@ const BANNED_HOSTS: BannedHost[] = [
   { match: "labirint.", label: "Лабиринт" },
   { match: "chitai-gorod.", label: "Читай-город" },
   { match: "book24.", label: "Book24" },
-  { match: "flibusta.", label: "пиратская библиотека" },
-  { match: "libgen.", label: "пиратская библиотека" },
-  { match: "royallib.", label: "пиратская библиотека" },
-  { match: "litmir.", label: "пиратская библиотека" },
+  { match: "flibusta.", label: "пиратская библиотека", promptLabel: "Flibusta" },
+  { match: "libgen.", label: "пиратская библиотека", promptLabel: "LibGen" },
+  { match: "royallib.", label: "пиратская библиотека", promptLabel: "Royallib" },
+  { match: "litmir.", label: "пиратская библиотека", promptLabel: "LitMir" },
+];
+
+/**
+ * Названия площадок из запрещённого списка — для промптов и подсказок
+ * редактору. Держим рядом со списком, чтобы не расходились.
+ */
+export const BANNED_SOURCE_LABELS: readonly string[] = [
+  ...new Set(BANNED_HOSTS.map((item) => item.promptLabel ?? item.label)),
 ];
 
 /** Хост ссылки без www, в нижнем регистре; null — ссылка не разобрана */
