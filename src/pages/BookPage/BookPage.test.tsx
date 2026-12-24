@@ -219,8 +219,12 @@ describe("BookPage", () => {
     // Каталожная оценка каталога в hero не участвует — показываем только читательский блок
     expect(screen.queryAllByText("8.4")).toHaveLength(0);
     expect(screen.getByText("Рейтинг читателей")).toBeTruthy();
-    // Единая кнопка «На полку» вместо лайка
-    expect(screen.getByText("На полку")).toBeTruthy();
+    // Объём книги в выходных данных hero (192 → «страницы»)
+    expect(screen.getByText("192 страницы")).toBeTruthy();
+    // Основная кнопка полки называет действие явно: «Хочу прочитать»
+    expect(
+      screen.getByRole("button", { name: /хочу прочитать/i }),
+    ).toBeTruthy();
     expect(screen.queryByText("12 лайков")).toBeNull();
     // Описание (лонгрид) видно всем, включая гостя
     expect(
@@ -228,7 +232,7 @@ describe("BookPage", () => {
     ).toBeTruthy();
     expect(screen.getByText("Читать полностью")).toBeTruthy();
     // Scroll-индикатор после hero
-    expect(screen.getByText("Листай дальше")).toBeTruthy();
+    expect(screen.getByText("Дальше по странице")).toBeTruthy();
     // Гостю нижний контент теперь доступен (ContentLock временно отключен)
     expect(screen.getByText("Топ-100 классики")).toBeTruthy();
     expect(screen.getByText("Великие романы")).toBeTruthy();
@@ -554,6 +558,22 @@ describe("BookPage", () => {
     expect(links[0]).toHaveAttribute("href", "/tier-lists/tl-1");
   });
 
+  it("без объёма в данных строка со страницами не появляется", async () => {
+    mockedUseBook.mockReturnValue({
+      data: {
+        ...bookPageData,
+        book: { ...bookPageData.book, pageCount: null },
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderPage();
+
+    await screen.findByRole("heading", { name: "Великий Гэтсби" });
+    expect(screen.queryByText(/^\d+ (страница|страницы|страниц)$/)).toBeNull();
+  });
+
   it("«Хочу прочитать» добавляет книгу на полку (want_to_read)", async () => {
     toggleStatusMock.mockClear();
     mockedUseAuth.mockReturnValue({
@@ -568,7 +588,9 @@ describe("BookPage", () => {
     } as never);
     renderPage();
 
-    const button = await screen.findByText("На полку");
+    const button = await screen.findByRole("button", {
+      name: /хочу прочитать/i,
+    });
     await userEvent.click(button);
 
     expect(toggleStatusMock).toHaveBeenCalledWith(
@@ -591,7 +613,9 @@ describe("BookPage", () => {
     } as never);
     renderPage();
 
-    const button = await screen.findByText("На полку");
+    const button = await screen.findByRole("button", {
+      name: /хочу прочитать/i,
+    });
     await userEvent.click(button);
 
     expect(toggleStatusMock).toHaveBeenCalledWith(
@@ -615,7 +639,9 @@ describe("BookPage", () => {
     } as never);
     renderPage();
 
-    const button = await screen.findByText("На полку");
+    const button = await screen.findByRole("button", {
+      name: /хочу прочитать/i,
+    });
     await userEvent.click(button);
 
     expect(toggleStatusMock).toHaveBeenCalledWith(
@@ -688,7 +714,7 @@ describe("BookPage", () => {
     renderPage();
 
     await userEvent.click(
-      await screen.findByRole("button", { name: /на полку/i }),
+      await screen.findByRole("button", { name: /хочу прочитать/i }),
     );
 
     expect(toggleStatusMock).toHaveBeenCalledWith(
@@ -1022,6 +1048,27 @@ describe("BookPage", () => {
     });
   });
 
+  it("buildBookJsonLd отдаёт numberOfPages и не врёт при нулевом объёме", () => {
+    const base = {
+      title: "Дюна",
+      author: "Фрэнк Герберт",
+      coverImageUrl: "https://example.com/cover.jpg",
+      description: "Эпопея о пустынной планете.",
+      genre: "Фантастика",
+      publishedYear: 1965,
+      isbn: null,
+      url: "https://bookstrata.ru/books/dyuna",
+    };
+
+    expect(buildBookJsonLd({ ...base, pageCount: 412 }).numberOfPages).toBe(
+      412,
+    );
+    expect(
+      buildBookJsonLd({ ...base, pageCount: 0 }).numberOfPages,
+    ).toBeUndefined();
+    expect(buildBookJsonLd(base).numberOfPages).toBeUndefined();
+  });
+
   it("buildBookJsonLd без isbn не добавляет поле isbn", () => {
     const ld = buildBookJsonLd({
       title: "Дюна",
@@ -1231,7 +1278,9 @@ describe("BookPage: мобильная адаптивность действий
   it("кнопки действий размещаются в flex-контейнере с переносом", async () => {
     renderPage();
 
-    const wantBtn = await screen.findByRole("button", { name: /на полку/i });
+    const wantBtn = await screen.findByRole("button", {
+      name: /хочу прочитать/i,
+    });
     const container = wantBtn.closest("div.relative")!;
     expect(container.className).toContain("flex-wrap");
 

@@ -117,6 +117,8 @@ export function buildBookJsonLd(book: {
   genre: string | null;
   publishedYear: number | null;
   isbn: string | null;
+  /** Объём книги в страницах (Book.pageCount) — Schema.org numberOfPages */
+  pageCount?: number | null;
   /** AI-паспорт «Гид по чтению» (Book.readingGuide), опционально */
   readingGuide?: ReadingGuide | null;
   /** Канонический URL страницы книги (для url и mainEntityOfPage) */
@@ -215,6 +217,9 @@ export function buildBookJsonLd(book: {
       ? { datePublished: String(book.publishedYear) }
       : {}),
     ...(book.isbn ? { isbn: book.isbn } : {}),
+    ...(book.pageCount && book.pageCount > 0
+      ? { numberOfPages: book.pageCount }
+      : {}),
     inLanguage: "ru",
     url: book.url,
     mainEntityOfPage: { "@type": "WebPage", "@id": book.url },

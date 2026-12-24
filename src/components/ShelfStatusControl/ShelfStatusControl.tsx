@@ -348,7 +348,11 @@ export function ShelfStatusControl({
           ) : (
             <ShelfAddIcon size={16} />
           )}
-          {current ? activeLabel : variant === "comic" ? "+ На полку" : "На полку"}
+          {current
+            ? activeLabel
+            : variant === "comic"
+              ? "+ Хочу прочитать"
+              : "Хочу прочитать"}
         </button>
         <div className="shelf-status-control__anchor">
           <button

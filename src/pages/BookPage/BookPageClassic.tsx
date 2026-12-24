@@ -20,7 +20,10 @@ import { BookContextChain } from "./BookContextChain";
 import { BookReadingGuide } from "./BookReadingGuide";
 import { BookInsights } from "./BookInsights";
 import { BookCharacters } from "./BookCharacters";
-import { BookMatch, BookMatchIndicator } from "@/features/book-match/components";
+import {
+  BookMatch,
+  BookMatchIndicator,
+} from "@/features/book-match/components";
 import { BookComments } from "./BookComments";
 import { BookSignUpCta } from "./BookSignUpCta";
 import { BookPageFeedbackPrompt } from "./BookPageFeedbackPrompt";
@@ -29,6 +32,7 @@ import { getAffiliateLinks } from "@/lib/affiliateLinks";
 import { rememberBookReturnScroll } from "@/utils/bookNavigation";
 import { COMMUNITY_LINKS } from "@/lib/communityLinks";
 import { hasBookInsights } from "@/lib/bookApi";
+import { pluralize } from "@/lib/plural";
 import { SERIES_ROLE_META } from "@/lib/seriesRoles";
 import type { BookCard } from "@/lib/bookApi";
 import type { BookPageViewProps } from "./BookPageTypes";
@@ -195,6 +199,19 @@ export function BookPageClassic({
                       {book.publishedYear}
                     </span>
                   )}
+                  {(book.genre || book.publishedYear) && book.pageCount ? (
+                    <span className="text-(--bp-outline)">•</span>
+                  ) : null}
+                  {book.pageCount ? (
+                    <span className="bp-font-mono text-[12px] font-semibold text-(--bp-on-surface-variant)">
+                      {book.pageCount}{" "}
+                      {pluralize(book.pageCount, [
+                        "страница",
+                        "страницы",
+                        "страниц",
+                      ])}
+                    </span>
+                  ) : null}
                   {book.ageRating && (
                     <span
                       className={`bp-age-rating-badge ${
@@ -508,7 +525,7 @@ export function BookPageClassic({
                     }}
                     className="inline-flex items-center gap-1 bp-font-label text-[12px] font-bold text-(--bp-primary) hover:underline"
                   >
-                    Листай дальше
+                    Дальше по странице
                     <Icon name="south" className="text-[15px]" />
                   </a>
                 </div>

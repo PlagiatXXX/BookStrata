@@ -144,7 +144,7 @@ describe("ShelfStatusControl", () => {
       </MemoryRouter>,
     );
 
-    const addButton = screen.getByRole("button", { name: /на полку/i });
+    const addButton = screen.getByRole("button", { name: /хочу прочитать/i });
     expect(addButton).toHaveAttribute(
       "data-analytics",
       "cta.book.want_to_read",
