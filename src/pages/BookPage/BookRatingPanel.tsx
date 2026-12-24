@@ -1,31 +1,28 @@
 // src/pages/BookPage/BookRatingPanel.tsx
-// «Оценить книгу»: слайдер 0–10 (шаг 0.1), дефолт — редакционная оценка,
-// одна оценка на пользователя (upsert), память в localStorage, среднее читателей.
+// «Рейтинг читателей» (спецификация §3): средний балл только по оценкам
+// читателей, «Пока нет оценок» при нуле, своя оценка — прочерк до голосования.
+// Слайдер стоит на 5,0 и не считается оценкой, пока его не сдвинули; после
+// сохранения он скрывается, показываются число и «Изменить оценку».
+// Гость видит балл и приглашение войти — без слайдера.
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuthContext";
-import { useBookRatings, useMyBookRating, useRateBook } from "@/hooks/useBookRating";
+import {
+  useBookRatings,
+  useMyBookRating,
+  useRateBook,
+} from "@/hooks/useBookRating";
 import { Icon } from "@/components/Icon";
+import { pluralize } from "@/lib/plural";
 
 interface BookRatingPanelProps {
   bookId: number;
-  /** Рейтинг каталога (редакционный) — стартовое значение слайдера */
-  defaultRating: number | null;
 }
 
-const LS_PREFIX = "book-rating:";
+/** Позиция слайдера по умолчанию (не оценка — пока не сдвинули) */
+const SLIDER_START = 5;
 
-function readLocalRating(bookId: number): number | null {
-  try {
-    const raw = localStorage.getItem(`${LS_PREFIX}${bookId}`);
-    const value = raw === null ? null : Number(raw);
-    return value !== null && Number.isFinite(value) ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-export function BookRatingPanel({ bookId, defaultRating }: BookRatingPanelProps) {
+export function BookRatingPanel({ bookId }: BookRatingPanelProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
@@ -36,93 +33,144 @@ export function BookRatingPanel({ bookId, defaultRating }: BookRatingPanelProps)
   const rateMutation = useRateBook(bookId);
 
   const myValue = myQuery.data?.ratings?.overall ?? null;
-  const localValue = readLocalRating(bookId);
+  const [value, setValue] = useState<number>(myValue ?? SLIDER_START);
+  /** Пользователь двигал слайдер — только тогда позиция считается оценкой */
+  const [touched, setTouched] = useState(myValue !== null);
+  /** После сохранения слайдер скрыт; «Изменить оценку» возвращает его */
+  const [editing, setEditing] = useState(false);
+  /** Оценка отправлена в этом сеансе — до перезапроса показываем число, не прочерк */
+  const [justSaved, setJustSaved] = useState<number | null>(null);
 
-  // Стартовое значение: моя оценка из БД > localStorage > редакционная > 5
-  const [value, setValue] = useState<number>(() => localValue ?? defaultRating ?? 5);
-
-  // Когда подгрузилась моя оценка из БД — она приоритетнее localStorage.
-  // Паттерн «adjust state during render» (react.dev/learn/you-might-not-need-an-effect)
-  // вместо useEffect: без каскадных ре-рендеров.
+  // Когда подгрузилась моя оценка из БД — она приоритетнее локальной позиции.
+  // Паттерн «adjust state during render» вместо useEffect: без каскадных ре-рендеров.
   const [prevMyValue, setPrevMyValue] = useState(myValue);
   if (myValue !== null && myValue !== prevMyValue) {
     setPrevMyValue(myValue);
     setValue(myValue);
+    setTouched(true);
+    setEditing(false);
   }
 
   const average = ratingsQuery.data?.overall ?? null;
   const votes = ratingsQuery.data?.count ?? 0;
-  const hasVoted = isAuthed && (myValue !== null || localValue !== null);
+  const hasVoted = myValue !== null || justSaved !== null;
+  const showSlider = isAuthed && (!hasVoted || editing);
+  // До голосования — прочерк; после — своё число
+  const myDisplay = myValue ?? justSaved ?? (touched ? value : null);
 
   const handleSubmit = () => {
-    if (!isAuthed) {
-      // Вернуть на ту же страницу после входа
-      navigate(`/auth?redirect=${encodeURIComponent(location.pathname)}`);
-      return;
-    }
-    try {
-      localStorage.setItem(`${LS_PREFIX}${bookId}`, String(value));
-    } catch {
-      // localStorage недоступен — оценка всё равно уйдёт в БД
-    }
-    rateMutation.mutate(value);
+    if (!isAuthed) return;
+    setJustSaved(value);
+    setEditing(false);
+    rateMutation.mutate(value, {
+      onSuccess: () => setJustSaved(value),
+      onError: () => setJustSaved(null),
+    });
   };
+
+  const votesLabel = `${votes} ${pluralize(votes, ["оценка", "оценки", "оценок"])}`;
 
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="bp-font-label text-[12px] font-bold uppercase tracking-[0.04em] text-(--bp-on-surface-variant)">
-        Оценить книгу
-      </h3>
-
-      <div className="flex items-baseline justify-between">
-        <span className="bp-font-body text-[13px] leading-[18px] text-(--bp-on-surface-variant)">
-          Ваша оценка
-        </span>
-        <span className="bp-font-mono text-[20px] font-bold leading-7 text-(--bp-primary)">
-          {value.toFixed(1)}
-        </span>
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="bp-font-label text-[12px] font-bold uppercase tracking-[0.04em] text-(--bp-on-surface-variant)">
+          Рейтинг читателей
+        </h3>
+        {votes > 0 && average !== null && (
+          <span className="bp-font-body text-[12px] leading-4 text-(--bp-on-surface-variant) tabular-nums">
+            {votesLabel}
+          </span>
+        )}
       </div>
 
-      <input
-        type="range"
-        min={0}
-        max={10}
-        step={0.1}
-        value={value}
-        onChange={(e) => setValue(Number(e.target.value))}
-        aria-label="Оценка книги от 0 до 10"
-        className="w-full accent-(--bp-primary) cursor-pointer"
-      />
-
-      <button
-        type="button"
-        onClick={handleSubmit}
-        disabled={rateMutation.isPending}
-        aria-disabled={!isAuthed}
-        className={`flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-[12px] px-4 bp-font-label text-[14px] font-bold leading-5 transition-colors ${
-          isAuthed
-            ? "bg-(--bp-surface-container-high)/85 text-(--bp-on-surface) border border-(--bp-outline-variant)/60 hover:border-(--bp-primary)"
-            : "border border-(--bp-outline-variant)/60 bg-(--bp-surface-container-low) text-(--bp-on-surface-variant)/60 cursor-not-allowed"
-        }`}
-      >
-        {!isAuthed && <Icon name="lock" className="text-sm" />}
-        {rateMutation.isPending
-          ? "Сохраняем..."
-          : isAuthed
-            ? hasVoted
-              ? "Изменить оценку"
-              : "Поставить оценку"
-            : "Сначала войти"}
-      </button>
-
-      {average !== null && votes > 0 && (
-        <p className="text-center bp-font-body text-[12px] leading-4 text-(--bp-on-surface-variant) tabular-nums">
-          Средняя оценка:{" "}
-          <strong className="text-(--bp-on-surface)">{average.toFixed(1)}</strong>
-          <span>
-            {" "}· {votes} {votes === 1 ? "голос" : votes < 5 ? "голоса" : "голосов"}
+      {votes > 0 && average !== null ? (
+        <div className="flex items-baseline gap-1">
+          <span className="bp-font-mono text-[28px] font-bold leading-8 tracking-[-0.5px] text-(--bp-primary) tabular-nums">
+            {average.toFixed(1)}
           </span>
-        </p>
+          <span className="bp-font-body text-[13px] text-(--bp-on-surface-variant)">
+            из 10
+          </span>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-0.5">
+          <span className="bp-font-body text-[15px] font-semibold leading-5 text-(--bp-on-surface)">
+            Пока нет оценок
+          </span>
+          <span className="bp-font-body text-[12px] leading-4 text-(--bp-on-surface-variant)">
+            Станьте первым, кто оценит книгу
+          </span>
+        </div>
+      )}
+
+      {isAuthed ? (
+        <>
+          <div className="flex items-baseline justify-between">
+            <span className="bp-font-body text-[13px] leading-[18px] text-(--bp-on-surface-variant)">
+              Ваша оценка
+            </span>
+            <span
+              className={`bp-font-mono text-[20px] font-bold leading-7 tabular-nums ${
+                myDisplay === null
+                  ? "text-(--bp-on-surface-variant)"
+                  : "text-(--bp-primary)"
+              }`}
+              aria-label={
+                myDisplay === null
+                  ? "Вы ещё не поставили оценку"
+                  : `Ваша оценка ${myDisplay.toFixed(1)} из 10`
+              }
+            >
+              {myDisplay === null ? "—" : myDisplay.toFixed(1)}
+            </span>
+          </div>
+
+          {showSlider && (
+            <input
+              type="range"
+              min={0}
+              max={10}
+              step={0.1}
+              value={value}
+              onChange={(e) => {
+                setValue(Number(e.target.value));
+                setTouched(true);
+              }}
+              aria-label="Оценка книги от 0 до 10"
+              className="w-full accent-(--bp-primary) cursor-pointer"
+            />
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              if (hasVoted && !editing) {
+                setEditing(true);
+                return;
+              }
+              handleSubmit();
+            }}
+            disabled={rateMutation.isPending || (showSlider && !touched)}
+            className="flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-[12px] border border-(--bp-outline-variant)/60 bg-(--bp-surface-container-high)/85 px-4 bp-font-label text-[14px] font-bold leading-5 text-(--bp-on-surface) transition-colors hover:border-(--bp-primary) disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {rateMutation.isPending
+              ? "Сохраняем..."
+              : hasVoted && !editing
+                ? "Изменить оценку"
+                : "Поставить оценку"}
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          onClick={() =>
+            navigate(`/auth?redirect=${encodeURIComponent(location.pathname)}`)
+          }
+          className="flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-[12px] border border-(--bp-outline-variant)/60 bg-(--bp-surface-container-low) px-4 bp-font-label text-[14px] font-bold leading-5 text-(--bp-on-surface-variant) transition-colors hover:border-(--bp-primary) hover:text-(--bp-on-surface)"
+        >
+          <Icon name="lock" className="text-sm" />
+          Войдите, чтобы оценить
+        </button>
       )}
     </div>
   );

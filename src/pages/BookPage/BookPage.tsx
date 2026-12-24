@@ -13,7 +13,7 @@ import { sileo } from "sileo";
 import { useAuth } from "@/hooks/useAuthContext";
 import { IntentSurveyCard } from "@/components/BookIntentSurvey/IntentSurveyCard";
 import { PromptInlineSlot } from "@/prompts/PromptInlineSlot";
-import { useAddBookToTierList, useBook, useMyTierLists } from "@/hooks/useBook";
+import { useAddBookToTierList, useBook } from "@/hooks/useBook";
 import type { ShelfStatus } from "@/lib/shelfApi";
 import { createTierList } from "@/lib/tierListApi";
 import { GENRE_CATEGORIES, parseBookGenre } from "@/data/genre-taxonomy";
@@ -54,10 +54,6 @@ export default function BookPage() {
   const [creatingList, setCreatingList] = useState(false);
   const [createListError, setCreateListError] = useState<string | null>(null);
 
-  // Список листов пользователя для кнопки «В тир-лист» (грузится при открытии)
-  const myTierListsQuery = useMyTierLists(tierDropdownOpen && Boolean(user));
-  const myTierLists = myTierListsQuery.data ?? null;
-
   // Закрытие выпадашки по клику вне
   useEffect(() => {
     if (!tierDropdownOpen) return;
@@ -72,7 +68,10 @@ export default function BookPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#101418]" data-loading>
+      <div
+        className="min-h-screen flex items-center justify-center bg-[#101418]"
+        data-loading
+      >
         <Spinner size="lg" />
       </div>
     );
@@ -106,6 +105,15 @@ export default function BookPage() {
     comments,
     characters = [],
   } = data;
+
+  // Свои тир-листы приходят вместе со страницей книги (GET /api/books/:slug):
+  // отдельный запрос «мои тир-листы» больше не нужен, а меню сразу знает,
+  // где книга уже лежит и в каком ряду (§3.1).
+  const myTierListMemberships = data.myTierListMemberships ?? [];
+  const myTierLists = myTierListMemberships.map((membership) => ({
+    id: membership.tierListId,
+    title: membership.title,
+  }));
 
   // Переход с тир-листа (?from=) — в крошках показываем «Тир-лист → Книга»
   const fromTierListId = searchParams.get("from");
@@ -204,7 +212,7 @@ export default function BookPage() {
       setTierDropdownOpen(false);
       setShowCreateForm(false);
       setNewListTitle("");
-      void queryClient.invalidateQueries({ queryKey: ["myTierLists"] });
+      void queryClient.invalidateQueries({ queryKey: ["userTierLists"] });
       addToTierList.mutate(created.id);
     } catch (error) {
       setCreateListError(
@@ -230,8 +238,11 @@ export default function BookPage() {
     tierDropdownOpen,
     dropdownRef,
     myTierLists,
-    myTierListsLoading: myTierListsQuery.isLoading,
+    myTierListMemberships,
+    myTierListsLoading: false,
     onAddToTierList: handleAddToTierList,
+    onOpenTierList: (tierListId: string) =>
+      navigate(`/tier-lists/${tierListId}`),
     showCreateForm,
     setShowCreateForm,
     newListTitle,
@@ -251,7 +262,6 @@ export default function BookPage() {
           author: book.author,
           description: book.description,
           shortHook: book.readingGuide?.short_hook,
-          rating: book.rating,
           hasReadingGuide: Boolean(book.readingGuide),
           hasSimilarBooks: similarBooks.length > 0,
           tierListsCount: tierLists.length,

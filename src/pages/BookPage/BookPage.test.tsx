@@ -77,7 +77,12 @@ vi.mock("@/lib/affiliateLinks", async (importOriginal) => {
 });
 
 vi.mock("sileo", () => ({
-  sileo: { action: vi.fn(), success: vi.fn(), error: vi.fn(), dismiss: vi.fn() },
+  sileo: {
+    action: vi.fn(),
+    success: vi.fn(),
+    error: vi.fn(),
+    dismiss: vi.fn(),
+  },
 }));
 
 import { useBook } from "@/hooks/useBook";
@@ -116,8 +121,23 @@ const bookPageData: BookPageData = {
     readingProfile: null,
   },
   author: { id: 1, name: "Ф. Скотт Фицджеральд", slug: "f-skott-fitsdzherald" },
-  tierLists: [{ id: "tl-1", slug: "top-100", title: "Топ-100 классики", isPublic: true, authorUsername: "testuser" }],
-  collections: [{ id: 1, slug: "velikie-romany", title: "Великие романы", type: "collection" }],
+  tierLists: [
+    {
+      id: "tl-1",
+      slug: "top-100",
+      title: "Топ-100 классики",
+      isPublic: true,
+      authorUsername: "testuser",
+    },
+  ],
+  collections: [
+    {
+      id: 1,
+      slug: "velikie-romany",
+      title: "Великие романы",
+      type: "collection",
+    },
+  ],
   celebrities: [{ id: 1, slug: "stephen-king", name: "Стивен Кинг" }],
   similarBooks: [],
   otherBooksByAuthor: [],
@@ -160,7 +180,7 @@ describe("BookPage", () => {
     expect(container.querySelector(".animate-spin")).toBeTruthy();
   });
 
-  it("рендерит звёздный рейтинг с семантической ролью role='img'", () => {
+  it("не показывает каталожную оценку 8.4: вместо неё блок рейтинга читателей", () => {
     mockedUseBook.mockReturnValue({
       data: bookPageData,
       isLoading: false,
@@ -168,12 +188,15 @@ describe("BookPage", () => {
       refetch: vi.fn(),
     } as never);
     renderPage();
-    expect(
-      screen.getByRole("img", { name: /рейтинг 8\.4 из 10/i }),
-    ).toBeInTheDocument();
+
+    // Book.rating (редакционная оценка) на странице больше не выводится (§3)
+    expect(screen.queryAllByText("8.4")).toHaveLength(0);
+    expect(screen.getByText("Рейтинг читателей")).toBeTruthy();
+    // Оценок нет (мок useBookRatings → data: null) → честная подпись
+    expect(screen.getByText("Пока нет оценок")).toBeTruthy();
   });
 
-  it("рендерит hero: название, автор, жанр, год, рейтинг и теги", async () => {
+  it("рендерит hero: название, автор, жанр, год, теги и блок рейтинга", async () => {
     mockedUseBook.mockReturnValue({
       data: bookPageData,
       isLoading: false,
@@ -183,18 +206,26 @@ describe("BookPage", () => {
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByRole("heading", { level: 1, name: "Великий Гэтсби" })).toBeTruthy();
+      expect(
+        screen.getByRole("heading", { level: 1, name: "Великий Гэтсби" }),
+      ).toBeTruthy();
     });
-    expect(screen.getAllByText("Ф. Скотт Фицджеральд").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Ф. Скотт Фицджеральд").length).toBeGreaterThan(
+      0,
+    );
     expect(screen.getAllByText("Роман").length).toBeGreaterThan(0);
     expect(screen.getAllByText("1925").length).toBeGreaterThan(0);
     expect(screen.getByText("#Классика")).toBeTruthy();
-    expect(screen.getAllByText("8.4").length).toBeGreaterThan(0);
+    // Каталожная оценка каталога в hero не участвует — показываем только читательский блок
+    expect(screen.queryAllByText("8.4")).toHaveLength(0);
+    expect(screen.getByText("Рейтинг читателей")).toBeTruthy();
     // Единая кнопка «На полку» вместо лайка
     expect(screen.getByText("На полку")).toBeTruthy();
     expect(screen.queryByText("12 лайков")).toBeNull();
     // Описание (лонгрид) видно всем, включая гостя
-    expect(screen.getByText("Роман, ставший символом века джаза.")).toBeTruthy();
+    expect(
+      screen.getByText("Роман, ставший символом века джаза."),
+    ).toBeTruthy();
     expect(screen.getByText("Читать полностью")).toBeTruthy();
     // Scroll-индикатор после hero
     expect(screen.getByText("Листай дальше")).toBeTruthy();
@@ -203,7 +234,9 @@ describe("BookPage", () => {
     expect(screen.getByText("Великие романы")).toBeTruthy();
     expect(screen.getByText("Стивен Кинг")).toBeTruthy();
     expect(screen.getByText("Обсуждение")).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Ключевые герои" })).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "Ключевые герои" }),
+    ).toBeNull();
   });
 
   it("даёт из карточки книги перейти к циклу и передаёт slug книги для возврата", async () => {
@@ -220,7 +253,9 @@ describe("BookPage", () => {
 
     renderPage();
 
-    const seriesLinks = screen.getAllByRole("link", { name: "Летопись севера" });
+    const seriesLinks = screen.getAllByRole("link", {
+      name: "Летопись севера",
+    });
     expect(seriesLinks.length).toBeGreaterThan(0);
     for (const link of seriesLinks) {
       expect(link).toHaveAttribute("href", "/series/sever");
@@ -268,11 +303,58 @@ describe("BookPage", () => {
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "Ключевые герои" })).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Ключевые герои" }),
+      ).toBeInTheDocument();
     });
     expect(screen.getByText("Джей Гэтсби")).toBeInTheDocument();
-    const anchor = screen.getByRole("link", { name: /Ключевые герои \(2\)/i });
+    // Пункт оглавления ведёт на секцию героев (счётчик — отдельный элемент)
+    const anchor = screen.getByRole("link", { name: /Ключевые герои/i });
     expect(anchor).toHaveAttribute("href", "#characters");
+  });
+
+  it("оглавление: пункты совпадают с отрендеренными секциями и идут в том же порядке", async () => {
+    mockedUseBook.mockReturnValue({
+      data: {
+        ...bookPageData,
+        characters: [
+          {
+            id: 1,
+            characterId: 11,
+            slug: "jay-gatsby",
+            name: "Джей Гэтсби",
+            aliases: [],
+            universeSlug: null,
+            role: "protagonist",
+            summary: "Загадочный миллионер.",
+            traits: [],
+            relations: [],
+            otherBooks: [],
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderPage();
+
+    const toc = await screen.findByRole("navigation", {
+      name: "Содержание страницы книги",
+    });
+    const hrefs = Array.from(toc.querySelectorAll("a")).map((a) =>
+      (a.getAttribute("href") ?? "").replace("#", ""),
+    );
+    expect(hrefs.length).toBeGreaterThan(0);
+
+    // Каждый пункт ведёт на существующую секцию, и порядок в DOM тот же
+    const positions = hrefs.map((id) => {
+      const el = document.getElementById(id);
+      expect(el, `секция #${id} должна существовать`).not.toBeNull();
+      return Array.from(document.querySelectorAll("[id]")).indexOf(el!);
+    });
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(hrefs).toContain("discussion");
   });
 
   it("рендерит смысловые блоки книги при наличии bookInsights", async () => {
@@ -292,7 +374,9 @@ describe("BookPage", () => {
     } as never);
     renderPage();
 
-    expect(await screen.findByRole("heading", { name: "Глоссарий книги" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Глоссарий книги" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Новояз")).toBeInTheDocument();
   });
 
@@ -311,10 +395,16 @@ describe("BookPage", () => {
     } as never);
     const { container } = renderPage();
 
-    expect(await screen.findByRole("heading", { name: "Великий Гэтсби" })).toBeInTheDocument();
-    expect(container.querySelector('section[aria-label="Смысловые блоки книги"]')).toBeNull();
+    expect(
+      await screen.findByRole("heading", { name: "Великий Гэтсби" }),
+    ).toBeInTheDocument();
+    expect(
+      container.querySelector('section[aria-label="Смысловые блоки книги"]'),
+    ).toBeNull();
     expect(screen.queryByRole("link", { name: /Глоссарий книги/i })).toBeNull();
-    expect(screen.queryByRole("link", { name: /Вопросы для размышления/i })).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: /Вопросы для размышления/i }),
+    ).toBeNull();
   });
 
   it("добавляет якорные ссылки в сайдбар только для заполненных смысловых секций", async () => {
@@ -336,11 +426,17 @@ describe("BookPage", () => {
     renderPage();
 
     await screen.findByRole("heading", { name: "Глоссарий книги" });
-    expect(screen.getByRole("link", { name: /Глоссарий книги/i })).toHaveAttribute("href", "#terms");
-    expect(screen.getByRole("link", { name: /Вопросы для размышления/i })).toHaveAttribute("href", "#questions");
+    expect(
+      screen.getByRole("link", { name: /Глоссарий книги/i }),
+    ).toHaveAttribute("href", "#terms");
+    expect(
+      screen.getByRole("link", { name: /Вопросы для размышления/i }),
+    ).toHaveAttribute("href", "#questions");
     expect(screen.queryByRole("link", { name: /Модели и схемы/i })).toBeNull();
     expect(screen.queryByRole("link", { name: /Практикум/i })).toBeNull();
-    expect(screen.queryByRole("link", { name: /Насколько это доказательно/i })).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: /Насколько это доказательно/i }),
+    ).toBeNull();
   });
 
   it("рендерит плашку возрастного ценза 18+ в мета-строке и флажок на обложке", async () => {
@@ -361,8 +457,12 @@ describe("BookPage", () => {
     await waitFor(() => {
       const badges = screen.getAllByText("18+");
       expect(badges.length).toBe(2);
-      expect(container.querySelector(".bp-age-rating-badge--adult")).toBeInTheDocument();
-      expect(container.querySelector(".book-cover-badge-18")).toBeInTheDocument();
+      expect(
+        container.querySelector(".bp-age-rating-badge--adult"),
+      ).toBeInTheDocument();
+      expect(
+        container.querySelector(".book-cover-badge-18"),
+      ).toBeInTheDocument();
     });
   });
 
@@ -410,7 +510,9 @@ describe("BookPage", () => {
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByRole("heading", { level: 1, name: "Великий Гэтсби" })).toBeTruthy();
+      expect(
+        screen.getByRole("heading", { level: 1, name: "Великий Гэтсби" }),
+      ).toBeTruthy();
     });
     expect(screen.queryByText("Гид по чтению")).toBeNull();
   });
@@ -425,7 +527,9 @@ describe("BookPage", () => {
     renderPage(["/books/velikij-getssbi?from=tl-1"]);
 
     // Крошечная ссылка (первая) ведёт на тир-лист по id
-    const links = await screen.findAllByRole("link", { name: "Топ-100 классики" });
+    const links = await screen.findAllByRole("link", {
+      name: "Топ-100 классики",
+    });
     expect(links[0]).toHaveAttribute("href", "/tier-lists/tl-1");
     // Звено по жанру в крошках при ?from= не показывается — путь идёт от тир-листа
     // (жанр-чип в теле страницы остаётся ссылкой — это отдельный элемент)
@@ -444,13 +548,18 @@ describe("BookPage", () => {
     renderPage(["/books/velikij-getssbi?from=top-100"]);
 
     // Крошечная ссылка (первая) ведёт на тир-лист по id
-    const links = await screen.findAllByRole("link", { name: "Топ-100 классики" });
+    const links = await screen.findAllByRole("link", {
+      name: "Топ-100 классики",
+    });
     expect(links[0]).toHaveAttribute("href", "/tier-lists/tl-1");
   });
 
   it("«Хочу прочитать» добавляет книгу на полку (want_to_read)", async () => {
     toggleStatusMock.mockClear();
-    mockedUseAuth.mockReturnValue({ user: { id: 1 } as never, isLoading: false } as never);
+    mockedUseAuth.mockReturnValue({
+      user: { id: 1 } as never,
+      isLoading: false,
+    } as never);
     mockedUseBook.mockReturnValue({
       data: bookPageData,
       isLoading: false,
@@ -462,7 +571,12 @@ describe("BookPage", () => {
     const button = await screen.findByText("На полку");
     await userEvent.click(button);
 
-    expect(toggleStatusMock).toHaveBeenCalledWith("1", "want_to_read", expect.objectContaining({ title: "Великий Гэтсби" }), expect.objectContaining({ pulse: true }));
+    expect(toggleStatusMock).toHaveBeenCalledWith(
+      "1",
+      "want_to_read",
+      expect.objectContaining({ title: "Великий Гэтсби" }),
+      expect.objectContaining({ pulse: true }),
+    );
     mockedUseAuth.mockReturnValue({ user: null, isLoading: false } as never);
   });
 
@@ -480,7 +594,12 @@ describe("BookPage", () => {
     const button = await screen.findByText("На полку");
     await userEvent.click(button);
 
-    expect(toggleStatusMock).toHaveBeenCalledWith("1", "want_to_read", expect.objectContaining({ title: "Великий Гэтсби" }), expect.objectContaining({ pulse: true }));
+    expect(toggleStatusMock).toHaveBeenCalledWith(
+      "1",
+      "want_to_read",
+      expect.objectContaining({ title: "Великий Гэтсби" }),
+      expect.objectContaining({ pulse: true }),
+    );
   });
 
   it("добавление на полку не показывает тост (уведомление — пульс кнопки «Полка» в шапке)", async () => {
@@ -524,7 +643,11 @@ describe("BookPage", () => {
     renderPage();
 
     expect(await screen.findByText("Уже в плане")).toBeTruthy();
-    mockedUseBookshelf.mockReturnValue({ shelf: {}, slugShelf: {}, toggleStatus: toggleStatusMock } as never);
+    mockedUseBookshelf.mockReturnValue({
+      shelf: {},
+      slugShelf: {},
+      toggleStatus: toggleStatusMock,
+    } as never);
   });
 
   it("книга уже на полке (read) → кнопка «Прочитано» ведёт на полку, статус не трогает", async () => {
@@ -584,7 +707,9 @@ describe("BookPage", () => {
       refetch: vi.fn(),
     } as never);
     renderPage();
-    expect(screen.getByText("Не удалось загрузить страницу книги")).toBeTruthy();
+    expect(
+      screen.getByText("Не удалось загрузить страницу книги"),
+    ).toBeTruthy();
     expect(screen.getByText("Попробовать снова")).toBeTruthy();
   });
 
@@ -600,7 +725,10 @@ describe("BookPage", () => {
   });
 
   it("не zero: разворачивает описание по кнопке «Читать полностью»", async () => {
-    mockedUseAuth.mockReturnValue({ user: { id: 1 } as never, isLoading: false } as never);
+    mockedUseAuth.mockReturnValue({
+      user: { id: 1 } as never,
+      isLoading: false,
+    } as never);
     mockedUseBook.mockReturnValue({
       data: bookPageData,
       isLoading: false,
@@ -613,7 +741,11 @@ describe("BookPage", () => {
     await userEvent.click(toggleBtn);
     expect(screen.getByText("Свернуть")).toBeTruthy();
     // Авторизованному не показывается замок
-    expect(screen.queryByText("Зарегистрируйтесь, чтобы посмотреть лонгрид и увидеть отзывы")).toBeNull();
+    expect(
+      screen.queryByText(
+        "Зарегистрируйтесь, чтобы посмотреть лонгрид и увидеть отзывы",
+      ),
+    ).toBeNull();
   });
 
   it("гостю: весь контент страницы доступен (ContentLock временно отключен)", async () => {
@@ -628,7 +760,9 @@ describe("BookPage", () => {
 
     // Верх (описание) виден без ограничений
     await waitFor(() => {
-      expect(screen.getByText("Роман, ставший символом века джаза.")).toBeTruthy();
+      expect(
+        screen.getByText("Роман, ставший символом века джаза."),
+      ).toBeTruthy();
     });
     expect(screen.getByText("Читать полностью")).toBeTruthy();
     // Нижний контент доступен: тир-листы, подборки, знаменитости, обсуждение
@@ -637,13 +771,20 @@ describe("BookPage", () => {
     expect(screen.getByText("Стивен Кинг")).toBeTruthy();
     expect(screen.getByText("Обсуждение")).toBeTruthy();
     // Старого CTA (ContentLock) нет, но есть новый BookSignUpCta
-    expect(screen.queryByText("Зарегистрируйтесь, чтобы посмотреть лонгрид и увидеть отзывы")).toBeNull();
+    expect(
+      screen.queryByText(
+        "Зарегистрируйтесь, чтобы посмотреть лонгрид и увидеть отзывы",
+      ),
+    ).toBeNull();
     expect(screen.getByText("Присоединяйтесь к BookStrata")).toBeTruthy();
     expect(screen.getByText("Создать аккаунт")).toBeTruthy();
   });
 
   it("авторизованному виден весь нижний контент без CTA регистрации", async () => {
-    mockedUseAuth.mockReturnValue({ user: { id: 1 } as never, isLoading: false } as never);
+    mockedUseAuth.mockReturnValue({
+      user: { id: 1 } as never,
+      isLoading: false,
+    } as never);
     mockedUseBook.mockReturnValue({
       data: bookPageData,
       isLoading: false,
@@ -657,7 +798,11 @@ describe("BookPage", () => {
     expect(screen.getByText("Стивен Кинг")).toBeTruthy();
     expect(screen.getByText("Обсуждение")).toBeTruthy();
     // Замка нет: ни надписи, ни CTA
-    expect(screen.queryByText("Зарегистрируйтесь, чтобы посмотреть лонгрид и увидеть отзывы")).toBeNull();
+    expect(
+      screen.queryByText(
+        "Зарегистрируйтесь, чтобы посмотреть лонгрид и увидеть отзывы",
+      ),
+    ).toBeNull();
     expect(screen.queryByText("Создать аккаунт")).toBeNull();
   });
 
@@ -671,7 +816,9 @@ describe("BookPage", () => {
     const { container } = renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText("Роман, ставший символом века джаза.")).toBeTruthy();
+      expect(
+        screen.getByText("Роман, ставший символом века джаза."),
+      ).toBeTruthy();
     });
 
     const discussionLink = container.querySelector('a[href="#discussion"]');
@@ -688,7 +835,10 @@ describe("BookPage", () => {
     } as never);
 
     // Подменяем моки: авторизованный пользователь + пустой список листов
-    vi.mocked(useAuth).mockReturnValue({ user: { id: 1 } as never, isLoading: false } as never);
+    vi.mocked(useAuth).mockReturnValue({
+      user: { id: 1 } as never,
+      isLoading: false,
+    } as never);
     vi.mocked(useBook).mockReturnValue({
       data: bookPageData,
       isLoading: false,
@@ -708,7 +858,10 @@ describe("BookPage", () => {
 
     await userEvent.click(await screen.findByText("В тир-лист"));
     await userEvent.click(await screen.findByText("Новый тир-лист"));
-    await userEvent.type(await screen.findByPlaceholderText("Название тир-листа"), "Любимое фэнтези");
+    await userEvent.type(
+      await screen.findByPlaceholderText("Название тир-листа"),
+      "Любимое фэнтези",
+    );
     await userEvent.click(await screen.findByText("Создать и добавить"));
 
     await waitFor(() => {
@@ -719,6 +872,76 @@ describe("BookPage", () => {
     await waitFor(() => {
       expect(screen.queryByText("Создать и добавить")).toBeNull();
     });
+  });
+
+  it("меню тир-листов: «В тир-листах: N», ряд и «Без ряда», переход в редактор", async () => {
+    const mutateMock = vi.fn();
+    vi.mocked(useAuth).mockReturnValue({
+      user: { id: 1 } as never,
+      isLoading: false,
+    } as never);
+    vi.mocked(useBook).mockReturnValue({
+      data: {
+        ...bookPageData,
+        myTierListMemberships: [
+          {
+            tierListId: "tl-ranked",
+            title: "Любимое",
+            slug: "lyubimoe",
+            isPublic: true,
+            isInList: true,
+            tierId: 3,
+            tierTitle: "S",
+            tierColor: "#ff0000",
+          },
+          {
+            tierListId: "tl-unranked",
+            title: "Планы",
+            slug: null,
+            isPublic: false,
+            isInList: true,
+            tierId: null,
+            tierTitle: null,
+            tierColor: null,
+          },
+          {
+            tierListId: "tl-empty",
+            title: "Будущее",
+            slug: null,
+            isPublic: false,
+            isInList: false,
+            tierId: null,
+            tierTitle: null,
+            tierColor: null,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    const useBookModule = await import("@/hooks/useBook");
+    vi.mocked(useBookModule.useAddBookToTierList).mockReturnValue({
+      mutate: mutateMock,
+    } as never);
+
+    renderPage();
+
+    // Счётчик в кнопке = число своих списков, где книга уже лежит
+    await userEvent.click(await screen.findByText("В тир-листах: 2"));
+
+    expect(await screen.findByText("Ряд: S")).toBeInTheDocument();
+    expect(screen.getByText("Без ряда")).toBeInTheDocument();
+
+    // Список без книги — добавляем
+    await userEvent.click(screen.getByText("Будущее"));
+    expect(mutateMock).toHaveBeenCalledWith("tl-empty");
+    expect(mutateMock).toHaveBeenCalledTimes(1);
+
+    // Уже добавленный список ведёт в редактор, а не добавляет книгу повторно
+    await userEvent.click(screen.getByText("В тир-листах: 2"));
+    await userEvent.click(screen.getByText("Любимое"));
+    expect(mutateMock).toHaveBeenCalledTimes(1);
   });
 
   it("JSON-LD без aggregateRating (решение 14.08: риск спам-фильтра rich-результатов)", () => {
@@ -752,7 +975,9 @@ describe("BookPage", () => {
       expect(document.title).toBe("Великий Гэтсби — Ф. Скотт Фицджеральд");
     });
     expect(
-      document.querySelector('meta[property="og:title"]')?.getAttribute("content"),
+      document
+        .querySelector('meta[property="og:title"]')
+        ?.getAttribute("content"),
     ).toBe("Великий Гэтсби — Ф. Скотт Фицджеральд | BookStrata");
   });
 
@@ -766,8 +991,12 @@ describe("BookPage", () => {
     renderPage();
 
     await waitFor(() => {
-      expect(document.querySelector('meta[name="description"]')?.getAttribute("content")).toBe(
-        "Великий Гэтсби — Ф. Скотт Фицджеральд (оценка редакции 8,4/10): Роман, ставший символом века джаза. Тир-листы читателей.",
+      expect(
+        document
+          .querySelector('meta[name="description"]')
+          ?.getAttribute("content"),
+      ).toBe(
+        "Великий Гэтсби — Ф. Скотт Фицджеральд: Роман, ставший символом века джаза. Тир-листы читателей.",
       );
     });
   });
@@ -987,7 +1216,10 @@ describe("BookPage: мобильная адаптивность действий
   beforeEach(() => {
     vi.clearAllMocks();
     mockedUseParams.mockReturnValue({ slug: "velikij-getssbi" });
-    mockedUseAuth.mockReturnValue({ user: { id: 1 } as never, isLoading: false } as never);
+    mockedUseAuth.mockReturnValue({
+      user: { id: 1 } as never,
+      isLoading: false,
+    } as never);
     mockedUseBook.mockReturnValue({
       data: bookPageData,
       isLoading: false,
@@ -1037,7 +1269,9 @@ describe("BookPage: мобильная адаптивность действий
     } as never);
     renderPage();
 
-    const link = await screen.findByRole("link", { name: "Ф. Скотт Фицджеральд" });
+    const link = await screen.findByRole("link", {
+      name: "Ф. Скотт Фицджеральд",
+    });
     expect(link).toHaveAttribute("href", "/authors/f-skott-fitsdzherald");
   });
 
@@ -1057,7 +1291,9 @@ describe("BookPage: мобильная адаптивность действий
     expect(
       screen.queryByRole("link", { name: "Ф. Скотт Фицджеральд" }),
     ).not.toBeInTheDocument();
-    expect(screen.getAllByText("Ф. Скотт Фицджеральд").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Ф. Скотт Фицджеральд").length).toBeGreaterThan(
+      0,
+    );
   });
 
   describe("перелинковка жанра (крошки и жанр-чип)", () => {
@@ -1071,8 +1307,13 @@ describe("BookPage: мобильная адаптивность действий
       return renderPage(entries);
     }
 
-    async function breadcrumbHrefs(): Promise<{ labels: string[]; hrefs: string[] }> {
-      const nav = await screen.findByRole("navigation", { name: "Хлебные крошки" });
+    async function breadcrumbHrefs(): Promise<{
+      labels: string[];
+      hrefs: string[];
+    }> {
+      const nav = await screen.findByRole("navigation", {
+        name: "Хлебные крошки",
+      });
       const links = within(nav).getAllByRole("link");
       return {
         labels: links.map((a) => a.textContent ?? ""),
@@ -1084,8 +1325,18 @@ describe("BookPage: мобильная адаптивность действий
       renderWithGenre("Классическая литература");
 
       const { labels, hrefs } = await breadcrumbHrefs();
-      expect(labels).toEqual(["Главная", "Рейтинги", "Классика", "Великий Гэтсби"]);
-      expect(hrefs).toEqual(["/", "/rankings", "/topics/classics", "/books/velikij-getssbi"]);
+      expect(labels).toEqual([
+        "Главная",
+        "Рейтинги",
+        "Классика",
+        "Великий Гэтсби",
+      ]);
+      expect(hrefs).toEqual([
+        "/",
+        "/rankings",
+        "/topics/classics",
+        "/books/velikij-getssbi",
+      ]);
     });
 
     it("мульти-жанр → одно звено по первому распознанному жанру", async () => {
@@ -1100,7 +1351,12 @@ describe("BookPage: мобильная адаптивность действий
       renderWithGenre("Авангардный журнал");
 
       const { labels, hrefs } = await breadcrumbHrefs();
-      expect(labels).toEqual(["Главная", "Рейтинги", "Авангардный журнал", "Великий Гэтсби"]);
+      expect(labels).toEqual([
+        "Главная",
+        "Рейтинги",
+        "Авангардный журнал",
+        "Великий Гэтсби",
+      ]);
       expect(hrefs[2]).toBe("/rankings");
       expect(hrefs.some((h) => h.startsWith("/topics/"))).toBe(false);
     });
@@ -1124,7 +1380,9 @@ describe("BookPage: мобильная адаптивность действий
     it("жанр-чип в теле страницы — ссылка на /topics/:id", async () => {
       renderWithGenre("Классическая литература");
 
-      const chipLinks = await screen.findAllByRole("link", { name: "Классическая литература" });
+      const chipLinks = await screen.findAllByRole("link", {
+        name: "Классическая литература",
+      });
       expect(chipLinks.length).toBeGreaterThan(0);
       for (const link of chipLinks) {
         expect(link).toHaveAttribute("href", "/topics/classics");
@@ -1134,7 +1392,9 @@ describe("BookPage: мобильная адаптивность действий
     it("жанр-чип нераспознанного жанра ведёт на /rankings", async () => {
       renderWithGenre("Авангардный журнал");
 
-      const chipLinks = await screen.findAllByRole("link", { name: "Авангардный журнал" });
+      const chipLinks = await screen.findAllByRole("link", {
+        name: "Авангардный журнал",
+      });
       expect(chipLinks.length).toBeGreaterThan(0);
       for (const link of chipLinks) {
         expect(link).toHaveAttribute("href", "/rankings");
@@ -1149,7 +1409,9 @@ describe("BookPage: мобильная адаптивность действий
       expect(hrefs[2]).toBe("/rankings");
       expect(labels[2]).toBe("Ромэнтези");
 
-      const chipLinks = await screen.findAllByRole("link", { name: "Ромэнтези" });
+      const chipLinks = await screen.findAllByRole("link", {
+        name: "Ромэнтези",
+      });
       for (const link of chipLinks) {
         expect(link).toHaveAttribute("href", "/rankings");
       }
@@ -1169,35 +1431,50 @@ describe("BookPage: мобильная адаптивность действий
 describe("buildDescriptionSnippet", () => {
   it("без доп. данных — база и описание", () => {
     expect(
-      buildDescriptionSnippet({ title: "Дюна", author: "Фрэнк Герберт", description: "Роман о пустынной планете." }),
+      buildDescriptionSnippet({
+        title: "Дюна",
+        author: "Фрэнк Герберт",
+        description: "Роман о пустынной планете.",
+      }),
     ).toBe("Дюна — Фрэнк Герберт: Роман о пустынной планете.");
   });
 
   it("без автора — база без тире", () => {
-    expect(buildDescriptionSnippet({ title: "Гэтсби", author: null, description: "Роман." })).toBe(
-      "Гэтсби: Роман.",
-    );
+    expect(
+      buildDescriptionSnippet({
+        title: "Гэтсби",
+        author: null,
+        description: "Роман.",
+      }),
+    ).toBe("Гэтсби: Роман.");
   });
 
-  it("добавляет оценку редакции в шапку, а гид, тир-листы и похожие — в хвост", () => {
+  it("гид, тир-листы и похожие уходят в хвост описания", () => {
     expect(
       buildDescriptionSnippet({
         title: "Гэтсби",
         author: "Фицджеральд",
         description: "Роман.",
-        rating: 8.4,
         hasReadingGuide: true,
         hasSimilarBooks: true,
         tierListsCount: 3,
       }),
     ).toBe(
-      "Гэтсби — Фицджеральд (оценка редакции 8,4/10): Роман. Гид по чтению, тир-листы читателей и похожие книги.",
+      "Гэтсби — Фицджеральд: Роман. Гид по чтению, тир-листы читателей и похожие книги.",
     );
   });
 
-  it("rating = 0 не выводит оценку", () => {
-    const result = buildDescriptionSnippet({ title: "Дюна", author: "Ф. Герберт", description: "Роман.", rating: 0 });
-    expect(result).not.toContain("оценка редакции");
+  it("каталожная оценка в meta description не попадает", () => {
+    // rating больше не входит в контракт: редакционная оценка не индексируется
+    const snippet = buildDescriptionSnippet({
+      title: "Дюна",
+      author: "Ф. Герберт",
+      description: "Роман.",
+      // @ts-expect-error — поле удалено из BookDescriptionInput намеренно
+      rating: 9.1,
+    });
+    expect(snippet).not.toContain("оценк");
+    expect(snippet).toBe("Дюна — Ф. Герберт: Роман.");
   });
 
   it("добавляет маркер 'мысли читателей' в хвост при commentsCount > 0", () => {
@@ -1224,21 +1501,26 @@ describe("buildDescriptionSnippet", () => {
     const result = buildDescriptionSnippet({
       title: "Морфий",
       author: "Михаил Булгаков",
-      shortHook: "Исповедь молодого земского врача, теряющего волю из-за зависимости.",
-      description: "Длинное издательское описание, которое не должно вытеснить краткий хук.",
-      rating: 9,
+      shortHook:
+        "Исповедь молодого земского врача, теряющего волю из-за зависимости.",
+      description:
+        "Длинное издательское описание, которое не должно вытеснить краткий хук.",
       hasReadingGuide: true,
       hasSimilarBooks: true,
     });
     expect(result.length).toBeLessThanOrEqual(160);
     expect(result).toBe(
-      "Морфий — Михаил Булгаков (оценка редакции 9/10): Исповедь молодого земского врача, теряющего волю из-за зависимости. Гид по чтению и похожие книги.",
+      "Морфий — Михаил Булгаков: Исповедь молодого земского врача, теряющего волю из-за зависимости. Гид по чтению и похожие книги.",
     );
   });
 
   it("длинное описание обрезает по границе слова, итог ≤ 160 с многоточием", () => {
     const long = `Роман, ставший символом века джаза. ${"Далее длинный текст сюжета. ".repeat(10)}конец`;
-    const result = buildDescriptionSnippet({ title: "Гэтсби", author: null, description: long });
+    const result = buildDescriptionSnippet({
+      title: "Гэтсби",
+      author: null,
+      description: long,
+    });
     expect(result.length).toBeLessThanOrEqual(160);
     expect(result.endsWith("…")).toBe(true);
     expect(result.endsWith("…конец")).toBe(false);
@@ -1248,8 +1530,8 @@ describe("buildDescriptionSnippet", () => {
     const result = buildDescriptionSnippet({
       title: "Баллада о падающих драконах",
       author: "Сара А. Паркер",
-      description: "Продолжение цикла «Когда родилась луна» о драконах, магии, тайнах и древних клятвах героев.",
-      rating: 8.5,
+      description:
+        "Продолжение цикла «Когда родилась луна» о драконах, магии, тайнах и древних клятвах героев.",
       hasReadingGuide: true,
       commentsCount: 4,
       tierListsCount: 2,
@@ -1264,7 +1546,6 @@ describe("buildDescriptionSnippet", () => {
       title: "Очень длинное название книги ".repeat(6),
       author: "Автор",
       description: "Короткий синопсис.",
-      rating: 7,
       hasReadingGuide: true,
       tierListsCount: 1,
     });
@@ -1274,7 +1555,13 @@ describe("buildDescriptionSnippet", () => {
   });
 
   it("без описания и shortHook — fallback-шаблон с базой и призывом", () => {
-    expect(buildDescriptionSnippet({ title: "Дюна", author: "Фрэнк Герберт", description: null })).toBe(
+    expect(
+      buildDescriptionSnippet({
+        title: "Дюна",
+        author: "Фрэнк Герберт",
+        description: null,
+      }),
+    ).toBe(
       "Дюна — Фрэнк Герберт: Найди книги в тир-листах и подборках BookStrata.",
     );
   });

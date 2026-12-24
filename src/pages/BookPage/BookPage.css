@@ -56,12 +56,24 @@
 }
 
 /* Семейства шрифтов из дизайн-системы Bento */
-.bp-font-display { font-family: var(--bp-font-display); }
-.bp-font-headline { font-family: var(--bp-font-headline); }
-.bp-font-title { font-family: var(--bp-font-title); }
-.bp-font-body { font-family: var(--bp-font-body); }
-.bp-font-label { font-family: var(--bp-font-label); }
-.bp-font-mono { font-family: var(--bp-font-mono); }
+.bp-font-display {
+  font-family: var(--bp-font-display);
+}
+.bp-font-headline {
+  font-family: var(--bp-font-headline);
+}
+.bp-font-title {
+  font-family: var(--bp-font-title);
+}
+.bp-font-body {
+  font-family: var(--bp-font-body);
+}
+.bp-font-label {
+  font-family: var(--bp-font-label);
+}
+.bp-font-mono {
+  font-family: var(--bp-font-mono);
+}
 
 /* Фиксированный атмосферный фон: размытая обложка на всю страницу */
 .book-page-backdrop {
@@ -96,20 +108,31 @@
 
 /* Плавающая обложка + блик живой обложки */
 @keyframes bp-cover-float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-7px); }
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
 }
 .bp-cover-float {
   animation: bp-cover-float 5s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .bp-cover-float { animation: none; }
+  .bp-cover-float {
+    animation: none;
+  }
 }
 
 /* Подсветка карточки героя при переходе по связи */
 @keyframes bp-hero-highlight {
-  0% { box-shadow: 0 0 0 0 rgba(244, 177, 131, 0.55); }
-  100% { box-shadow: 0 0 0 12px rgba(244, 177, 131, 0); }
+  0% {
+    box-shadow: 0 0 0 0 rgba(244, 177, 131, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 12px rgba(244, 177, 131, 0);
+  }
 }
 .bp-hero-highlight {
   animation: bp-hero-highlight 1.2s ease-out;
@@ -132,7 +155,9 @@
   font-size: 14px;
   font-weight: 700;
   line-height: 20px;
-  transition: opacity 0.15s ease, background-color 0.15s ease;
+  transition:
+    opacity 0.15s ease,
+    background-color 0.15s ease;
 }
 .book-page .shelf-status-control--glass .shelf-status-control__btn:hover {
   border-color: transparent;
@@ -175,8 +200,13 @@
 /* ── Реплика героя в карточке (Bento: левая акцентная линия) ── */
 .bp-speech-bubble {
   position: relative;
-  background: color-mix(in srgb, var(--bp-surface-container-low) 80%, transparent);
-  border: 1px solid color-mix(in srgb, var(--bp-outline-variant) 60%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--bp-surface-container-low) 80%,
+    transparent
+  );
+  border: 1px solid
+    color-mix(in srgb, var(--bp-outline-variant) 60%, transparent);
   border-left: 2px solid var(--bp-primary);
   border-radius: 16px;
   padding: 8px 12px;
@@ -185,8 +215,6 @@
   font-style: italic;
   color: var(--bp-on-surface);
 }
-
-
 
 /* ── 3D Immersive Cover (reference/code.html) ── */
 .book-3d-wrapper {
@@ -221,13 +249,18 @@
 }
 
 @keyframes bp-float-3d {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateY(15px) rotateY(25deg) rotateX(5deg);
-    box-shadow: -30px 40px 50px rgba(0, 0, 0, 0.6), inset -2px 0 5px rgba(255, 255, 255, 0.2);
+    box-shadow:
+      -30px 40px 50px rgba(0, 0, 0, 0.6),
+      inset -2px 0 5px rgba(255, 255, 255, 0.2);
   }
   50% {
     transform: translateY(-20px) rotateY(18deg) rotateX(8deg);
-    box-shadow: -40px 60px 60px rgba(0, 0, 0, 0.4), inset -2px 0 5px rgba(255, 255, 255, 0.3);
+    box-shadow:
+      -40px 60px 60px rgba(0, 0, 0, 0.4),
+      inset -2px 0 5px rgba(255, 255, 255, 0.3);
   }
 }
 
@@ -263,7 +296,9 @@
 
 /* ── Longread: соединительная линия contextChain ── */
 @keyframes bp-dash {
-  to { stroke-dashoffset: -20; }
+  to {
+    stroke-dashoffset: -20;
+  }
 }
 
 .bp-connecting-line {
@@ -273,7 +308,9 @@
 
 /* ── Карточки книг: lift-up при наведении ── */
 .bp-book-hover-lift {
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease;
 }
 
 .bp-book-hover-lift:hover {
@@ -303,7 +340,11 @@
   left: 0;
   z-index: 30;
   padding: 0.3rem 0.65rem 0.35rem 0.55rem;
-  background: linear-gradient(135deg, rgba(220, 38, 38, 0.95) 0%, rgba(153, 27, 27, 0.95) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(220, 38, 38, 0.95) 0%,
+    rgba(153, 27, 27, 0.95) 100%
+  );
   color: #ffffff;
   font-family: var(--bp-font-mono);
   font-size: 0.75rem;
@@ -312,7 +353,9 @@
   line-height: 1;
   border-bottom-right-radius: 0.5rem;
   border-top-left-radius: 0.25rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
   pointer-events: none;
   user-select: none;
 }
@@ -365,4 +408,22 @@
   .book-page-main {
     --bp-page-gutter: 56px;
   }
+}
+
+/* Оглавление: секции не должны прятаться под липкой шапкой при переходе по якорю */
+#context,
+#guide,
+#terms,
+#frameworks,
+#practices,
+#evidence,
+#questions,
+#characters,
+#match,
+#discussion,
+#author-books,
+#similar,
+#tier-lists,
+#collections {
+  scroll-margin-top: 6rem;
 }

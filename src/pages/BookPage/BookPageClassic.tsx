@@ -11,7 +11,11 @@ import { ScrollToTopButton } from "@/components/ScrollToTopButton/ScrollToTopBut
 import { Icon } from "@/components/Icon";
 import { BookCover3D } from "./BookCover3D";
 import { BookRatingPanel } from "./BookRatingPanel";
-import { BookReadingStatusPanel } from "./BookReadingStatusPanel";
+import { BookReadingCounters } from "./BookReadingCounters";
+import { BookToc } from "./BookToc";
+import { BookTocMobile } from "./BookTocMobile";
+import { buildTocItems } from "./toc/buildTocItems";
+import { useActiveSection } from "./toc/useActiveSection";
 import { BookContextChain } from "./BookContextChain";
 import { BookReadingGuide } from "./BookReadingGuide";
 import { BookInsights } from "./BookInsights";
@@ -23,9 +27,8 @@ import { BookPageFeedbackPrompt } from "./BookPageFeedbackPrompt";
 import { ShelfStatusControl } from "@/components/ShelfStatusControl/ShelfStatusControl";
 import { getAffiliateLinks } from "@/lib/affiliateLinks";
 import { rememberBookReturnScroll } from "@/utils/bookNavigation";
-import { pluralize } from "@/lib/plural";
 import { COMMUNITY_LINKS } from "@/lib/communityLinks";
-import { hasBookInsightEvidence, hasBookInsights } from "@/lib/bookApi";
+import { hasBookInsights } from "@/lib/bookApi";
 import { SERIES_ROLE_META } from "@/lib/seriesRoles";
 import type { BookCard } from "@/lib/bookApi";
 import type { BookPageViewProps } from "./BookPageTypes";
@@ -56,8 +59,8 @@ export function BookPageClassic({
   onOpenTierListDropdown,
   tierDropdownOpen,
   dropdownRef,
-  myTierLists,
-  myTierListsLoading,
+  myTierListMemberships,
+  onOpenTierList,
   onAddToTierList,
   showCreateForm,
   setShowCreateForm,
@@ -68,6 +71,11 @@ export function BookPageClassic({
   setCreateListError,
   onCreateAndAdd,
 }: BookPageViewProps) {
+  // «В тир-листах: N» — сколько моих списков уже содержат эту книгу (§3.1)
+  const addedToTierListsCount = myTierListMemberships.filter(
+    (membership) => membership.isInList,
+  ).length;
+
   const [descExpanded, setDescExpanded] = useState(false);
   // Обложка — источник полёта книги на полку при добавлении (flyOnAdd ниже)
   const coverRef = useRef<HTMLDivElement>(null);
@@ -85,38 +93,26 @@ export function BookPageClassic({
     characters = [],
   } = data;
 
-  const rating = book.rating;
   const contextChain = book.contextChain ?? [];
   const hasTags = book.tags.length > 0;
   const affiliateLinks = getAffiliateLinks(book);
   const insights = book.bookInsights;
-  const insightsAnchors = [
-    {
-      id: "terms",
-      label: "Глоссарий книги",
-      filled: (insights?.terms?.length ?? 0) > 0,
-    },
-    {
-      id: "frameworks",
-      label: "Модели и схемы",
-      filled: (insights?.frameworks?.length ?? 0) > 0,
-    },
-    {
-      id: "practices",
-      label: "Практикум",
-      filled: (insights?.practices?.length ?? 0) > 0,
-    },
-    {
-      id: "evidence",
-      label: "Насколько это доказательно",
-      filled: hasBookInsightEvidence(insights?.evidence),
-    },
-    {
-      id: "questions",
-      label: "Вопросы для размышления",
-      filled: (insights?.questions?.length ?? 0) > 0,
-    },
-  ].filter((section) => section.filled);
+  // Оглавление: тот же порядок, что и разделы на странице (§1)
+  const tocItems = buildTocItems({
+    hasContext: contextChain.length > 0,
+    hasGuide: Boolean(book.readingGuide),
+    insights,
+    charactersCount: characters.length,
+    hasMatch: Boolean(book.readingProfile),
+    commentsTotal: comments.total,
+    hasOtherBooksByAuthor: otherBooksByAuthor.length > 0,
+    similarBooksCount: similarBooks.length,
+    tierListsCount: tierLists.length,
+    collectionsCount: collections.length,
+    celebritiesCount: celebrities.length,
+  });
+  const tocIds = tocItems.map((item) => item.id);
+  const { activeId, select: selectTocItem } = useActiveSection(tocIds);
 
   return (
     <div className="book-page" data-book-variant="A">
@@ -172,12 +168,9 @@ export function BookPageClassic({
                   />
                 </div>
               </div>
-              <BookReadingStatusPanel
+              <BookReadingCounters
                 className="relative z-10 order-3 w-full"
-                bookId={shelfBookId}
-                bookData={shelfBookData}
                 counts={book.readingStatusCounts}
-                coverRef={coverRef}
               />
             </div>
 
@@ -332,7 +325,7 @@ export function BookPageClassic({
                     bookId={shelfBookId}
                     bookData={shelfBookData}
                     onStatusChange={onShelfStatusChange}
-                    addOnly
+                    split
                     flyOnAdd
                     flySourceRef={coverRef}
                   />
@@ -343,13 +336,17 @@ export function BookPageClassic({
                       data-analytics="cta.book.add_tierlist"
                       data-analytics-value="A"
                       onClick={onOpenTierListDropdown}
+                      aria-haspopup="menu"
+                      aria-expanded={tierDropdownOpen}
                       className="inline-flex items-center gap-2 rounded-[12px] border border-(--bp-outline-variant)/60 bg-(--bp-surface-container-high)/85 px-4 py-2.5 bp-font-label text-[14px] font-bold leading-5 text-(--bp-on-surface) backdrop-blur-md transition-colors hover:border-(--bp-primary)"
                     >
                       <Icon
                         name="format_list_bulleted"
                         className="text-[18px] text-(--bp-primary)"
                       />
-                      В тир-лист
+                      {addedToTierListsCount > 0
+                        ? `В тир-листах: ${addedToTierListsCount}`
+                        : "В тир-лист"}
                       <Icon
                         name="expand_more"
                         className="text-[16px]"
@@ -363,35 +360,76 @@ export function BookPageClassic({
                     </button>
 
                     {tierDropdownOpen && (
-                      <div className="absolute left-0 top-full z-60 mt-2 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-[24px] border border-(--bp-outline-variant) bg-(--bp-surface-container-high) p-3 shadow-2xl">
-                        <p className="bp-font-label text-[12px] font-bold uppercase tracking-[0.04em] text-(--bp-on-surface-variant)">
+                      <div
+                        role="menu"
+                        aria-label="Мои тир-листы"
+                        className="absolute left-0 top-full z-60 mt-2 flex max-h-[min(70vh,26rem)] w-80 max-w-[calc(100vw-2rem)] flex-col gap-1 overflow-y-auto rounded-[24px] border border-(--bp-outline-variant) bg-(--bp-surface-container-high) p-3 shadow-2xl"
+                      >
+                        <p className="bp-font-label px-1 text-[12px] font-bold uppercase tracking-[0.04em] text-(--bp-on-surface-variant)">
                           Мои тир-листы
                         </p>
-                        {myTierListsLoading && (
-                          <p className="px-1 py-2 bp-font-body text-[13px] text-(--bp-on-surface-variant)">
-                            Загрузка...
-                          </p>
-                        )}
-                        {!myTierListsLoading && myTierLists?.length === 0 && (
+                        {myTierListMemberships.length === 0 && (
                           <p className="px-1 py-2 bp-font-body text-[13px] text-(--bp-on-surface-variant)">
                             Нет тир-листов. Создайте первый ниже.
                           </p>
                         )}
-                        {!myTierListsLoading &&
-                          myTierLists?.map((tl) => (
-                            <button
-                              key={tl.id}
-                              type="button"
-                              onClick={() => onAddToTierList(tl.id)}
-                              className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left bp-font-body text-[13px] leading-[18px] text-(--bp-on-surface) transition-colors hover:bg-(--bp-surface-container)"
-                            >
+                        {myTierListMemberships.map((membership) => (
+                          <button
+                            key={membership.tierListId}
+                            type="button"
+                            role="menuitem"
+                            onClick={() =>
+                              membership.isInList
+                                ? onOpenTierList(membership.tierListId)
+                                : onAddToTierList(membership.tierListId)
+                            }
+                            className="flex w-full items-start gap-2 rounded-[12px] px-3 py-2 text-left bp-font-body text-[13px] leading-[18px] text-(--bp-on-surface) transition-colors hover:bg-(--bp-surface-container)"
+                          >
+                            <Icon
+                              name={
+                                membership.isInList
+                                  ? "check_circle"
+                                  : "list_alt"
+                              }
+                              className={`mt-0.5 text-base ${
+                                membership.isInList
+                                  ? "text-(--bp-success)"
+                                  : "text-(--bp-primary)"
+                              }`}
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate">
+                                {membership.title}
+                              </span>
+                              {membership.isInList && (
+                                <span className="mt-0.5 flex items-center gap-1.5 text-[11px] leading-4 text-(--bp-on-surface-variant)">
+                                  {membership.tierTitle ? (
+                                    <>
+                                      <span
+                                        aria-hidden="true"
+                                        className="inline-block h-2.5 w-2.5 rounded-full"
+                                        style={{
+                                          backgroundColor:
+                                            membership.tierColor ??
+                                            "var(--bp-primary)",
+                                        }}
+                                      />
+                                      Ряд: {membership.tierTitle}
+                                    </>
+                                  ) : (
+                                    "Без ряда"
+                                  )}
+                                </span>
+                              )}
+                            </span>
+                            {membership.isInList && (
                               <Icon
-                                name="list_alt"
-                                className="text-base text-(--bp-primary)"
+                                name="open_in_new"
+                                className="mt-0.5 text-[14px] text-(--bp-on-surface-variant)"
                               />
-                              {tl.title}
-                            </button>
-                          ))}
+                            )}
+                          </button>
+                        ))}
 
                         <div className="mt-1 border-t border-(--bp-outline-variant) pt-2">
                           {!showCreateForm ? (
@@ -412,8 +450,7 @@ export function BookPageClassic({
                                   setNewListTitle(e.target.value)
                                 }
                                 onKeyDown={(e) => {
-                                  if (e.key === "Enter")
-                                    void onCreateAndAdd();
+                                  if (e.key === "Enter") void onCreateAndAdd();
                                   if (e.key === "Escape") {
                                     setShowCreateForm(false);
                                     setNewListTitle("");
@@ -440,6 +477,13 @@ export function BookPageClassic({
                               </button>
                             </div>
                           )}
+                          <a
+                            href="/tier-lists"
+                            className="mt-1 flex w-full items-center gap-2 rounded-[12px] px-3 py-2 bp-font-body text-[13px] leading-[18px] text-(--bp-on-surface-variant) transition-colors hover:bg-(--bp-surface-container) hover:text-(--bp-on-surface)"
+                          >
+                            <Icon name="edit" className="text-base" />
+                            Редактор тир-листов
+                          </a>
                         </div>
                       </div>
                     )}
@@ -471,78 +515,197 @@ export function BookPageClassic({
               </div>
             </div>
 
-            {/* Column 3: рейтинг, якоря, сервисы */}
+            {/* Column 3: рейтинг читателей (оглавление — ниже, в sticky-колонке) */}
             <aside
-              className={`relative z-10 order-4 flex flex-col justify-between gap-4 p-4 xl:order-none xl:col-span-3 ${CARD}`}
+              className={`relative z-10 order-4 flex flex-col gap-4 p-4 xl:order-none xl:col-span-3 ${CARD}`}
             >
-              <div className="flex flex-col gap-3">
-                {rating !== null && rating !== undefined && (
-                  <div className="flex flex-col gap-3">
-                    <div className="flex items-baseline justify-between">
-                      <span className="bp-font-label text-[12px] font-bold uppercase tracking-[0.04em] text-(--bp-on-surface-variant)">
-                        Рейтинг
-                      </span>
-                      <span className="bp-font-mono text-[28px] font-bold leading-8 tracking-[-0.5px] text-(--bp-primary) tabular-nums">
-                        {rating.toFixed(1)}
-                      </span>
-                    </div>
-                    <RatingStars rating={rating} />
-                  </div>
-                )}
-                <BookRatingPanel bookId={book.id} defaultRating={rating} />
-              </div>
+              {/* Каталожная Book.rating здесь не показывается (§3): только рейтинг читателей */}
+              <BookRatingPanel bookId={book.id} />
+            </aside>
+          </section>
 
-              <nav
-                aria-label="Навигация по разделам книги"
-                className="flex flex-col gap-1.5 border-t border-(--bp-outline-variant)/60 pt-3 text-[14px]"
-              >
-                <a
-                  href="#discussion"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    scrollToId("discussion");
-                  }}
-                  className="flex items-center justify-between py-1 text-(--bp-on-surface) hover:text-(--bp-primary)"
+          {/* Контент и sticky-колонка с оглавлением: на десктопе 9/3, на мобильном — одна колонка */}
+          <div className="relative grid grid-cols-1 gap-6 xl:grid-cols-12">
+            <div className="flex flex-col gap-5 md:gap-8 xl:col-span-9">
+              {/* ── 4. Углублённый разбор: погружение в контекст ── */}
+              {contextChain.length > 0 && (
+                <BookContextChain items={contextChain} />
+              )}
+
+              {/* ── 2. Гид по чтению ── */}
+              {book.readingGuide && (
+                <BookReadingGuide guide={book.readingGuide} />
+              )}
+
+              {/* ── 3. Подойдёт ли вам книга: BookMatch выше углублённого разбора ── */}
+              {book.readingProfile && (
+                <div id="match" className="scroll-mt-24">
+                  <BookMatch
+                    book={book.readingProfile}
+                    bookTitle={book.title}
+                    bookSlug={book.slug ?? undefined}
+                    bookAuthor={book.author}
+                    bookGenre={book.genre}
+                    bookTags={book.tags}
+                    bookId={book.id}
+                    bookCoverUrl={book.coverImageUrl}
+                  />
+                </div>
+              )}
+
+              {/* ── 5. Смысловые блоки книги ── */}
+              {hasBookInsights(insights) && (
+                <section
+                  aria-label="Смысловые блоки книги"
+                  className="flex flex-col gap-6"
                 >
-                  <span>Обсуждение книги</span>
-                  <span className="bp-font-mono text-[12px] font-semibold text-(--bp-primary)">
-                    {comments.total} {pluralize(comments.total, [
-                      "мысль",
-                      "мысли",
-                      "мыслей",
-                    ])}
-                  </span>
-                </a>
-                {characters.length > 0 && (
-                  <a
-                    href="#characters"
-                    aria-label={`Ключевые герои (${characters.length})`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      scrollToId("characters");
-                    }}
-                    className="flex items-center justify-between py-1 text-(--bp-on-surface) hover:text-(--bp-primary)"
-                  >
-                    <span>Ключевые герои</span>
-                    <span className="bp-font-mono text-[12px] font-semibold text-(--bp-on-surface-variant)">
-                      ({characters.length})
-                    </span>
-                  </a>
-                )}
-                {insightsAnchors.map((section) => (
-                  <a
-                    key={section.id}
-                    href={`#${section.id}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      scrollToId(section.id);
-                    }}
-                    className="py-1 text-(--bp-on-surface-variant) hover:text-(--bp-primary)"
-                  >
-                    {section.label}
-                  </a>
-                ))}
-              </nav>
+                  <BookInsights insights={book.bookInsights} />
+                </section>
+              )}
+
+              {/* ── 6. Ключевые герои ── */}
+              <BookCharacters key={book.id} characters={characters} />
+
+              {/* ── 7. Отзывы и обсуждение ── */}
+              <BookComments
+                slug={slug}
+                initialItems={comments.items}
+                initialTotal={comments.total}
+              />
+
+              {/* ── Другие книги автора ── */}
+              {otherBooksByAuthor.length > 0 && (
+                <section
+                  id="author-books"
+                  className="relative scroll-mt-24 py-6 md:py-8"
+                >
+                  <h2 className="bp-display mb-6 text-xl text-white md:text-2xl">
+                    Другие книги автора
+                  </h2>
+                  <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
+                    {otherBooksByAuthor.map((b) => (
+                      <BookCardLink key={b.id} book={b} />
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* ── Похожие книги ── */}
+              {similarBooks.length > 0 && (
+                <section
+                  id="similar"
+                  className="relative scroll-mt-24 border-t border-primary/20 py-6 md:py-8"
+                >
+                  <h2 className="bp-display mb-6 text-xl text-white md:text-2xl">
+                    Похожие книги
+                  </h2>
+                  <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
+                    {similarBooks.slice(0, 4).map((b) => (
+                      <BookCardLink key={b.id} book={b} />
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* ── 9–11. Тир-листы, подборки, знаменитости ── */}
+              {(tierLists.length > 0 ||
+                collections.length > 0 ||
+                celebrities.length > 0) && (
+                <section className="flex flex-col gap-6 border-t border-(--bp-outline-variant)/60 pt-4">
+                  <div className="grid grid-cols-1 gap-5 pb-6 md:grid-cols-3">
+                    {tierLists.length > 0 && (
+                      <div
+                        id="tier-lists"
+                        className={`${CARD} flex scroll-mt-24 flex-col gap-3 p-5`}
+                      >
+                        <h3 className="bp-font-title text-[16px] font-bold leading-6 text-(--bp-on-surface)">
+                          Встречается в тир-листах
+                        </h3>
+                        {tierLists.map((tl) => (
+                          <Link
+                            key={tl.id}
+                            to={`/tier-lists/${tl.slug || tl.id}`}
+                            className="rounded-[16px] border border-(--bp-outline-variant)/60 bg-(--bp-surface-container-low)/75 p-3 transition-colors hover:border-(--bp-primary)"
+                          >
+                            <div className="bp-font-label text-[12px] font-bold text-(--bp-primary)">
+                              {tl.title}
+                            </div>
+                            <div className="mt-0.5 bp-font-body text-[12px] text-(--bp-on-surface-variant)">
+                              Автор: @{tl.authorUsername}
+                            </div>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+
+                    {collections.length > 0 && (
+                      <div
+                        id="collections"
+                        className={`${CARD} flex scroll-mt-24 flex-col gap-3 p-5`}
+                      >
+                        <h3 className="bp-font-title text-[16px] font-bold leading-6 text-(--bp-on-surface)">
+                          В подборках
+                        </h3>
+                        {collections.map((c) => (
+                          <Link
+                            key={c.id}
+                            to={`/collections/${c.slug}`}
+                            className="rounded-[16px] border border-(--bp-outline-variant)/60 bg-(--bp-surface-container-low)/75 p-3 transition-colors hover:border-(--bp-primary)"
+                          >
+                            <div className="bp-font-label text-[12px] font-bold text-(--bp-on-surface)">
+                              {c.title}
+                            </div>
+                            <div className="mt-0.5 bp-font-body text-[12px] text-(--bp-on-surface-variant)">
+                              {c.type === "curated"
+                                ? "Подборка редакции"
+                                : c.type === "literary"
+                                  ? "Литературная подборка"
+                                  : c.type}
+                            </div>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+
+                    {celebrities.length > 0 && (
+                      <div className={`${CARD} flex flex-col gap-3 p-5`}>
+                        <h3 className="bp-font-title text-[16px] font-bold leading-6 text-(--bp-on-surface)">
+                          У знаменитостей
+                        </h3>
+                        <p className="bp-font-body text-[13px] leading-[18px] text-(--bp-on-surface-variant)">
+                          Книгу или похожие сюжеты отмечали в рекомендациях:
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {celebrities.map((c) => (
+                            <Link
+                              key={c.id}
+                              to={`/celebrities/${c.slug}`}
+                              className="rounded-full border border-(--bp-outline-variant) bg-(--bp-surface-container-low)/80 px-3 py-1.5 bp-font-label text-[12px] font-bold text-(--bp-on-surface) transition-colors hover:border-(--bp-primary)"
+                            >
+                              {c.name}
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )}
+
+              {/* ── Призыв к регистрации для гостей ── */}
+              <BookSignUpCta redirectTo={`/books/${slug}`} />
+
+              {/* ── Пожелания по странице книги ── */}
+              <BookPageFeedbackPrompt pageUrl={`/books/${canonicalSlug}`} />
+            </div>
+
+            {/* Правая колонка: sticky-оглавление, под ним «Где читать» и ссылки сервиса */}
+            <aside className="hidden self-start xl:sticky xl:top-24 xl:col-span-3 xl:flex xl:max-h-[calc(100dvh-7rem)] xl:flex-col xl:gap-4 xl:overflow-y-auto">
+              <BookToc
+                items={tocItems}
+                activeId={activeId}
+                onSelect={selectTocItem}
+              />
 
               <div className="flex flex-col gap-3 border-t border-(--bp-outline-variant)/60 pt-2">
                 {affiliateLinks.length > 0 && (
@@ -558,9 +721,7 @@ export function BookPageClassic({
                             target="_blank"
                             rel="noopener noreferrer nofollow"
                             onClick={
-                              link.stub
-                                ? (e) => e.preventDefault()
-                                : undefined
+                              link.stub ? (e) => e.preventDefault() : undefined
                             }
                             className={`flex items-center gap-2 rounded-[12px] border border-(--bp-outline-variant)/60 bg-(--bp-surface-container-low)/75 px-3 py-2 text-[13px] font-medium text-(--bp-on-surface) transition-colors hover:border-(--bp-primary) ${
                               link.stub ? "opacity-70" : ""
@@ -583,7 +744,9 @@ export function BookPageClassic({
 
                 <div className="flex items-center justify-between gap-2 text-[12px]">
                   {affiliateLinks.length === 0 && (
-                    <span className="text-(--bp-outline)">Где читать: скоро</span>
+                    <span className="text-(--bp-outline)">
+                      Где читать: скоро
+                    </span>
                   )}
                   <a
                     href={COMMUNITY_LINKS.telegram}
@@ -592,162 +755,22 @@ export function BookPageClassic({
                     className="ml-auto inline-flex items-center gap-1 text-(--bp-tertiary) hover:underline"
                   >
                     <span>Возможности сервиса</span>
-                    <Icon name="south" className="rotate-[-135deg] text-[14px]" />
+                    <Icon
+                      name="south"
+                      className="rotate-[-135deg] text-[14px]"
+                    />
                   </a>
                 </div>
               </div>
             </aside>
-          </section>
+          </div>
 
-          {/* ── 1. Погружение в контекст ── */}
-          {contextChain.length > 0 && <BookContextChain items={contextChain} />}
-
-          {/* ── 2. Гид по чтению ── */}
-          {book.readingGuide && <BookReadingGuide guide={book.readingGuide} />}
-
-          {/* ── 3. Смысловые блоки книги ── */}
-          {hasBookInsights(insights) && (
-            <section aria-label="Смысловые блоки книги" className="flex flex-col gap-6">
-              <BookInsights insights={book.bookInsights} />
-            </section>
-          )}
-
-          {/* ── 4. Ключевые герои ── */}
-          <BookCharacters key={book.id} characters={characters} />
-
-          {/* ── 5. Book Match ── */}
-          {book.readingProfile && (
-            <BookMatch
-              book={book.readingProfile}
-              bookTitle={book.title}
-              bookSlug={book.slug ?? undefined}
-              bookAuthor={book.author}
-              bookGenre={book.genre}
-              bookTags={book.tags}
-              bookId={book.id}
-              bookCoverUrl={book.coverImageUrl}
-            />
-          )}
-
-          {/* ── 6. Обсуждение ── */}
-          <BookComments
-            slug={slug}
-            initialItems={comments.items}
-            initialTotal={comments.total}
+          {/* Мобильное оглавление: плавающая кнопка + панель снизу (вне desktop-колонки) */}
+          <BookTocMobile
+            items={tocItems}
+            activeId={activeId}
+            onSelect={selectTocItem}
           />
-
-          {/* ── Другие книги автора ── */}
-          {otherBooksByAuthor.length > 0 && (
-            <section className="relative py-6 md:py-8">
-              <h2 className="bp-display mb-6 text-xl text-white md:text-2xl">
-                Другие книги автора
-              </h2>
-              <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
-                {otherBooksByAuthor.map((b) => (
-                  <BookCardLink key={b.id} book={b} />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* ── Похожие книги ── */}
-          {similarBooks.length > 0 && (
-            <section className="relative border-t border-primary/20 py-6 md:py-8">
-              <h2 className="bp-display mb-6 text-xl text-white md:text-2xl">
-                Похожие книги
-              </h2>
-              <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
-                {similarBooks.slice(0, 4).map((b) => (
-                  <BookCardLink key={b.id} book={b} />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* ── 9–11. Тир-листы, подборки, знаменитости ── */}
-          {(tierLists.length > 0 ||
-            collections.length > 0 ||
-            celebrities.length > 0) && (
-            <section className="flex flex-col gap-6 border-t border-(--bp-outline-variant)/60 pt-4">
-              <div className="grid grid-cols-1 gap-5 pb-6 md:grid-cols-3">
-                  {tierLists.length > 0 && (
-                    <div className={`${CARD} flex flex-col gap-3 p-5`}>
-                      <h3 className="bp-font-title text-[16px] font-bold leading-6 text-(--bp-on-surface)">
-                        Встречается в тир-листах
-                      </h3>
-                      {tierLists.map((tl) => (
-                        <Link
-                          key={tl.id}
-                          to={`/tier-lists/${tl.slug || tl.id}`}
-                          className="rounded-[16px] border border-(--bp-outline-variant)/60 bg-(--bp-surface-container-low)/75 p-3 transition-colors hover:border-(--bp-primary)"
-                        >
-                          <div className="bp-font-label text-[12px] font-bold text-(--bp-primary)">
-                            {tl.title}
-                          </div>
-                          <div className="mt-0.5 bp-font-body text-[12px] text-(--bp-on-surface-variant)">
-                            Автор: @{tl.authorUsername}
-                          </div>
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-
-                  {collections.length > 0 && (
-                    <div className={`${CARD} flex flex-col gap-3 p-5`}>
-                      <h3 className="bp-font-title text-[16px] font-bold leading-6 text-(--bp-on-surface)">
-                        В подборках
-                      </h3>
-                      {collections.map((c) => (
-                        <Link
-                          key={c.id}
-                          to={`/collections/${c.slug}`}
-                          className="rounded-[16px] border border-(--bp-outline-variant)/60 bg-(--bp-surface-container-low)/75 p-3 transition-colors hover:border-(--bp-primary)"
-                        >
-                          <div className="bp-font-label text-[12px] font-bold text-(--bp-on-surface)">
-                            {c.title}
-                          </div>
-                          <div className="mt-0.5 bp-font-body text-[12px] text-(--bp-on-surface-variant)">
-                            {c.type === "curated"
-                              ? "Подборка редакции"
-                              : c.type === "literary"
-                                ? "Литературная подборка"
-                                : c.type}
-                          </div>
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-
-                  {celebrities.length > 0 && (
-                    <div className={`${CARD} flex flex-col gap-3 p-5`}>
-                      <h3 className="bp-font-title text-[16px] font-bold leading-6 text-(--bp-on-surface)">
-                        У знаменитостей
-                      </h3>
-                      <p className="bp-font-body text-[13px] leading-[18px] text-(--bp-on-surface-variant)">
-                        Книгу или похожие сюжеты отмечали в рекомендациях:
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {celebrities.map((c) => (
-                          <Link
-                            key={c.id}
-                            to={`/celebrities/${c.slug}`}
-                            className="rounded-full border border-(--bp-outline-variant) bg-(--bp-surface-container-low)/80 px-3 py-1.5 bp-font-label text-[12px] font-bold text-(--bp-on-surface) transition-colors hover:border-(--bp-primary)"
-                          >
-                            {c.name}
-                          </Link>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-              </div>
-            </section>
-          )}
-
-          {/* ── Призыв к регистрации для гостей ── */}
-          <BookSignUpCta redirectTo={`/books/${slug}`} />
-
-          {/* ── Пожелания по странице книги ── */}
-          <BookPageFeedbackPrompt pageUrl={`/books/${canonicalSlug}`} />
         </main>
 
         <Footer />
@@ -756,80 +779,6 @@ export function BookPageClassic({
 
       <ScrollToTopButton variant="book" />
     </div>
-  );
-}
-
-/** Звёзды рейтинга: Book.rating (0–10) → 5 звёзд (rating/2). */
-function RatingStars({ rating }: { rating: number }) {
-  const stars = Math.min(Math.max(rating / 2, 0), 5);
-  const full = Math.floor(stars);
-  const fraction = stars - full;
-
-  return (
-    <div
-      role="img"
-      className="relative inline-block"
-      aria-label={`Рейтинг ${rating.toFixed(1)} из 10`}
-    >
-      <div className="flex items-center gap-1 text-(--bp-warning)">
-        {Array.from({ length: 5 }, (_, i) => {
-          if (i < full) return <StarGlyph key={i} variant="full" />;
-          if (i === full && fraction > 0.01) {
-            return <StarGlyph key={i} variant="partial" fraction={fraction} />;
-          }
-          return <StarGlyph key={i} variant="empty" />;
-        })}
-      </div>
-    </div>
-  );
-}
-
-function StarGlyph({
-  variant,
-  fraction,
-}: {
-  variant: "full" | "empty" | "partial";
-  fraction?: number;
-}) {
-  if (variant === "full") {
-    return (
-      <Icon
-        name="star"
-        className="text-[18px] shrink-0 text-(--bp-warning)"
-        style={{ fontVariationSettings: "'FILL' 1" }}
-      />
-    );
-  }
-  if (variant === "empty") {
-    return (
-      <Icon
-        name="star"
-        className="text-[18px] shrink-0 text-(--bp-outline-variant)"
-      />
-    );
-  }
-  const pct = Math.round((fraction ?? 0) * 100 * 10) / 10;
-  return (
-    <span className="text-[18px] shrink-0 relative inline-flex items-center">
-      <Icon
-        name="star"
-        className="absolute inset-0 text-(--bp-outline-variant)"
-        aria-hidden
-        style={{ fontVariationSettings: "'FILL' 0" }}
-      />
-      <Icon
-        name="star"
-        className="relative text-(--bp-warning)"
-        aria-hidden
-        style={{
-          fontVariationSettings: "'FILL' 1",
-          backgroundImage: `linear-gradient(to right, var(--bp-warning) ${pct}%, transparent ${pct}%)`,
-          WebkitBackgroundClip: "text",
-          backgroundClip: "text",
-          color: "transparent",
-        }}
-      />
-    </span>
   );
 }
 
