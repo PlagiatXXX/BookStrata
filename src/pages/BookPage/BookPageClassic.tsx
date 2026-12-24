@@ -313,24 +313,16 @@ export function BookPageClassic({
                   </div>
                 )}
 
-                {/* Glass Description Card */}
+                {/* Описание — без отдельного фона и рамки (§2) */}
                 {book.description && (
-                  <div className="flex flex-col gap-2 rounded-[24px] border border-(--bp-outline-variant)/60 bg-(--bp-surface-container-low)/60 p-4 backdrop-blur-xl">
-                    <div className="relative">
-                      <p
-                        className={`bp-font-body max-w-[78ch] text-[16px] leading-[24px] text-(--bp-on-surface)/90 transition-all ${
-                          descExpanded ? "" : "line-clamp-4"
-                        }`}
-                      >
-                        {book.description}
-                      </p>
-                      {!descExpanded && (
-                        <div
-                          aria-hidden
-                          className="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-(--bp-surface-container-low) to-transparent"
-                        />
-                      )}
-                    </div>
+                  <div className="flex flex-col gap-1.5">
+                    <p
+                      className={`bp-font-body max-w-[78ch] text-[16px] leading-[24px] text-(--bp-on-surface)/90 transition-all ${
+                        descExpanded ? "" : "line-clamp-4"
+                      }`}
+                    >
+                      {book.description}
+                    </p>
                     <button
                       type="button"
                       onClick={() => setDescExpanded((v) => !v)}
@@ -340,6 +332,21 @@ export function BookPageClassic({
                     </button>
                   </div>
                 )}
+
+                {/* Польза гида и отсутствие полного текста — без всплывающего окна (§2) */}
+                <p className="flex items-start gap-2 bp-font-body text-[13px] leading-[18px] text-(--bp-on-surface-variant)">
+                  <Icon
+                    name="menu_book"
+                    className="mt-px shrink-0 text-[16px] text-(--bp-primary)"
+                  />
+                  <span>
+                    <span className="font-semibold text-(--bp-on-surface)">
+                      Гид по книге без спойлеров
+                    </span>{" "}
+                    — поможем понять, подойдёт ли она вам. Полного текста и
+                    файла для скачивания на BookStrata нет.
+                  </span>
+                </p>
               </div>
 
               {/* Действия */}

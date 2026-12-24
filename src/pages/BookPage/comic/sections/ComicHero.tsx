@@ -182,7 +182,7 @@ export function ComicHero({
                       <strong className="bpc-font-comic text-[11px] text-(--bpc-yellow) mr-1.5">
                         Теги
                       </strong>
-                      {book.tags.slice(0, 6).map((tag, idx) => (
+                      {book.tags.slice(0, 5).map((tag, idx) => (
                         <span key={tag}>
                           {idx > 0 && ", "}#{tag}
                         </span>
@@ -228,6 +228,21 @@ export function ComicHero({
                 </button>
               </div>
             )}
+
+            {/* Польза гида и отсутствие полного текста — без всплывающего окна (§2) */}
+            <p className="mt-4 flex items-start gap-2 text-[12.5px] leading-[18px] text-(--bpc-muted)">
+              <Icon
+                name="menu_book"
+                className="mt-px shrink-0 text-base text-(--bpc-yellow)"
+              />
+              <span>
+                <strong className="bpc-font-comic text-[10.5px] tracking-wider text-(--bpc-yellow)">
+                  ГИД БЕЗ СПОЙЛЕРОВ
+                </strong>{" "}
+                — поможем понять, подойдёт ли вам книга. Полного текста и файла
+                для скачивания здесь нет.
+              </span>
+            </p>
 
             {/* CTA-ряд + выпадашка тир-листов */}
             <div

@@ -908,6 +908,35 @@ describe("BookPage", () => {
     ).toBeNull();
   });
 
+  it("описание без отдельной рамки и подсказка о пользе гида (§2)", async () => {
+    mockedUseAuth.mockReturnValue({
+      user: { id: 1 } as never,
+      isLoading: false,
+    } as never);
+    mockedUseBook.mockReturnValue({
+      data: bookPageData,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderPage();
+
+    const desc = await screen.findByText("Роман, ставший символом века джаза.");
+    // Рамка и фон у описания убраны — обёртка без border/bg
+    const wrapper = desc.parentElement as HTMLElement;
+    expect(wrapper.className).not.toContain("border");
+    expect(wrapper.className).not.toContain("bg-(--bp-surface-container-low)");
+
+    // Польза гида и отсутствие полного текста — обычным текстом, без окна
+    expect(
+      screen.getByText(/Гид по книге без спойлеров/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Полного текста и файла для скачивания на BookStrata нет/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("гостю: весь контент страницы доступен (ContentLock временно отключен)", async () => {
     mockedUseAuth.mockReturnValue({ user: null, isLoading: false } as never);
     mockedUseBook.mockReturnValue({

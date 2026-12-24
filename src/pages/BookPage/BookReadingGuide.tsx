@@ -3,7 +3,7 @@
 // по референсу reference/stitch_book_page_ui_redesign.
 // Рендерится ТОЛЬКО при заполненном паспорте; без него страница не меняется.
 // ВАЖНО для SEO: текст блока попадает в пререндер-HTML.
-import { Clock, Compass, CheckCircle2, XCircle, Brain, Rabbit, Squirrel, Turtle } from "lucide-react";
+import { Clock, Compass, CheckCircle2, XCircle, Brain, BookOpen, Rabbit, Squirrel, Turtle } from "lucide-react";
 import type { ReadingGuide } from "@/lib/bookApi";
 
 export type ReadingPace = "быстрый" | "размеренный" | "медленный" | string;
@@ -25,10 +25,12 @@ const PACE_CONFIG: Record<string, { label: string; active: number; color: string
   "медленный": { label: "Медленный", active: 1, color: "text-indigo-400", icon: Turtle, iconTitle: "Черепаха" },
 };
 
-const DIFFICULTY_CONFIG: Record<string, { label: string; active: number; color: string; dotColor: string }> = {
-  "легко": { label: "Легко", active: 1, color: "text-green-400", dotColor: "bg-green-400" },
-  "средне": { label: "Средне", active: 2, color: "text-amber-400", dotColor: "bg-amber-400" },
-  "сложно": { label: "Сложно", active: 3, color: "text-rose-400", dotColor: "bg-rose-400" },
+// Сложность — контурные раскрытые книги: одна зелёная — легко, две оранжевые —
+// средне, три красные — сложно (§4, «Особенности чтения»).
+const DIFFICULTY_CONFIG: Record<string, { label: string; active: number; color: string }> = {
+  "легко": { label: "Легко", active: 1, color: "text-emerald-400" },
+  "средне": { label: "Средне", active: 2, color: "text-amber-400" },
+  "сложно": { label: "Сложно", active: 3, color: "text-rose-400" },
 };
 
 function resolveScaleKey<T extends Record<string, unknown>>(
@@ -122,12 +124,13 @@ function DifficultyScale({ value }: { value: string }) {
   }
   return (
     <div className="group/scale relative flex items-center gap-3">
-      <div className="flex gap-1.5" role="img" aria-label={`Сложность: ${config.label}`}>
+      <div className="flex items-center gap-1.5" role="img" aria-label={`Сложность: ${config.label}`}>
         {[1, 2, 3].map((i) => (
-          <div
+          <BookOpen
             key={i}
-            className={`h-3 w-3 rounded-full transition-colors duration-200 ${
-              i <= config.active ? config.dotColor : "bg-(--bp-outline-variant)"
+            aria-hidden="true"
+            className={`h-4 w-4 transition-colors duration-200 ${
+              i <= config.active ? config.color : "text-(--bp-outline-variant)"
             }`}
           />
         ))}

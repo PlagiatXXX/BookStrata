@@ -343,6 +343,26 @@ describe("BookPageComic (Вариант B)", () => {
     ).toBeInTheDocument();
   });
 
+  it("не больше пяти тегов и подсказка о пользе гида (§2)", () => {
+    const data = {
+      ...fullData,
+      book: {
+        ...fullData.book,
+        tags: ["вампиры", "охотники", "магия", "детектив", "романтика", "шестой"],
+      },
+    };
+    renderComic(makeProps({ data }));
+
+    expect(screen.getByText("#вампиры")).toBeInTheDocument();
+    expect(screen.getByText(/#романтика/)).toBeInTheDocument();
+    expect(screen.queryByText(/#шестой/)).not.toBeInTheDocument();
+
+    expect(
+      screen.getByText(/Полного текста и файла для скачивания здесь нет/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("в Book Match показывает мои жанры и сигналы ДНК как в варианте A", () => {
     authMock.user = { userId: 1, role: "user" };
     authMock.isAuthenticated = true;
