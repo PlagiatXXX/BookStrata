@@ -47,6 +47,15 @@ describe("BookFactsTeaser", () => {
     expect(screen.queryByRole("button", { name: /Ещё/ })).toBeNull();
   });
 
+  it("карточка первого факта имеет якорь и кнопку «Поделиться»", () => {
+    render(<BookFactsTeaser fact={fact} remaining={1} onMoreClick={vi.fn()} />);
+
+    expect(document.getElementById("fact-1")).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Поделиться фактом 1" }),
+    ).toBeInTheDocument();
+  });
+
   it("источник факта раскрывается из hero", () => {
     render(<BookFactsTeaser fact={fact} remaining={1} onMoreClick={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Источник" })).toBeInTheDocument();

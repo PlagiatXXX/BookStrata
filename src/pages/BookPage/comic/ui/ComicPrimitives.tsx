@@ -2,6 +2,8 @@ import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 export interface ComicPanelProps {
   children: ReactNode;
+  /** Якорь карточки на странице (например, fact-3) */
+  id?: string;
   num?: number;
   tilt?: "a" | "b" | "nth" | "none";
   accent?: "magenta" | "yellow" | "violet" | "neutral";
@@ -11,6 +13,7 @@ export interface ComicPanelProps {
 
 export function ComicPanel({
   children,
+  id,
   num,
   tilt = "none",
   accent = "magenta",
@@ -37,7 +40,8 @@ export function ComicPanel({
 
   return (
     <div
-      className={`bpc-panel ${accentClass} ${tiltClass} ${hoverable ? "bpc-panel-hover" : ""} p-[18px] ${className}`}
+      id={id}
+      className={`bpc-panel scroll-mt-24 ${accentClass} ${tiltClass} ${hoverable ? "bpc-panel-hover" : ""} p-[18px] ${className}`}
     >
       {num !== undefined && (
         <span className="bpc-panel-num bpc-font-comic" aria-hidden="true">

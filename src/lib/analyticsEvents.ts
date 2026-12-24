@@ -39,6 +39,7 @@ export const KNOWN_EVENT_LABELS: Record<string, string> = {
   'cta.book.shelf_menu': 'Книга: меню статуса на полке',
   'cta.book.add_tierlist': 'Книга: В тир-лист',
   'cta.book.similar_click': 'Книга: переход на похожую',
+  fact_share_clicked: 'Книга: поделились фактом',
 
   // Полка
   shelf_tab_changed: 'Полка: переключение статуса',

@@ -2,16 +2,23 @@
 // «За страницами книги» (§1.4): узлы в одну строку с бегущей пунктирной линией,
 // выбор узла и панель деталей с источниками под ними. Первый факт рубрики
 // живёт в hero (§9.2), поэтому сюда приходит уже без него.
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import type { BookContextChainItem } from "@/lib/bookApi";
 import { ContextSources } from "./ContextSources";
+import { FactShareButton } from "./FactShareButton";
+import { factAnchor } from "./factLinks";
 
 interface BookContextChainProps {
   items: BookContextChainItem[];
+  /** Номер первого факта в этом блоке (первый факт страницы живёт в hero) */
+  firstFactNumber?: number;
 }
 
-export function BookContextChain({ items }: BookContextChainProps) {
+export function BookContextChain({
+  items,
+  firstFactNumber = 2,
+}: BookContextChainProps) {
   const valid = useMemo(
     () =>
       items.filter(
@@ -89,6 +96,21 @@ export function BookContextChain({ items }: BookContextChainProps) {
       observer?.disconnect();
     };
   }, [safeIdx, valid.length]);
+
+  // Прямая ссылка на факт (#fact-N) открывает нужный узел, а не начало страницы
+  useEffect(() => {
+    const syncFromHash = () => {
+      const hash = window.location.hash.replace(/^#/, "");
+      if (!hash) return;
+      const index = valid.findIndex(
+        (_, i) => factAnchor(firstFactNumber + i) === hash,
+      );
+      if (index >= 0) setActiveIdx(index);
+    };
+    syncFromHash();
+    window.addEventListener("hashchange", syncFromHash);
+    return () => window.removeEventListener("hashchange", syncFromHash);
+  }, [valid, firstFactNumber]);
 
   if (valid.length === 0) return null;
 
@@ -179,7 +201,8 @@ export function BookContextChain({ items }: BookContextChainProps) {
             key={`detail-${idx}`}
             hidden={idx !== safeIdx}
             style={{ marginLeft: detailOffset }}
-            className="bp-context-detail flex flex-col gap-1 rounded-[16px] border border-(--bp-primary)/40 bg-(--bp-surface-container-low)/80 p-4 max-w-[78ch]"
+            id={factAnchor(firstFactNumber + idx)}
+            className="bp-context-detail flex scroll-mt-24 flex-col gap-1 rounded-[16px] border border-(--bp-primary)/40 bg-(--bp-surface-container-low)/80 p-4 max-w-[78ch]"
           >
             <h3 className="bp-font-title text-[16px] font-bold leading-6 text-(--bp-primary)">
               {item.title}
@@ -187,7 +210,13 @@ export function BookContextChain({ items }: BookContextChainProps) {
             <p className="bp-font-body text-[15px] leading-[22px] text-(--bp-on-surface-variant)">
               {item.text}
             </p>
-            <ContextSources sources={item.sources} />
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+              <ContextSources sources={item.sources} />
+              <FactShareButton
+                factNumber={firstFactNumber + idx}
+                anchorId={factAnchor(firstFactNumber + idx)}
+              />
+            </div>
           </div>
         ))}
       </div>

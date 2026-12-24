@@ -6,12 +6,19 @@ import {
   ComicSectionTitle,
 } from "../ui/ComicPrimitives";
 import { ContextSources } from "../../ContextSources";
+import { FactShareButton } from "../../FactShareButton";
+import { factAnchor } from "../../factLinks";
 
 interface ComicContextChainProps {
   items: BookContextChainItem[];
+  /** Номер первого факта в этом блоке (первый факт страницы живёт в hero) */
+  firstFactNumber?: number;
 }
 
-export function ComicContextChain({ items }: ComicContextChainProps) {
+export function ComicContextChain({
+  items,
+  firstFactNumber = 2,
+}: ComicContextChainProps) {
   const valid = useMemo(
     () =>
       items.filter(
@@ -43,6 +50,7 @@ export function ComicContextChain({ items }: ComicContextChainProps) {
             return (
               <ComicPanel
                 key={`${idx}-${item.title}`}
+                id={factAnchor(firstFactNumber + idx)}
                 num={idx + 1}
                 accent={idx % 2 === 0 ? "violet" : "magenta"}
                 tilt="nth"
@@ -60,7 +68,14 @@ export function ComicContextChain({ items }: ComicContextChainProps) {
                 <p className="text-[13.5px] leading-relaxed text-(--bpc-body) wrap-break-word">
                   {item.text}
                 </p>
-                <ContextSources sources={item.sources} variant="comic" />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <ContextSources sources={item.sources} variant="comic" />
+                  <FactShareButton
+                    variant="comic"
+                    factNumber={firstFactNumber + idx}
+                    anchorId={factAnchor(firstFactNumber + idx)}
+                  />
+                </div>
               </ComicPanel>
             );
           })}

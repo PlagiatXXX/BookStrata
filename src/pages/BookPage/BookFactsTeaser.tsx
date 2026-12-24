@@ -6,6 +6,8 @@ import { Icon } from "@/components/Icon";
 import type { BookContextChainItem } from "@/lib/bookApi";
 import { moreFactsLabel } from "./contextChain";
 import { ContextSources, type SourcesVariant } from "./ContextSources";
+import { FactShareButton } from "./FactShareButton";
+import { factAnchor } from "./factLinks";
 
 interface BookFactsTeaserProps {
   fact: BookContextChainItem;
@@ -13,6 +15,8 @@ interface BookFactsTeaserProps {
   remaining: number;
   onMoreClick: () => void;
   variant?: SourcesVariant;
+  /** Номер факта на странице (первый в hero = 1) */
+  factNumber?: number;
 }
 
 export function BookFactsTeaser({
@@ -20,6 +24,7 @@ export function BookFactsTeaser({
   remaining,
   onMoreClick,
   variant = "classic",
+  factNumber = 1,
 }: BookFactsTeaserProps) {
   const comic = variant === "comic";
 
@@ -39,12 +44,21 @@ export function BookFactsTeaser({
     ? "mt-2 inline-flex items-center gap-1 text-[12px] font-bold text-(--bpc-yellow) hover:text-white"
     : "mt-2 inline-flex items-center gap-1 bp-font-label text-[12px] font-bold text-(--bp-primary) hover:underline";
 
+  const anchorId = factAnchor(factNumber);
+
   return (
-    <div className={wrapClass}>
+    <div id={anchorId} className={`${wrapClass} scroll-mt-24`}>
       <p className={kickerClass}>Факт о книге</p>
       {fact.title && <h3 className={titleClass}>{fact.title}</h3>}
       <p className={textClass}>{fact.text}</p>
-      <ContextSources sources={fact.sources} variant={variant} />
+      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+        <ContextSources sources={fact.sources} variant={variant} />
+        <FactShareButton
+          factNumber={factNumber}
+          anchorId={anchorId}
+          variant={variant}
+        />
+      </div>
       {remaining > 0 && (
         <button type="button" onClick={onMoreClick} className={linkClass}>
           {moreFactsLabel(remaining)}
