@@ -32,6 +32,7 @@ import {
   apiGetAnalyticsTimeseries,
   apiGetAnalyticsInsights,
   apiGetAbBookTest,
+  apiGetBookQuestionsReport,
   apiGetIntentSurveyReport,
   apiGetWebVitals,
   type AnalyticsEvent,
@@ -52,10 +53,8 @@ import { InsightsTab } from "./components/InsightsTab";
 import { AbBookTestTab } from "./components/AbBookTestTab";
 import { WebVitalsTab } from "./components/WebVitalsTab";
 import { UserJourneyDrawer } from "./components/UserJourneyDrawer";
-import {
-  IntentSurveyTab,
-  type IntentSurveySourceFilter,
-} from "./components/IntentSurveyTab";
+import { PageUsefulnessTab } from "./components/PageUsefulnessTab";
+import type { IntentSurveySourceFilter } from "./components/IntentSurveyTab";
 
 type AnalyticsTab =
   | "overview"
@@ -63,7 +62,7 @@ type AnalyticsTab =
   | "web-vitals"
   | "insights"
   | "funnels"
-  | "intent-survey"
+  | "usefulness"
   | "events";
 
 function getMoscowDateString(offsetDays = 0): string {
@@ -359,7 +358,23 @@ export default function AdminAnalyticsPage() {
         intentSurveyDays,
         intentSurveySource === "all" ? undefined : intentSurveySource,
       ),
-    enabled: activeTab === "intent-survey",
+    enabled: activeTab === "usefulness",
+    refetchOnWindowFocus: true,
+    placeholderData: keepPreviousData,
+  });
+
+  const { data: bookQuestions, isLoading: bookQuestionsLoading } = useQuery({
+    queryKey: [
+      "admin-analytics-book-questions",
+      intentSurveyDays,
+      intentSurveySource,
+    ],
+    queryFn: () =>
+      apiGetBookQuestionsReport(
+        intentSurveyDays,
+        intentSurveySource === "all" ? undefined : intentSurveySource,
+      ),
+    enabled: activeTab === "usefulness",
     refetchOnWindowFocus: true,
     placeholderData: keepPreviousData,
   });
@@ -637,7 +652,7 @@ export default function AdminAnalyticsPage() {
               { id: "overview", label: "Обзор и Live" },
               { id: "ab-test", label: "A/B тест книги" },
               { id: "web-vitals", label: "Web Vitals" },
-              { id: "intent-survey", label: "Опрос о цели" },
+              { id: "usefulness", label: "Полезность страниц" },
               { id: "insights", label: "Контент, Поиск и Трафик" },
               { id: "funnels", label: "Воронки и Когорты" },
               { id: "events", label: "Лента событий" },
@@ -975,16 +990,18 @@ export default function AdminAnalyticsPage() {
           </>
         )}
 
-        {activeTab === "intent-survey" && (
-          <IntentSurveyTab
-            data={intentSurvey}
-            isLoading={intentSurveyLoading}
+        {activeTab === "usefulness" && (
+          <PageUsefulnessTab
+            data={bookQuestions}
+            isLoading={bookQuestionsLoading}
             days={intentSurveyDays}
             sourceGroup={intentSurveySource}
             onFiltersChange={({ days, sourceGroup }) => {
               setIntentSurveyDays(days);
               setIntentSurveySource(sourceGroup);
             }}
+            archivedSurvey={intentSurvey}
+            archivedLoading={intentSurveyLoading}
           />
         )}
 

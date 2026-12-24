@@ -15,7 +15,9 @@ vi.mock("@/lib/analyticsApi", () => ({
 let triggerIntersect: (() => void) | null = null;
 
 class FakeObserver {
-  constructor(private cb: IntersectionObserverCallback) {
+  cb: IntersectionObserverCallback;
+  constructor(cb: IntersectionObserverCallback) {
+    this.cb = cb;
     triggerIntersect = () => {
       this.cb(
         [{ isIntersecting: true } as IntersectionObserverEntry],
