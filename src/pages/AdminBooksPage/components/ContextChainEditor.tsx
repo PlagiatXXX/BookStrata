@@ -4,6 +4,7 @@
 // Лимиты те же, что в zod-схеме на бэке: 6 фактов + 1 цитата, 6 источников.
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import type { ContextChainItem } from "@/lib/adminBooksApi";
+import { sourcePolicyIssue } from "@/lib/sourcePolicy";
 import {
   CONTEXT_FACTS_MAX,
   CONTEXT_SOURCES_MAX,
@@ -137,7 +138,8 @@ export function ContextChainEditor({
           <p className="mt-0.5 text-[11px] text-(--ink-2)">
             До {CONTEXT_FACTS_MAX} фактов и одна цитата. Первый факт
             показывается в шапке страницы, цитата — отдельным блоком под
-            рубрикой.
+            рубрикой. Wikipedia, LiveLib, ЛитРес и магазины — только для
+            поиска, в источник их не ставим (§2.3).
           </p>
         </div>
         <div className="flex items-center gap-1.5">
@@ -273,8 +275,10 @@ export function ContextChainEditor({
 
               {/* Источники блока (§2.2): название и ссылка обязательны */}
               <div className="mt-2 space-y-1.5 border-t border-(--ink-3) pt-2">
-                {sources.map((source, si) => (
-                  <div key={si} className="flex items-start gap-2">
+                {sources.map((source, si) => {
+                  const policyIssue = sourcePolicyIssue(source.url ?? "");
+                  return (
+                  <div key={si} className="flex flex-wrap items-start gap-2">
                     <input
                       value={source.title}
                       onChange={(e) =>
@@ -325,8 +329,14 @@ export function ContextChainEditor({
                     >
                       <Trash2 size={12} />
                     </button>
+                    {policyIssue && (
+                      <p className="mt-0.5 flex-1 text-[11px] text-amber-400">
+                        {policyIssue}
+                      </p>
+                    )}
                   </div>
-                ))}
+                  );
+                })}
                 {sources.length < CONTEXT_SOURCES_MAX && (
                   <button
                     onClick={() =>

@@ -49,6 +49,7 @@ import { BookCharactersEditor } from "./BookCharactersEditor";
 import { BookInsightsPrompt } from "./BookInsightsPrompt";
 import { BookInsightsEditor } from "./BookInsightsEditor";
 import { ContextChainEditor } from "./ContextChainEditor";
+import { sourcePolicyIssue } from "@/lib/sourcePolicy";
 import { PasteFromClipboardButton } from "./PasteFromClipboardButton";
 import { validateBookInsights } from "./bookInsightsUtils";
 import { hasBookInsights, type BookInsights } from "@/lib/bookApi";
@@ -112,6 +113,10 @@ function normalizeChainForSave(
       }
       if (!/^https?:\/\//i.test(source.url)) {
         return { error: "Ссылка источника должна начинаться с http(s)://" };
+      }
+      const policyIssue = sourcePolicyIssue(source.url);
+      if (policyIssue) {
+        return { error: policyIssue };
       }
     }
 

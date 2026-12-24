@@ -122,6 +122,28 @@ describe("ContextChainEditor", () => {
     expect(screen.getByRole("button", { name: /Цитата/ })).toBeDisabled();
   });
 
+  it("подсвечивает площадку, которую нельзя публиковать (§2.3)", () => {
+    renderEditor([
+      {
+        ...fact("Первый"),
+        sources: [{ title: "Вики", url: "https://ru.wikipedia.org/wiki/X" }],
+      },
+    ]);
+
+    expect(screen.getByText(/Wikipedia нельзя публиковать/)).toBeInTheDocument();
+  });
+
+  it("официальную ссылку не подсвечивает", () => {
+    renderEditor([
+      {
+        ...fact("Первый"),
+        sources: [{ title: "Эксмо", url: "https://cdn.eksmo.ru/a.pdf" }],
+      },
+    ]);
+
+    expect(screen.queryByText(/нельзя публиковать/)).toBeNull();
+  });
+
   it("показывает ошибку клиентской проверки", () => {
     renderEditor([fact("Первый")], "Цитата может быть только одна");
     expect(screen.getByRole("alert")).toHaveTextContent(

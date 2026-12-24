@@ -83,6 +83,31 @@ describe("contextChainSchema", () => {
     ).toThrow();
   });
 
+  it("площадку из §2.3 нельзя поставить источником", () => {
+    expect(() =>
+      contextChainSchema.parse([
+        {
+          ...fact("Деталь"),
+          sources: [
+            { title: "Википедия", url: "https://ru.wikipedia.org/wiki/X" },
+          ],
+        },
+      ]),
+    ).toThrow(/нельзя публиковать/);
+
+    // Официальная ссылка издательства проходит
+    expect(
+      contextChainSchema.parse([
+        {
+          ...fact("Деталь"),
+          sources: [
+            { title: "Эксмо", url: "https://cdn.eksmo.ru/v2/a.pdf" },
+          ],
+        },
+      ]),
+    ).toHaveLength(1);
+  });
+
   it(`не больше ${CONTEXT_SOURCES_MAX} источников у блока`, () => {
     const sources = Array.from({ length: CONTEXT_SOURCES_MAX + 1 }, (_, i) => ({
       title: `Источник ${i}`,

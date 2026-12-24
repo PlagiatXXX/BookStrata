@@ -1236,6 +1236,32 @@ describe("BookEditModal — источники рубрики", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
+  it("источник с Wikipedia не сохраняется (§2.3)", async () => {
+    const onSave = vi.fn();
+    renderModal(
+      {
+        contextChain: [
+          {
+            icon: "history",
+            title: "Деталь",
+            text: "Текст",
+            sources: [
+              { title: "Википедия", url: "https://ru.wikipedia.org/wiki/X" },
+            ],
+          },
+        ],
+      },
+      onSave,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^Сохранить$/ }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Wikipedia нельзя публиковать",
+    );
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it("ссылка источника не http(s) не сохраняется", async () => {
     const onSave = vi.fn();
     renderModal(
