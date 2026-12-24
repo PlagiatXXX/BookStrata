@@ -13,6 +13,8 @@ import { getAffiliateLinks } from "@/lib/affiliateLinks";
 import type { BookPageViewProps } from "../BookPageTypes";
 import { ComicHero } from "./sections/ComicHero";
 import { ComicContextChain } from "./sections/ComicContextChain";
+import { BookQuoteBlock } from "../BookQuoteBlock";
+import { splitContextChain } from "../contextChain";
 import { ComicReadingGuide } from "./sections/ComicReadingGuide";
 import { ComicBookInsights } from "./sections/ComicBookInsights";
 import { ComicCharacters } from "./sections/ComicCharacters";
@@ -37,12 +39,17 @@ export function BookPageComic(props: BookPageViewProps) {
   const footerRef = useRef<HTMLDivElement | null>(null);
 
   const { book, comments, characters = [] } = data;
-  const contextChain = book.contextChain ?? [];
+  // «За страницами книги»: первый факт уходит в hero (§9.2), цитата — отдельный блок (§1.3)
+  const { facts, quote } = splitContextChain(book.contextChain);
+  const restFacts = facts.slice(1);
+  // Якорь и пункт оглавления — только когда в рубрике есть карточки фактов;
+  // цитата живёт отдельным блоком под рубрикой (§1.3)
+  const hasContext = restFacts.length > 0;
   const affiliateLinks = getAffiliateLinks(book);
 
   // Оглавление: те же правила и порядок, что в варианте A (§1)
   const tocItems = buildTocItems({
-    hasContext: contextChain.length > 0,
+    hasContext,
     hasGuide: Boolean(book.readingGuide),
     insights: book.bookInsights,
     charactersCount: characters.length,
@@ -87,8 +94,20 @@ export function BookPageComic(props: BookPageViewProps) {
                 </div>
               )}
 
-              {/* 4. Лонгрид: погружение в контекст (в стиле Pulp-Comic) */}
-              {contextChain.length > 0 && <ComicContextChain items={contextChain} />}
+              {/* 4. «За страницами книги»: остальные факты и цитата под ними */}
+              {hasContext && (
+                <div id="context" className="scroll-mt-24">
+                  <ComicContextChain items={restFacts} />
+                </div>
+              )}
+              {quote && (
+                <BookQuoteBlock
+                  variant="comic"
+                  quote={quote}
+                  bookTitle={book.title}
+                  bookAuthor={book.author}
+                />
+              )}
 
               {/* 5. Смысловые блоки книги */}
               <ComicBookInsights insights={book.bookInsights} />

@@ -11,6 +11,8 @@ import { ComicButton } from "../ui/ComicPrimitives";
 import { ShelfStatusControl } from "@/components/ShelfStatusControl/ShelfStatusControl";
 import { ComicLiveCover } from "./ComicLiveCover";
 import { ComicRatingPanel } from "./ComicRatingPanel";
+import { BookFactsTeaser } from "../../BookFactsTeaser";
+import { splitContextChain } from "../../contextChain";
 
 interface ComicHeroProps extends BookPageViewProps {
   heroRef: RefObject<HTMLElement | null>;
@@ -46,6 +48,10 @@ export function ComicHero({
   const coverRef = useRef<HTMLDivElement>(null);
 
   const { book, author, series, comments, characters = [] } = data;
+  // Первый факт рубрики показывается полностью в hero (§9.2)
+  const { facts } = splitContextChain(book.contextChain);
+  const heroFact = facts[0] ?? null;
+  const remainingFacts = Math.max(facts.length - 1, 0);
   // «В тир-листах: N» — только те списки, где книга уже стоит (§3.3)
   const addedToTierListsCount = myTierListMemberships.filter(
     (membership) => membership.isInList,
@@ -372,6 +378,21 @@ export function ComicHero({
                 </div>
               )}
             </div>
+
+            {heroFact && (
+              <div className="mt-5 max-w-xl">
+                <BookFactsTeaser
+                  variant="comic"
+                  fact={heroFact}
+                  remaining={remainingFacts}
+                  onMoreClick={() => {
+                    document
+                      .getElementById("context")
+                      ?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                />
+              </div>
+            )}
 
             {/* Подсказка о механике сайта — под кнопками */}
             <p className="mt-3 text-xs text-(--bpc-muted) leading-relaxed max-w-sm">

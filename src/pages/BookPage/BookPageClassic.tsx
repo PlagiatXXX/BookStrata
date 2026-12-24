@@ -17,7 +17,10 @@ import { BookTocMobile } from "./BookTocMobile";
 import { buildTocItems } from "./toc/buildTocItems";
 import { useActiveSection } from "./toc/useActiveSection";
 import { BookContextChain } from "./BookContextChain";
+import { BookFactsTeaser } from "./BookFactsTeaser";
+import { BookQuoteBlock } from "./BookQuoteBlock";
 import { BookReadingGuide } from "./BookReadingGuide";
+import { splitContextChain } from "./contextChain";
 import { BookInsights } from "./BookInsights";
 import { BookCharacters } from "./BookCharacters";
 import {
@@ -97,13 +100,20 @@ export function BookPageClassic({
     characters = [],
   } = data;
 
-  const contextChain = book.contextChain ?? [];
+  // Рубрика «За страницами книги»: первый факт уходит в hero (§9.2),
+  // остальные — в секцию, цитата — отдельным блоком под ней (§1.3)
+  const { facts, quote } = splitContextChain(book.contextChain);
+  const heroFact = facts[0] ?? null;
+  const restFacts = facts.slice(1);
+  // Якорь и пункт оглавления — только когда в рубрике есть карточки фактов;
+  // цитата живёт отдельным блоком под рубрикой (§1.3)
+  const hasContext = restFacts.length > 0;
   const hasTags = book.tags.length > 0;
   const affiliateLinks = getAffiliateLinks(book);
   const insights = book.bookInsights;
   // Оглавление: тот же порядок, что и разделы на странице (§1)
   const tocItems = buildTocItems({
-    hasContext: contextChain.length > 0,
+    hasContext,
     hasGuide: Boolean(book.readingGuide),
     insights,
     charactersCount: characters.length,
@@ -513,6 +523,14 @@ export function BookPageClassic({
                   </div>
                 )}
 
+                {heroFact && (
+                  <BookFactsTeaser
+                    fact={heroFact}
+                    remaining={restFacts.length}
+                    onMoreClick={() => scrollToId("context")}
+                  />
+                )}
+
                 <div className="hidden items-center justify-between gap-3 border-t border-(--bp-outline-variant)/40 pt-3 text-[12px] text-(--bp-on-surface-variant) md:flex">
                   <span className="bp-font-body">
                     Сохраняйте книги и создавайте тир-листы из прочитанных
@@ -565,9 +583,18 @@ export function BookPageClassic({
                 </div>
               )}
 
-              {/* ── 4. Углублённый разбор: «Погружение в контекст» ── */}
-              {contextChain.length > 0 && (
-                <BookContextChain items={contextChain} />
+              {/* ── 4. «За страницами книги»: остальные факты и цитата под ними ── */}
+              {hasContext && (
+                <div id="context" className="scroll-mt-24">
+                  <BookContextChain items={restFacts} />
+                </div>
+              )}
+              {quote && (
+                <BookQuoteBlock
+                  quote={quote}
+                  bookTitle={book.title}
+                  bookAuthor={book.author}
+                />
               )}
 
               {/* ── 5. Смысловые блоки книги ── */}

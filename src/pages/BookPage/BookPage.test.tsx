@@ -117,8 +117,29 @@ const bookPageData: BookPageData = {
     ageRating: null,
     isbn: null,
     contextChain: [
-      { icon: "format_quote", title: "Цитата", text: "И вот я снова в том лете" },
-      { icon: "history", title: "Контекст", text: "Роман написан в 1925 году" },
+      {
+        icon: "history",
+        title: "Название придумала Зельда",
+        text: "Фицджеральд дописал роман в Париже",
+        sources: [
+          {
+            title: "Письма редактора",
+            url: "https://example.com/letters",
+            place: "с. 12",
+          },
+        ],
+      },
+      {
+        icon: "menu_book",
+        title: "Первая обложка",
+        text: "На обложке 1925 года были глаза Дейзи",
+      },
+      {
+        icon: "format_quote",
+        title: "",
+        text: "И вот я снова в том лете",
+        quoteKind: "work",
+      },
     ],
     readingGuide: null,
     readingProfile: null,
@@ -579,6 +600,56 @@ describe("BookPage", () => {
 
     await screen.findByRole("heading", { name: "Великий Гэтсби" });
     expect(screen.queryByText(/^\d+ (страница|страницы|страниц)$/)).toBeNull();
+  });
+
+  it("первый факт в hero, остальные в рубрике, цитата под рубрикой (§9.2, §1.3)", async () => {
+    mockedUseBook.mockReturnValue({
+      data: bookPageData,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderPage();
+
+    // Hero: первый факт полностью + ссылка на остальные
+    expect(await screen.findByText("Факт о книге")).toBeInTheDocument();
+    const more = screen.getByRole("button", { name: /Ещё 1 факт о книге/ });
+    expect(more).toBeInTheDocument();
+
+    // Внизу страницы первый факт не дублируется
+    expect(screen.getAllByText("Название придумала Зельда")).toHaveLength(1);
+
+    // Рубрика «За страницами книги» содержит только остальные факты
+    const section = screen.getByRole("region", { name: "За страницами книги" });
+    expect(
+      within(section).getByRole("heading", { name: "Первая обложка" }),
+    ).toBeInTheDocument();
+    expect(
+      within(section).queryByText("Название придумала Зельда"),
+    ).toBeNull();
+
+    // Цитата — отдельный блок под рубрикой, с подписью книги
+    expect(screen.getByText("Из книги «Великий Гэтсби»")).toBeInTheDocument();
+    expect(screen.getAllByText("И вот я снова в том лете")).toHaveLength(1);
+  });
+
+  it("источник первого факта раскрывается из hero (§2.1)", async () => {
+    const user = userEvent.setup();
+    mockedUseBook.mockReturnValue({
+      data: bookPageData,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderPage();
+
+    const source = await screen.findByRole("button", { name: "Источник" });
+    await user.click(source);
+
+    expect(screen.getByRole("link", { name: /Письма редактора/ })).toHaveAttribute(
+      "href",
+      "https://example.com/letters",
+    );
   });
 
   it("«Хочу прочитать» добавляет книгу на полку (want_to_read)", async () => {

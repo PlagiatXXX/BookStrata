@@ -4,11 +4,30 @@
 import { apiClient, ApiRequestError } from "./api-client";
 import type { SeriesRole } from "./seriesRoles";
 
-/** Элемент редакторского блока «Погружение в контекст» (Book.contextChain) */
+/** Вид цитаты в рубрике «За страницами книги» (§1.3) */
+export type ContextQuoteKind = "work" | "dedication" | "epigraph" | "author_words";
+
+/** Источник факта или цитаты (§2.2): название и URL обязательны, место опционально */
+export interface BookSource {
+  title: string;
+  url: string;
+  /** Страница или раздел: «с. 7», «гл. 3» */
+  place?: string | null;
+}
+
+/**
+ * Блок рубрики «За страницами книги» (Book.contextChain).
+ * icon === "format_quote" — цитата (одна на книгу, §1.1), остальные — факты.
+ */
 export interface BookContextChainItem {
   icon: string;
+  /** Заголовок, называющий саму деталь (у цитаты — подпись-атрибуция) */
   title: string;
   text: string;
+  /** Источники факта или цитаты (§2.1) */
+  sources?: BookSource[];
+  /** Только у цитаты */
+  quoteKind?: ContextQuoteKind;
 }
 
 /** AI-паспорт «Гид по чтению» (Book.readingGuide). Структура валидируется

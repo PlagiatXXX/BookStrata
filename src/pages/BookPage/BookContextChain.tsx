@@ -1,9 +1,11 @@
 // src/pages/BookPage/BookContextChain.tsx
-// «Погружение в контекст»: узлы в одну строку с бегущей пунктирной линией,
-// выбор узла и панель деталей под ними (Bento-структура референса).
+// «За страницами книги» (§1.4): узлы в одну строку с бегущей пунктирной линией,
+// выбор узла и панель деталей с источниками под ними. Первый факт рубрики
+// живёт в hero (§9.2), поэтому сюда приходит уже без него.
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import type { BookContextChainItem } from "@/lib/bookApi";
+import { ContextSources } from "./ContextSources";
 
 interface BookContextChainProps {
   items: BookContextChainItem[];
@@ -92,21 +94,24 @@ export function BookContextChain({ items }: BookContextChainProps) {
 
   return (
     <section
-      id="context"
+      aria-labelledby="book-context-heading"
       className="flex flex-col gap-3.5 rounded-[24px] border border-(--bp-outline-variant)/60 bg-(--bp-surface-container)/60 p-4 backdrop-blur-xl md:gap-5 md:p-6"
     >
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="bp-font-headline text-[28px] font-semibold leading-[34px] text-(--bp-on-surface)">
-            Погружение в контекст
+          <h2
+            id="book-context-heading"
+            className="bp-font-headline text-[28px] font-semibold leading-[34px] text-(--bp-on-surface)"
+          >
+            За страницами книги
           </h2>
           <p className="hidden bp-font-body text-[14px] leading-[20px] text-(--bp-on-surface-variant) md:block">
-            Нажмите на узел, чтобы раскрыть детальную заметку
+            История создания, неожиданные детали и скрытые связи
           </p>
         </div>
         <span className="bp-font-mono text-[12px] font-semibold text-(--bp-primary)">
           {valid.length}{" "}
-          {valid.length === 1 ? "шаг" : valid.length < 5 ? "шага" : "шагов"}
+          {valid.length === 1 ? "факт" : valid.length < 5 ? "факта" : "фактов"}
         </span>
       </div>
 
@@ -182,6 +187,7 @@ export function BookContextChain({ items }: BookContextChainProps) {
             <p className="bp-font-body text-[15px] leading-[22px] text-(--bp-on-surface-variant)">
               {item.text}
             </p>
+            <ContextSources sources={item.sources} />
           </div>
         ))}
       </div>

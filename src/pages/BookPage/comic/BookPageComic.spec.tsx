@@ -71,6 +71,11 @@ const fullData: BookPageData = {
         title: "Контекст",
         text: "Роман стал хитом испанского BookTok.",
       },
+      {
+        icon: "menu_book",
+        title: "Продолжение",
+        text: "Вторая книга цикла вышла через год.",
+      },
     ],
     readingGuide: {
       short_hook: "Охотник влюбляется в цель.",
@@ -379,7 +384,7 @@ describe("BookPageComic (Вариант B)", () => {
       screen.getByRole("heading", { level: 1, name: "Эй, дьяволица!" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Погружение в контекст" }),
+      screen.getByRole("heading", { name: "За страницами книги" }),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Тьма боится тех, кто смеётся первым/),
@@ -460,7 +465,7 @@ describe("BookPageComic (Вариант B)", () => {
       name: "Совместимость с вами",
     });
     const context = screen.getByRole("heading", {
-      name: "Погружение в контекст",
+      name: "За страницами книги",
     });
 
     const following = (a: Element, b: Element) =>
@@ -468,6 +473,25 @@ describe("BookPageComic (Вариант B)", () => {
 
     expect(following(guide, match)).toBe(true);
     expect(following(match, context)).toBe(true);
+  });
+
+  it("первый факт в hero, остальные — в рубрике, цитата под рубрикой", () => {
+    renderComic(makeProps());
+
+    // Первый факт — в hero, с источником и ссылкой на остальные
+    expect(screen.getByText("Факт о книге")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Ещё 1 факт о книге/ }),
+    ).toBeInTheDocument();
+
+    const section = screen.getByRole("region", { name: "За страницами книги" });
+    expect(
+      within(section).getByRole("heading", { name: "Продолжение" }),
+    ).toBeInTheDocument();
+    expect(within(section).queryByText("Контекст")).toBeNull();
+
+    // Цитата — отдельный блок, внизу рубрики её нет
+    expect(screen.getByText(/Тьма боится тех, кто смеётся первым/)).toBeInTheDocument();
   });
 
   it("оглавление: пункты в порядке §1, «Где читать» — под ним в липкой колонке", () => {
