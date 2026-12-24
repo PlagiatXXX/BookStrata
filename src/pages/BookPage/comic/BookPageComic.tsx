@@ -5,6 +5,11 @@ import { Header } from "@/ui/Header";
 import { Footer } from "@/ui/Footer";
 import { MobileBottomNav } from "@/ui/MobileBottomNav";
 import { BookSignUpCta } from "../BookSignUpCta";
+import { BookToc } from "../BookToc";
+import { BookTocMobile } from "../BookTocMobile";
+import { buildTocItems } from "../toc/buildTocItems";
+import { useActiveSection } from "../toc/useActiveSection";
+import { getAffiliateLinks } from "@/lib/affiliateLinks";
 import type { BookPageViewProps } from "../BookPageTypes";
 import { ComicHero } from "./sections/ComicHero";
 import { ComicContextChain } from "./sections/ComicContextChain";
@@ -33,6 +38,25 @@ export function BookPageComic(props: BookPageViewProps) {
 
   const { book, comments, characters = [] } = data;
   const contextChain = book.contextChain ?? [];
+  const affiliateLinks = getAffiliateLinks(book);
+
+  // Оглавление: те же правила и порядок, что в варианте A (§1)
+  const tocItems = buildTocItems({
+    hasContext: contextChain.length > 0,
+    hasGuide: Boolean(book.readingGuide),
+    insights: book.bookInsights,
+    charactersCount: characters.length,
+    hasMatch: Boolean(book.readingProfile),
+    commentsTotal: comments.total,
+    hasOtherBooksByAuthor: data.otherBooksByAuthor.length > 0,
+    similarBooksCount: data.similarBooks.length,
+    tierListsCount: data.tierLists.length,
+    collectionsCount: data.collections.length,
+    celebritiesCount: data.celebrities.length,
+  });
+  const { activeId, select: selectTocItem } = useActiveSection(
+    tocItems.map((item) => item.id),
+  );
 
   return (
     <div className="book-page-comic" data-book-variant="B">
@@ -42,50 +66,112 @@ export function BookPageComic(props: BookPageViewProps) {
         {/* 1. Hero */}
         <ComicHero {...props} heroRef={heroRef} />
 
-        {/* 2. «Стоит ли читать?»: гид по чтению + ключевые акценты + VS-блок */}
-        {book.readingGuide && <ComicReadingGuide guide={book.readingGuide} />}
+        <div className="bpc-toc-shell">
+          <div className="bpc-toc-grid">
+            <div className="bpc-toc-main">
+              {/* 2. «Стоит ли читать?»: гид по чтению + ключевые акценты + VS-блок */}
+              {book.readingGuide && <ComicReadingGuide guide={book.readingGuide} />}
 
-        {/* 3. Совместимость + «Идеально под настроение» — выше глубокого разбора (§5) */}
-        {book.readingProfile && (
-          <ComicBookMatch
-            book={book.readingProfile}
-            bookTitle={book.title}
-            bookAuthor={book.author}
-            bookId={book.id}
-            bookSlug={book.slug ?? undefined}
-            bookGenre={book.genre}
-            bookTags={book.tags}
-          />
-        )}
+              {/* 3. Совместимость + «Идеально под настроение» — выше глубокого разбора (§5) */}
+              {book.readingProfile && (
+                <div id="match" className="scroll-mt-24">
+                  <ComicBookMatch
+                    book={book.readingProfile}
+                    bookTitle={book.title}
+                    bookAuthor={book.author}
+                    bookId={book.id}
+                    bookSlug={book.slug ?? undefined}
+                    bookGenre={book.genre}
+                    bookTags={book.tags}
+                  />
+                </div>
+              )}
 
-        {/* 4. Лонгрид: погружение в контекст (в стиле Pulp-Comic) */}
-        {contextChain.length > 0 && <ComicContextChain items={contextChain} />}
+              {/* 4. Лонгрид: погружение в контекст (в стиле Pulp-Comic) */}
+              {contextChain.length > 0 && <ComicContextChain items={contextChain} />}
 
-        {/* 5. Смысловые блоки книги */}
-        <ComicBookInsights insights={book.bookInsights} />
+              {/* 5. Смысловые блоки книги */}
+              <ComicBookInsights insights={book.bookInsights} />
 
-        {/* 6. Ключевые герои */}
-        <ComicCharacters key={book.id} characters={characters} />
+              {/* 6. Ключевые герои */}
+              <ComicCharacters key={book.id} characters={characters} />
 
-        {/* 7. Обсуждение (нативный Pulp-Comic с полной логикой комментариев) */}
-        <ComicComments
-          slug={slug}
-          bookTitle={book.title}
-          initialItems={comments.items}
-          initialTotal={comments.total}
+              {/* 7. Обсуждение (нативный Pulp-Comic с полной логикой комментариев) */}
+              <ComicComments
+                slug={slug}
+                bookTitle={book.title}
+                initialItems={comments.items}
+                initialTotal={comments.total}
+              />
+
+              {/* 8. Книги автора, похожие, тир-листы, подборки и знаменитости */}
+              <ComicRelatedBlocks
+                data={data}
+                onOpenTierListDropdown={() => {
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                  onOpenTierListDropdown();
+                }}
+              />
+
+              {/* 9. Призыв к регистрации для гостей */}
+              <BookSignUpCta redirectTo={`/books/${slug}`} />
+            </div>
+
+            {/* Правая колонка: sticky-оглавление, под ним «Где читать» (§4) */}
+            <aside className="bpc-toc-aside">
+              <BookToc
+                items={tocItems}
+                activeId={activeId}
+                onSelect={selectTocItem}
+              />
+
+              <div className="flex flex-col gap-3">
+                {affiliateLinks.length > 0 ? (
+                  <div>
+                    <h3 className="bpc-font-comic mb-2.5 text-[11px] text-(--bpc-yellow)">
+                      Где читать
+                    </h3>
+                    <div className="flex flex-col gap-2.5">
+                      {affiliateLinks.map((link) => (
+                        <div key={link.name}>
+                          <a
+                            href={link.stub ? undefined : link.url}
+                            target="_blank"
+                            rel="noopener noreferrer nofollow"
+                            onClick={
+                              link.stub
+                                ? (e) => e.preventDefault()
+                                : undefined
+                            }
+                            className="bpc-btn bpc-font-comic bpc-btn--ghost w-full justify-center no-underline"
+                          >
+                            {link.name}
+                          </a>
+                          {link.disclaimer && (
+                            <p className="mt-1 px-1 text-[9px] leading-tight text-(--bpc-muted)">
+                              {link.disclaimer}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-(--bpc-faint)">
+                    Где читать: скоро
+                  </p>
+                )}
+              </div>
+            </aside>
+          </div>
+        </div>
+
+        {/* Мобильное оглавление: плавающая кнопка + панель снизу */}
+        <BookTocMobile
+          items={tocItems}
+          activeId={activeId}
+          onSelect={selectTocItem}
         />
-
-        {/* 8. Книги автора, похожие, тир-листы, подборки и знаменитости */}
-        <ComicRelatedBlocks
-          data={data}
-          onOpenTierListDropdown={() => {
-            window.scrollTo({ top: 0, behavior: "smooth" });
-            onOpenTierListDropdown();
-          }}
-        />
-
-        {/* 9. Призыв к регистрации для гостей */}
-        <BookSignUpCta redirectTo={`/books/${slug}`} />
       </main>
 
       <ComicStickyCta

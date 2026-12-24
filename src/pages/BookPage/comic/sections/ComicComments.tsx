@@ -365,7 +365,7 @@ export function ComicComments({
     <section
       id="discussion"
       aria-labelledby="book-discussion-heading"
-      className="py-8 md:py-11 scroll-mt-20"
+      className="py-8 md:py-11 scroll-mt-24"
     >
       <div className="bpc-wrap">
         {/* Заголовок + жёлтый стикер-счётчик (как на макете) */}

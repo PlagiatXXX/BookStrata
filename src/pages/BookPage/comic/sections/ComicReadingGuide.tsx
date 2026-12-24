@@ -62,13 +62,17 @@ export function ComicReadingGuide({ guide }: ComicReadingGuideProps) {
   const difficulty = resolveDifficulty(guide.difficulty);
 
   return (
-    <section aria-label="Гид по чтению" className="py-8 md:py-11">
+    <section
+      id="guide"
+      aria-label="Стоит ли читать?"
+      className="scroll-mt-24 py-8 md:py-11"
+    >
       <div className="bpc-wrap space-y-10">
         {/* 1. Комикс-стрип из 3 панелей */}
         <div>
           <ComicSectionTitle
             kicker="Гид"
-            title="Гид по чтению"
+            title="Стоит ли читать?"
             sub="Всё, что нужно знать перед первой главой — в трёх комикс-панелях"
           />
 

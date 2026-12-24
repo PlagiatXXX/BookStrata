@@ -5,7 +5,6 @@ import { Icon } from "@/components/Icon";
 import { BookMatchIndicator } from "@/features/book-match/components";
 import { pluralize } from "@/lib/plural";
 import { COMMUNITY_LINKS } from "@/lib/communityLinks";
-import { getAffiliateLinks } from "@/lib/affiliateLinks";
 import { SERIES_ROLE_META } from "@/lib/seriesRoles";
 import type { BookPageViewProps } from "../../BookPageTypes";
 import { ComicButton } from "../ui/ComicPrimitives";
@@ -47,7 +46,6 @@ export function ComicHero({
   const coverRef = useRef<HTMLDivElement>(null);
 
   const { book, author, series, comments, characters = [] } = data;
-  const affiliateLinks = getAffiliateLinks(book);
   // «В тир-листах: N» — только те списки, где книга уже стоит (§3.3)
   const addedToTierListsCount = myTierListMemberships.filter(
     (membership) => membership.isInList,
@@ -429,34 +427,6 @@ export function ComicHero({
               </div>
             )}
 
-            {/* Где читать — аффилиат-ссылки (если включены) */}
-            {affiliateLinks.length > 0 && (
-              <div className="mt-5">
-                <h3 className="bpc-font-comic text-[11px] text-(--bpc-yellow) mb-2.5">
-                  Где читать
-                </h3>
-                <div className="flex flex-col gap-2.5">
-                  {affiliateLinks.map((link) => (
-                    <div key={link.name}>
-                      <a
-                        href={link.stub ? undefined : link.url}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow"
-                        onClick={link.stub ? (e) => e.preventDefault() : undefined}
-                        className="bpc-btn bpc-font-comic bpc-btn--ghost w-full justify-center no-underline"
-                      >
-                        {link.name}
-                      </a>
-                      {link.disclaimer && (
-                        <p className="text-[9px] text-(--bpc-muted) mt-1 leading-tight px-1">
-                          {link.disclaimer}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
 
           {/* 3. Рейтинг и оценка: на мобильных после описания и CTA, на lg+ прямо под обложкой */}

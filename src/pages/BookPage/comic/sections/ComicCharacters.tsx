@@ -127,7 +127,7 @@ export function ComicCharacters({ characters }: ComicCharactersProps) {
     <section
       id="characters"
       aria-label="Ключевые герои"
-      className="py-8 md:py-11"
+      className="scroll-mt-24 py-8 md:py-11"
     >
       <div className="bpc-wrap">
         <ComicSectionTitle

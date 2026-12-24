@@ -67,7 +67,7 @@ export function ComicBookInsights({ insights }: ComicBookInsightsProps) {
     <section aria-label="Смысловые блоки книги" className="py-8 md:py-11">
       <div className="bpc-wrap space-y-10">
         {terms.length > 0 && (
-          <div id="terms">
+          <div id="terms" className="scroll-mt-24">
             <ComicSectionTitle title="Глоссарий книги" />
             <div className="space-y-3 pt-1">
               {terms.map((item, idx) => (
@@ -100,7 +100,7 @@ export function ComicBookInsights({ insights }: ComicBookInsightsProps) {
         )}
 
         {frameworks.length > 0 && (
-          <div id="frameworks">
+          <div id="frameworks" className="scroll-mt-24">
             <ComicSectionTitle title="Модели и схемы" />
             <div className="grid grid-cols-1 gap-6 pt-2 md:grid-cols-2">
               {frameworks.map((fw, idx) => (
@@ -131,7 +131,7 @@ export function ComicBookInsights({ insights }: ComicBookInsightsProps) {
         )}
 
         {practices.length > 0 && (
-          <div id="practices">
+          <div id="practices" className="scroll-mt-24">
             <ComicSectionTitle title="Практикум" />
             <div className="space-y-4 pt-1">
               {practices.map((practice, idx) => (
@@ -167,7 +167,7 @@ export function ComicBookInsights({ insights }: ComicBookInsightsProps) {
         )}
 
         {evidence && (
-          <div id="evidence">
+          <div id="evidence" className="scroll-mt-24">
             <ComicSectionTitle title="Насколько это доказательно" />
             <ComicPanel accent="yellow" hoverable={false} className="mt-2">
               <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -252,7 +252,7 @@ export function ComicBookInsights({ insights }: ComicBookInsightsProps) {
         )}
 
         {questions.length > 0 && (
-          <div id="questions">
+          <div id="questions" className="scroll-mt-24">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <ComicSectionTitle
                 title="Вопросы для размышления"

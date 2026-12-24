@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -384,7 +384,9 @@ describe("BookPageComic (Вариант B)", () => {
     expect(
       screen.getByText(/Тьма боится тех, кто смеётся первым/),
     ).toBeInTheDocument();
-    expect(screen.getByText("Гид по чтению")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Стоит ли читать?" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Ключевые акценты")).toBeInTheDocument();
     expect(screen.getByText("✓ Зайдёт, если…")).toBeInTheDocument();
     expect(screen.getByText("✗ Пропусти, если…")).toBeInTheDocument();
@@ -451,7 +453,9 @@ describe("BookPageComic (Вариант B)", () => {
   it("порядок секций: гид → совместимость → контекст (§5)", () => {
     renderComic(makeProps());
 
-    const guide = screen.getByText("Гид по чтению");
+    const guide = screen.getByRole("heading", {
+      name: "Стоит ли читать?",
+    });
     const match = screen.getByRole("region", {
       name: "Совместимость с вами",
     });
@@ -464,6 +468,52 @@ describe("BookPageComic (Вариант B)", () => {
 
     expect(following(guide, match)).toBe(true);
     expect(following(match, context)).toBe(true);
+  });
+
+  it("оглавление: пункты в порядке §1, «Где читать» — под ним в липкой колонке", () => {
+    renderComic(
+      makeProps({
+        // «Где читать» без аффилиатов показывает честную заглушку
+      }),
+    );
+
+    const nav = screen.getByRole("navigation", {
+      name: "Содержание страницы книги",
+    });
+    const labels = within(nav)
+      .getAllByRole("link")
+      .map((link) => link.querySelector("span")?.textContent?.trim());
+    expect(labels).toEqual([
+      "Стоит ли читать?",
+      "Подойдёт ли вам книга",
+      "За страницами книги",
+      "Глоссарий книги",
+      "Модели и схемы",
+      "Практикум",
+      "Насколько это доказательно",
+      "Вопросы для размышления",
+      "Ключевые герои",
+      "Отзывы и обсуждение",
+      "Похожие книги",
+      "Встречается в тир-листах",
+      "В подборках",
+    ]);
+
+    const where = within(nav.closest("aside")!).getByText(/Где читать/);
+    expect(
+      nav.compareDocumentPosition(where) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("мобильная панель оглавления открывается кнопкой «Содержание»", async () => {
+    renderComic(makeProps());
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /содержание/i }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Содержание страницы книги" }),
+    ).toBeInTheDocument();
   });
 
   it("объём книги показан в тикере рядом с жанром", () => {
@@ -540,7 +590,13 @@ describe("BookPageComic (Вариант B)", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Эй, дьяволица!" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Гид по чтению")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Стоит ли читать?" }),
+    ).not.toBeInTheDocument();
+    // В оглавлении пункта тоже нет — раздел не отрендерится
+    expect(
+      screen.queryByRole("link", { name: /Стоит ли читать/ }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("heading", { name: "Ключевые герои" }),
     ).not.toBeInTheDocument();

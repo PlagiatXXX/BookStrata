@@ -27,9 +27,47 @@ export function ComicRelatedBlocks({
 
   return (
     <>
-      {/* 1. Встречается в тир-листах */}
+      {/* 1. Другие книги автора */}
+      {otherBooksByAuthor.length > 0 && (
+        <section id="author-books" className="scroll-mt-24 py-8 md:py-10">
+          <div className="bpc-wrap">
+            <ComicSectionTitle
+              title="Другие книги автора"
+              sub={
+                series
+                  ? `Цикл «${series.name}» и другие книги автора`
+                  : undefined
+              }
+            />
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6 pt-3">
+              {otherBooksByAuthor.map((b) => (
+                <ComicBookCardLink key={b.id} book={b} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 2. Похожие книги */}
+      {similarBooks.length > 0 && (
+        <section id="similar" className="scroll-mt-24 py-8 md:py-10">
+          <div className="bpc-wrap">
+            <ComicSectionTitle
+              kicker="Похожее"
+              title="Похожие книги"
+              sub="Книги каталога с близким настроением и жанром"
+            />
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6 pt-3">
+              {similarBooks.slice(0, 4).map((b) => (
+                <ComicBookCardLink key={b.id} book={b} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+      {/* 3. Встречается в тир-листах */}
       {tierLists.length > 0 && (
-        <section className="py-8 md:py-10">
+        <section id="tier-lists" className="scroll-mt-24 py-8 md:py-10">
           <div className="bpc-wrap">
             <ComicSectionTitle title="Встречается в тир-листах" />
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 pt-2">
@@ -81,9 +119,9 @@ export function ComicRelatedBlocks({
         </section>
       )}
 
-      {/* 2. В подборках */}
+      {/* 4. В подборках */}
       {collections.length > 0 && (
-        <section className="py-8 md:py-10">
+        <section id="collections" className="scroll-mt-24 py-8 md:py-10">
           <div className="bpc-wrap">
             <ComicSectionTitle
               kicker="Коллекции"
@@ -118,9 +156,9 @@ export function ComicRelatedBlocks({
         </section>
       )}
 
-      {/* 3. У знаменитостей */}
+      {/* 5. У знаменитостей */}
       {celebrities.length > 0 && (
-        <section className="py-8 md:py-10">
+        <section id="celebrities" className="scroll-mt-24 py-8 md:py-10">
           <div className="bpc-wrap">
             <ComicSectionTitle
               kicker="Читают"
@@ -155,44 +193,6 @@ export function ComicRelatedBlocks({
         </section>
       )}
 
-      {/* 4. Другие книги автора */}
-      {otherBooksByAuthor.length > 0 && (
-        <section className="py-8 md:py-10">
-          <div className="bpc-wrap">
-            <ComicSectionTitle
-              title="Другие книги автора"
-              sub={
-                series
-                  ? `Цикл «${series.name}» и другие книги автора`
-                  : undefined
-              }
-            />
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6 pt-3">
-              {otherBooksByAuthor.map((b) => (
-                <ComicBookCardLink key={b.id} book={b} />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* 5. Похожие книги */}
-      {similarBooks.length > 0 && (
-        <section className="py-8 md:py-10">
-          <div className="bpc-wrap">
-            <ComicSectionTitle
-              kicker="Похожее"
-              title="Похожие книги"
-              sub="Книги каталога с близким настроением и жанром"
-            />
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6 pt-3">
-              {similarBooks.slice(0, 4).map((b) => (
-                <ComicBookCardLink key={b.id} book={b} />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
     </>
   );
 }

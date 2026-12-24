@@ -30,7 +30,11 @@ export function ComicContextChain({ items }: ComicContextChainProps) {
         : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3";
 
   return (
-    <section aria-label="Погружение в контекст" className="py-8 md:py-10">
+    <section
+      id="context"
+      aria-label="Погружение в контекст"
+      className="scroll-mt-24 py-8 md:py-10"
+    >
       <div className="bpc-wrap">
         <ComicSectionTitle
           kicker="Лонгрид"
