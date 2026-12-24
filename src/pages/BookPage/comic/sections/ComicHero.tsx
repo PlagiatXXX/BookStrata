@@ -80,9 +80,9 @@ export function ComicHero({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(230px,290px)_1fr] gap-y-6 lg:gap-x-12 lg:gap-y-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[clamp(200px,22vw,288px)_minmax(0,1fr)] gap-y-6 lg:gap-x-10 lg:gap-y-6 items-start">
           {/* 1. Обложка в комикс-рамке со стикерами и поддержкой живого видео (на мобильных сверху, на lg+ слева) */}
-          <div className="w-full max-w-65 sm:max-w-75 lg:max-w-none mx-auto lg:col-start-1 lg:row-start-1">
+          <div className="w-full max-w-65 sm:max-w-75 lg:max-w-none mx-0 lg:col-start-1 lg:row-start-1">
             <ComicLiveCover
               ref={coverRef}
               coverImageUrl={book.coverImageUrl}

@@ -167,12 +167,12 @@ export function BookPageClassic({
           </div>
 
           {/* ── HERO BENTO GRID ── */}
-          <section className="relative grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
+          <section className="relative grid grid-cols-1 items-stretch gap-5 lg:grid-cols-[clamp(200px,22vw,288px)_minmax(0,1fr)] xl:grid-cols-[clamp(220px,18vw,288px)_minmax(0,1fr)_280px]">
             {/* Column 1: обложка + статус чтения.
                 На мобильном и планшете parent становится contents, чтобы порядок был:
                 обложка → инфо → статус → рейтинг. */}
-            <div className="contents lg:col-span-4 lg:flex lg:flex-col lg:items-start lg:justify-between lg:gap-4 xl:col-span-3">
-              <div className="relative z-10 order-1 flex w-full flex-col items-center gap-2.5 lg:items-start">
+            <div className="contents lg:col-start-1 lg:row-start-1 lg:flex lg:flex-col lg:items-start lg:justify-between lg:gap-4">
+              <div className="relative z-10 order-1 flex w-full flex-col items-start gap-2.5">
                 <div className="bp-cover-float relative group">
                   <BookCover3D
                     ref={coverRef}
@@ -184,13 +184,13 @@ export function BookPageClassic({
                 </div>
               </div>
               <BookReadingCounters
-                className="relative z-10 order-3 w-full"
+                className="relative z-10 order-3 w-full lg:justify-start"
                 counts={book.readingStatusCounts}
               />
             </div>
 
             {/* Column 2: мета, заголовок, серия, теги, описание, действия */}
-            <div className="relative z-10 order-2 flex flex-col justify-between gap-4 lg:order-none lg:col-span-8 xl:col-span-6">
+            <div className="relative z-10 order-2 flex min-w-0 flex-col justify-between gap-4 lg:order-none lg:col-start-2 lg:row-start-1">
               <div className="flex flex-col gap-3">
                 {/* Meta Row */}
                 <div className="flex flex-wrap items-center gap-2 text-[13px]">
@@ -238,7 +238,7 @@ export function BookPageClassic({
 
                 {/* H1 + автор */}
                 <div>
-                  <h1 className="bp-font-display text-[32px] font-bold leading-[36px] tracking-[-0.25px] text-(--bp-on-surface) md:text-[56px] md:leading-[60px] md:tracking-[-0.5px]">
+                  <h1 className="bp-font-display text-[clamp(32px,4.2vw,56px)] font-bold leading-[1.08] tracking-[-0.5px] text-(--bp-on-surface)">
                     {book.title}
                   </h1>
                   {book.author && (
@@ -561,7 +561,7 @@ export function BookPageClassic({
 
             {/* Column 3: рейтинг читателей (оглавление — ниже, в sticky-колонке) */}
             <aside
-              className={`relative z-10 order-4 flex flex-col gap-4 p-4 lg:order-none lg:col-span-8 lg:col-start-5 xl:col-span-3 xl:col-start-auto ${CARD}`}
+              className={`relative z-10 order-4 flex flex-col gap-4 p-4 lg:order-none lg:col-start-2 lg:row-start-2 xl:col-start-3 xl:row-start-1 ${CARD}`}
             >
               {/* Каталожная Book.rating здесь не показывается (§3): только рейтинг читателей */}
               <BookRatingPanel

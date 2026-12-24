@@ -1674,8 +1674,10 @@ describe("BookPage: мобильная адаптивность действий
     await screen.findByRole("heading", { level: 1 });
     const heroGrid = container.querySelector("main > section.grid");
     expect(heroGrid).not.toBeNull();
-    // Обложка слева, информация справа — уже с 1024px, не только на широких экранах
-    expect(heroGrid!.className).toContain("lg:grid-cols-12");
+    // Обложка — фиксированная fluid-полоса слева, текст справа; уже с 1024px
+    expect(heroGrid!.className).toContain(
+      "lg:grid-cols-[clamp(200px,22vw,288px)_minmax(0,1fr)]",
+    );
   });
 });
 
