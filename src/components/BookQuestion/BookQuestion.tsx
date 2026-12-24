@@ -7,9 +7,33 @@ import { Icon } from "@/components/Icon";
 import {
   BOOK_QUESTIONS,
   useBookQuestion,
+  type BookQuestionAnswer,
   type BookQuestionId,
   type BookQuestionMeta,
 } from "./useBookQuestion";
+
+/**
+ * Цвет ответа зависит от смысла, а не от позиции: «Да» — зелёный, «Нет» —
+ * красный, «Уже читал» — нейтральный. Одинаково в обоих вариантах страницы.
+ */
+const ANSWER_TONE: Record<BookQuestionAnswer, { classic: string; comic: string }> = {
+  yes: {
+    classic:
+      "border-(--bp-success)/50 text-(--bp-success) hover:border-(--bp-success) hover:bg-(--bp-success)/15",
+    comic:
+      "border-emerald-400 text-emerald-300 hover:bg-emerald-400 hover:text-black",
+  },
+  no: {
+    classic:
+      "border-(--bp-error)/50 text-(--bp-error) hover:border-(--bp-error) hover:bg-(--bp-error)/15",
+    comic: "border-rose-400 text-rose-300 hover:bg-rose-400 hover:text-black",
+  },
+  already_read: {
+    classic:
+      "border-(--bp-outline) text-(--bp-on-surface-variant) hover:border-(--bp-on-surface-variant) hover:text-(--bp-on-surface)",
+    comic: "border-white/50 text-(--bpc-muted) hover:bg-white/10 hover:text-white",
+  },
+};
 
 interface BookQuestionProps extends BookQuestionMeta {
   id: BookQuestionId;
@@ -34,9 +58,9 @@ export function BookQuestion({
   const textClass = comic
     ? "text-[13px] font-bold text-white"
     : "bp-font-body text-[13px] font-medium text-(--bp-on-surface)";
-  const buttonClass = comic
-    ? "min-h-9 border-2 border-(--bpc-yellow) px-3 text-[12px] font-bold uppercase tracking-wide text-(--bpc-yellow) hover:bg-(--bpc-yellow) hover:text-(--bpc-grape)"
-    : "min-h-9 rounded-[10px] border border-(--bp-outline-variant) px-3 bp-font-label text-[12px] font-bold text-(--bp-on-surface-variant) transition-colors hover:border-(--bp-primary) hover:text-(--bp-primary)";
+  const buttonBaseClass = comic
+    ? "min-h-9 border-2 px-3 text-[12px] font-bold uppercase tracking-wide transition-colors"
+    : "min-h-9 rounded-[10px] border px-3 bp-font-label text-[12px] font-bold transition-colors";
   const thanksClass = comic
     ? "text-[12px] text-(--bpc-yellow)"
     : "bp-font-body text-[12px] text-(--bp-on-surface-variant)";
@@ -60,8 +84,13 @@ export function BookQuestion({
               <button
                 key={option.value}
                 type="button"
+                data-answer={option.value}
                 onClick={() => answerQuestion(option.value)}
-                className={buttonClass}
+                className={`${buttonBaseClass} ${
+                  comic
+                    ? ANSWER_TONE[option.value].comic
+                    : ANSWER_TONE[option.value].classic
+                }`}
               >
                 {option.label}
               </button>

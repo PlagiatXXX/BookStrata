@@ -15,8 +15,15 @@ export interface BookInsightsProps {
   className?: string;
 }
 
-const DISCLAIMER =
-  "Материал носит информационный характер и не заменяет консультацию специалиста.";
+/**
+ * Примечания по смыслу блока, а не одна универсальная заглушка: практикум —
+ * это упражнения, доказательность — про источники. Обе фразы не обещают
+ * медицинских или научных гарантий.
+ */
+const PRACTICES_NOTE =
+  "Упражнения — ориентир и повод попробовать, а не предписание: подстраивайте шаги под себя, а если вопрос касается здоровья, обсудите его со специалистом.";
+const EVIDENCE_NOTE =
+  "Здесь собрано, что подтверждает выводы книги и что их ограничивает. Оценка опирается на перечисленные источники — при сомнениях смотрите первоисточники.";
 
 const CARD =
   "rounded-[24px] border border-(--bp-outline-variant)/60 bg-(--bp-surface-container)/60 backdrop-blur-xl";
@@ -207,7 +214,7 @@ export function BookInsights({ insights, className }: BookInsightsProps) {
                 </div>
               ))}
               <p className="bp-font-body text-[12px] leading-4 text-(--bp-outline)">
-                {DISCLAIMER}
+                {PRACTICES_NOTE}
               </p>
             </section>
           )}
@@ -306,7 +313,7 @@ export function BookInsights({ insights, className }: BookInsightsProps) {
                 </div>
               )}
               <p className="bp-font-body text-[12px] leading-4 text-(--bp-outline)">
-                {DISCLAIMER}
+                {EVIDENCE_NOTE}
               </p>
             </section>
           )}

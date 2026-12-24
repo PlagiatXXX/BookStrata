@@ -233,4 +233,24 @@ describe("BookReadingGuide", () => {
     expect(takeaways.closest("div")?.className).toContain("lg:col-span-4");
     expect(metrics.closest("div")?.className).toContain("lg:col-span-3");
   });
+
+  it("держит «Ключевые акценты» и «Параметры чтения» на одном уровне: акценты слева, параметры справа", () => {
+    render(<BookReadingGuide guide={guide} />);
+
+    const takeawaysCard = screen
+      .getByText("Ключевые акценты")
+      .closest('[class*="md:col-span-6"]');
+    const metricsCard = screen
+      .getByText("Параметры чтения")
+      .closest('[class*="md:col-span-6"]');
+
+    expect(takeawaysCard).not.toBeNull();
+    expect(metricsCard).not.toBeNull();
+    expect(takeawaysCard?.parentElement).toBe(metricsCard?.parentElement);
+    // Акценты идут первыми в разметке — значит слева
+    expect(
+      takeawaysCard!.compareDocumentPosition(metricsCard!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
 });

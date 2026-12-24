@@ -229,21 +229,6 @@ export function ComicHero({
               </div>
             )}
 
-            {/* Польза гида и отсутствие полного текста — без всплывающего окна (§2) */}
-            <p className="mt-4 flex items-start gap-2 text-[12.5px] leading-[18px] text-(--bpc-muted)">
-              <Icon
-                name="menu_book"
-                className="mt-px shrink-0 text-base text-(--bpc-yellow)"
-              />
-              <span>
-                <strong className="bpc-font-comic text-[10.5px] tracking-wider text-(--bpc-yellow)">
-                  ГИД БЕЗ СПОЙЛЕРОВ
-                </strong>{" "}
-                — поможем понять, подойдёт ли вам книга. Полного текста и файла
-                для скачивания здесь нет.
-              </span>
-            </p>
-
             {/* CTA-ряд + выпадашка тир-листов */}
             <div
               ref={dropdownRef}
@@ -462,6 +447,21 @@ export function ComicHero({
                 <BookMatchIndicator book={book.readingProfile} />
               </div>
             )}
+
+            {/* Польза гида и отсутствие полного текста — после совместимости (§2) */}
+            <p className="mt-3 flex items-start gap-2 text-[12.5px] leading-[18px] text-(--bpc-muted)">
+              <Icon
+                name="menu_book"
+                className="mt-px shrink-0 text-base text-(--bpc-yellow)"
+              />
+              <span>
+                <strong className="bpc-font-comic text-[10.5px] tracking-wider text-(--bpc-yellow)">
+                  ГИД БЕЗ СПОЙЛЕРОВ
+                </strong>{" "}
+                — поможем понять, подойдёт ли вам книга. Полного текста и файла
+                для скачивания здесь нет.
+              </span>
+            </p>
 
           </div>
 

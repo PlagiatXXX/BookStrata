@@ -93,4 +93,19 @@ describe("BookQuoteBlock", () => {
     );
     expect(screen.queryByRole("button", { name: /Источник/ })).toBeNull();
   });
+
+  it("держит цитату типографикой: без иконки, с крупной кавычкой", () => {
+    const { container } = render(
+      <BookQuoteBlock
+        quote={{ icon: "format_quote", title: "", text: "И вот я снова в том лете" }}
+        bookTitle="Ночь нежна"
+      />,
+    );
+    // Иконка Material Symbols больше не нужна
+    expect(
+      container.querySelector(".material-symbols-rounded, [data-icon]"),
+    ).toBeNull();
+    const mark = container.querySelector('[aria-hidden="true"]');
+    expect(mark?.textContent).toBe("\u201c");
+  });
 });

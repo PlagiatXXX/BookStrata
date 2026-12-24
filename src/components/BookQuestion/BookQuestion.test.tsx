@@ -100,4 +100,20 @@ describe("BookQuestion", () => {
       expect.objectContaining({ question: "guide_value", answer: "already_read" }),
     );
   });
+
+  it("красит ответы по смыслу: да — зелёный, нет — красный, уже читал — нейтральный", () => {
+    render(<BookQuestion id="guide_value" bookId={42} />);
+
+    expect(screen.getByRole("button", { name: "Да" }).className).toContain(
+      "bp-success",
+    );
+    expect(screen.getByRole("button", { name: "Нет" }).className).toContain(
+      "bp-error",
+    );
+    const alreadyRead = screen.getByRole("button", { name: "Уже читал" });
+    expect(alreadyRead.getAttribute("data-answer")).toBe("already_read");
+    expect(alreadyRead.className).toContain("bp-outline");
+    expect(alreadyRead.className).not.toContain("bp-success");
+    expect(alreadyRead.className).not.toContain("bp-error");
+  });
 });

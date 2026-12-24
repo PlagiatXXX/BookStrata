@@ -167,12 +167,12 @@ export function BookPageClassic({
           </div>
 
           {/* ── HERO BENTO GRID ── */}
-          <section className="relative grid grid-cols-1 items-stretch gap-5 xl:grid-cols-12">
+          <section className="relative grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
             {/* Column 1: обложка + статус чтения.
                 На мобильном и планшете parent становится contents, чтобы порядок был:
                 обложка → инфо → статус → рейтинг. */}
-            <div className="contents xl:col-span-3 xl:flex xl:flex-col xl:items-start xl:justify-between xl:gap-4">
-              <div className="relative z-10 order-1 flex w-full flex-col items-center gap-2.5">
+            <div className="contents lg:col-span-4 lg:flex lg:flex-col lg:items-start lg:justify-between lg:gap-4 xl:col-span-3">
+              <div className="relative z-10 order-1 flex w-full flex-col items-center gap-2.5 lg:items-start">
                 <div className="bp-cover-float relative group">
                   <BookCover3D
                     ref={coverRef}
@@ -190,7 +190,7 @@ export function BookPageClassic({
             </div>
 
             {/* Column 2: мета, заголовок, серия, теги, описание, действия */}
-            <div className="relative z-10 order-2 flex flex-col justify-between gap-4 xl:order-none xl:col-span-6">
+            <div className="relative z-10 order-2 flex flex-col justify-between gap-4 lg:order-none lg:col-span-8 xl:col-span-6">
               <div className="flex flex-col gap-3">
                 {/* Meta Row */}
                 <div className="flex flex-wrap items-center gap-2 text-[13px]">
@@ -333,20 +333,6 @@ export function BookPageClassic({
                   </div>
                 )}
 
-                {/* Польза гида и отсутствие полного текста — без всплывающего окна (§2) */}
-                <p className="flex items-start gap-2 bp-font-body text-[13px] leading-[18px] text-(--bp-on-surface-variant)">
-                  <Icon
-                    name="menu_book"
-                    className="mt-px shrink-0 text-[16px] text-(--bp-primary)"
-                  />
-                  <span>
-                    <span className="font-semibold text-(--bp-on-surface)">
-                      Гид по книге без спойлеров
-                    </span>{" "}
-                    — поможем понять, подойдёт ли она вам. Полного текста и
-                    файла для скачивания на BookStrata нет.
-                  </span>
-                </p>
               </div>
 
               {/* Действия */}
@@ -531,6 +517,21 @@ export function BookPageClassic({
                   </div>
                 )}
 
+                {/* Польза гида и отсутствие полного текста — после совместимости, без окна (§2) */}
+                <p className="flex items-start gap-2 bp-font-body text-[13px] leading-[18px] text-(--bp-on-surface-variant)">
+                  <Icon
+                    name="menu_book"
+                    className="mt-px shrink-0 text-[16px] text-(--bp-primary)"
+                  />
+                  <span>
+                    <span className="font-semibold text-(--bp-on-surface)">
+                      Гид по книге без спойлеров
+                    </span>{" "}
+                    — поможем понять, подойдёт ли она вам. Полного текста и
+                    файла для скачивания на BookStrata нет.
+                  </span>
+                </p>
+
                 {heroFact && (
                   <BookFactsTeaser
                     fact={heroFact}
@@ -560,7 +561,7 @@ export function BookPageClassic({
 
             {/* Column 3: рейтинг читателей (оглавление — ниже, в sticky-колонке) */}
             <aside
-              className={`relative z-10 order-4 flex flex-col gap-4 p-4 xl:order-none xl:col-span-3 ${CARD}`}
+              className={`relative z-10 order-4 flex flex-col gap-4 p-4 lg:order-none lg:col-span-8 lg:col-start-5 xl:col-span-3 xl:col-start-auto ${CARD}`}
             >
               {/* Каталожная Book.rating здесь не показывается (§3): только рейтинг читателей */}
               <BookRatingPanel

@@ -153,7 +153,7 @@ function VibeCard({ guide }: { guide: ReadingGuide }) {
     : [];
 
   return (
-    <div className={`lg:col-span-5 ${CARD} flex flex-col gap-4 p-4 md:p-6`}>
+    <div className={`md:col-span-12 lg:col-span-5 ${CARD} flex flex-col gap-4 p-4 md:p-6`}>
       <span className="bp-font-label text-[12px] font-bold uppercase tracking-[0.04em] text-(--bp-primary)">
         Вайб и атмосфера
       </span>
@@ -187,7 +187,7 @@ function VibeCard({ guide }: { guide: ReadingGuide }) {
 
 function MetricsCard({ guide }: { guide: ReadingGuide }) {
   return (
-    <div className={`lg:col-span-3 ${CARD} flex flex-col gap-4 p-4 md:p-6`}>
+    <div className={`md:col-span-6 lg:col-span-3 ${CARD} flex h-full flex-col gap-4 p-4 md:p-6`}>
       <span className="flex items-center gap-2 bp-font-label text-[12px] font-bold uppercase tracking-[0.04em] text-(--bp-on-surface-variant)">
         <Compass className="h-3.5 w-3.5" />
         Параметры чтения
@@ -220,7 +220,7 @@ function TakeawaysCard({ takeaways }: { takeaways: string[] }) {
   if (takeaways.length === 0) return null;
 
   return (
-    <div className={`lg:col-span-4 ${CARD} flex flex-col gap-3 p-4 md:p-6`}>
+    <div className={`md:col-span-6 lg:col-span-4 ${CARD} flex flex-col gap-3 p-4 md:p-6`}>
       <span className="bp-font-label text-[12px] font-bold uppercase tracking-[0.04em] text-(--bp-primary)">
         Ключевые акценты
       </span>
@@ -297,7 +297,7 @@ export function BookReadingGuide({ guide, className }: BookReadingGuideProps) {
       className={`flex flex-col gap-4 md:gap-5 ${className ?? ""}`}
     >
       <h2 className="sr-only">Стоит ли читать?</h2>
-      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:gap-5">
         <VibeCard guide={guide} />
         <TakeawaysCard takeaways={takeaways} />
         <MetricsCard guide={guide} />

@@ -215,7 +215,7 @@ describe("BookPage", () => {
 
     // Book.rating (редакционная оценка) на странице больше не выводится (§3)
     expect(screen.queryAllByText("8.4")).toHaveLength(0);
-    expect(screen.getByText("Рейтинг читателей")).toBeTruthy();
+    expect(screen.getByText("Рейтинг BookStrata")).toBeTruthy();
     // Оценок нет (мок useBookRatings → data: null) → честная подпись
     expect(screen.getByText("Пока нет оценок")).toBeTruthy();
   });
@@ -242,7 +242,7 @@ describe("BookPage", () => {
     expect(screen.getByText("#Классика")).toBeTruthy();
     // Каталожная оценка каталога в hero не участвует — показываем только читательский блок
     expect(screen.queryAllByText("8.4")).toHaveLength(0);
-    expect(screen.getByText("Рейтинг читателей")).toBeTruthy();
+    expect(screen.getByText("Рейтинг BookStrata")).toBeTruthy();
     // Объём книги в выходных данных hero (192 → «страницы»)
     expect(screen.getByText("192 страницы")).toBeTruthy();
     // Основная кнопка полки называет действие явно: «Хочу прочитать»
@@ -928,9 +928,15 @@ describe("BookPage", () => {
     expect(wrapper.className).not.toContain("bg-(--bp-surface-container-low)");
 
     // Польза гида и отсутствие полного текста — обычным текстом, без окна
+    const note = screen.getByText(/Гид по книге без спойлеров/);
+    expect(note).toBeInTheDocument();
+    // Подсказка стоит ниже действий и совместимости, а не под описанием
+    const shelf = screen.getAllByRole("button", {
+      name: /Хочу прочитать|Уже в плане|Прочитано/,
+    })[0];
     expect(
-      screen.getByText(/Гид по книге без спойлеров/),
-    ).toBeInTheDocument();
+      shelf.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(
       screen.getByText(/Полного текста и файла для скачивания на BookStrata нет/),
     ).toBeInTheDocument();
@@ -1668,7 +1674,8 @@ describe("BookPage: мобильная адаптивность действий
     await screen.findByRole("heading", { level: 1 });
     const heroGrid = container.querySelector("main > section.grid");
     expect(heroGrid).not.toBeNull();
-    expect(heroGrid!.className).toContain("xl:grid-cols-12");
+    // Обложка слева, информация справа — уже с 1024px, не только на широких экранах
+    expect(heroGrid!.className).toContain("lg:grid-cols-12");
   });
 });
 

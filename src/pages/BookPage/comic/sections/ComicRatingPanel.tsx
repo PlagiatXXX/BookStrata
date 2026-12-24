@@ -82,19 +82,30 @@ export function ComicRatingPanel({
       {/* Внешний рейтинг площадок — над рейтингом сообщества (§3.3) */}
       {externalRating && (
         <details className="pb-3 border-b-2 border-dashed border-white/20">
-          <summary className="flex items-baseline justify-between gap-2 cursor-pointer list-none">
+          <summary className="flex items-center justify-between gap-2 cursor-pointer list-none">
             <span className="bpc-font-comic text-[10px] text-(--bpc-muted)">
               Внешний рейтинг
             </span>
-            <span className="bpc-font-comic text-sm text-white">
-              {externalRating.value.toFixed(1)}
-              <span className="text-[10px] text-(--bpc-faint) ml-0.5">/10</span>
-              <span className="block text-[10px] text-(--bpc-faint) text-right">
-                {externalRating.votes}{" "}
-                {pluralize(externalRating.votes, ["оценка", "оценки", "оценок"])}
-              </span>
-            </span>
+            <Icon
+              name="expand_more"
+              className="text-base text-(--bpc-muted)"
+            />
           </summary>
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5">
+            <strong className="bpc-font-comic text-xl text-white leading-none">
+              {externalRating.value.toFixed(1)}
+            </strong>
+            <span className="bpc-font-comic text-[10px] text-(--bpc-faint)">
+              /10
+            </span>
+            <span aria-hidden="true" className="text-[10px] text-(--bpc-faint)">
+              ·
+            </span>
+            <span className="text-[10px] text-(--bpc-muted)">
+              {externalRating.votes}{" "}
+              {pluralize(externalRating.votes, ["оценка", "оценки", "оценок"])}
+            </span>
+          </div>
           <ul className="mt-2 space-y-1">
             {externalRating.platforms.map((platform) => (
               <li
@@ -115,7 +126,7 @@ export function ComicRatingPanel({
       {!hasVotes && (
         <div className="pb-3 border-b-2 border-dashed border-white/20">
           <span className="bpc-font-comic block text-[10px] text-(--bpc-muted)">
-            Рейтинг читателей
+            Рейтинг BookStrata
           </span>
           <span className="bpc-font-comic text-sm text-white">
             Пока нет оценок

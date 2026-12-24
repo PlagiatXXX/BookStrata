@@ -111,6 +111,7 @@ const ICON_MAP: Record<string, string> = {
   newspaper: "\uE0B1",
   notifications: "\uE7F4",
   notifications_off: "\uE7F5",
+  open_in_new: "\uE89E",
   palette: "\uE40A",
   pause: "\uE034",
   pause_circle: "\uE99A",

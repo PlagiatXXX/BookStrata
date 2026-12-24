@@ -1,5 +1,5 @@
 // src/pages/BookPage/BookRatingPanel.tsx
-// «Рейтинг читателей» (спецификация §3): средний балл только по оценкам
+// «Рейтинг BookStrata» (спецификация §3): средний балл только по оценкам
 // читателей, «Пока нет оценок» при нуле, своя оценка — прочерк до голосования.
 // Слайдер стоит на 5,0 и не считается оценкой, пока его не сдвинули; после
 // сохранения он скрывается, показываются число и «Изменить оценку».
@@ -83,7 +83,7 @@ export function BookRatingPanel({
 
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="bp-font-label text-[12px] font-bold uppercase tracking-[0.04em] text-(--bp-on-surface-variant)">
-          Рейтинг читателей
+          Рейтинг BookStrata
         </h3>
         {votes > 0 && average !== null && (
           <span className="bp-font-body text-[12px] leading-4 text-(--bp-on-surface-variant) tabular-nums">
@@ -186,26 +186,36 @@ export function BookRatingPanel({
 }
 
 /**
- * Строка «Внешний рейтинг»: балл 0–10 и число учтённых оценок, при раскрытии —
- * какие площадки учтены (§3.3). Нет внешних данных — строки нет.
+ * Строка «Внешний рейтинг»: балл 0–10 и число учтённых оценок под подписью,
+ * при раскрытии — какие площадки учтены (§3.3). Нет внешних данных — строки нет.
  */
 function ExternalRatingRow({ summary }: { summary: ExternalRatingSummary }) {
   const votesLabel = `${summary.votes} ${pluralize(summary.votes, ["оценка", "оценки", "оценок"])}`;
   return (
-    <details className="group/ext border-b border-(--bp-outline-variant)/40 pb-3">
-      <summary className="flex cursor-pointer list-none items-baseline justify-between gap-2">
+    <details className="border-b border-(--bp-outline-variant)/40 pb-3">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2">
         <span className="bp-font-label text-[12px] font-bold uppercase tracking-[0.04em] text-(--bp-on-surface-variant)">
           Внешний рейтинг
         </span>
-        <span className="flex items-baseline gap-1.5">
-          <span className="bp-font-mono text-[16px] font-bold leading-6 text-(--bp-on-surface) tabular-nums">
-            {summary.value.toFixed(1)}
-          </span>
-          <span className="bp-font-body text-[12px] leading-4 text-(--bp-on-surface-variant)">
-            из 10 · {votesLabel}
-          </span>
-        </span>
+        <Icon
+          name="expand_more"
+          className="text-[16px] text-(--bp-on-surface-variant)"
+        />
       </summary>
+      <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+        <span className="bp-font-mono text-[24px] font-bold leading-7 tracking-[-0.3px] text-(--bp-on-surface) tabular-nums">
+          {summary.value.toFixed(1)}
+        </span>
+        <span className="bp-font-body text-[13px] text-(--bp-on-surface-variant)">
+          из 10
+        </span>
+        <span aria-hidden="true" className="bp-font-body text-[13px] text-(--bp-outline)">
+          ·
+        </span>
+        <span className="bp-font-body text-[12px] text-(--bp-on-surface-variant)">
+          {votesLabel}
+        </span>
+      </div>
       <ul className="mt-2 flex flex-col gap-1">
         {summary.platforms.map((platform) => (
           <li

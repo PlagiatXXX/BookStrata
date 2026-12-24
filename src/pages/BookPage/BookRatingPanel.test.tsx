@@ -1,5 +1,5 @@
 // src/pages/BookPage/BookRatingPanel.test.tsx
-// Рейтинг читателей (§3): «Пока нет оценок», прочерк своей оценки,
+// Рейтинг BookStrata (§3): «Пока нет оценок», прочерк своей оценки,
 // слайдер на 5,0 не считается оценкой, гость без слайдера.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
@@ -70,7 +70,7 @@ describe("BookRatingPanel", () => {
 
   it("показывает средний балл читателей и число оценок", () => {
     renderPanel();
-    expect(screen.getByText("Рейтинг читателей")).toBeTruthy();
+    expect(screen.getByText("Рейтинг BookStrata")).toBeTruthy();
     expect(screen.getByText("7.1")).toBeTruthy();
     expect(screen.getByText("12 оценок")).toBeTruthy();
   });
@@ -193,7 +193,7 @@ describe("BookRatingPanel", () => {
     expect(screen.getByText("ЛитРес")).toBeInTheDocument();
     expect(screen.getByText("LiveLib")).toBeInTheDocument();
     // Рейтинг сообщества остаётся отдельным блоком
-    expect(screen.getByText("Рейтинг читателей")).toBeInTheDocument();
+    expect(screen.getByText("Рейтинг BookStrata")).toBeInTheDocument();
   });
 
   it("скрывает строку внешнего рейтинга без данных", () => {

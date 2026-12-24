@@ -14,8 +14,10 @@ export interface ComicBookInsightsProps {
   insights: BookInsightsData | null | undefined;
 }
 
-const DISCLAIMER =
-  "Материал носит информационный характер и не заменяет консультацию специалиста.";
+const PRACTICES_NOTE =
+  "Упражнения — ориентир и повод попробовать, а не предписание: подстраивайте шаги под себя, а если вопрос касается здоровья, обсудите его со специалистом.";
+const EVIDENCE_NOTE =
+  "Здесь собрано, что подтверждает выводы книги и что их ограничивает. Оценка опирается на перечисленные источники — при сомнениях смотрите первоисточники.";
 
 export function ComicBookInsights({ insights }: ComicBookInsightsProps) {
   const [copied, setCopied] = useState(false);
@@ -162,7 +164,7 @@ export function ComicBookInsights({ insights }: ComicBookInsightsProps) {
                 </ComicPanel>
               ))}
             </div>
-            <p className="mt-3 text-xs text-(--bpc-muted)">{DISCLAIMER}</p>
+            <p className="mt-3 text-xs text-(--bpc-muted)">{PRACTICES_NOTE}</p>
           </div>
         )}
 
@@ -247,7 +249,7 @@ export function ComicBookInsights({ insights }: ComicBookInsightsProps) {
                 </div>
               )}
             </ComicPanel>
-            <p className="mt-3 text-xs text-(--bpc-muted)">{DISCLAIMER}</p>
+            <p className="mt-3 text-xs text-(--bpc-muted)">{EVIDENCE_NOTE}</p>
           </div>
         )}
 
