@@ -290,10 +290,10 @@ export function BookReadingGuide({ guide, className }: BookReadingGuideProps) {
   return (
     <section
       id="guide"
-      aria-label="Гид по чтению"
+      aria-label="Стоит ли читать?"
       className={`flex flex-col gap-4 md:gap-5 ${className ?? ""}`}
     >
-      <h2 className="sr-only">Гид по чтению</h2>
+      <h2 className="sr-only">Стоит ли читать?</h2>
       <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-12">
         <VibeCard guide={guide} />
         <TakeawaysCard takeaways={takeaways} />

@@ -116,7 +116,10 @@ const bookPageData: BookPageData = {
     pageCount: 192,
     ageRating: null,
     isbn: null,
-    contextChain: null,
+    contextChain: [
+      { icon: "format_quote", title: "Цитата", text: "И вот я снова в том лете" },
+      { icon: "history", title: "Контекст", text: "Роман написан в 1925 году" },
+    ],
     readingGuide: null,
     readingProfile: null,
   },
@@ -470,7 +473,7 @@ describe("BookPage", () => {
     });
   });
 
-  it("показывает «Гид по чтению» при заполненном AI-паспорте", async () => {
+  it("показывает «Стоит ли читать?» при заполненном AI-паспорте", async () => {
     mockedUseBook.mockReturnValue({
       data: {
         ...bookPageData,
@@ -494,7 +497,9 @@ describe("BookPage", () => {
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText("Гид по чтению")).toBeTruthy();
+      expect(
+        screen.getByRole("heading", { name: "Стоит ли читать?" }),
+      ).toBeTruthy();
     });
     // хук рендерится в editorial-блоке (blockquote)
     expect(
@@ -504,7 +509,7 @@ describe("BookPage", () => {
     expect(screen.getByText("Кому пропустить")).toBeTruthy();
   });
 
-  it("не показывает «Гид по чтению» без AI-паспорта", async () => {
+  it("не показывает «Стоит ли читать?» без AI-паспорта", async () => {
     mockedUseBook.mockReturnValue({
       data: bookPageData,
       isLoading: false,
@@ -518,7 +523,9 @@ describe("BookPage", () => {
         screen.getByRole("heading", { level: 1, name: "Великий Гэтсби" }),
       ).toBeTruthy();
     });
-    expect(screen.queryByText("Гид по чтению")).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "Стоит ли читать?" }),
+    ).toBeNull();
   });
 
   it("крошки показывают тир-лист при ?from= (путь Тир-лист → Книга)", async () => {

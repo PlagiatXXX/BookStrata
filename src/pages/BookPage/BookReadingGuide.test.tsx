@@ -23,7 +23,7 @@ const guide: ReadingGuide = {
 describe("BookReadingGuide", () => {
   it("рендерит все секции паспорта", () => {
     render(<BookReadingGuide guide={guide} />);
-    expect(screen.getByText(/гид по чтению/i)).toBeInTheDocument();
+    expect(screen.getByText(/стоит ли читать/i)).toBeInTheDocument();
     expect(screen.getByText(/кому понравится/i)).toBeInTheDocument();
     expect(screen.getByText(/кому пропустить/i)).toBeInTheDocument();
     expect(screen.getByText(guide.short_hook)).toBeInTheDocument();
@@ -198,7 +198,7 @@ describe("BookReadingGuide", () => {
   it("имеет aria-label для доступности", () => {
     render(<BookReadingGuide guide={guide} />);
     expect(
-      screen.getByRole("region", { name: /гид по чтению/i }),
+      screen.getByRole("region", { name: /стоит ли читать/i }),
     ).toBeInTheDocument();
   });
 

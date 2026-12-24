@@ -544,12 +544,7 @@ export function BookPageClassic({
           {/* Контент и sticky-колонка с оглавлением: на десктопе 9/3, на мобильном — одна колонка */}
           <div className="relative grid grid-cols-1 gap-6 xl:grid-cols-12">
             <div className="flex flex-col gap-5 md:gap-8 xl:col-span-9">
-              {/* ── 4. Углублённый разбор: погружение в контекст ── */}
-              {contextChain.length > 0 && (
-                <BookContextChain items={contextChain} />
-              )}
-
-              {/* ── 2. Гид по чтению ── */}
+              {/* ── 2. «Стоит ли читать?» ── */}
               {book.readingGuide && (
                 <BookReadingGuide guide={book.readingGuide} />
               )}
@@ -568,6 +563,11 @@ export function BookPageClassic({
                     bookCoverUrl={book.coverImageUrl}
                   />
                 </div>
+              )}
+
+              {/* ── 4. Углублённый разбор: «Погружение в контекст» ── */}
+              {contextChain.length > 0 && (
+                <BookContextChain items={contextChain} />
               )}
 
               {/* ── 5. Смысловые блоки книги ── */}
