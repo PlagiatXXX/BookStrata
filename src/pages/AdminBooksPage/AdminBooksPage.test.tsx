@@ -191,7 +191,7 @@ describe("AdminBooksPage (Фаза 7)", () => {
 
     await user.click(screen.getByRole("button", { name: "Редактировать" }));
 
-    expect(await screen.findByText("«Погружение в контекст» (contextChain)")).toBeInTheDocument();
+    expect(await screen.findByText("«За страницами книги» (contextChain)")).toBeInTheDocument();
     expect(screen.getByDisplayValue("1877")).toBeInTheDocument();
   });
 
@@ -204,7 +204,7 @@ describe("AdminBooksPage (Фаза 7)", () => {
       screen.getByRole("button", { name: "Редактировать название: Анна Каренина" }),
     );
 
-    expect(await screen.findByText("«Погружение в контекст» (contextChain)")).toBeInTheDocument();
+    expect(await screen.findByText("«За страницами книги» (contextChain)")).toBeInTheDocument();
     expect(screen.getByDisplayValue("1877")).toBeInTheDocument();
   });
 
@@ -217,7 +217,7 @@ describe("AdminBooksPage (Фаза 7)", () => {
       screen.getByRole("button", { name: "Редактировать обложку: Анна Каренина" }),
     );
 
-    expect(await screen.findByText("«Погружение в контекст» (contextChain)")).toBeInTheDocument();
+    expect(await screen.findByText("«За страницами книги» (contextChain)")).toBeInTheDocument();
   });
 
   it("кнопка «Опубликовать» вызывает publishAdminBook", async () => {
@@ -247,7 +247,7 @@ describe("AdminBooksPage (Фаза 7)", () => {
       expect(mockedUpdate).toHaveBeenCalled();
     });
     // Редактор остаётся открытым
-    expect(screen.getByText("«Погружение в контекст» (contextChain)")).toBeInTheDocument();
+    expect(screen.getByText("«За страницами книги» (contextChain)")).toBeInTheDocument();
     expect(sileoMock.success).toHaveBeenCalledWith({ title: "Изменения сохранены" });
   });
 
@@ -266,7 +266,7 @@ describe("AdminBooksPage (Фаза 7)", () => {
     });
     // Редактор закрыт
     await waitFor(() => {
-      expect(screen.queryByText("«Погружение в контекст» (contextChain)")).not.toBeInTheDocument();
+      expect(screen.queryByText("«За страницами книги» (contextChain)")).not.toBeInTheDocument();
     });
   });
 

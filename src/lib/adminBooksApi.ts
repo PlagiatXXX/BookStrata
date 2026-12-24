@@ -5,11 +5,16 @@
 import { apiClient } from "./api-client";
 import { type BookCharacterView, type BookInsights, type CharacterRole } from "./bookApi";
 import type { SeriesRole } from "./seriesRoles";
+import type { BookSource, ContextQuoteKind } from "./bookApi";
 
 export interface ContextChainItem {
   icon: string;
   title: string;
   text: string;
+  /** Источники факта или цитаты (§2.2) */
+  sources?: BookSource[];
+  /** Вид цитаты — только у блока с иконкой format_quote (§1.3) */
+  quoteKind?: ContextQuoteKind;
 }
 
 /** AI-паспорт «Гид по чтению» (Book.readingGuide). Значения темпа/сложности

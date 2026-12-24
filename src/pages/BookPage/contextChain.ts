@@ -15,6 +15,9 @@ export const QUOTE_ICON = "format_quote";
 /** Максимум фактов в рубрике (цитата сверх лимита, §1.1) */
 export const CONTEXT_FACTS_MAX = 6;
 
+/** Максимум источников у одного факта или цитаты (§2.2) */
+export const CONTEXT_SOURCES_MAX = 6;
+
 export interface SplitContextChain {
   /** Факты в порядке редактора (первый показывается в hero, §9.2) */
   facts: BookContextChainItem[];
@@ -41,6 +44,14 @@ export function splitContextChain(
     .slice(0, CONTEXT_FACTS_MAX);
 
   return { facts, quote };
+}
+
+/** Сколько в рубрике фактов (цитата не считается, пустые блоки тоже) */
+export function countContextFacts(items: BookContextChainItem[]): number {
+  return items.filter(
+    (item) =>
+      item.icon !== QUOTE_ICON && (item.title.trim() || item.text.trim()),
+  ).length;
 }
 
 /** Источники факта: только записи с названием и ссылкой (§2.2) */
