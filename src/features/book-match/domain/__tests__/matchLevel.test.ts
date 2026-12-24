@@ -44,4 +44,20 @@ describe("matchLevel", () => {
     expect(matchLevel(34).label).toBe("НЕ СЕЙЧАС");
     expect(matchLevel(35).label).toBe("СОМНИТЕЛЬНО");
   });
+
+  it("вариант bookPage: спокойные подписи на «вы», пороги те же", () => {
+    expect(matchLevel(95, "bookPage").label).toBe("Попало в точку");
+    expect(matchLevel(80, "bookPage").label).toBe("Похоже, это ваша книга");
+    expect(matchLevel(60, "bookPage").label).toBe("Может сработать");
+    expect(matchLevel(40, "bookPage").label).toBe("Сомнительно");
+    expect(matchLevel(10, "bookPage").label).toBe("Не сейчас");
+    // цвет и диапазон не зависят от варианта
+    expect(matchLevel(80, "bookPage").color).toBe(matchLevel(80).color);
+    expect(matchLevel(80, "bookPage").range).toBe(matchLevel(80).range);
+  });
+
+  it("вариант по умолчанию остаётся громким (ДНК-страницы)", () => {
+    expect(matchLevel(95).label).toBe("ПОПАЛО В ТОЧКУ");
+    expect(matchLevel(10).label).toBe("НЕ СЕЙЧАС");
+  });
 });

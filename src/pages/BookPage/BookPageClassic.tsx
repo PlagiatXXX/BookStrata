@@ -20,7 +20,7 @@ import { BookContextChain } from "./BookContextChain";
 import { BookReadingGuide } from "./BookReadingGuide";
 import { BookInsights } from "./BookInsights";
 import { BookCharacters } from "./BookCharacters";
-import { BookMatch, BookMatchBadge } from "@/features/book-match/components";
+import { BookMatch, BookMatchIndicator } from "@/features/book-match/components";
 import { BookComments } from "./BookComments";
 import { BookSignUpCta } from "./BookSignUpCta";
 import { BookPageFeedbackPrompt } from "./BookPageFeedbackPrompt";
@@ -492,7 +492,7 @@ export function BookPageClassic({
 
                 {book.readingProfile && (
                   <div>
-                    <BookMatchBadge book={book.readingProfile} />
+                    <BookMatchIndicator book={book.readingProfile} />
                   </div>
                 )}
 

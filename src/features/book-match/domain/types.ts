@@ -61,12 +61,26 @@ export interface UserMood {
 }
 
 /** Уровень совместимости. */
-export type MatchLevelLabel =
+/** Громкие подписи ДНК-страниц (стиль «капс») */
+export type MatchLevelLabelLoud =
   | "ПОПАЛО В ТОЧКУ"
   | "ПОХОЖЕ, ЭТО ТВОЁ"
   | "МОЖЕТ СРАБОТАТЬ"
   | "СОМНИТЕЛЬНО"
   | "НЕ СЕЙЧАС";
+
+/** Спокойные подписи страницы книги: обращение на «вы», без капса */
+export type MatchLevelLabelCalm =
+  | "Попало в точку"
+  | "Похоже, это ваша книга"
+  | "Может сработать"
+  | "Сомнительно"
+  | "Не сейчас";
+
+export type MatchLevelLabel = MatchLevelLabelLoud | MatchLevelLabelCalm;
+
+/** Вариант подписей: ДНК-страницы — громкие, страница книги — спокойные */
+export type MatchLevelVariant = "default" | "bookPage";
 
 export interface MatchLevel {
   label: MatchLevelLabel;
