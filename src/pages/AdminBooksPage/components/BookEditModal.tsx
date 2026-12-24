@@ -25,6 +25,7 @@ import type {
   BookCharacterInput,
   BookUpdateInput,
   ContextChainItem,
+  ContextReviewConclusion,
   ReadingGuide,
   ReadingProfile,
 } from "@/lib/adminBooksApi";
@@ -50,6 +51,10 @@ import { BookInsightsPrompt } from "./BookInsightsPrompt";
 import { BookInsightsEditor } from "./BookInsightsEditor";
 import { ContextChainEditor } from "./ContextChainEditor";
 import { ContextChainPrompts } from "./ContextChainPrompts";
+import {
+  contextReviewBadgeClass,
+  contextReviewLabel,
+} from "./contextReviewBadge";
 import { sourcePolicyIssue } from "@/lib/sourcePolicy";
 import { PasteFromClipboardButton } from "./PasteFromClipboardButton";
 import { validateBookInsights } from "./bookInsightsUtils";
@@ -196,6 +201,10 @@ export function BookEditModal({
     padChain(book.contextChain ?? []),
   );
   const [chainError, setChainError] = useState<string | null>(null);
+  // Заключение итогового ревью фактов: сохраняется вместе с карточкой
+  const [reviewConclusion, setReviewConclusion] = useState<
+    ContextReviewConclusion | null
+  >(book.contextReviewConclusion ?? null);
   const [characters, setCharacters] = useState<BookCharacterInput[]>(() =>
     toCharacterInputs(book.characters),
   );
@@ -1202,6 +1211,21 @@ export function BookEditModal({
           />
         </section>
 
+        {/* Готовность карточки по ревью фактов (этап 3) */}
+        <div className="mt-5 flex items-center gap-2">
+          <span className="text-sm font-semibold text-(--ink-0)">
+            Готовность рубрики
+          </span>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${contextReviewBadgeClass(reviewConclusion)}`}
+          >
+            {contextReviewLabel(reviewConclusion)}
+          </span>
+          <span className="text-[11px] text-(--ink-2)">
+            заключение сохраняется вместе с карточкой
+          </span>
+        </div>
+
         {/* «За страницами книги»: три шага — факты → фактчек → ревью */}
         <ContextChainPrompts
           bookTitle={currentBookTitle}
@@ -1221,6 +1245,7 @@ export function BookEditModal({
           items={chain}
           onApply={(items) => setChain(items)}
           onError={setChainError}
+          onConclusion={setReviewConclusion}
         />
 
         {/* «За страницами книги»: факты с источниками и цитата */}
@@ -1518,6 +1543,9 @@ export function BookEditModal({
                   .map((t) => t.trim())
                   .filter(Boolean),
                 contextChain: chainResult.items,
+                ...(reviewConclusion !== (book.contextReviewConclusion ?? null)
+                  ? { contextReviewConclusion: reviewConclusion }
+                  : {}),
                 ...(bookInsightsDirty
                   ? { bookInsights: hasBookInsights(bookInsights) ? bookInsights : null }
                   : {}),

@@ -14,6 +14,10 @@ import { SERIES_ROLE_FILTER_OPTIONS } from "@/lib/seriesRoles";
 import { useAdminBooks } from "./hooks/useAdminBooks";
 import { BookEditModal } from "./components/BookEditModal";
 import { MergeModal } from "./components/MergeModal";
+import {
+  contextReviewBadgeClass,
+  contextReviewLabel,
+} from "./components/contextReviewBadge";
 import { CommentsModal } from "./components/CommentsModal";
 
 export default function AdminBooksPage() {
@@ -100,6 +104,19 @@ export default function AdminBooksPage() {
             ))}
           </select>
           <select
+            value={h.reviewFilter}
+            onChange={(e) => { h.setReviewFilter(e.target.value as typeof h.reviewFilter); h.setOffset(0); }}
+            aria-label="Фильтр по готовности карточки"
+            className="rounded-lg border border-[var(--ink-3)] bg-[var(--bg-1)] px-3 py-2 text-sm text-[var(--ink-0)] outline-none"
+          >
+            <option value="all">Все проверки</option>
+            <option value="ready">Готово</option>
+            <option value="attention_needed">Требует внимания</option>
+            <option value="fix_required">Требует исправлений</option>
+            <option value="unverified">Не проверено</option>
+            <option value="none">Без ревью</option>
+          </select>
+          <select
             value={h.genre}
             onChange={(e) => { h.setGenre(e.target.value); h.setOffset(0); }}
             aria-label="Фильтр по жанру"
@@ -151,6 +168,7 @@ export default function AdminBooksPage() {
               <tr className="border-b border-[var(--ink-3)] text-xs uppercase tracking-wide text-[var(--ink-2)]">
                 <th className="whitespace-nowrap px-1.5 py-1.5 font-medium">Книга</th>
                 <th className="whitespace-nowrap px-1.5 py-1.5 font-medium">Статус</th>
+                <th className="whitespace-nowrap px-1.5 py-1.5 font-medium">Проверка</th>
                 <th className="whitespace-nowrap px-1.5 py-1.5 font-medium">Рейт.</th>
                 <th className="whitespace-nowrap px-1.5 py-1.5 font-medium">Комм.</th>
                 <th className="whitespace-nowrap px-1.5 py-1.5 font-medium">Обновл.</th>
@@ -160,9 +178,9 @@ export default function AdminBooksPage() {
             </thead>
             <tbody>
               {h.loading ? (
-                <tr><td colSpan={7} className="px-3 py-10 text-center text-[var(--ink-2)]">Загрузка…</td></tr>
+                <tr><td colSpan={8} className="px-3 py-10 text-center text-[var(--ink-2)]">Загрузка…</td></tr>
               ) : h.items.length === 0 ? (
-                <tr><td colSpan={7} className="px-3 py-10 text-center text-[var(--ink-2)]">Ничего не найдено</td></tr>
+                <tr><td colSpan={8} className="px-3 py-10 text-center text-[var(--ink-2)]">Ничего не найдено</td></tr>
               ) : (
                 h.items.map((b) => (
                   <tr key={b.id} className="border-b border-[var(--ink-3)]/50 last:border-0 hover:bg-[var(--ink-3)]/30">
@@ -256,6 +274,18 @@ export default function AdminBooksPage() {
                         }`}
                       >
                         {b.status === "published" ? "Опубл." : "Черн."}
+                      </span>
+                    </td>
+                    <td className="px-1.5 py-1.5">
+                      <span
+                        title={
+                          b.contextReviewedAt
+                            ? `Ревью: ${new Date(b.contextReviewedAt).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "2-digit" })}`
+                            : "Ревью фактов не проводилось"
+                        }
+                        className={`whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium ${contextReviewBadgeClass(b.contextReviewConclusion)}`}
+                      >
+                        {contextReviewLabel(b.contextReviewConclusion)}
                       </span>
                     </td>
                     <td className="px-1.5 py-1.5 text-[var(--ink-0)]">{b.rating ?? "—"}</td>

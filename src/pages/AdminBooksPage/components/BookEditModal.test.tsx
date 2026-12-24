@@ -1370,3 +1370,69 @@ describe("BookEditModal — смысловые блоки (bookInsights)", () =>
     expect(screen.getByText("Ментальная модель")).toBeInTheDocument();
   });
 });
+
+describe("BookEditModal — готовность рубрики по ревью", () => {
+  const renderModal = (book: unknown, onSave = vi.fn()) => {
+    render(
+      <BookEditModal
+        book={book as never}
+        saving={false}
+        publishing={false}
+        unpublishing={false}
+        enriching={false}
+        enrichResult={null}
+        onSave={onSave}
+        onPublish={vi.fn()}
+        onUnpublish={vi.fn()}
+        onEnrich={vi.fn()}
+        onMerge={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    return onSave;
+  };
+
+  it("показывает «Без ревью», если заключения нет", () => {
+    renderModal(baseBook);
+    expect(screen.getByText("Готовность рубрики")).toBeDefined();
+    expect(screen.getByText("Без ревью")).toBeDefined();
+  });
+
+  it("показывает сохранённое заключение и дату в подсказке", () => {
+    renderModal({ ...baseBook, contextReviewConclusion: "attention_needed" });
+    expect(screen.getByText("Требует внимания")).toBeDefined();
+  });
+
+  it("сохраняет заключение ревью в патче после применения итогового JSON", () => {
+    const onSave = renderModal({ ...baseBook, contextChain: [] });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /Промпты рубрики: факты → фактчек → ревью/i,
+      }),
+    );
+    fireEvent.change(screen.getByLabelText("Итоговый JSON после ревью"), {
+      target: {
+        value: JSON.stringify({
+          conclusion: "ready",
+          facts: [
+            {
+              icon: "history_edu",
+              title: "Название придумала Зельда",
+              text: "Текст факта.",
+              sources: [{ title: "Письма", url: "https://example.com/l" }],
+            },
+          ],
+        }),
+      },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Применить итоговые факты/i }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Сохранить$/i }));
+
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ contextReviewConclusion: "ready" }),
+    );
+  });
+});

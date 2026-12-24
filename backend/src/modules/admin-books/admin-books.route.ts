@@ -23,6 +23,7 @@ import {
   deleteCommentAdmin,
   createBookAdmin,
   updateBookCharactersAdmin,
+  isContextReviewConclusion,
   type BookUpdateInput,
   type BookCreateInput,
 } from "./admin-books.service.js";
@@ -96,6 +97,7 @@ export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
       origin?: string;
       authorId?: string;
       seriesRole?: string;
+      review?: string;
       sort?: string;
       offset?: string;
       limit?: string;
@@ -115,6 +117,11 @@ export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
       seriesRole: isSeriesRoleValue(request.query.seriesRole)
         ? request.query.seriesRole
         : undefined,
+      review:
+        request.query.review === "none" ||
+        isContextReviewConclusion(request.query.review)
+          ? request.query.review
+          : undefined,
       sort: request.query.sort,
       offset: Number(request.query.offset ?? 0),
       limit: Number(request.query.limit ?? 50),

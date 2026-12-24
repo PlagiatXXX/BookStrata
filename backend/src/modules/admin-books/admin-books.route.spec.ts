@@ -864,6 +864,57 @@ describe("Admin Books Routes", () => {
       );
     });
 
+    it("заключение ревью сохраняется вместе с датой проверки", async () => {
+      mocks.prisma.book.findUnique.mockResolvedValueOnce({ ...bookRow, id: 10 });
+      mocks.prisma.book.update.mockResolvedValue({ ...bookRow });
+
+      await app.inject({
+        method: "PATCH",
+        url: "/api/admin/books/10",
+        headers: { authorization: "Bearer admin-token" },
+        payload: { contextReviewConclusion: "ready" },
+      });
+
+      expect(mocks.prisma.book.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            contextReviewConclusion: "ready",
+            contextReviewedAt: expect.any(Date),
+          }),
+        }),
+      );
+    });
+
+    it("заключение ревью: null снимает отметку, неизвестное значение → 400", async () => {
+      mocks.prisma.book.findUnique.mockResolvedValue({ ...bookRow, id: 10 });
+      mocks.prisma.book.update.mockResolvedValue({ ...bookRow });
+
+      await app.inject({
+        method: "PATCH",
+        url: "/api/admin/books/10",
+        headers: { authorization: "Bearer admin-token" },
+        payload: { contextReviewConclusion: null },
+      });
+
+      expect(mocks.prisma.book.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            contextReviewConclusion: null,
+            contextReviewedAt: null,
+          }),
+        }),
+      );
+
+      const bad = await app.inject({
+        method: "PATCH",
+        url: "/api/admin/books/10",
+        headers: { authorization: "Bearer admin-token" },
+        payload: { contextReviewConclusion: "great" },
+      });
+
+      expect(bad.statusCode).toBe(400);
+    });
+
     it("contextChain: источники факта нормализуются и сохраняются", async () => {
       mocks.prisma.book.findUnique.mockResolvedValueOnce({ ...bookRow, id: 10 });
       mocks.prisma.book.update.mockResolvedValue({ ...bookRow });

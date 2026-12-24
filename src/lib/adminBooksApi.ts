@@ -53,6 +53,13 @@ export interface ReadingProfile {
   source: "ai" | "manual" | "calibrated";
 }
 
+/** Заключение итогового ревью рубрики «За страницами книги» (этап 3) */
+export type ContextReviewConclusion =
+  | "ready"
+  | "attention_needed"
+  | "fix_required"
+  | "unverified";
+
 export interface AdminBookListItem {
   id: number;
   title: string;
@@ -78,6 +85,9 @@ export interface AdminBookListItem {
   _count: { comments: number; placements: number; statuses: number };
   isTrending: boolean;
   ageRating?: string | null;
+  /** Готовность карточки по ревью фактов; null — ревью не проводилось */
+  contextReviewConclusion?: ContextReviewConclusion | null;
+  contextReviewedAt?: string | null;
   /** Первая цитата лонгрида (блок format_quote) — автозаполнение
    *  «Избранных книг» админки авторов (отдаётся только при фильтре authorId) */
   pullQuote?: string | null;
@@ -149,6 +159,8 @@ export interface BookListParams {
   authorId?: number;
   /** Фильтр по роли книги в цикле */
   seriesRole?: SeriesRole;
+  /** Фильтр по заключению ревью: "none" — ревью не проводилось */
+  review?: ContextReviewConclusion | "none";
   sort?: string;
   offset?: number;
   limit?: number;
@@ -168,6 +180,8 @@ export interface BookUpdateInput {
   ageRating?: string | null;
   slug?: string;
   contextChain?: ContextChainItem[] | null;
+  /** Заключение ревью фактов (null — снять отметку) */
+  contextReviewConclusion?: ContextReviewConclusion | null;
   readingGuide?: ReadingGuide | null;
   readingProfile?: ReadingProfile | null;
   bookInsights?: BookInsights | null;
@@ -202,6 +216,7 @@ export async function listAdminBooks(params: BookListParams = {}) {
   if (params.origin) query.set("origin", params.origin);
   if (params.authorId != null) query.set("authorId", String(params.authorId));
   if (params.seriesRole) query.set("seriesRole", params.seriesRole);
+  if (params.review) query.set("review", params.review);
   if (params.sort) query.set("sort", params.sort);
   if (params.offset) query.set("offset", String(params.offset));
   if (params.limit) query.set("limit", String(params.limit));

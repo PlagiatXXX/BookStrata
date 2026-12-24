@@ -350,6 +350,40 @@ describe("AdminBooksPage (Фаза 7)", () => {
     });
   });
 
+  it("показывает бейдж готовности по заключению ревью", async () => {
+    mockedList.mockResolvedValue({
+      items: [
+        { ...bookRow, contextReviewConclusion: "ready" },
+        { ...bookRow, id: 11, title: "Без ревью", contextReviewConclusion: null },
+        { ...bookRow, id: 12, title: "С замечаниями", contextReviewConclusion: "fix_required" },
+      ],
+      total: 3,
+    });
+    renderPage();
+
+    expect(await screen.findByText("Готово")).toBeInTheDocument();
+    expect(screen.getByText("Без ревью")).toBeInTheDocument();
+    expect(screen.getByText("Требует исправлений")).toBeInTheDocument();
+  });
+
+  it("фильтр по готовности уходит в запрос и сбрасывает offset", async () => {
+    const user = userEvent.setup();
+    mockedList.mockResolvedValue({ items: [bookRow], total: 1 });
+    renderPage();
+    await screen.findByText("Анна Каренина");
+
+    await user.selectOptions(
+      screen.getByLabelText("Фильтр по готовности карточки"),
+      "fix_required",
+    );
+
+    await waitFor(() => {
+      expect(mockedList).toHaveBeenLastCalledWith(
+        expect.objectContaining({ review: "fix_required", offset: 0 }),
+      );
+    });
+  });
+
   it("пагинация: «Вперёд» увеличивает offset", async () => {
     const user = userEvent.setup();
     mockedList.mockResolvedValue({ items: [], total: 120 });

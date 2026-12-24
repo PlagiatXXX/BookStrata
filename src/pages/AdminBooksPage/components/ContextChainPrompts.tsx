@@ -5,7 +5,10 @@
 // Промпты для описания и лонгрида сюда не входят — они живут отдельно.
 import { useState } from "react";
 import { Check, ChevronDown, ChevronUp, Copy, Sparkles, Wand2 } from "lucide-react";
-import type { ContextChainItem } from "@/lib/adminBooksApi";
+import type {
+  ContextChainItem,
+  ContextReviewConclusion,
+} from "@/lib/adminBooksApi";
 import { PasteFromClipboardButton } from "./PasteFromClipboardButton";
 import {
   buildFactCheckPrompt,
@@ -36,6 +39,8 @@ export interface ContextChainPromptsProps {
   onApply: (items: ContextChainItem[]) => void;
   /** Сообщить редактору об ошибке проверки (показывается и в редакторе) */
   onError: (error: string | null) => void;
+  /** Заключение ревью из ответа этапа 3 — сохраняется вместе с карточкой */
+  onConclusion?: (conclusion: ContextReviewConclusion | null) => void;
 }
 
 const COPY_CLASS =
@@ -52,6 +57,7 @@ export function ContextChainPrompts({
   items,
   onApply,
   onError,
+  onConclusion,
 }: ContextChainPromptsProps) {
   const [expanded, setExpanded] = useState(false);
   const [showPrompt, setShowPrompt] = useState<1 | 2 | 3 | null>(null);
@@ -116,6 +122,15 @@ export function ContextChainPrompts({
     setReviewError(null);
     onError(null);
     onApply(result.items);
+    const parsedConclusion = reviewConclusion(reviewInput);
+    if (
+      parsedConclusion === "ready" ||
+      parsedConclusion === "attention_needed" ||
+      parsedConclusion === "fix_required" ||
+      parsedConclusion === "unverified"
+    ) {
+      onConclusion?.(parsedConclusion);
+    }
   };
 
   const conclusion = reviewInput.trim() ? reviewConclusion(reviewInput) : null;

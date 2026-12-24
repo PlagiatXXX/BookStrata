@@ -13,6 +13,7 @@ vi.mock("./admin-books.service.js", () => ({
   getBookAdmin,
   listBooks,
   isSeriesRoleValue: (value: unknown) => typeof value === "string",
+  isContextReviewConclusion: (value: unknown) => typeof value === "string",
 }));
 vi.mock("../auth/auth.middleware.js", () => ({
   authMiddleware: async (request: FastifyRequest) => {

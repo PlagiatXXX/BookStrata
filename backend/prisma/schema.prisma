@@ -135,6 +135,10 @@ likesCount      Int             @default(0) // Счётчик лайков (де
 isTrending      Boolean         @default(false) @map("is_trending")
 mergedIntoId    Int?            // Аудит дедупа: id книги-канона, поглотившего эту запись (иная запись)
   contextChain    Json?           // Редакторский блок «Погружение в контекст»: [{ icon, title, text }]
+  /// Заключение итогового ревью рубрики (этап 3): ready | attention_needed | fix_required | unverified
+  contextReviewConclusion String? @map("context_review_conclusion")
+  /// Когда вынесено заключение ревью
+  contextReviewedAt       DateTime? @map("context_reviewed_at")
   readingGuide   Json?           // AI-паспорт «Гид по чтению»: { short_hook, target_audience, not_recommended_for, reading_pace, difficulty, vibe, key_takeaways }
   /// Смысловые блоки: terms, frameworks, practices, evidence, questions
   bookInsights   Json?

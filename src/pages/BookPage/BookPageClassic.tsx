@@ -171,7 +171,7 @@ export function BookPageClassic({
             {/* Column 1: обложка + статус чтения.
                 На мобильном и планшете parent становится contents, чтобы порядок был:
                 обложка → инфо → статус → рейтинг. */}
-            <div className="contents xl:col-span-3 xl:flex xl:flex-col xl:items-center xl:justify-between xl:gap-4">
+            <div className="contents xl:col-span-3 xl:flex xl:flex-col xl:items-start xl:justify-between xl:gap-4">
               <div className="relative z-10 order-1 flex w-full flex-col items-center gap-2.5">
                 <div className="bp-cover-float relative group">
                   <BookCover3D

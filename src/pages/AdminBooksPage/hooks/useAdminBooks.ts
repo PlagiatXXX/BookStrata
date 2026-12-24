@@ -21,6 +21,7 @@ import {
   createAdminBook,
   type BookCharacterInput,
   type BookUpdateInput,
+  type ContextReviewConclusion,
 } from "@/lib/adminBooksApi";
 
 import type { SeriesRole } from "@/lib/seriesRoles";
@@ -29,6 +30,8 @@ export type StatusFilter = "all" | "published" | "draft";
 
 export type OriginFilter = "all" | "tier-list" | "catalog";
 export type SeriesRoleFilter = "all" | SeriesRole;
+/** Фильтр по готовности карточки: заключение ревью или «без ревью» */
+export type ReviewFilter = "all" | "none" | ContextReviewConclusion;
 
 export function useAdminBooks() {
   const queryClient = useQueryClient();
@@ -37,6 +40,7 @@ export function useAdminBooks() {
   const [status, setStatus] = useState<StatusFilter>("all");
   const [origin, setOrigin] = useState<OriginFilter>("all");
   const [seriesRoleFilter, setSeriesRoleFilter] = useState<SeriesRoleFilter>("all");
+  const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("all");
   const [genre, setGenre] = useState("");
   const [duplicatesOnly, setDuplicatesOnly] = useState(false);
   const [sort, setSort] = useState("updatedAt");
@@ -49,13 +53,14 @@ export function useAdminBooks() {
   const [commentsBook, setCommentsBook] = useState<{ id: number; title: string } | null>(null);
 
   const listQuery = useQuery({
-    queryKey: ["admin-books", q, status, origin, seriesRoleFilter, genre, duplicatesOnly, sort, offset],
+    queryKey: ["admin-books", q, status, origin, seriesRoleFilter, reviewFilter, genre, duplicatesOnly, sort, offset],
     queryFn: () =>
       listAdminBooks({
         q: q || undefined,
         status: status === "all" ? undefined : status,
         origin: origin === "all" ? undefined : origin,
         seriesRole: seriesRoleFilter === "all" ? undefined : seriesRoleFilter,
+        review: reviewFilter === "all" ? undefined : reviewFilter,
         genre: genre || undefined,
         duplicatesOnly,
         sort,
@@ -213,6 +218,7 @@ export function useAdminBooks() {
     status, setStatus,
     origin, setOrigin,
     seriesRoleFilter, setSeriesRoleFilter,
+    reviewFilter, setReviewFilter,
     genre, setGenre,
     duplicatesOnly, setDuplicatesOnly,
     sort, setSort,

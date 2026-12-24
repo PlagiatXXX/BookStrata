@@ -86,6 +86,8 @@ export interface BookListParams {
   authorId?: number;
   /** Фильтр по роли книги в цикле */
   seriesRole?: SeriesRoleValue;
+  /** Фильтр по заключению ревью рубрики: "none" — ревью не проводилось */
+  review?: ContextReviewConclusion | "none";
   sort?: string;
   offset?: number;
   limit?: number;
@@ -111,6 +113,8 @@ const BOOK_LIST_SELECT = {
   source: true,
   externalId: true,
   userId: true,
+  contextReviewConclusion: true,
+  contextReviewedAt: true,
   _count: { select: { comments: true, placements: true, statuses: true } },
 } satisfies Prisma.BookSelect;
 
@@ -410,6 +414,11 @@ export async function listBooks(params: BookListParams) {
   }
   if (params.authorId != null && Number.isFinite(params.authorId))
     where.authorId = params.authorId;
+  if (params.review === "none") {
+    where.contextReviewConclusion = null;
+  } else if (isContextReviewConclusion(params.review)) {
+    where.contextReviewConclusion = params.review;
+  }
   where.mergedIntoId = params.duplicatesOnly ? { not: null } : null;
   // «Из тир-листов»: личные книги (userId) + легаси-общие, у которых есть вхождения
   if (params.origin === "tier-list") {
@@ -543,6 +552,8 @@ export async function getBookAdmin(id: number) {
       likesCount: true,
       isTrending: true,
       contextChain: true,
+      contextReviewConclusion: true,
+      contextReviewedAt: true,
       readingGuide: true,
       bookInsights: true,
       readingProfile: true,
@@ -583,6 +594,26 @@ export async function updateBookCharactersAdmin(
   return replaceBookCharacters(id, items);
 }
 
+/** Заключения итогового ревью рубрики (этап 3) */
+export const CONTEXT_REVIEW_CONCLUSIONS = [
+  "ready",
+  "attention_needed",
+  "fix_required",
+  "unverified",
+] as const;
+
+export type ContextReviewConclusion =
+  (typeof CONTEXT_REVIEW_CONCLUSIONS)[number];
+
+export function isContextReviewConclusion(
+  value: unknown,
+): value is ContextReviewConclusion {
+  return (
+    typeof value === "string" &&
+    (CONTEXT_REVIEW_CONCLUSIONS as readonly string[]).includes(value)
+  );
+}
+
 export interface BookUpdateInput {
   title?: string;
   author?: string | null;
@@ -597,6 +628,8 @@ export interface BookUpdateInput {
   ageRating?: string | null;
   slug?: string;
   contextChain?: ContextChainItemInput[] | null;
+  /** Заключение итогового ревью рубрики (этап 3); null снимает отметку */
+  contextReviewConclusion?: ContextReviewConclusion | null;
   /** AI-паспорт «Гид по чтению» (структура см. readingGuide.schema) */
   readingGuide?: ReadingGuide | null;
   /** Смысловые блоки книги (структура см. bookInsights.schema) */
@@ -780,6 +813,18 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
         items.length > 0
           ? (items as unknown as Prisma.InputJsonValue)
           : Prisma.JsonNull;
+    }
+  }
+  if (data.contextReviewConclusion !== undefined) {
+    if (data.contextReviewConclusion === null) {
+      updateData.contextReviewConclusion = null;
+      updateData.contextReviewedAt = null;
+    } else {
+      if (!isContextReviewConclusion(data.contextReviewConclusion)) {
+        throw new ValidationError("Некорректное заключение ревью");
+      }
+      updateData.contextReviewConclusion = data.contextReviewConclusion;
+      updateData.contextReviewedAt = new Date();
     }
   }
   if (data.readingGuide !== undefined) {
