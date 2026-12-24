@@ -178,18 +178,16 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
     [shelf],
   );
 
-  const scrollToInspectorOnMobile = useCallback(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    if (window.matchMedia("(min-width: 1024px)").matches) return;
+  const scrollToInspector = useCallback(() => {
     inspectorRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   }, []);
 
   const handleSelectBook = useCallback(
     (book: Book) => {
       setSelectedBookId(book.id);
-      scrollToInspectorOnMobile();
+      scrollToInspector();
     },
-    [scrollToInspectorOnMobile],
+    [scrollToInspector],
   );
 
   const handleRandomBook = useCallback(() => {
@@ -199,8 +197,8 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
     const next = pool[Math.floor(Math.random() * pool.length)];
     if (!next) return;
     setSelectedBookId(next.id);
-    scrollToInspectorOnMobile();
-  }, [orderedBooks, selectedBook, scrollToInspectorOnMobile]);
+    scrollToInspector();
+  }, [orderedBooks, selectedBook, scrollToInspector]);
 
   const handleSpreadToggleShelf = useCallback(
     (book: Book) => {

@@ -238,6 +238,34 @@ describe("DefaultCollectionLayout — разворот-инспектор кол
     expect(screen.getByText("Хорошо", { selector: ".book-spread__tier" })).toBeInTheDocument();
   });
 
+  it("клик по книге прокручивает к развороту на десктопе и планшетах", async () => {
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes("min-width: 1024px"),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })) as typeof window.matchMedia;
+
+    try {
+      renderLayout(makeCurated());
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Выбрать книгу «Книга два»" }),
+      );
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
   it("кнопка «Случайная книга» выбирает другую книгу и не повторяет текущую", async () => {
     renderLayout(makeCurated());
     fireEvent.click(await screen.findByRole("button", { name: /Случайная книга/ }));
