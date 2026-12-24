@@ -17,6 +17,7 @@ import { BookTocMobile } from "./BookTocMobile";
 import { buildTocItems } from "./toc/buildTocItems";
 import { useActiveSection } from "./toc/useActiveSection";
 import { BookContextChain } from "./BookContextChain";
+import { BookQuestion } from "@/components/BookQuestion/BookQuestion";
 import { BookFactsTeaser } from "./BookFactsTeaser";
 import { BookQuoteBlock } from "./BookQuoteBlock";
 import { BookReadingGuide } from "./BookReadingGuide";
@@ -564,7 +565,16 @@ export function BookPageClassic({
             <div className="flex flex-col gap-5 md:gap-8 xl:col-span-9">
               {/* ── 2. «Стоит ли читать?» ── */}
               {book.readingGuide && (
-                <BookReadingGuide guide={book.readingGuide} />
+                <>
+                  <BookReadingGuide guide={book.readingGuide} />
+                  {/* §9.4: вопрос после гида, только при наличии раздела */}
+                  <BookQuestion
+                    id="guide_value"
+                    bookId={book.id}
+                    bookSlug={book.slug}
+                    variant="A"
+                  />
+                </>
               )}
 
               {/* ── 3. Подойдёт ли вам книга: BookMatch выше углублённого разбора ── */}
@@ -594,6 +604,16 @@ export function BookPageClassic({
                   quote={quote}
                   bookTitle={book.title}
                   bookAuthor={book.author}
+                />
+              )}
+
+              {/* §9.4: вопрос после последнего факта, только если факты есть */}
+              {facts.length > 0 && (
+                <BookQuestion
+                  id="facts_value"
+                  bookId={book.id}
+                  bookSlug={book.slug}
+                  variant="A"
                 />
               )}
 

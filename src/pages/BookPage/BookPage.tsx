@@ -11,8 +11,6 @@ import { Spinner } from "@/components/Spinner";
 import NotFoundPage from "@/pages/NotFoundPage/NotFoundPage";
 import { sileo } from "sileo";
 import { useAuth } from "@/hooks/useAuthContext";
-import { IntentSurveyCard } from "@/components/BookIntentSurvey/IntentSurveyCard";
-import { PromptInlineSlot } from "@/prompts/PromptInlineSlot";
 import { useAddBookToTierList, useBook } from "@/hooks/useBook";
 import type { ShelfStatus } from "@/lib/shelfApi";
 import { createTierList } from "@/lib/tierListApi";
@@ -282,15 +280,6 @@ export default function BookPage() {
       <Helmet>
         <script type="application/ld+json">{JSON.stringify(bookJsonLd)}</script>
       </Helmet>
-
-      <PromptInlineSlot id="intent_survey">
-        <IntentSurveyCard
-          key={book.id}
-          bookId={String(book.id)}
-          bookData={shelfBookData}
-          onCreateTierList={handleOpenTierListDropdown}
-        />
-      </PromptInlineSlot>
 
       {variant === "B" ? (
         <BookPageComic {...viewProps} />

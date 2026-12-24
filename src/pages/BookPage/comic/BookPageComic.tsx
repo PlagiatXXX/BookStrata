@@ -15,6 +15,7 @@ import { ComicHero } from "./sections/ComicHero";
 import { ComicContextChain } from "./sections/ComicContextChain";
 import { BookQuoteBlock } from "../BookQuoteBlock";
 import { splitContextChain } from "../contextChain";
+import { BookQuestion } from "@/components/BookQuestion/BookQuestion";
 import { ComicReadingGuide } from "./sections/ComicReadingGuide";
 import { ComicBookInsights } from "./sections/ComicBookInsights";
 import { ComicCharacters } from "./sections/ComicCharacters";
@@ -77,7 +78,20 @@ export function BookPageComic(props: BookPageViewProps) {
           <div className="bpc-toc-grid">
             <div className="bpc-toc-main">
               {/* 2. «Стоит ли читать?»: гид по чтению + ключевые акценты + VS-блок */}
-              {book.readingGuide && <ComicReadingGuide guide={book.readingGuide} />}
+              {book.readingGuide && (
+                <>
+                  <ComicReadingGuide guide={book.readingGuide} />
+                  {/* §9.4: вопрос после гида, только при наличии раздела */}
+                  <div className="bpc-wrap pb-2">
+                    <BookQuestion
+                      id="guide_value"
+                      bookId={book.id}
+                      bookSlug={book.slug}
+                      variant="B"
+                    />
+                  </div>
+                </>
+              )}
 
               {/* 3. Совместимость + «Идеально под настроение» — выше глубокого разбора (§5) */}
               {book.readingProfile && (
@@ -107,6 +121,18 @@ export function BookPageComic(props: BookPageViewProps) {
                   bookTitle={book.title}
                   bookAuthor={book.author}
                 />
+              )}
+
+              {/* §9.4: вопрос после последнего факта, только если факты есть */}
+              {facts.length > 0 && (
+                <div className="bpc-wrap pb-2">
+                  <BookQuestion
+                    id="facts_value"
+                    bookId={book.id}
+                    bookSlug={book.slug}
+                    variant="B"
+                  />
+                </div>
               )}
 
               {/* 5. Смысловые блоки книги */}

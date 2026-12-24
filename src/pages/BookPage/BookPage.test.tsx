@@ -652,6 +652,62 @@ describe("BookPage", () => {
     );
   });
 
+  it("всплывающего опроса о цели визита больше нет (§9.4)", async () => {
+    mockedUseBook.mockReturnValue({
+      data: bookPageData,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderPage();
+
+    await screen.findByText("Факт о книге");
+    expect(screen.queryByText(/Скачать книгу/)).toBeNull();
+    expect(screen.queryByText(/Читать онлайн/)).toBeNull();
+  });
+
+  it("вопрос после фактов есть, вопрос после гида — только при гиде (§9.4)", async () => {
+    mockedUseBook.mockReturnValue({
+      data: bookPageData,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    const { unmount } = renderPage();
+
+    expect(
+      await screen.findByText("Узнали что-то новое о книге?"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Помогли определиться с книгой?")).toBeNull();
+    unmount();
+
+    mockedUseBook.mockReturnValue({
+      data: {
+        ...bookPageData,
+        book: {
+          ...bookPageData.book,
+          readingGuide: {
+            short_hook: "История любви и мифа об американской мечте.",
+            target_audience: "Ценителям лиричной прозы.",
+            friction_points: "Тем, кто ждёт динамичного сюжета.",
+            reading_pace: "Размеренный",
+            difficulty: "Легкое чтение",
+            vibe: "Ностальгия и блеск",
+            key_takeaways: ["Цена мечты"],
+          },
+        },
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderPage();
+
+    expect(
+      await screen.findByText("Помогли определиться с книгой?"),
+    ).toBeInTheDocument();
+  });
+
   it("«Хочу прочитать» добавляет книгу на полку (want_to_read)", async () => {
     toggleStatusMock.mockClear();
     mockedUseAuth.mockReturnValue({
