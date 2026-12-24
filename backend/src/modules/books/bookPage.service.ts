@@ -38,6 +38,20 @@ const similarBookSelect = {
 
 export type BookPageComment = FormattedBookComment;
 
+/** Место книги в своём тир-листе пользователя (меню «В тир-лист» на странице книги). */
+export interface BookPageTierListMembership {
+  tierListId: string;
+  title: string;
+  slug: string | null;
+  isPublic: boolean;
+  /** Лежит ли книга в этом списке (false — список есть, книги в нём нет) */
+  isInList: boolean;
+  /** Ряд, в который поставлена книга; null — «Без ряда» */
+  tierId: number | null;
+  tierTitle: string | null;
+  tierColor: string | null;
+}
+
 export interface BookPageData {
   book: {
     id: number;
@@ -78,6 +92,8 @@ export interface BookPageData {
   celebrities: { id: number; slug: string; name: string }[];
   similarBooks: unknown[];
   otherBooksByAuthor: unknown[];
+  /** Свои тир-листы пользователя и место этой книги в них (для меню «В тир-лист») */
+  myTierListMemberships: BookPageTierListMembership[];
   comments: { items: BookPageComment[]; total: number };
   characters: BookCharacterView[];
   userLike: boolean;
@@ -219,6 +235,7 @@ export async function getBookPageData(
     userLike,
     readingStatusCounts,
     dnaMood,
+    myTierLists,
   ] = await Promise.all([
     // Тир-листы матчатся по НОРМАЛИЗОВАННЫМ (title, author), а не по bookId
     // (решение 17.08): в тир-листах книги пользовательские (draft-копии),
@@ -313,6 +330,42 @@ export async function getBookPageData(
       : Promise.resolve(null),
     readingVotesPromise,
     dnaMoodPromise,
+    // Свои тир-листы пользователя и место этой книги в каждом из них.
+    // Нужны для меню «В тир-лист» / «В тир-листах: N» (§2 спецификации):
+    // названия списков, отметки добавлений и ряд либо «Без ряда».
+    //
+    // Матчим по нормализованным title+author, как и публичный запрос выше:
+    // в тир-листах лежат пользовательские копии книги (draft), а не карточка
+    // каталога, поэтому bp."bookId" никогда не равен id страницы.
+    userId
+      ? prisma.$queryRaw<
+          Array<{
+            tierListId: string;
+            title: string;
+            slug: string | null;
+            isPublic: boolean;
+            isInList: boolean;
+            tierId: number | null;
+            tierTitle: string | null;
+            tierColor: string | null;
+          }>
+        >`
+          SELECT tl.id AS "tierListId", tl.title, tl.slug, tl.is_public AS "isPublic",
+                 (bp."tierListId" IS NOT NULL) AS "isInList",
+                 t.id AS "tierId", t.title AS "tierTitle", t.color AS "tierColor"
+          FROM tier_lists tl
+          LEFT JOIN "BookPlacement" bp ON bp."tierListId" = tl.id
+            AND bp."bookId" IN (
+              SELECT b.id FROM "Book" b
+              WHERE lower(trim(regexp_replace(translate(b.title, 'Ёё', 'Ее'), '\s+', ' ', 'g'))) = ${normTitleForSql(book.title)}
+                AND (${book.author ? normTitleForSql(book.author) : null}::text IS NULL
+                     OR (b.author IS NOT NULL AND lower(trim(regexp_replace(translate(b.author, 'Ёё', 'Ее'), '\s+', ' ', 'g'))) = ${book.author ? normTitleForSql(book.author) : null}))
+            )
+          LEFT JOIN "Tier" t ON t.id = bp."tierId"
+          WHERE tl."userId" = ${userId}
+          ORDER BY tl."updatedAt" DESC, bp.rank ASC NULLS LAST
+        `
+      : Promise.resolve([]),
   ]);
 
   // Похожие книги: добавляем matchScore по Книжному ДНК, если он есть.
@@ -327,6 +380,25 @@ export async function getBookPageData(
       return card;
     }
   });
+
+  // Один и тот же список может вернуться несколько раз, если в нём лежит
+  // несколько копий книги: оставляем строку с рядом, иначе — первую.
+  const membershipByList = new Map<string, BookPageTierListMembership>();
+  for (const row of myTierLists) {
+    const existing = membershipByList.get(row.tierListId);
+    if (existing && (existing.tierId != null || row.tierId == null)) continue;
+    membershipByList.set(row.tierListId, {
+      tierListId: row.tierListId,
+      title: row.title,
+      slug: row.slug,
+      isPublic: row.isPublic,
+      isInList: Boolean(row.isInList),
+      tierId: row.tierId ?? null,
+      tierTitle: row.tierTitle ?? null,
+      tierColor: row.tierColor ?? null,
+    });
+  }
+  const myTierListMemberships = Array.from(membershipByList.values());
 
   return {
     book: {
@@ -362,6 +434,7 @@ export async function getBookPageData(
     celebrities,
     similarBooks: similarCards,
     otherBooksByAuthor,
+    myTierListMemberships,
     comments: { items: comments.map(formatBookComment), total: commentsTotal },
     characters,
     userLike: Boolean(userLike),

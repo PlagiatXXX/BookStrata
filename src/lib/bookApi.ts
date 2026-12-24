@@ -28,8 +28,18 @@ export interface ReadingGuide {
 /** Смысловые блоки книги (Book.bookInsights) — структура см. backend bookInsights.schema */
 export interface BookInsights {
   terms?: Array<{ term: string; definition: string; context?: string }>;
-  frameworks?: Array<{ name: string; essence: string; steps: string[]; useCase?: string }>;
-  practices?: Array<{ title: string; duration?: string; steps: string[]; effect?: string }>;
+  frameworks?: Array<{
+    name: string;
+    essence: string;
+    steps: string[];
+    useCase?: string;
+  }>;
+  practices?: Array<{
+    title: string;
+    duration?: string;
+    steps: string[];
+    effect?: string;
+  }>;
   evidence?: {
     strength: string;
     summary: string;
@@ -49,12 +59,12 @@ export function hasBookInsightEvidence(
   if (!evidence) return false;
   return Boolean(
     evidence.strength ||
-      evidence.summary ||
-      evidence.supports?.length ||
-      evidence.limitations?.length ||
-      evidence.critique?.length ||
-      evidence.sources?.length ||
-      evidence.checkedAt,
+    evidence.summary ||
+    evidence.supports?.length ||
+    evidence.limitations?.length ||
+    evidence.critique?.length ||
+    evidence.sources?.length ||
+    evidence.checkedAt,
   );
 }
 
@@ -65,10 +75,10 @@ export function hasBookInsights(
   if (!insights) return false;
   return Boolean(
     insights.terms?.length ||
-      insights.frameworks?.length ||
-      insights.practices?.length ||
-      hasBookInsightEvidence(insights.evidence) ||
-      insights.questions?.length,
+    insights.frameworks?.length ||
+    insights.practices?.length ||
+    hasBookInsightEvidence(insights.evidence) ||
+    insights.questions?.length,
   );
 }
 
@@ -141,7 +151,8 @@ export interface BookPageCommentList {
   total: number;
 }
 
-export type CharacterRole = "protagonist" | "antagonist" | "supporting" | "minor";
+export type CharacterRole =
+  "protagonist" | "antagonist" | "supporting" | "minor";
 
 export interface BookCharacterRelationView {
   targetCharacterId: number;
@@ -169,6 +180,20 @@ export interface BookCharacterView {
   traits: string[];
   relations: BookCharacterRelationView[];
   otherBooks: BookCharacterOtherBook[];
+}
+
+/** Место книги в своём тир-листе пользователя */
+export interface BookPageTierListMembership {
+  tierListId: string;
+  title: string;
+  slug: string | null;
+  isPublic: boolean;
+  /** Лежит ли книга в этом списке (false — список есть, книги в нём нет) */
+  isInList: boolean;
+  /** Ряд, в который поставлена книга; null — «Без ряда» */
+  tierId: number | null;
+  tierTitle: string | null;
+  tierColor: string | null;
 }
 
 /** Полный ответ GET /api/books/:slug */
@@ -203,11 +228,23 @@ export interface BookPageData {
   };
   author: { id: number; name: string; slug: string | null } | null;
   series?: { id: number; name: string; slug: string } | null;
-  tierLists: { id: string; slug: string | null; title: string; isPublic: boolean; authorUsername: string }[];
+  tierLists: {
+    id: string;
+    slug: string | null;
+    title: string;
+    isPublic: boolean;
+    authorUsername: string;
+  }[];
   collections: { id: number; slug: string; title: string; type: string }[];
   celebrities: { id: number; slug: string; name: string }[];
   similarBooks: BookCard[];
   otherBooksByAuthor: BookCard[];
+  /**
+   * Свои тир-листы пользователя и место этой книги в каждом из них
+   * (меню «В тир-лист» / «В тир-листах: N»). Пустой массив для гостя.
+   * `tierId === null` — «Без ряда».
+   */
+  myTierListMemberships?: BookPageTierListMembership[];
   comments: BookPageCommentList;
   userLike: boolean;
   characters?: BookCharacterView[];
@@ -240,7 +277,10 @@ export async function getBookComments(
   offset: number,
   limit = 10,
 ): Promise<BookPageCommentList> {
-  return apiClient.get<BookPageCommentList>(`/books/${slug}/comments`, { offset, limit });
+  return apiClient.get<BookPageCommentList>(`/books/${slug}/comments`, {
+    offset,
+    limit,
+  });
 }
 
 /** Создать комментарий (auth). parentId — для ответов на комментарии. */
@@ -261,7 +301,10 @@ export async function updateBookComment(
   commentId: number,
   content: string,
 ): Promise<{ comment: BookComment }> {
-  return apiClient.patch<{ comment: BookComment }>(`/books/${slug}/comments/${commentId}`, { content });
+  return apiClient.patch<{ comment: BookComment }>(
+    `/books/${slug}/comments/${commentId}`,
+    { content },
+  );
 }
 
 /** Удалить комментарий (свой или admin/moderator). */
@@ -277,7 +320,9 @@ export async function toggleBookCommentLike(
   slug: string,
   commentId: number,
 ): Promise<LikeToggleResult> {
-  return apiClient.post<LikeToggleResult>(`/books/${slug}/comments/${commentId}/like`);
+  return apiClient.post<LikeToggleResult>(
+    `/books/${slug}/comments/${commentId}/like`,
+  );
 }
 
 /** Лайк/анлайк книги (auth). */
@@ -290,7 +335,9 @@ export async function addBookToTierList(
   slug: string,
   tierListId: string,
 ): Promise<BookPlacementResult> {
-  return apiClient.post<BookPlacementResult>(`/books/${slug}/tier-lists`, { tierListId });
+  return apiClient.post<BookPlacementResult>(`/books/${slug}/tier-lists`, {
+    tierListId,
+  });
 }
 
 /** Голос за статус чтения (страница книги). Для гостя передаётся guestToken. */
@@ -328,7 +375,9 @@ export interface TrendingBook {
 
 /** Получить трендовые книги (admin отмечает через isTrending) */
 export async function getTrendingBooks(): Promise<TrendingBook[]> {
-  const { books } = await apiClient.get<{ books: TrendingBook[] }>("/books/trending");
+  const { books } = await apiClient.get<{ books: TrendingBook[] }>(
+    "/books/trending",
+  );
   return books;
 }
 

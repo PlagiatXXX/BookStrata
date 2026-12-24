@@ -588,4 +588,101 @@ describe("getBookPageData", () => {
     expect(characterMocks.getBookCharactersView).toHaveBeenCalledWith(1);
     expect(asBookPage(page).characters).toEqual(characters);
   });
+
+  it("myTierListMemberships: гость не получает список своих тир-листов", async () => {
+    (prisma.book.findUnique as any).mockResolvedValue(publishedBook);
+    (prisma.$queryRaw as any).mockResolvedValue([]);
+    (prisma.collection.findMany as any).mockResolvedValue([]);
+    (prisma.celebrity.findMany as any).mockResolvedValue([]);
+    (prisma.book.findMany as any).mockResolvedValue([]);
+    (prisma.bookComment.findMany as any).mockResolvedValue([]);
+    (prisma.bookComment.count as any).mockResolvedValue(0);
+
+    const page = await getBookPageData("voyna-i-mir");
+
+    // Без пользователя второй raw-запрос (свои тир-листы) не выполняется
+    expect((prisma.$queryRaw as any).mock.calls).toHaveLength(1);
+    expect(asBookPage(page).myTierListMemberships).toEqual([]);
+  });
+
+  it("myTierListMemberships: ряд из размещения, дедуп и «Без ряда»", async () => {
+    (prisma.book.findUnique as any).mockResolvedValue(publishedBook);
+    (prisma.$queryRaw as any)
+      // 0 — публичные тир-листы
+      .mockResolvedValueOnce([])
+      // 1 — свои тир-листы пользователя
+      .mockResolvedValueOnce([
+        {
+          tierListId: "tl-plans",
+          title: "Планы",
+          slug: null,
+          isPublic: false,
+          isInList: true,
+          tierId: null,
+          tierTitle: null,
+          tierColor: null,
+        },
+        // тот же список, но с рядом: должен победить при дедупе
+        {
+          tierListId: "tl-plans",
+          title: "Планы",
+          slug: null,
+          isPublic: false,
+          isInList: true,
+          tierId: 7,
+          tierTitle: "S",
+          tierColor: "#ff0000",
+        },
+        {
+          tierListId: "tl-fav",
+          title: "Любимое",
+          slug: "lyubimoe",
+          isPublic: true,
+          isInList: false,
+          tierId: null,
+          tierTitle: null,
+          tierColor: null,
+        },
+      ]);
+    (prisma.collection.findMany as any).mockResolvedValue([]);
+    (prisma.celebrity.findMany as any).mockResolvedValue([]);
+    (prisma.book.findMany as any).mockResolvedValue([]);
+    (prisma.bookComment.findMany as any).mockResolvedValue([]);
+    (prisma.bookComment.count as any).mockResolvedValue(0);
+
+    const page = await getBookPageData("voyna-i-mir", 5);
+
+    const membershipSql = (prisma.$queryRaw as any).mock.calls[1][0].join(" ");
+    expect(membershipSql).toContain('tl."userId"');
+    expect(membershipSql).toContain("LEFT JOIN \"BookPlacement\" bp");
+    // матчинг по нормализованным title/author, а не по bookId каталога
+    expect(membershipSql).toContain("regexp_replace");
+    // Отметка «книга в списке» приходит из LEFT JOIN, а не из tierId
+    expect(membershipSql).toContain('AS "isInList"');
+    expect((prisma.$queryRaw as any).mock.calls[1]).toContain(5);
+    expect((prisma.$queryRaw as any).mock.calls[1]).toContain("война и мир");
+
+    expect(asBookPage(page).myTierListMemberships).toEqual([
+      {
+        tierListId: "tl-plans",
+        title: "Планы",
+        slug: null,
+        isPublic: false,
+        isInList: true,
+        tierId: 7,
+        tierTitle: "S",
+        tierColor: "#ff0000",
+      },
+      {
+        tierListId: "tl-fav",
+        title: "Любимое",
+        slug: "lyubimoe",
+        isPublic: true,
+        isInList: false,
+        tierId: null,
+        tierTitle: null,
+        tierColor: null,
+      },
+    ]);
+  });
 });
