@@ -192,6 +192,31 @@ describe("BookMatch — persistance mood", () => {
     expect(recs.getAttribute("data-exclude")).toBe("current-book");
   });
 
+  it("шкалы гостя свёрнуты по умолчанию и открываются по клику", () => {
+    localStorage.clear();
+    renderUi();
+
+    expect(screen.queryByTestId("slider-darkness")).toBeNull();
+    const toggle = screen.getByRole("button", { name: /настроить ожидания/i });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+
+    fireEvent.click(toggle);
+    expect(screen.getByTestId("slider-darkness")).toBeDefined();
+    expect(screen.getByTestId("slider-storyFocus")).toBeDefined();
+    expect(screen.queryByRole("button", { name: /настроить ожидания/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /свернуть шкалы/i }));
+    expect(screen.queryByTestId("slider-darkness")).toBeNull();
+  });
+
+  it("сохранённое настроение показывает шкалы сразу", () => {
+    localStorage.setItem("bookstrata:mood", JSON.stringify({ darkness: 70 }));
+    renderUi();
+
+    expect(screen.getByTestId("slider-darkness")).toBeDefined();
+    expect(screen.queryByRole("button", { name: /настроить ожидания/i })).toBeNull();
+  });
+
   it("смена слайдера обновляет ось и сохраняет прочие (перезапись значения)", () => {
     localStorage.setItem("bookstrata:mood", JSON.stringify({ darkness: 70, pace: 20 }));
     renderUi();

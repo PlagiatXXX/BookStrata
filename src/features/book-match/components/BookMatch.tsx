@@ -72,6 +72,12 @@ export function BookMatch({
   // сброс удаляет (см. useStoredMood)
   const { mood: userMood, updateMood, resetMood } = useStoredMood();
 
+  // Шкалы гостя свёрнуты по умолчанию: шесть ползунков растягивали блок на
+  // весь экран. Если настроение уже сохранено — показываем их сразу.
+  const [moodOpen, setMoodOpen] = useState(
+    () => Object.keys(userMood).length > 0,
+  );
+
   // 7-я ось: жанры профиля. Блок виден только залогиненным с выбранными
   // жанрами; тумблер исключает их из расчёта на этот раз (не сохраняется).
   const { isAuthenticated, user } = useAuth();
@@ -297,6 +303,28 @@ export function BookMatch({
                 <span>Настроить под настроение сейчас</span>
               </button>
             </div>
+          ) : !dna && !moodOpen ? (
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-6 flex flex-col items-center justify-center text-center min-h-55 space-y-4">
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-white">
+                  Хотите проверить по своим ожиданиям?
+                </p>
+                <p className="text-xs text-white/60 max-w-sm">
+                  Шесть шкал настроения скрыты, чтобы блок не занимал весь
+                  экран. Откройте их и задайте ожидания — совместимость
+                  пересчитается.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-expanded={moodOpen}
+                onClick={() => setMoodOpen(true)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 text-white border border-white/20 transition-all cursor-pointer shadow-sm hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+              >
+                <Icon name="tune" className="text-sm" />
+                <span>Настроить ожидания</span>
+              </button>
+            </div>
           ) : (
             <div className="space-y-6">
               {dna && isOverridden && (
@@ -325,6 +353,18 @@ export function BookMatch({
                   onChange={handleSliderChange}
                 />
               ))}
+
+              {!dna && (
+                <button
+                  type="button"
+                  aria-expanded={moodOpen}
+                  onClick={() => setMoodOpen(false)}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-white/70 hover:text-white transition-colors cursor-pointer"
+                >
+                  <Icon name="expand_less" className="text-sm" />
+                  Свернуть шкалы
+                </button>
+              )}
 
             </div>
           )}
