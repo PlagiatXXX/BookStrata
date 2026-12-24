@@ -12,8 +12,12 @@ import { ComicButton, ComicPanel } from "../ui/ComicPrimitives";
 
 interface ComicRatingPanelProps {
   bookId: number;
-  /** Рейтинг каталога (редакционный) — стартовое значение слайдера и фоллбек, если голосов 0 */
-  defaultRating: number | null;
+  /**
+   * Рейтинг каталога (редакционный). Не используется: каталожная оценка
+   * больше не выводится и не служит стартовым значением слайдера (§3).
+   * Проп сохранён ради совместимости с ComicHero до фазы 8.
+   */
+  defaultRating?: number | null;
 }
 
 const LS_PREFIX = "book-rating:";
@@ -28,10 +32,7 @@ function readLocalRating(bookId: number): number | null {
   }
 }
 
-export function ComicRatingPanel({
-  bookId,
-  defaultRating,
-}: ComicRatingPanelProps) {
+export function ComicRatingPanel({ bookId }: ComicRatingPanelProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
@@ -44,9 +45,8 @@ export function ComicRatingPanel({
   const myValue = myQuery.data?.ratings?.overall ?? null;
   const localValue = readLocalRating(bookId);
 
-  const [value, setValue] = useState<number>(
-    () => localValue ?? defaultRating ?? 5,
-  );
+  // Слайдер стартует с 5,0 (позиция не считается оценкой) — §4.3
+  const [value, setValue] = useState<number>(() => localValue ?? 5);
 
   const [prevMyValue, setPrevMyValue] = useState(myValue);
   if (myValue !== null && myValue !== prevMyValue) {
@@ -57,7 +57,10 @@ export function ComicRatingPanel({
   const average = ratingsQuery.data?.overall ?? null;
   const votes = ratingsQuery.data?.count ?? 0;
   const hasVoted = isAuthed && (myValue !== null || localValue !== null);
-  const displayRating = average !== null && votes > 0 ? average : defaultRating;
+  // Каталожная Book.rating (defaultRating) в оценку не подмешивается (§3):
+  // пока читатели не голосовали — честное «Пока нет оценок».
+  const displayRating = average !== null && votes > 0 ? average : null;
+  const hasVotes = displayRating !== null;
 
   const handleSubmit = () => {
     if (!isAuthed) {
@@ -77,6 +80,16 @@ export function ComicRatingPanel({
   return (
     <ComicPanel accent="magenta" hoverable={false} className="!p-4 space-y-3.5">
       {/* Единый рейтинг книги (без дубля в правой колонке) */}
+      {!hasVotes && (
+        <div className="pb-3 border-b-2 border-dashed border-white/20">
+          <span className="bpc-font-comic block text-[10px] text-(--bpc-muted)">
+            Рейтинг читателей
+          </span>
+          <span className="bpc-font-comic text-sm text-white">
+            Пока нет оценок
+          </span>
+        </div>
+      )}
       {displayRating !== null && displayRating !== undefined && (
         <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-dashed border-white/20">
           <div>

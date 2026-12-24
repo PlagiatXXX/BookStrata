@@ -100,9 +100,9 @@ describe("Ratings Routes", () => {
   describe("GET /api/ratings/:bookId", () => {
     it("должен вернуть средние оценки", async () => {
       const { prisma } = await import("../../lib/prisma.js")
-      vi.mocked(prisma.book.findUnique).mockResolvedValue({ rating: 8.4 } as any)
       vi.mocked(prisma.bookRating.findMany).mockResolvedValue([
         { ratings: { plot: 8, style: 7 } },
+        { ratings: { overall: 6 } },
       ] as any)
 
       const res = await app.inject({
@@ -113,11 +113,11 @@ describe("Ratings Routes", () => {
       expect(res.statusCode).toBe(200)
       expect(res.json().data).toHaveProperty("averages")
       expect(res.json().data).toHaveProperty("categories")
+      expect(res.json().data).toMatchObject({ count: 1, overall: 6 })
     })
 
-    it("должен вернуть нули если нет оценок", async () => {
+    it("должен вернуть overall: null если нет оценок читателей", async () => {
       const { prisma } = await import("../../lib/prisma.js")
-      vi.mocked(prisma.book.findUnique).mockResolvedValue({ rating: null } as any)
       vi.mocked(prisma.bookRating.findMany).mockResolvedValue([])
 
       const res = await app.inject({
@@ -126,7 +126,22 @@ describe("Ratings Routes", () => {
       })
 
       expect(res.statusCode).toBe(200)
-      expect(res.json().data).toMatchObject({ count: 0, overall: 0 })
+      expect(res.json().data).toMatchObject({ count: 0, overall: null })
+    })
+
+    it("не подмешивает каталожную оценку книги в средний балл", async () => {
+      const { prisma } = await import("../../lib/prisma.js")
+      // Даже если у книги есть Book.rating, без голосов читателей балла нет
+      vi.mocked(prisma.book.findUnique).mockResolvedValue({ rating: 9.6 } as any)
+      vi.mocked(prisma.bookRating.findMany).mockResolvedValue([])
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/api/ratings/10",
+      })
+
+      expect(res.json().data.overall).toBeNull()
+      expect(prisma.book.findUnique).not.toHaveBeenCalled()
     })
   })
 

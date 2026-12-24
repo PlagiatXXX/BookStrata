@@ -10,7 +10,11 @@ vi.mock("@/ui/Modal", () => ({
   Modal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("@/hooks/useBookshelf", () => ({
-  useBookshelf: () => ({ shelf: { "42": "reading" }, slugShelf: {}, toggleStatus: vi.fn() }),
+  useBookshelf: () => ({
+    shelf: { "42": "reading" },
+    slugShelf: {},
+    toggleStatus: vi.fn(),
+  }),
 }));
 vi.mock("@/lib/ratingsApi", () => ({
   getBookRatings: vi.fn().mockResolvedValue(null),
@@ -33,8 +37,19 @@ describe("BookViewModal: ссылка на страницу книги (един
     vi.clearAllMocks();
   });
 
-  it.each([{ source: "bookstrata", externalId: "42", openLibraryKey: "site-42" }, { id: "local-42", catalogId: 42 }])("находит книгу из поиска и редактора по каталожному ID %o", (identity) => {
-    render(<MemoryRouter><BookViewModal isOpen book={{ title: "Дюна", ...identity }} onClose={vi.fn()} /></MemoryRouter>);
+  it.each([
+    { source: "bookstrata", externalId: "42", openLibraryKey: "site-42" },
+    { id: "local-42", catalogId: 42 },
+  ])("находит книгу из поиска и редактора по каталожному ID %o", (identity) => {
+    render(
+      <MemoryRouter>
+        <BookViewModal
+          isOpen
+          book={{ title: "Дюна", ...identity }}
+          onClose={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
     expect(screen.getByRole("button", { name: "Читаю" })).toBeVisible();
   });
 
@@ -42,27 +57,45 @@ describe("BookViewModal: ссылка на страницу книги (един
     const longDescription = "Очень длинное описание книги. ".repeat(30);
     render(
       <MemoryRouter>
-        <BookViewModal isOpen book={{ ...baseBook, description: longDescription }} onClose={vi.fn()} />
+        <BookViewModal
+          isOpen
+          book={{ ...baseBook, description: longDescription }}
+          onClose={vi.fn()}
+        />
       </MemoryRouter>,
     );
 
-    const desc = screen.getByText((content) => content.startsWith("Очень длинное описан"));
+    const desc = screen.getByText((content) =>
+      content.startsWith("Очень длинное описан"),
+    );
     expect(desc.className).toContain("line-clamp-5");
-    expect(screen.getByRole("button", { name: /показать полностью/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /показать полностью/i }),
+    ).toBeInTheDocument();
   });
 
   it("клик «Показать полностью» разворачивает описание", () => {
     const longDescription = "Очень длинное описание книги. ".repeat(30);
     render(
       <MemoryRouter>
-        <BookViewModal isOpen book={{ ...baseBook, description: longDescription }} onClose={vi.fn()} />
+        <BookViewModal
+          isOpen
+          book={{ ...baseBook, description: longDescription }}
+          onClose={vi.fn()}
+        />
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /показать полностью/i }));
-    const desc = screen.getByText((content) => content.startsWith("Очень длинное описан"));
+    fireEvent.click(
+      screen.getByRole("button", { name: /показать полностью/i }),
+    );
+    const desc = screen.getByText((content) =>
+      content.startsWith("Очень длинное описан"),
+    );
     expect(desc.className).not.toContain("line-clamp-5");
-    expect(screen.getByRole("button", { name: /свернуть/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /свернуть/i }),
+    ).toBeInTheDocument();
   });
 
   it("короткое описание без кнопки сворачивания", () => {
@@ -72,7 +105,9 @@ describe("BookViewModal: ссылка на страницу книги (един
       </MemoryRouter>,
     );
 
-    expect(screen.queryByRole("button", { name: /показать полностью|свернуть/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /показать полностью|свернуть/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("published-книга с slug → кнопка «Страница книги» с ?from=tierListId", () => {
@@ -115,7 +150,9 @@ describe("BookViewModal: ссылка на страницу книги (един
         />
       </MemoryRouter>,
     );
-    expect(screen.queryByRole("link", { name: "Открыть страницу книги" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Открыть страницу книги" }),
+    ).not.toBeInTheDocument();
   });
 
   it("автор есть в каталоге → имя автора и «ещё от автора» ведут на /authors/{slug}", () => {
@@ -133,25 +170,24 @@ describe("BookViewModal: ссылка на страницу книги (един
       "href",
       "/authors/george-orwell",
     );
-    expect(screen.getByRole("link", { name: /ещё от автора/i })).toHaveAttribute(
-      "href",
-      "/authors/george-orwell",
-    );
+    expect(
+      screen.getByRole("link", { name: /ещё от автора/i }),
+    ).toHaveAttribute("href", "/authors/george-orwell");
   });
 
   it("автора нет в каталоге → имя текстом, «ещё от автора» нет", () => {
     render(
       <MemoryRouter>
-        <BookViewModal
-          isOpen
-          book={baseBook as never}
-          onClose={() => {}}
-        />
+        <BookViewModal isOpen book={baseBook as never} onClose={() => {}} />
       </MemoryRouter>,
     );
 
-    expect(screen.queryByRole("link", { name: "Джордж Оруэлл" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /ещё от автора/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Джордж Оруэлл" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /ещё от автора/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("published без slug → ссылки нет", () => {
@@ -164,7 +200,9 @@ describe("BookViewModal: ссылка на страницу книги (един
         />
       </MemoryRouter>,
     );
-    expect(screen.queryByRole("link", { name: "Открыть страницу книги" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Открыть страницу книги" }),
+    ).not.toBeInTheDocument();
   });
 
   describe("перенос книги в тир внутри модального окна редактора", () => {
@@ -275,7 +313,12 @@ describe("BookViewModal: ссылка на страницу книги (един
             book={baseBook as never}
             onClose={vi.fn()}
             tiers={[
-              { id: "tier-long", title: longTitle, color: "#000000", bookIds: [] },
+              {
+                id: "tier-long",
+                title: longTitle,
+                color: "#000000",
+                bookIds: [],
+              },
             ]}
             currentTierId="tier-a"
             onMoveToTier={vi.fn()}
@@ -338,5 +381,46 @@ describe("BookViewModal: ссылка на страницу книги (един
       expect(onDelete).toHaveBeenCalledWith("1");
       expect(onClose).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it("не показывает каталожную Book.rating: только рейтинг читателей с сервера", async () => {
+    const { getBookRatings } = await import("@/lib/ratingsApi");
+    vi.mocked(getBookRatings).mockResolvedValue({
+      count: 0,
+      averages: { style: 9 },
+      overall: null,
+      categories: {},
+    } as never);
+
+    render(
+      <MemoryRouter>
+        <BookViewModal
+          isOpen
+          book={{ ...baseBook, rating: 9.2 } as never}
+          onClose={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+
+    // Редакционная оценка каталога в модалке не выводится
+    expect(screen.queryByText("9.2")).toBeNull();
+  });
+
+  it("показывает средний балл читателей, когда оценки есть", async () => {
+    const { getBookRatings } = await import("@/lib/ratingsApi");
+    vi.mocked(getBookRatings).mockResolvedValue({
+      count: 3,
+      averages: {},
+      overall: 6.5,
+      categories: {},
+    } as never);
+
+    render(
+      <MemoryRouter>
+        <BookViewModal isOpen book={baseBook as never} onClose={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("6.5")).toBeInTheDocument();
   });
 });

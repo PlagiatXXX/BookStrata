@@ -60,7 +60,7 @@ describe("ratings.service", () => {
   })
 
   describe("getBookRatings", () => {
-    it("должен вернуть средние оценки книги", async () => {
+    it("редакторские категории дают averages, но не overall", async () => {
       vi.mocked(prisma.bookRating.findMany).mockResolvedValue([
         { ratings: { plot: 8, style: 7 } },
         { ratings: { plot: 6, style: 9 } },
@@ -69,32 +69,18 @@ describe("ratings.service", () => {
       const result = await getBookRatings(10)
 
       expect(result).toEqual({
-        count: 2,
+        count: 0,
         averages: { plot: 7, style: 8 },
-        overall: 7.5,
+        overall: null,
       })
     })
 
-    it("должен вернуть null если нет оценок", async () => {
+    it("нет оценок — пустой результат без нулевого балла", async () => {
       vi.mocked(prisma.bookRating.findMany).mockResolvedValue([])
 
       const result = await getBookRatings(10)
 
-      expect(result).toBeNull()
-    })
-
-    it("должен обработать одну оценку", async () => {
-      vi.mocked(prisma.bookRating.findMany).mockResolvedValue([
-        { ratings: { plot: 9, style: 8, characters: 7 } },
-      ] as any)
-
-      const result = await getBookRatings(10)
-
-      expect(result).toEqual({
-        count: 1,
-        averages: { plot: 9, style: 8, characters: 7 },
-        overall: 8,
-      })
+      expect(result).toEqual({ count: 0, averages: {}, overall: null })
     })
 
     it("пользовательские голоса (overall) не смешиваются с редакторскими категориями", async () => {
@@ -128,40 +114,41 @@ describe("ratings.service", () => {
       })
     })
 
-    it("оценка редакции усредняется с голосами пользователей (начальная точка)", async () => {
+    it("один голос читателя виден сразу (порог отменён)", async () => {
       vi.mocked(prisma.bookRating.findMany).mockResolvedValue([
-        { ratings: { overall: 5 } },
-        { ratings: { overall: 7 } },
+        { ratings: { overall: 9.4 } },
       ] as any)
-
-      // админ поставил 8.4: (8.4 + 5 + 7) / 3 = 6.8
-      const result = await getBookRatings(10, 8.4)
-
-      expect(result).toEqual({
-        count: 2,
-        averages: {},
-        overall: 6.8,
-      })
-    })
-
-    it("без пользовательских голосов overall = оценка редакции", async () => {
-      vi.mocked(prisma.bookRating.findMany).mockResolvedValue([] as any)
-
-      const result = await getBookRatings(10, 8.4)
-
-      expect(result).toEqual({
-        count: 0,
-        averages: {},
-        overall: 8.4,
-      })
-    })
-
-    it("без оценок и без админской — null (как раньше)", async () => {
-      vi.mocked(prisma.bookRating.findMany).mockResolvedValue([] as any)
 
       const result = await getBookRatings(10)
 
-      expect(result).toBeNull()
+      expect(result.overall).toBe(9.4)
+      expect(result.count).toBe(1)
+    })
+
+    it("каталожная оценка каталога (Book.rating) в расчёт не входит", async () => {
+      // Историческая запись редакции без ключа overall не даёт балла сообщества:
+      // старые значения каталога не переносятся в рейтинг читателей (прил. 3.4).
+      vi.mocked(prisma.bookRating.findMany).mockResolvedValue([
+        { ratings: { style: 9, plot: 9, design: 9 } },
+      ] as any)
+
+      const result = await getBookRatings(10)
+
+      expect(result.overall).toBeNull()
+      expect(result.count).toBe(0)
+      expect(result.averages).toEqual({ style: 9, plot: 9, design: 9 })
+    })
+
+    it("нечисловые значения не ломают агрегат", async () => {
+      vi.mocked(prisma.bookRating.findMany).mockResolvedValue([
+        { ratings: { overall: 8 } },
+        { ratings: { overall: null } },
+        { ratings: {} },
+      ] as any)
+
+      const result = await getBookRatings(10)
+
+      expect(result).toEqual({ count: 1, averages: {}, overall: 8 })
     })
   })
 

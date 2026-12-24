@@ -9,9 +9,12 @@ export const RATING_CATEGORIES = [
 ] as const;
 
 export interface BookRatingsResult {
+  /** Число оценок читателей */
   count: number;
+  /** Средние редакторские оценки по категориям (в overall не входят) */
   averages: Record<string, number>;
-  overall: number;
+  /** Средний балл читателей 0–10; null — оценок ещё нет («Пока нет оценок») */
+  overall: number | null;
 }
 
 export async function rateBook(bookId: number, ratings: Record<string, number>) {
