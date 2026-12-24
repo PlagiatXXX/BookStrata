@@ -133,7 +133,7 @@ export function ComicCharacters({ characters }: ComicCharactersProps) {
         <ComicSectionTitle
           kicker={`Герои · ${characters.length}`}
           title="Ключевые герои"
-          sub="Роли, черты характера и связи в сюжете — кликай по связям, чтобы перейти к герою"
+          sub="Роли, черты характера и связи в сюжете — нажмите на связь, чтобы перейти к герою"
         />
 
         {showFilters && (

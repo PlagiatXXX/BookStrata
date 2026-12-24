@@ -72,7 +72,7 @@ export function ComicRelatedBlocks({
                     Собрать свой тир-лист
                   </strong>
                   <span className="block text-xs text-(--bpc-muted) mt-1">
-                    добавь книгу и поделись
+                    добавьте книгу и поделитесь
                   </span>
                 </div>
               </button>

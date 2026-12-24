@@ -12,12 +12,6 @@ import { ComicButton, ComicPanel } from "../ui/ComicPrimitives";
 
 interface ComicRatingPanelProps {
   bookId: number;
-  /**
-   * Рейтинг каталога (редакционный). Не используется: каталожная оценка
-   * больше не выводится и не служит стартовым значением слайдера (§3).
-   * Проп сохранён ради совместимости с ComicHero до фазы 8.
-   */
-  defaultRating?: number | null;
 }
 
 const LS_PREFIX = "book-rating:";
@@ -57,8 +51,8 @@ export function ComicRatingPanel({ bookId }: ComicRatingPanelProps) {
   const average = ratingsQuery.data?.overall ?? null;
   const votes = ratingsQuery.data?.count ?? 0;
   const hasVoted = isAuthed && (myValue !== null || localValue !== null);
-  // Каталожная Book.rating (defaultRating) в оценку не подмешивается (§3):
-  // пока читатели не голосовали — честное «Пока нет оценок».
+  // Каталожная Book.rating в расчёт не входит (§3): пока читатели
+  // не голосовали — честное «Пока нет оценок».
   const displayRating = average !== null && votes > 0 ? average : null;
   const hasVotes = displayRating !== null;
 
@@ -118,7 +112,7 @@ export function ComicRatingPanel({ bookId }: ComicRatingPanelProps) {
       <div>
         <div className="flex items-baseline justify-between gap-2 mb-2">
           <span className="bpc-font-comic text-[10px] text-(--bpc-muted)">
-            {hasVoted ? "Твоя оценка" : "Оценить книгу"}
+            {hasVoted ? "Ваша оценка" : "Оценить книгу"}
           </span>
           <span className="bpc-font-comic text-lg text-white leading-none">
             {value.toFixed(1)}

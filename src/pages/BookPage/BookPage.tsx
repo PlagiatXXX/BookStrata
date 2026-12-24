@@ -110,10 +110,6 @@ export default function BookPage() {
   // отдельный запрос «мои тир-листы» больше не нужен, а меню сразу знает,
   // где книга уже лежит и в каком ряду (§3.1).
   const myTierListMemberships = data.myTierListMemberships ?? [];
-  const myTierLists = myTierListMemberships.map((membership) => ({
-    id: membership.tierListId,
-    title: membership.title,
-  }));
 
   // Переход с тир-листа (?from=) — в крошках показываем «Тир-лист → Книга»
   const fromTierListId = searchParams.get("from");
@@ -237,9 +233,7 @@ export default function BookPage() {
     onOpenTierListDropdown: handleOpenTierListDropdown,
     tierDropdownOpen,
     dropdownRef,
-    myTierLists,
     myTierListMemberships,
-    myTierListsLoading: false,
     onAddToTierList: handleAddToTierList,
     onOpenTierList: (tierListId: string) =>
       navigate(`/tier-lists/${tierListId}`),

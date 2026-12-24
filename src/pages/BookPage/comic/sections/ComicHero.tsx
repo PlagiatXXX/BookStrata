@@ -2,7 +2,7 @@ import { useRef, useState, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import { Breadcrumbs } from "@/components/SEO/Breadcrumbs";
 import { Icon } from "@/components/Icon";
-import { BookMatchBadge } from "@/features/book-match/components";
+import { BookMatchIndicator } from "@/features/book-match/components";
 import { pluralize } from "@/lib/plural";
 import { COMMUNITY_LINKS } from "@/lib/communityLinks";
 import { getAffiliateLinks } from "@/lib/affiliateLinks";
@@ -30,9 +30,9 @@ export function ComicHero({
   onOpenTierListDropdown,
   tierDropdownOpen,
   dropdownRef,
-  myTierLists,
-  myTierListsLoading,
   onAddToTierList,
+  onOpenTierList,
+  myTierListMemberships,
   showCreateForm,
   setShowCreateForm,
   newListTitle,
@@ -47,8 +47,11 @@ export function ComicHero({
   const coverRef = useRef<HTMLDivElement>(null);
 
   const { book, author, series, comments, characters = [] } = data;
-  const rating = book.rating;
   const affiliateLinks = getAffiliateLinks(book);
+  // «В тир-листах: N» — только те списки, где книга уже стоит (§3.3)
+  const addedToTierListsCount = myTierListMemberships.filter(
+    (membership) => membership.isInList,
+  ).length;
 
   return (
     <header ref={heroRef} className="pt-20 md:pt-24 pb-8 md:pb-12">
@@ -149,8 +152,8 @@ export function ComicHero({
               </p>
             )}
 
-            {/* Жанр и теги — над описанием */}
-            {(book.genre || book.tags.length > 0) && (
+            {/* Жанр, теги и объём — над описанием */}
+            {(book.genre || book.tags.length > 0 || book.pageCount) && (
               <div className="bpc-ticker mt-4">
                 <ul className="flex flex-wrap gap-x-6 gap-y-2 list-none m-0 p-0 text-[13px] text-(--bpc-body)">
                   {book.genre && (
@@ -182,6 +185,19 @@ export function ComicHero({
                       ))}
                     </li>
                   )}
+                  {book.pageCount ? (
+                    <li>
+                      <strong className="bpc-font-comic text-[11px] text-(--bpc-yellow) mr-1.5">
+                        Объём
+                      </strong>
+                      {book.pageCount}{" "}
+                      {pluralize(book.pageCount, [
+                        "страница",
+                        "страницы",
+                        "страниц",
+                      ])}
+                    </li>
+                  ) : null}
                 </ul>
               </div>
             )}
@@ -219,10 +235,11 @@ export function ComicHero({
                 bookId={shelfBookId}
                 bookData={shelfBookData}
                 onStatusChange={onShelfStatusChange}
-                addOnly
+                split
                 flyOnAdd
                 flySourceRef={coverRef}
-                buttonClassName="flex-1 sm:flex-none"
+                className="flex-1 sm:flex-none"
+                buttonClassName="flex-1"
               />
 
               <ComicButton
@@ -233,7 +250,9 @@ export function ComicHero({
                 className="flex-1 sm:flex-none"
               >
                 <Icon name="format_list_bulleted" className="text-base" />
-                В тир-лист
+                {addedToTierListsCount > 0
+                  ? `В тир-листах: ${addedToTierListsCount}`
+                  : "В тир-лист"}
                 <Icon
                   name="expand_more"
                   className="text-base"
@@ -249,31 +268,65 @@ export function ComicHero({
                   <p className="bpc-font-comic text-[10px] text-(--bpc-yellow) px-4 py-2">
                     Добавить в тир-лист
                   </p>
-                  {myTierListsLoading && (
-                    <p className="px-4 py-3 text-sm text-(--bpc-muted)">
-                      Загрузка...
-                    </p>
-                  )}
-                  {!myTierListsLoading && myTierLists?.length === 0 && (
+                  {myTierListMemberships.length === 0 && (
                     <p className="px-4 py-3 text-sm text-(--bpc-muted)">
                       Нет тир-листов. Создайте первый ниже.
                     </p>
                   )}
-                  {!myTierListsLoading &&
-                    myTierLists?.map((tl) => (
-                      <button
-                        key={tl.id}
-                        type="button"
-                        onClick={() => onAddToTierList(tl.id)}
-                        className="w-full text-left px-4 py-2.5 text-sm text-white hover:bg-(--bpc-grape) hover:text-(--bpc-yellow) transition-colors flex items-center gap-2"
-                      >
+                  {myTierListMemberships.map((membership) => (
+                    <button
+                      key={membership.tierListId}
+                      type="button"
+                      onClick={() =>
+                        membership.isInList
+                          ? onOpenTierList(membership.tierListId)
+                          : onAddToTierList(membership.tierListId)
+                      }
+                      className="w-full text-left px-4 py-2.5 text-sm text-white hover:bg-(--bpc-grape) hover:text-(--bpc-yellow) transition-colors flex items-start gap-2"
+                    >
+                      <Icon
+                        name={
+                          membership.isInList ? "check_circle" : "list_alt"
+                        }
+                        className={`text-base ${
+                          membership.isInList
+                            ? "text-(--bpc-yellow)"
+                            : "text-(--bpc-muted)"
+                        }`}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">
+                          {membership.title}
+                        </span>
+                        {membership.isInList && (
+                          <span className="mt-0.5 flex items-center gap-1.5 text-[11px] leading-4 text-(--bpc-muted)">
+                            {membership.tierTitle ? (
+                              <>
+                                <span
+                                  aria-hidden="true"
+                                  className="inline-block h-2.5 w-2.5 rounded-full"
+                                  style={{
+                                    backgroundColor:
+                                      membership.tierColor ??
+                                      "var(--bpc-yellow)",
+                                  }}
+                                />
+                                Ряд: {membership.tierTitle}
+                              </>
+                            ) : (
+                              "Без ряда"
+                            )}
+                          </span>
+                        )}
+                      </span>
+                      {membership.isInList && (
                         <Icon
-                          name="list_alt"
-                          className="text-base text-(--bpc-yellow)"
+                          name="open_in_new"
+                          className="text-[14px] text-(--bpc-muted)"
                         />
-                        <span className="truncate">{tl.title}</span>
-                      </button>
-                    ))}
+                      )}
+                    </button>
+                  ))}
 
                   <div className="border-t border-white/20 mt-1">
                     {!showCreateForm ? (
@@ -369,10 +422,10 @@ export function ComicHero({
               </a>
             </div>
 
-            {/* Компактный бейдж совместимости ДНК */}
+            {/* Индикатор совместимости: ДНК, ручная настройка или «узнать» */}
             {book.readingProfile && (
               <div className="mt-3">
-                <BookMatchBadge book={book.readingProfile} />
+                <BookMatchIndicator book={book.readingProfile} />
               </div>
             )}
 
@@ -408,7 +461,7 @@ export function ComicHero({
 
           {/* 3. Рейтинг и оценка: на мобильных после описания и CTA, на lg+ прямо под обложкой */}
           <div className="w-full max-w-md lg:max-w-none mx-auto lg:col-start-1 lg:row-start-2">
-            <ComicRatingPanel bookId={book.id} defaultRating={rating} />
+            <ComicRatingPanel bookId={book.id} />
           </div>
         </div>
       </div>

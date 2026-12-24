@@ -174,17 +174,17 @@ export function ComicBookMatch({
   return (
     <section
       id="book-match"
-      aria-label="Совместимость с тобой"
+      aria-label="Совместимость с вами"
       className="py-8 md:py-11"
     >
       <div className="bpc-wrap">
         <ComicSectionTitle
           kicker={kickerText}
-          title="Совместимость с тобой"
+          title="Совместимость с вами"
           sub={
             dna
-              ? "Расчёт по постоянным осям твоего архетипа. Совпадение ≠ качество книги: это «насколько она под твой запрос сейчас»"
-              : `Настрой оси настроения или пройди Книжный ДНК, чтобы увидеть совпадение с «${bookTitle}»`
+              ? "Расчёт по постоянным осям вашего архетипа. Совпадение ≠ качество книги: это «насколько она подходит под ваш запрос сейчас»"
+              : `Настройте оси настроения или пройдите Книжный ДНК, чтобы увидеть совместимость с «${bookTitle}»`
           }
         />
 
@@ -289,7 +289,7 @@ export function ComicBookMatch({
 
               <p className="text-[12px] text-(--bpc-muted) mt-4 leading-relaxed">
                 <strong className="text-white">Как читать:</strong> полосатая
-                шкала — {activeAxesCount > 0 ? "ты" : "книга"}, белая метка —
+                шкала — {activeAxesCount > 0 ? "вы" : "книга"}, белая метка —
                 книга. <strong className="text-white">Жёлтая / розовая</strong>{" "}
                 — заметное расхождение,{" "}
                 <strong className="text-white">зелёная подпись</strong> —

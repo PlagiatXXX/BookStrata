@@ -25,7 +25,7 @@ function renderPanel() {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <ComicRatingPanel bookId={1} defaultRating={7.4} />
+        <ComicRatingPanel bookId={1} />
       </MemoryRouter>
     </QueryClientProvider>,
   );

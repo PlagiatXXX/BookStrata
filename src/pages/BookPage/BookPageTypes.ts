@@ -7,11 +7,6 @@ export interface BookBreadcrumb {
   url: string;
 }
 
-export interface MyTierListOption {
-  id: string;
-  title: string;
-}
-
 export interface BookPageViewProps {
   slug: string;
   canonicalSlug: string;
@@ -27,10 +22,8 @@ export interface BookPageViewProps {
   onOpenTierListDropdown: () => void;
   tierDropdownOpen: boolean;
   dropdownRef: RefObject<HTMLDivElement | null>;
-  myTierLists: MyTierListOption[] | null;
   /** Полное членство книги в своих тир-листах: отрезки «В тир-листах: N», ряд или «Без ряда» */
   myTierListMemberships: BookPageTierListMembership[];
-  myTierListsLoading: boolean;
   onAddToTierList: (tierListId: string) => void;
   /** Переход в редактор тир-листа (для списков, где книга уже лежит) */
   onOpenTierList: (tierListId: string) => void;

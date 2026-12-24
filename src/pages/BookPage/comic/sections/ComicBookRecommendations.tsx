@@ -24,12 +24,12 @@ function badgeTone(color: "emerald" | "amber" | "rose"): string {
 
 function matchHint(score: number): string {
   if (score >= 85) {
-    return "максимальное попадание по твоим осям настроения и ритма чтения.";
+    return "максимальное попадание по вашим осям настроения и ритма чтения.";
   }
   if (score >= 70) {
     return "близкий эмоциональный вектор и комфортный порог входа.";
   }
-  return "интересное пересечение по ключевым параметрам твоего ДНК.";
+  return "интересное пересечение по ключевым параметрам вашего ДНК.";
 }
 
 export function ComicBookRecommendations({
@@ -50,7 +50,7 @@ export function ComicBookRecommendations({
     <div className="mt-10">
       <ComicSectionTitle
         title="Идеально под настроение"
-        sub="Книги каталога с самым высоким совпадением по твоему ДНК-запросу сейчас"
+        sub="Книги каталога с самым высоким совпадением по вашему ДНК-запросу сейчас"
       />
 
       {isPending ? (

@@ -42,19 +42,10 @@ export function BookPageComic(props: BookPageViewProps) {
         {/* 1. Hero */}
         <ComicHero {...props} heroRef={heroRef} />
 
-        {/* 2. Лонгрид: Погружение в контекст (в стиле Pulp-Comic) */}
-        {contextChain.length > 0 && <ComicContextChain items={contextChain} />}
-
-        {/* 3. Гид по чтению + Ключевые акценты + VS-блок */}
+        {/* 2. «Стоит ли читать?»: гид по чтению + ключевые акценты + VS-блок */}
         {book.readingGuide && <ComicReadingGuide guide={book.readingGuide} />}
 
-        {/* 3.5. Смысловые блоки книги */}
-        <ComicBookInsights insights={book.bookInsights} />
-
-        {/* 4. Ключевые герои */}
-        <ComicCharacters key={book.id} characters={characters} />
-
-        {/* 5. Совместимость + Идеально под настроение */}
+        {/* 3. Совместимость + «Идеально под настроение» — выше глубокого разбора (§5) */}
         {book.readingProfile && (
           <ComicBookMatch
             book={book.readingProfile}
@@ -67,7 +58,16 @@ export function BookPageComic(props: BookPageViewProps) {
           />
         )}
 
-        {/* 6. Обсуждение (нативный Pulp-Comic с полной логикой комментариев) */}
+        {/* 4. Лонгрид: погружение в контекст (в стиле Pulp-Comic) */}
+        {contextChain.length > 0 && <ComicContextChain items={contextChain} />}
+
+        {/* 5. Смысловые блоки книги */}
+        <ComicBookInsights insights={book.bookInsights} />
+
+        {/* 6. Ключевые герои */}
+        <ComicCharacters key={book.id} characters={characters} />
+
+        {/* 7. Обсуждение (нативный Pulp-Comic с полной логикой комментариев) */}
         <ComicComments
           slug={slug}
           bookTitle={book.title}
@@ -75,7 +75,7 @@ export function BookPageComic(props: BookPageViewProps) {
           initialTotal={comments.total}
         />
 
-        {/* 7. Тир-листы, подборки, знаменитости, другие книги автора, похожие */}
+        {/* 8. Книги автора, похожие, тир-листы, подборки и знаменитости */}
         <ComicRelatedBlocks
           data={data}
           onOpenTierListDropdown={() => {
@@ -84,7 +84,7 @@ export function BookPageComic(props: BookPageViewProps) {
           }}
         />
 
-        {/* 8. Призыв к регистрации для гостей */}
+        {/* 9. Призыв к регистрации для гостей */}
         <BookSignUpCta redirectTo={`/books/${slug}`} />
       </main>
 

@@ -228,9 +228,7 @@ function makeProps(
     onOpenTierListDropdown: vi.fn(),
     tierDropdownOpen: false,
     dropdownRef: { current: null },
-    myTierLists: [],
     myTierListMemberships: [],
-    myTierListsLoading: false,
     onAddToTierList: vi.fn(),
     onOpenTierList: vi.fn(),
     showCreateForm: false,
@@ -410,8 +408,10 @@ describe("BookPageComic (Вариант B)", () => {
     expect(screen.queryByText("Где читать")).not.toBeInTheDocument();
     expect(screen.queryByText("Читай-город")).not.toBeInTheDocument();
 
-    // Кнопка «Хочу прочитать» работает
-    await userEvent.click(screen.getByRole("button", { name: /на полку/i }));
+    // Основная часть разделённой кнопки «+ Хочу прочитать» работает
+    await userEvent.click(
+      screen.getByRole("button", { name: /хочу прочитать/i }),
+    );
     expect(onShelfStatusChange).toHaveBeenCalledWith("want_to_read");
 
     // Ссылка на цикл ведёт на чистый канонический URL без ?from=
@@ -421,13 +421,96 @@ describe("BookPageComic (Вариант B)", () => {
     );
   });
 
-  it("единая кнопка добавляет книгу на полку со страницы книги", async () => {
+  it("разделённая кнопка полки добавляет книгу в «Хочу прочитать»", async () => {
     const onShelfStatusChange = vi.fn();
     renderComic(makeProps({ onShelfStatusChange }));
 
-    await userEvent.click(screen.getByRole("button", { name: /на полку/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /хочу прочитать/i }),
+    );
 
     expect(onShelfStatusChange).toHaveBeenCalledWith("want_to_read");
+  });
+
+  it("стрелка полки открывает меню из трёх статусов и «Убрать с полки»", async () => {
+    renderComic(makeProps());
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Статус на полке" }),
+    );
+
+    const items = screen.getAllByRole("menuitemradio");
+    expect(items.map((item) => item.textContent?.trim())).toEqual([
+      "Хочу прочитать",
+      "Читаю",
+      "Прочёл",
+    ]);
+    expect(screen.queryByRole("menuitemradio", { name: /анхол/i })).toBeNull();
+  });
+
+  it("порядок секций: гид → совместимость → контекст (§5)", () => {
+    renderComic(makeProps());
+
+    const guide = screen.getByText("Гид по чтению");
+    const match = screen.getByRole("region", {
+      name: "Совместимость с вами",
+    });
+    const context = screen.getByRole("heading", {
+      name: "Погружение в контекст",
+    });
+
+    const following = (a: Element, b: Element) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    expect(following(guide, match)).toBe(true);
+    expect(following(match, context)).toBe(true);
+  });
+
+  it("объём книги показан в тикере рядом с жанром", () => {
+    renderComic(makeProps());
+
+    expect(screen.getByText("Объём")).toBeInTheDocument();
+    expect(screen.getByText(/384\s*страницы/)).toBeInTheDocument();
+  });
+
+  it("«В тир-листах: N» и ряд книги в меню тир-листов", async () => {
+    renderComic(
+      makeProps({
+        tierDropdownOpen: true,
+        myTierListMemberships: [
+          {
+            tierListId: "tl-1",
+            title: "Топ-100 классики",
+            slug: "top-100",
+            isPublic: true,
+            isInList: true,
+            tierId: 3,
+            tierTitle: "S",
+            tierColor: "#ff0000",
+          },
+          {
+            tierListId: "tl-2",
+            title: "Фэнтези 2026",
+            slug: null,
+            isPublic: false,
+            isInList: false,
+            tierId: null,
+            tierTitle: null,
+            tierColor: null,
+          },
+        ],
+      }),
+    );
+
+    expect(
+      screen.getByRole("button", { name: /в тир-листах: 1/i }),
+    ).toBeInTheDocument();
+
+    const listItem = screen
+      .getByText("Топ-100 классики")
+      .closest("button")!;
+    expect(listItem.textContent).toContain("Ряд: S");
+    expect(screen.getByText("Фэнтези 2026")).toBeInTheDocument();
   });
 
   it("корректно рендерит книгу с пустыми опциональными полями (без гида, героев, цикла)", () => {
