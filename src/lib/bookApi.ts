@@ -145,6 +145,23 @@ export interface ReadingStatusCounts {
   read: number;
 }
 
+/** Площадка во внешнем рейтинге книги (§3.3) */
+export interface ExternalRatingPlatform {
+  key: string;
+  label: string;
+  score: number;
+  scale: number;
+  votes: number;
+  normalized: number;
+}
+
+/** Внешний средневзвешенный рейтинг: балл 0–10 и учтённые площадки (§3.3) */
+export interface ExternalRatingSummary {
+  value: number;
+  votes: number;
+  platforms: ExternalRatingPlatform[];
+}
+
 /** Статусы, участвующие в голосовании (без «Анхола») */
 export type ReadingVoteStatus = "want_to_read" | "reading" | "read";
 
@@ -244,6 +261,9 @@ export interface BookPageData {
     bookInsights?: BookInsights | null;
     /** Накопительные голоса по статусам чтения (опционально для старых фикстур) */
     readingStatusCounts?: ReadingStatusCounts;
+
+    /** Внешний рейтинг площадок (§3.3); нет данных — строку не показываем */
+    externalRating?: ExternalRatingSummary | null;
   };
   author: { id: number; name: string; slug: string | null } | null;
   series?: { id: number; name: string; slug: string } | null;

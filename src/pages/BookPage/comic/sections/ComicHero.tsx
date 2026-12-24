@@ -467,7 +467,10 @@ export function ComicHero({
 
           {/* 3. Рейтинг и оценка: на мобильных после описания и CTA, на lg+ прямо под обложкой */}
           <div className="w-full max-w-md lg:max-w-none mx-auto lg:col-start-1 lg:row-start-2">
-            <ComicRatingPanel bookId={book.id} />
+            <ComicRatingPanel
+              bookId={book.id}
+              externalRating={book.externalRating ?? null}
+            />
           </div>
         </div>
       </div>

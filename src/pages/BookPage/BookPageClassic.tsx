@@ -563,7 +563,10 @@ export function BookPageClassic({
               className={`relative z-10 order-4 flex flex-col gap-4 p-4 xl:order-none xl:col-span-3 ${CARD}`}
             >
               {/* Каталожная Book.rating здесь не показывается (§3): только рейтинг читателей */}
-              <BookRatingPanel bookId={book.id} />
+              <BookRatingPanel
+                bookId={book.id}
+                externalRating={book.externalRating ?? null}
+              />
             </aside>
           </section>
 

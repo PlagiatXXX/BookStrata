@@ -8,10 +8,13 @@ import {
 } from "@/hooks/useBookRating";
 import { Icon } from "@/components/Icon";
 import { pluralize } from "@/lib/plural";
+import type { ExternalRatingSummary } from "@/lib/bookApi";
 import { ComicButton, ComicPanel } from "../ui/ComicPrimitives";
 
 interface ComicRatingPanelProps {
   bookId: number;
+  /** Внешний рейтинг площадок (§3.3); null/undefined — строку не показываем */
+  externalRating?: ExternalRatingSummary | null;
 }
 
 const LS_PREFIX = "book-rating:";
@@ -26,7 +29,10 @@ function readLocalRating(bookId: number): number | null {
   }
 }
 
-export function ComicRatingPanel({ bookId }: ComicRatingPanelProps) {
+export function ComicRatingPanel({
+  bookId,
+  externalRating = null,
+}: ComicRatingPanelProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
@@ -73,6 +79,38 @@ export function ComicRatingPanel({ bookId }: ComicRatingPanelProps) {
 
   return (
     <ComicPanel accent="magenta" hoverable={false} className="!p-4 space-y-3.5">
+      {/* Внешний рейтинг площадок — над рейтингом сообщества (§3.3) */}
+      {externalRating && (
+        <details className="pb-3 border-b-2 border-dashed border-white/20">
+          <summary className="flex items-baseline justify-between gap-2 cursor-pointer list-none">
+            <span className="bpc-font-comic text-[10px] text-(--bpc-muted)">
+              Внешний рейтинг
+            </span>
+            <span className="bpc-font-comic text-sm text-white">
+              {externalRating.value.toFixed(1)}
+              <span className="text-[10px] text-(--bpc-faint) ml-0.5">/10</span>
+              <span className="block text-[10px] text-(--bpc-faint) text-right">
+                {externalRating.votes}{" "}
+                {pluralize(externalRating.votes, ["оценка", "оценки", "оценок"])}
+              </span>
+            </span>
+          </summary>
+          <ul className="mt-2 space-y-1">
+            {externalRating.platforms.map((platform) => (
+              <li
+                key={platform.key}
+                className="flex items-baseline justify-between gap-2 text-[10.5px] text-(--bpc-muted)"
+              >
+                <span>{platform.label}</span>
+                <span>
+                  {platform.score} / {platform.scale} · {platform.votes}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
       {/* Единый рейтинг книги (без дубля в правой колонке) */}
       {!hasVotes && (
         <div className="pb-3 border-b-2 border-dashed border-white/20">

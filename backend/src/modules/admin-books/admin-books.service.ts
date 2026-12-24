@@ -6,6 +6,10 @@
 import { Prisma } from "@prisma/client";
 import type { PrismaClient } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
+import {
+  sanitizeExternalRatingSources,
+  type ExternalRatingSource,
+} from "../books/externalRating.js";
 import { excludedUserFilter } from "../analytics/analytics.service.js";
 import {
   publishBookTx,
@@ -549,6 +553,7 @@ export async function getBookAdmin(id: number) {
       ageRating: true,
       isbn: true,
       rating: true,
+      externalRatings: true,
       likesCount: true,
       isTrending: true,
       contextChain: true,
@@ -639,6 +644,8 @@ export interface BookUpdateInput {
   isTrending?: boolean;
   /** Рейтинг каталога 0–10 (как в коллекциях/знаменитостях) */
   rating?: number | null;
+  /** Внешние оценки площадок (спека §3.3): [{ platform, score, scale, votes }] */
+  externalRatings?: ExternalRatingSource[] | null;
   /** ID цикла книг (null — отвязать от цикла) */
   seriesId?: number | null;
   /** Номер книги в цикле (допускает дробные, напр. 1.5) */
@@ -752,6 +759,21 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
       throw new ValidationError("Рейтинг должен быть в диапазоне 0–10");
     }
     updateData.rating = data.rating;
+  }
+
+  if (data.externalRatings !== undefined) {
+    if (data.externalRatings === null || data.externalRatings.length === 0) {
+      // Пустой массив = «внешних оценок нет»: страница книги прячет строку
+      updateData.externalRatings = [];
+    } else {
+      const clean = sanitizeExternalRatingSources(data.externalRatings);
+      if (clean.length === 0) {
+        throw new ValidationError(
+          "Внешние оценки: нужна известная площадка (ЛитРес, LiveLib, MyBook, Goodreads, The StoryGraph), балл в пределах шкалы и число оценок больше нуля",
+        );
+      }
+      updateData.externalRatings = clean;
+    }
   }
 
   if (data.author !== undefined) {

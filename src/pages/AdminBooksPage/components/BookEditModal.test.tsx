@@ -1436,3 +1436,79 @@ describe("BookEditModal — готовность рубрики по ревью"
     );
   });
 });
+
+describe("BookEditModal — внешний рейтинг (§3.3)", () => {
+  function renderModal(onSave = vi.fn()) {
+    render(
+      <BookEditModal
+        book={baseBook}
+        saving={false}
+        publishing={false}
+        unpublishing={false}
+        enriching={false}
+        enrichResult={null}
+        onSave={onSave}
+        onPublish={vi.fn()}
+        onUnpublish={vi.fn()}
+        onEnrich={vi.fn()}
+        onMerge={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    return onSave;
+  }
+
+  it("отправляет площадку, балл, шкалу и число оценок", () => {
+    const onSave = renderModal();
+
+    fireEvent.click(screen.getByRole("button", { name: "Площадка" }));
+    fireEvent.change(screen.getByLabelText("Площадка 1"), {
+      target: { value: "ЛитРес" },
+    });
+    fireEvent.change(screen.getByLabelText("Балл 1"), {
+      target: { value: "4.8" },
+    });
+    fireEvent.change(screen.getByLabelText("Оценок 1"), {
+      target: { value: "787" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /сохранить/i }));
+
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        externalRatings: [
+          { platform: "ЛитРес", score: 4.8, scale: 5, votes: 787 },
+        ],
+      }),
+    );
+  });
+
+  it("блокирует сохранение, если балл больше шкалы", () => {
+    const onSave = renderModal();
+
+    fireEvent.click(screen.getByRole("button", { name: "Площадка" }));
+    fireEvent.change(screen.getByLabelText("Площадка 1"), {
+      target: { value: "Goodreads" },
+    });
+    fireEvent.change(screen.getByLabelText("Балл 1"), {
+      target: { value: "9" },
+    });
+    fireEvent.change(screen.getByLabelText("Оценок 1"), {
+      target: { value: "10" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /сохранить/i }));
+
+    expect(screen.getByText(/балл не может превышать шкалу/i)).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("при отсутствии внешних оценок строку не отправляет", () => {
+    const onSave = renderModal();
+    expect(
+      screen.getByText(/Внешних оценок нет/i),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /сохранить/i }));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.not.objectContaining({ externalRatings: expect.anything() }),
+    );
+  });
+});

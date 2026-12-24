@@ -131,6 +131,9 @@ publishedYear   Int?            // Год издания; обязателен �
 pageCount       Int?            @map("page_count")
 ageRating       String?         @map("age_rating") // Возрастной ценз: "0+" | "6+" | "12+" | "16+" | "18+"
 rating          Float?          // Рейтинг каталога 0–10; синхронизируется из последней сохранённой коллекции/знаменитости (last write wins)
+/// Исходные внешние оценки (спека §3.3): [{ platform, score, scale, votes }].
+  /// Взвешенный балл 0–10 считается на чтении (books/externalRating.ts) и не смешивается с рейтингом сообщества.
+  externalRatings Json?           @map("external_ratings")
 likesCount      Int             @default(0) // Счётчик лайков (денормализация)
 isTrending      Boolean         @default(false) @map("is_trending")
 mergedIntoId    Int?            // Аудит дедупа: id книги-канона, поглотившего эту запись (иная запись)

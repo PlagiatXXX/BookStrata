@@ -16,6 +16,10 @@ import {
   getBookCharactersView,
   type BookCharacterView,
 } from "../characters/characters.service.js";
+import {
+  summarizeExternalRatings,
+  type ExternalRatingSummary,
+} from "./externalRating.js";
 
 /** Компактная выборка книги для карточек (similarBooks / otherBooksByAuthor) */
 const bookCardSelect = {
@@ -78,6 +82,8 @@ export interface BookPageData {
     bookInsights: BookInsights | null;
     readingProfile: ReadingProfile | null;
     readingStatusCounts: ReadingStatusCounts;
+    /** Внешний средневзвешенный рейтинг (§3.3); null — данных нет, строка скрыта */
+    externalRating: ExternalRatingSummary | null;
   };
   author: { id: number; name: string; slug: string | null } | null;
   series: { id: number; name: string; slug: string } | null;
@@ -126,6 +132,7 @@ export async function getBookPageData(
       tags: true,
       status: true,
       rating: true,
+      externalRatings: true,
       likesCount: true,
       publishedYear: true,
       pageCount: true,
@@ -414,6 +421,7 @@ export async function getBookPageData(
       tags: book.tags,
       status: book.status,
       rating: book.rating,
+      externalRating: summarizeExternalRatings(book.externalRatings),
       likesCount: book.likesCount,
       publishedYear: book.publishedYear,
       pageCount: book.pageCount,

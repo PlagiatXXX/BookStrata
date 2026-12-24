@@ -101,6 +101,14 @@ export interface AdminBookUsage {
   ratings: number;
 }
 
+/** Исходные данные площадки внешнего рейтинга (спека §3.3) */
+export interface ExternalRatingSourceInput {
+  platform: string;
+  score: number;
+  scale: number;
+  votes: number;
+}
+
 export interface AdminBookDetail extends AdminBookListItem {
   /** Только в GET /admin/books/:id. */
   usage?: AdminBookUsage | null;
@@ -121,6 +129,8 @@ export interface AdminBookDetail extends AdminBookListItem {
   slugHistory: { id: number; oldSlug: string; createdAt: string }[];
   characters?: BookCharacterView[];
   bookInsights?: BookInsights | null;
+  /** Внешние оценки площадок: [{ platform, score, scale, votes }] */
+  externalRatings?: ExternalRatingSourceInput[] | null;
 }
 
 export interface AdminCharacterSearchItem {
@@ -188,6 +198,8 @@ export interface BookUpdateInput {
   isTrending?: boolean;
   /** Рейтинг каталога 0–10 */
   rating?: number | null;
+  /** Внешние оценки площадок (null — очистить) */
+  externalRatings?: ExternalRatingSourceInput[] | null;
   /** ID цикла (null — отвязать) */
   seriesId?: number | null;
   /** Номер книги в цикле */

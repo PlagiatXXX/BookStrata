@@ -14,15 +14,21 @@ import {
 } from "@/hooks/useBookRating";
 import { Icon } from "@/components/Icon";
 import { pluralize } from "@/lib/plural";
+import type { ExternalRatingSummary } from "@/lib/bookApi";
 
 interface BookRatingPanelProps {
   bookId: number;
+  /** Внешний рейтинг площадок (§3.3); null/undefined — строку не показываем */
+  externalRating?: ExternalRatingSummary | null;
 }
 
 /** Позиция слайдера по умолчанию (не оценка — пока не сдвинули) */
 const SLIDER_START = 5;
 
-export function BookRatingPanel({ bookId }: BookRatingPanelProps) {
+export function BookRatingPanel({
+  bookId,
+  externalRating = null,
+}: BookRatingPanelProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
@@ -72,6 +78,9 @@ export function BookRatingPanel({ bookId }: BookRatingPanelProps) {
 
   return (
     <div className="flex flex-col gap-3">
+      {/* Внешний рейтинг — над рейтингом сообщества, отдельные подпись и число оценок (§3.3) */}
+      {externalRating && <ExternalRatingRow summary={externalRating} />}
+
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="bp-font-label text-[12px] font-bold uppercase tracking-[0.04em] text-(--bp-on-surface-variant)">
           Рейтинг читателей
@@ -173,5 +182,44 @@ export function BookRatingPanel({ bookId }: BookRatingPanelProps) {
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * Строка «Внешний рейтинг»: балл 0–10 и число учтённых оценок, при раскрытии —
+ * какие площадки учтены (§3.3). Нет внешних данных — строки нет.
+ */
+function ExternalRatingRow({ summary }: { summary: ExternalRatingSummary }) {
+  const votesLabel = `${summary.votes} ${pluralize(summary.votes, ["оценка", "оценки", "оценок"])}`;
+  return (
+    <details className="group/ext border-b border-(--bp-outline-variant)/40 pb-3">
+      <summary className="flex cursor-pointer list-none items-baseline justify-between gap-2">
+        <span className="bp-font-label text-[12px] font-bold uppercase tracking-[0.04em] text-(--bp-on-surface-variant)">
+          Внешний рейтинг
+        </span>
+        <span className="flex items-baseline gap-1.5">
+          <span className="bp-font-mono text-[16px] font-bold leading-6 text-(--bp-on-surface) tabular-nums">
+            {summary.value.toFixed(1)}
+          </span>
+          <span className="bp-font-body text-[12px] leading-4 text-(--bp-on-surface-variant)">
+            из 10 · {votesLabel}
+          </span>
+        </span>
+      </summary>
+      <ul className="mt-2 flex flex-col gap-1">
+        {summary.platforms.map((platform) => (
+          <li
+            key={platform.key}
+            className="flex items-baseline justify-between gap-2 bp-font-body text-[12px] leading-4 text-(--bp-on-surface-variant)"
+          >
+            <span>{platform.label}</span>
+            <span className="tabular-nums">
+              {platform.score} / {platform.scale} · {platform.votes}{" "}
+              {pluralize(platform.votes, ["оценка", "оценки", "оценок"])}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

@@ -18,14 +18,16 @@ vi.mock("@/hooks/useBookRating", () => ({
   useRateBook: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
-function renderPanel() {
+function renderPanel(
+  externalRating?: React.ComponentProps<typeof ComicRatingPanel>["externalRating"],
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <ComicRatingPanel bookId={1} />
+        <ComicRatingPanel bookId={1} externalRating={externalRating} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -48,5 +50,23 @@ describe("ComicRatingPanel (§3-совместимость)", () => {
     renderPanel();
     expect(screen.getByText("6.8")).toBeInTheDocument();
     expect(screen.queryByText("Пока нет оценок")).toBeNull();
+  });
+
+  it("показывает внешний рейтинг площадок над рейтингом сообщества (§3.3)", () => {
+    renderPanel({
+      value: 8.4,
+      votes: 100,
+      platforms: [
+        { key: "goodreads", label: "Goodreads", score: 4.2, scale: 5, votes: 100, normalized: 8.4 },
+      ],
+    });
+    expect(screen.getByText("Внешний рейтинг")).toBeInTheDocument();
+    expect(screen.getByText("8.4")).toBeInTheDocument();
+    expect(screen.getByText("Goodreads")).toBeInTheDocument();
+  });
+
+  it("не показывает внешний рейтинг без данных", () => {
+    renderPanel(null);
+    expect(screen.queryByText("Внешний рейтинг")).toBeNull();
   });
 });

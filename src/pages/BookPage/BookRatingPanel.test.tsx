@@ -36,18 +36,27 @@ vi.mock("@/hooks/useBookRating", () => ({
   useRateBook: () => ({ mutate: mutateMock, isPending: false }),
 }));
 
-function renderPanel() {
+function renderPanel(externalRating?: React.ComponentProps<typeof BookRatingPanel>["externalRating"]) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <BookRatingPanel bookId={42} />
+        <BookRatingPanel bookId={42} externalRating={externalRating} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
+
+const externalRating = {
+  value: 9.3,
+  votes: 1561,
+  platforms: [
+    { key: "litres", label: "ЛитРес", score: 4.8, scale: 5, votes: 787, normalized: 9.6 },
+    { key: "livelib", label: "LiveLib", score: 4.5, scale: 5, votes: 774, normalized: 9 },
+  ],
+};
 
 describe("BookRatingPanel", () => {
   beforeEach(() => {
@@ -172,5 +181,23 @@ describe("BookRatingPanel", () => {
     } as never);
     renderPanel();
     expect(screen.getByText("Пока нет оценок")).toBeTruthy();
+  });
+
+  it("показывает внешний рейтинг над рейтингом читателей и раскрывает площадки (§3.3)", () => {
+    renderPanel(externalRating);
+
+    expect(screen.getByText("Внешний рейтинг")).toBeInTheDocument();
+    expect(screen.getByText("9.3")).toBeInTheDocument();
+    expect(screen.getByText(/1561 оценка|1561 оценки|1561 оценок/)).toBeInTheDocument();
+    // Площадки — внутри раскрывающейся подписи
+    expect(screen.getByText("ЛитРес")).toBeInTheDocument();
+    expect(screen.getByText("LiveLib")).toBeInTheDocument();
+    // Рейтинг сообщества остаётся отдельным блоком
+    expect(screen.getByText("Рейтинг читателей")).toBeInTheDocument();
+  });
+
+  it("скрывает строку внешнего рейтинга без данных", () => {
+    renderPanel(null);
+    expect(screen.queryByText("Внешний рейтинг")).toBeNull();
   });
 });
