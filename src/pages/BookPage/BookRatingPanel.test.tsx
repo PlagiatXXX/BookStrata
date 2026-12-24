@@ -116,6 +116,40 @@ describe("BookRatingPanel", () => {
     expect((screen.getByRole("slider") as HTMLInputElement).value).toBe("8.5");
   });
 
+  it("подгрузившаяся с сервера оценка перебивает позицию слайдера", () => {
+    // Пока запрос моей оценки летел, слайдер стоял на 5,0 — после ответа
+    // показываем сохранённую оценку и прячем слайдер.
+    myRatingMock.mockReturnValue({
+      data: { ratings: { overall: 4.2 } },
+    } as never);
+    renderPanel();
+
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(screen.getByLabelText("Ваша оценка 4.2 из 10").textContent).toBe(
+      "4.2",
+    );
+  });
+
+  it("ошибка сохранения возвращает слайдер, оценка остаётся неподтверждённой", () => {
+    mutateMock.mockImplementation(
+      (_value: number, options?: { onError?: () => void }) => {
+        options?.onError?.();
+      },
+    );
+    renderPanel();
+    const slider = screen.getByRole("slider") as HTMLInputElement;
+    fireEvent.change(slider, { target: { value: "7" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Поставить оценку" }));
+
+    // Оценка не сохранилась: слайдер снова доступен и показывает выбор
+    expect(screen.getByRole("slider")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Поставить оценку" }),
+    ).toBeTruthy();
+    expect(screen.getByLabelText("Ваша оценка 7.0 из 10")).toBeTruthy();
+  });
+
   it("гость видит балл и приглашение войти, слайдера нет", () => {
     useAuthMock.mockReturnValue({ user: null, isLoading: false });
     renderPanel();

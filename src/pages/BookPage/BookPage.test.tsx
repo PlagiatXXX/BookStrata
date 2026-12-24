@@ -1257,6 +1257,38 @@ describe("BookPage: блок «Где читать»", () => {
     expect(screen.getByText("Где читать")).toBeInTheDocument();
     expect(screen.getByText("Читай-город")).toBeInTheDocument();
   });
+
+  it("«Где читать» стоит ниже оглавления в той же sticky-колонке", () => {
+    mockedGetAffiliateLinks.mockReturnValue([
+      {
+        name: "Читай-город",
+        url: "https://www.chitai-gorod.ru/search?phrase=test",
+        iconName: "chitai-gorod",
+      },
+    ]);
+    mockedUseBook.mockReturnValue({
+      data: bookPageData,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderPage();
+
+    const heading = screen.getByText("Где читать");
+    const column = heading.closest("aside")!;
+    expect(column.className).toContain("xl:sticky");
+    // Колонка высотой в экран и со своим скроллом — оглавление не уезжает вниз
+    expect(column.className).toContain("xl:max-h-[calc(100dvh-7rem)]");
+    expect(column.className).toContain("xl:overflow-y-auto");
+
+    const toc = within(column).getByRole("navigation", {
+      name: "Содержание страницы книги",
+    });
+    // Порядок DOM: сначала оглавление, потом «Где читать»
+    expect(
+      toc.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
 });
 
 describe("BookPage: мобильная адаптивность действий (360px)", () => {

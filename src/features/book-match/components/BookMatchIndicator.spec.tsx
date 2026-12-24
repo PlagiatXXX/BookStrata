@@ -104,6 +104,46 @@ describe("BookMatchIndicator", () => {
     vi.useRealTimers();
   });
 
+  it("клик без блока совместимости не падает и ничего не прокручивает", () => {
+    dnaMock.dna = { archetypeName: "Искатель", axes: AXES };
+    const spy = vi.fn();
+    Element.prototype.scrollIntoView = spy;
+
+    render(<BookMatchIndicator book={BOOK} />);
+    fireEvent.click(screen.getByRole("button", { name: /Совместимость/i }));
+
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("уважает prefers-reduced-motion и не включает плавную прокрутку", () => {
+    dnaMock.dna = { archetypeName: "Искатель", axes: AXES };
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<div id="book-match"></div>',
+    );
+    const spy = vi.fn();
+    Element.prototype.scrollIntoView = spy;
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }) as unknown as typeof window.matchMedia;
+
+    render(<BookMatchIndicator book={BOOK} />);
+    fireEvent.click(screen.getByRole("button", { name: /Совместимость/i }));
+
+    expect(spy).toHaveBeenCalledWith({ behavior: "auto", block: "start" });
+    window.matchMedia = originalMatchMedia;
+  });
+
+  it("с ДНК без названия архетипа обходится без кавычек", () => {
+    dnaMock.dna = { archetypeName: "", axes: AXES };
+    render(<BookMatchIndicator book={BOOK} />);
+
+    expect(screen.getByText(/Совместимость с вашим ДНК/i)).toBeInTheDocument();
+  });
+
   it("без профиля книги не рендерится", () => {
     const { container } = render(<BookMatchIndicator book={null} />);
     expect(container.firstChild).toBeNull();

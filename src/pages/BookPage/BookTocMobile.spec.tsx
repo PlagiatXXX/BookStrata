@@ -22,6 +22,7 @@ describe("BookTocMobile", () => {
   beforeEach(() => {
     setScrollY(0);
     Element.prototype.scrollIntoView = vi.fn();
+    Element.prototype.setPointerCapture = vi.fn();
     document.body.innerHTML =
       '<div id="guide"></div><div id="discussion"></div>';
   });
@@ -99,6 +100,56 @@ describe("BookTocMobile", () => {
     });
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
     vi.useRealTimers();
+  });
+
+  it("свайп вниз больше порога закрывает панель", async () => {
+    const user = userEvent.setup();
+    render(<BookTocMobile items={items} activeId="guide" />);
+    await user.click(screen.getByRole("button", { name: /содержание/i }));
+
+    const dialog = screen.getByRole("dialog");
+    const handle = dialog.querySelector<HTMLElement>(".cursor-grab")!;
+    expect(handle).not.toBeNull();
+
+    fireEvent.pointerDown(handle, { clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 260, pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientY: 260 });
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("короткий свайп панель не закрывает и сбрасывает смещение", async () => {
+    const user = userEvent.setup();
+    render(<BookTocMobile items={items} activeId="guide" />);
+    await user.click(screen.getByRole("button", { name: /содержание/i }));
+
+    const dialog = screen.getByRole("dialog");
+    const handle = dialog.querySelector<HTMLElement>(".cursor-grab")!;
+
+    fireEvent.pointerDown(handle, { clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 140, pointerId: 1 });
+    expect(dialog.style.transform).toContain("40px");
+    fireEvent.pointerUp(handle, { clientY: 140 });
+
+    expect(screen.getByRole("dialog").style.transform).toBe("translateY(0px)");
+
+    // pointercancel тоже сбрасывает смещение и ничего не закрывает
+    fireEvent.pointerDown(handle, { clientY: 100, pointerId: 2 });
+    fireEvent.pointerMove(handle, { clientY: 150, pointerId: 2 });
+    fireEvent.pointerCancel(handle, { pointerId: 2 });
+    expect(screen.getByRole("dialog").style.transform).toBe("translateY(0px)");
+  });
+
+  it("пока панель открыта, страница не прокручивается; после закрытия скролл возвращается", async () => {
+    const user = userEvent.setup();
+    document.body.style.overflow = "scroll";
+    render(<BookTocMobile items={items} activeId="guide" />);
+    await user.click(screen.getByRole("button", { name: /содержание/i }));
+    expect(document.body.style.overflow).toBe("hidden");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(document.body.style.overflow).toBe("scroll");
+    document.body.style.overflow = "";
   });
 
   it("без пунктов не рендерит ничего", () => {

@@ -76,6 +76,57 @@ describe("useActiveSection", () => {
     vi.useRealTimers();
   });
 
+  it("ушедшая из полосы секция перестаёт быть активной", () => {
+    const { result } = renderHook(() => useActiveSection(["a", "b"]));
+    act(() => {
+      callback?.([
+        {
+          target: document.getElementById("a")!,
+          isIntersecting: true,
+          boundingClientRect: { top: -20 } as DOMRect,
+        },
+      ]);
+    });
+    expect(result.current.activeId).toBe("a");
+
+    act(() => {
+      callback?.([
+        {
+          target: document.getElementById("a")!,
+          isIntersecting: false,
+          boundingClientRect: { top: -600 } as DOMRect,
+        },
+        {
+          target: document.getElementById("b")!,
+          isIntersecting: true,
+          boundingClientRect: { top: 10 } as DOMRect,
+        },
+      ]);
+    });
+    expect(result.current.activeId).toBe("b");
+  });
+
+  it("без IntersectionObserver переключает пункт по скроллу", () => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+    const tops: Record<string, number> = { a: -300, b: 400 };
+    const rectSpy = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: Element) {
+        return { top: tops[this.id] ?? 0 } as DOMRect;
+      });
+
+    const { result } = renderHook(() => useActiveSection(["a", "b"]));
+    expect(result.current.activeId).toBe("a");
+
+    act(() => {
+      tops.b = -120;
+      window.dispatchEvent(new Event("scroll"));
+    });
+    expect(result.current.activeId).toBe("b");
+
+    rectSpy.mockRestore();
+  });
+
   it("игнорирует id, которых нет в списке", () => {
     const { result } = renderHook(() => useActiveSection(["a"]));
     act(() => result.current.select("zzz"));
