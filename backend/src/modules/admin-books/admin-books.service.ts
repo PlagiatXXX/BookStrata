@@ -21,6 +21,11 @@ import {
   type ReadingGuide,
 } from "../books/readingGuide.schema.js";
 import {
+  contextChainSchema,
+  dropEmptyContextItems,
+  type ContextChainItemInput,
+} from "../books/contextChain.schema.js";
+import {
   bookInsightsSchema,
   hasBookInsightsData,
   type BookInsights,
@@ -591,7 +596,7 @@ export interface BookUpdateInput {
   pageCount?: number | null;
   ageRating?: string | null;
   slug?: string;
-  contextChain?: Array<{ icon: string; title: string; text: string }> | null;
+  contextChain?: ContextChainItemInput[] | null;
   /** AI-паспорт «Гид по чтению» (структура см. readingGuide.schema) */
   readingGuide?: ReadingGuide | null;
   /** Смысловые блоки книги (структура см. bookInsights.schema) */
@@ -764,10 +769,18 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
     }
   }
   if (data.contextChain !== undefined) {
-    updateData.contextChain =
-      data.contextChain && data.contextChain.length > 0
-        ? (data.contextChain as unknown as Prisma.InputJsonValue)
-        : Prisma.JsonNull;
+    if (data.contextChain === null) {
+      updateData.contextChain = Prisma.JsonNull;
+    } else {
+      // Стена валидации: лимиты §1.1, источники §2.2 и нормализация текста
+      const items = dropEmptyContextItems(
+        contextChainSchema.parse(data.contextChain),
+      );
+      updateData.contextChain =
+        items.length > 0
+          ? (items as unknown as Prisma.InputJsonValue)
+          : Prisma.JsonNull;
+    }
   }
   if (data.readingGuide !== undefined) {
     if (data.readingGuide === null) {

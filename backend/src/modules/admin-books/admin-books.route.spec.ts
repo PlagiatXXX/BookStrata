@@ -864,6 +864,112 @@ describe("Admin Books Routes", () => {
       );
     });
 
+    it("contextChain: источники факта нормализуются и сохраняются", async () => {
+      mocks.prisma.book.findUnique.mockResolvedValueOnce({ ...bookRow, id: 10 });
+      mocks.prisma.book.update.mockResolvedValue({ ...bookRow });
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: "/api/admin/books/10",
+        headers: { authorization: "Bearer admin-token" },
+        payload: {
+          contextChain: [
+            { icon: "menu_book", title: "  ", text: "  " },
+            {
+              icon: "history",
+              title: "  Зеркальное начало ",
+              text: "Совпадение завязок",
+              sources: [
+                {
+                  title: " Эксмо  PDF ",
+                  url: "https://cdn.eksmo.ru/a.pdf",
+                  place: " с. 7 ",
+                },
+              ],
+            },
+            {
+              icon: "format_quote",
+              title: "Посвящение автора",
+              text: "Посвящается всем, кто остался",
+              quoteKind: "dedication",
+              sources: [{ title: "Эксмо", url: "https://cdn.eksmo.ru/b.pdf" }],
+            },
+          ],
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(mocks.prisma.book.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            contextChain: [
+              {
+                icon: "history",
+                title: "Зеркальное начало",
+                text: "Совпадение завязок",
+                sources: [
+                  {
+                    title: "Эксмо PDF",
+                    url: "https://cdn.eksmo.ru/a.pdf",
+                    place: "с. 7",
+                  },
+                ],
+              },
+              {
+                icon: "format_quote",
+                title: "Посвящение автора",
+                text: "Посвящается всем, кто остался",
+                quoteKind: "dedication",
+                sources: [{ title: "Эксмо", url: "https://cdn.eksmo.ru/b.pdf" }],
+              },
+            ],
+          }),
+        }),
+      );
+    });
+
+    it("contextChain: источник без ссылки → 400", async () => {
+      mocks.prisma.book.findUnique.mockResolvedValueOnce({ ...bookRow, id: 10 });
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: "/api/admin/books/10",
+        headers: { authorization: "Bearer admin-token" },
+        payload: {
+          contextChain: [
+            {
+              icon: "history",
+              title: "Деталь",
+              text: "Текст",
+              sources: [{ title: "Эксмо", url: "" }],
+            },
+          ],
+        },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(mocks.prisma.book.update).not.toHaveBeenCalled();
+    });
+
+    it("contextChain: седьмой факт → 400 (§1.1)", async () => {
+      mocks.prisma.book.findUnique.mockResolvedValueOnce({ ...bookRow, id: 10 });
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: "/api/admin/books/10",
+        headers: { authorization: "Bearer admin-token" },
+        payload: {
+          contextChain: Array.from({ length: 7 }, (_, i) => ({
+            icon: "history",
+            title: `Факт ${i + 1}`,
+            text: "Текст",
+          })),
+        },
+      });
+
+      expect(res.statusCode).toBe(400);
+    });
+
     it("readingGuide: валидный паспорт сохраняется", async () => {
       mocks.prisma.book.findUnique.mockResolvedValueOnce({ ...bookRow, id: 10 });
       mocks.prisma.book.update.mockResolvedValue({ ...bookRow });
