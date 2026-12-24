@@ -230,6 +230,42 @@ export interface IntentSurveyReport {
   intents: IntentSurveyIntentCount[];
 }
 
+// ── §9.4–9.5: полезность книжных страниц (два инлайн-вопроса) ─────────
+
+export type BookQuestionId = "facts_value" | "guide_value";
+
+export type BookQuestionAnswerValue = "yes" | "no" | "already_read";
+
+/** Сводка по одному вопросу: показы, ответы и доля полезности */
+export interface BookQuestionSummary {
+  question: BookQuestionId;
+  /** Уникальные браузеры, которым вопрос был реально показан */
+  shown: number;
+  answered: number;
+  yes: number;
+  no: number;
+  /** «Уже читал» — отдельно от «Нет» (§9.4) */
+  alreadyRead: number;
+  /** Доля «Да» среди «Да» + «Нет»; null, если отвечали только «Уже читал» */
+  usefulness: number | null;
+  /** Мало ответов — результат предварительный (§9.5) */
+  preliminary: boolean;
+}
+
+/** Строка таблицы по книге — те же показатели, что у сводки */
+export interface BookQuestionBookRow extends BookQuestionSummary {
+  bookId: number;
+  bookSlug: string | null;
+  bookTitle: string | null;
+}
+
+export interface BookQuestionsReport {
+  days: number;
+  sourceGroup: IntentSurveySourceGroup | null;
+  questions: BookQuestionSummary[];
+  books: BookQuestionBookRow[];
+}
+
 export interface AbBookTestVariantStats {
   exposures: number;
   uniqueVisitors: number;

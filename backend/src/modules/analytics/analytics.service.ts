@@ -3,6 +3,9 @@ import { config } from "../../config/env.js";
 import { isBotUserAgent, parseUserAgent } from "../../lib/user-agent.js";
 import type {
   AbBookTestResult,
+  BookQuestionBookRow,
+  BookQuestionSummary,
+  BookQuestionsReport,
   AnalyticsEventRow,
   AnalyticsQuery,
   AnalyticsResult,
@@ -23,6 +26,7 @@ import {
   queryAbBookTest,
   queryFunnels,
   queryInsights,
+  queryBookQuestionsReport,
   queryIntentSurveyReport,
   queryMetrics,
   queryRetention,
@@ -639,6 +643,75 @@ export function createAnalyticsService(prisma: PrismaClient) {
     };
   };
 
+  /** §9.5: мало ответов — результат предварительный */
+  const BOOK_QUESTION_PRELIMINARY_MIN = 5;
+
+  const summarizeBookQuestion = (row: {
+    shown: number;
+    answered: number;
+    yes: number;
+    no: number;
+    alreadyRead: number;
+  }): { usefulness: number | null; preliminary: boolean } => {
+    const base = row.yes + row.no;
+    return {
+      usefulness: base > 0 ? row.yes / base : null,
+      preliminary: base < BOOK_QUESTION_PRELIMINARY_MIN,
+    };
+  };
+
+  const getBookQuestionsReport = async (
+    params: IntentSurveyReportQuery,
+  ): Promise<BookQuestionsReport> => {
+    const days = Math.min(365, Math.max(1, Number(params.days) || 30));
+    const excludedIds = [...(await getExcludedUserIds(prisma))];
+    const rows = await queryBookQuestionsReport(prisma, excludedIds, days);
+
+    const questions: BookQuestionSummary[] = (
+      ["facts_value", "guide_value"] as const
+    ).map((question) => {
+      const scope = rows.filter((row) => row.question === question);
+      const totals = {
+        shown: scope.reduce((sum, row) => sum + Number(row.shown), 0),
+        answered: scope.reduce((sum, row) => sum + Number(row.answered), 0),
+        yes: scope.reduce((sum, row) => sum + Number(row.yes_count), 0),
+        no: scope.reduce((sum, row) => sum + Number(row.no_count), 0),
+        alreadyRead: scope.reduce(
+          (sum, row) => sum + Number(row.already_read_count),
+          0,
+        ),
+      };
+      return { question, ...totals, ...summarizeBookQuestion(totals) };
+    });
+
+    const books: BookQuestionBookRow[] = rows
+      .filter((row) => row.question === "facts_value" || row.question === "guide_value")
+      .map((row) => {
+        const totals = {
+          shown: Number(row.shown),
+          answered: Number(row.answered),
+          yes: Number(row.yes_count),
+          no: Number(row.no_count),
+          alreadyRead: Number(row.already_read_count),
+        };
+        return {
+          question: row.question as BookQuestionBookRow["question"],
+          bookId: row.book_id ?? 0,
+          bookSlug: row.book_slug,
+          bookTitle: row.book_title,
+          ...totals,
+          ...summarizeBookQuestion(totals),
+        };
+      });
+
+    return {
+      days,
+      sourceGroup: params.sourceGroup ?? null,
+      questions,
+      books,
+    };
+  };
+
   const getIntentSurveyReport = async (
     params: IntentSurveyReportQuery,
   ): Promise<IntentSurveyReport> => {
@@ -708,6 +781,7 @@ export function createAnalyticsService(prisma: PrismaClient) {
     getInsights,
     getUserJourney,
     getIntentSurveyReport,
+    getBookQuestionsReport,
     getAbBookTest,
     getWebVitals,
   };

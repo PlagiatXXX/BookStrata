@@ -405,6 +405,34 @@ export const adminAnalyticsRoutes: FastifyPluginAsync = async (
     },
   );
 
+  // GET /api/admin/analytics/book-questions — полезность книжных страниц (§9.5)
+  fastify.get(
+    "/book-questions",
+    {
+      preHandler: [authMiddleware, requireRole("admin")],
+      schema: {
+        querystring: {
+          type: "object",
+          properties: {
+            days: { type: "number", minimum: 1, maximum: 365, default: 30 },
+            sourceGroup: { type: "string", enum: ["search", "unknown"] },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { days, sourceGroup } = request.query as {
+        days?: number;
+        sourceGroup?: "search" | "unknown";
+      };
+      const result = await analytics.getBookQuestionsReport({
+        days: days ? Number(days) : 30,
+        sourceGroup,
+      });
+      return reply.code(200).send({ data: result });
+    },
+  );
+
   // GET /api/admin/analytics/ab-book-test — сводка A/B-теста страницы книги
   fastify.get(
     "/ab-book-test",

@@ -1041,6 +1041,76 @@ export interface IntentSurveyAggregate {
  * Один «показ» = один surveyInstanceId из intent_survey_shown; ответ важнее
  * закрытия; при нескольких ответах берётся последний (по id).
  */
+/** Строка агрегата по вопросам: одна пара «вопрос + книга» (§9.4–9.5) */
+export interface BookQuestionAggregateRow {
+  question: string;
+  book_id: number | null;
+  book_slug: string | null;
+  book_title: string | null;
+  shown: number;
+  answered: number;
+  yes_count: number;
+  no_count: number;
+  already_read_count: number;
+}
+
+/**
+ * Показы и ответы двух инлайн-вопросов (§9.4) в разрезе книг (§9.5).
+ * Считаем уникальные браузеры, «Уже читал» держим отдельно от «Нет».
+ */
+export async function queryBookQuestionsReport(
+  prisma: PrismaClient,
+  excludedIds: number[],
+  days: number,
+): Promise<BookQuestionAggregateRow[]> {
+  const safeDays = Math.max(1, Math.min(days, 365));
+  const evFilter = excludedEventsFilterSql(excludedIds, "ae");
+
+  return prisma.$queryRaw<BookQuestionAggregateRow[]>(Prisma.sql`
+    WITH ev AS (
+      SELECT
+        ae."meta"->>'question' AS question,
+        CASE
+          WHEN ae."meta"->>'bookId' ~ '^[0-9]+$' THEN (ae."meta"->>'bookId')::int
+          ELSE NULL
+        END AS book_id,
+        ae."event" AS event,
+        ae."meta"->>'answer' AS answer,
+        ae."anonymous_id" AS anonymous_id
+      FROM "analytics_events" ae
+      WHERE ae."created_at" >= NOW() - (${safeDays} * INTERVAL '1 day')
+        AND ae."event" IN ('book_question_shown', 'book_question_answered')
+        AND ae."meta"->>'question' IN ('facts_value', 'guide_value')
+        ${evFilter}
+    ),
+    per_book AS (
+      SELECT
+        question,
+        book_id,
+        COUNT(DISTINCT anonymous_id) FILTER (WHERE event = 'book_question_shown') AS shown,
+        COUNT(DISTINCT anonymous_id) FILTER (WHERE event = 'book_question_answered') AS answered,
+        COUNT(DISTINCT anonymous_id) FILTER (WHERE event = 'book_question_answered' AND answer = 'yes') AS yes_count,
+        COUNT(DISTINCT anonymous_id) FILTER (WHERE event = 'book_question_answered' AND answer = 'no') AS no_count,
+        COUNT(DISTINCT anonymous_id) FILTER (WHERE event = 'book_question_answered' AND answer = 'already_read') AS already_read_count
+      FROM ev
+      GROUP BY question, book_id
+    )
+    SELECT
+      pb.question,
+      pb.book_id,
+      b."slug" AS book_slug,
+      b."title" AS book_title,
+      pb.shown::int AS shown,
+      pb.answered::int AS answered,
+      pb.yes_count::int AS yes_count,
+      pb.no_count::int AS no_count,
+      pb.already_read_count::int AS already_read_count
+    FROM per_book pb
+    LEFT JOIN "books" b ON b."id" = pb.book_id
+    ORDER BY pb.answered DESC, pb.shown DESC, pb.book_id ASC NULLS LAST
+  `);
+}
+
 export async function queryIntentSurveyReport(
   prisma: PrismaClient,
   excludedIds: number[],

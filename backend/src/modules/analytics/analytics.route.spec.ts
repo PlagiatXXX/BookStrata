@@ -48,6 +48,9 @@ const mockAnalyticsService = {
   getIntentSurveyReport: vi
     .fn()
     .mockResolvedValue({ impressions: 0, intents: [] }),
+  getBookQuestionsReport: vi
+    .fn()
+    .mockResolvedValue({ days: 30, sourceGroup: null, questions: [], books: [] }),
   getWebVitals: vi
     .fn()
     .mockResolvedValue({ days: 30, metrics: [], byDevice: [], worstPages: [] }),
@@ -315,6 +318,27 @@ describe("Analytics Routes", () => {
         days: 30,
         sourceGroup: "search",
       });
+    });
+
+    it("GET /api/admin/analytics/book-questions доступен админу и принимает фильтры", async () => {
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/admin/analytics/book-questions?days=90&sourceGroup=unknown",
+        headers: { authorization: "Bearer admin-token" },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(mockAnalyticsService.getBookQuestionsReport).toHaveBeenCalledWith({
+        days: 90,
+        sourceGroup: "unknown",
+      });
+
+      const forbidden = await app.inject({
+        method: "GET",
+        url: "/api/admin/analytics/book-questions",
+        headers: { authorization: "Bearer user-token" },
+      });
+      expect(forbidden.statusCode).toBe(403);
     });
 
     it("GET /api/admin/analytics/intent-survey отклоняет невалидные фильтры и роль", async () => {
