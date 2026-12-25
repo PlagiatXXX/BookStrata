@@ -165,7 +165,7 @@ describe("BookMatch — persistance mood", () => {
     renderUi();
 
     // Результат активен сразу (не заглушка «Настрой хотя бы одну шкалу»)
-    expect(screen.queryByText(/настрой хотя бы одну шкалу/i)).toBeNull();
+    expect(screen.queryByText(/настройте хотя бы одну шкалу/i)).toBeNull();
     // Слайдер darkness активен из storage
     expect(screen.getByTestId("slider-darkness").getAttribute("data-active")).toBe("true");
     expect(readStoredMood()).toEqual({ darkness: 70 });
@@ -180,7 +180,7 @@ describe("BookMatch — persistance mood", () => {
 
     expect(readStoredMood()).toEqual({});
     // После сброса — снова заглушка
-    expect(screen.getByText(/настрой хотя бы одну шкалу/i)).toBeDefined();
+    expect(screen.getByText(/настройте хотя бы одну шкалу/i)).toBeDefined();
   });
 
   it("передаёт mood и excludeSlug в BookRecommendations", () => {
@@ -328,9 +328,9 @@ describe("BookMatch — Режим Книжного ДНК и Guest Sandbox", ()
     });
 
     // Score рассчитан от dna.axes (100%), заглушки нет
-    expect(screen.queryByText(/настрой хотя бы одну шкалу/i)).toBeNull();
+    expect(screen.queryByText(/настройте хотя бы одну шкалу/i)).toBeNull();
     expect(screen.getByText("100%")).toBeDefined();
-    expect(screen.getByText(/ПОПАЛО В ТОЧКУ/i)).toBeDefined();
+    expect(screen.getByText(/Идеально вам подходит/i)).toBeDefined();
 
     // Отображается имя архетипа
     expect(screen.getByText("Архивариус Бездны")).toBeDefined();
@@ -361,7 +361,7 @@ describe("BookMatch — Режим Книжного ДНК и Guest Sandbox", ()
 
     // Плашка оверрайда и кнопка возврата ДНК
     expect(
-      screen.getByText(/Режим текущего настроения \(отклонение от твоего ДНК\)/i),
+      screen.getByText(/Режим текущего настроения \(отклонение от вашего ДНК\)/i),
     ).toBeDefined();
     expect(screen.getByRole("button", { name: /вернуть мой днк/i })).toBeDefined();
   });
@@ -385,7 +385,7 @@ describe("BookMatch — Режим Книжного ДНК и Guest Sandbox", ()
       screen.getByRole("button", { name: /настроить под настроение сейчас/i }),
     ).toBeDefined();
     expect(
-      screen.queryByText(/Режим текущего настроения \(отклонение от твоего ДНК\)/i),
+      screen.queryByText(/Режим текущего настроения \(отклонение от вашего ДНК\)/i),
     ).toBeNull();
   });
 
@@ -424,12 +424,44 @@ describe("BookMatch — Режим Книжного ДНК и Guest Sandbox", ()
     expect(screen.queryByTestId("slider-darkness")).toBeNull();
   });
 
+  it("называет блок BookMatch и заголовок «Подойдёт ли вам эта книга?» на «вы»", () => {
+    dnaMock.dna = null;
+    renderUi({ bookTitle: "Степной волк", bookCoverUrl: "/cover.jpg" });
+
+    expect(screen.getByText("BookMatch")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Подойдёт ли вам эта книга?" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Тебе зайдёт эта книга/i)).toBeNull();
+  });
+
+  it("«Настроить предпочтения вручную» раскрывает шкалы без регистрации", () => {
+    dnaMock.dna = null;
+    localStorage.clear();
+    renderUi({ bookTitle: "Степной волк", bookCoverUrl: "/cover.jpg" });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Настроить предпочтения вручную/i }),
+    );
+    // Шкалы на месте, «Свернуть шкалы» доступна
+    expect(
+      screen.getByRole("button", { name: /Свернуть шкалы/i }),
+    ).toBeInTheDocument();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   it("гость без ДНК видит баннер до любого ползунка", () => {
     dnaMock.dna = null;
     renderUi({ bookTitle: "Степной волк", bookCoverUrl: "/cover.jpg" });
 
     expect(screen.getByTestId("dna-cta-banner")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /создать книжный днк/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /узнать своё книжное днк/i }),
+    ).toBeInTheDocument();
+    // Альтернатива без регистрации — сразу раскрыть шкалы
+    expect(
+      screen.getByRole("button", { name: /настроить предпочтения вручную/i }),
+    ).toBeInTheDocument();
     // диаграмма уже на месте: маркеры книги есть, точек владельца — ноль
     expect(document.querySelectorAll("[data-book-marker]")).toHaveLength(6);
     expect(document.querySelectorAll("[data-user-dot]")).toHaveLength(0);
@@ -452,7 +484,7 @@ describe("BookMatch — Режим Книжного ДНК и Guest Sandbox", ()
     expect(screen.getByText(/Луч — ось вкуса/)).toBeInTheDocument();
   });
 
-  it("для гостя при настроенном настроении отображается баннер «Создать Книжный ДНК», клик сохраняет черновик и редиректит", () => {
+  it("для гостя при настроенном настроении отображается баннер «Узнать своё Книжное ДНК», клик сохраняет черновик и редиректит", () => {
     dnaMock.dna = null;
     localStorage.setItem("bookstrata:mood", JSON.stringify({ darkness: 70 }));
     renderUi();
@@ -460,10 +492,10 @@ describe("BookMatch — Режим Книжного ДНК и Guest Sandbox", ()
     // Отображается баннер
     expect(screen.getByTestId("dna-cta-banner")).toBeDefined();
     expect(
-      screen.getByText(/Пройди Книжный ДНК за 2 минуты/i),
+      screen.getByText(/Узнайте своё Книжное ДНК за 2 минуты/i),
     ).toBeDefined();
 
-    const ctaButton = screen.getByRole("button", { name: /Создать Книжный ДНК/i });
+    const ctaButton = screen.getByRole("button", { name: /Узнать своё Книжное ДНК/i });
     fireEvent.click(ctaButton);
 
     // Проверяем редирект и изолированный драфт в localStorage

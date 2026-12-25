@@ -44,6 +44,7 @@ interface BookMatchProps {
 function levelColor(color: ReturnType<typeof matchLevel>["color"]): string {
   if (color === "emerald") return "text-emerald-400";
   if (color === "amber") return "text-amber-400";
+  if (color === "neutral") return "text-(--bp-on-surface-variant)";
   return "text-rose-400";
 }
 
@@ -186,7 +187,8 @@ export function BookMatch({
           })
         : undefined;
     const score = matchScore(currentMood, book, genreSim);
-    const level = matchLevel(score);
+    // Страница книги: спокойные подписи на «вы» и нейтральный низ (§5)
+    const level = matchLevel(score, "bookPage");
     const explanation = explainMatch(currentMood, book, genreSim);
     return { score, level, activeAxesCount, ...explanation };
   }, [
@@ -208,14 +210,17 @@ export function BookMatch({
     >
       <div className="flex flex-col gap-5">
         {/* Заголовок */}
-        <div>
+        <div className="flex flex-col gap-1">
+          <span className="bp-font-label text-[11px] font-bold uppercase tracking-[0.08em] text-(--bp-primary)">
+            BookMatch
+          </span>
           <h2 className="bp-font-headline text-[28px] font-bold leading-[34px] text-(--bp-on-surface) md:text-[36px] md:leading-[42px]">
-            Тебе зайдёт эта книга?
+            Подойдёт ли вам эта книга?
           </h2>
           <p className="bp-font-body text-[13px] leading-[18px] text-(--bp-on-surface-variant)">
             {dna
-              ? `Расчёт на основе твоего персонального билета (${dna.archetypeName})`
-              : "Настрой чтение под себя один раз и данные сохранятся"}
+              ? `Расчёт по вашему Книжному ДНК (${dna.archetypeName})`
+              : "Совместимость считается по вашему Книжному ДНК или по шкалам, которые вы зададите ниже"}
           </p>
         </div>
 
@@ -226,20 +231,31 @@ export function BookMatch({
           >
             <div className="space-y-1 text-center md:text-left">
               <h3 className="text-base font-semibold text-white">
-                Пройди Книжный ДНК за 2 минуты
+                Узнайте своё Книжное ДНК за 2 минуты
               </h3>
               <p className="text-sm text-white/70">
-                И совместимость будет считаться сама на каждой книге — или настройте шкалы разово ниже.
+                Совместимость будет считаться сама на каждой книге. Можно и без регистрации — настроить шкалы вручную.
               </p>
             </div>
-            <button
-              type="button"
-              data-analytics="cta.book.dna_block"
-              onClick={handleCreateDnaCta}
-              className="shrink-0 px-5 py-2.5 rounded-xl bg-(--bp-primary) text-white font-medium text-sm hover:opacity-90 transition-opacity cursor-pointer"
-            >
-              Создать Книжный ДНК
-            </button>
+            <div className="flex shrink-0 flex-col items-stretch gap-2 sm:flex-row sm:items-center">
+              <button
+                type="button"
+                data-analytics="cta.book.dna_block"
+                onClick={handleCreateDnaCta}
+                className="px-5 py-2.5 rounded-xl bg-(--bp-primary) text-white font-medium text-sm hover:opacity-90 transition-opacity cursor-pointer"
+              >
+                Узнать своё Книжное ДНК
+              </button>
+              <button
+                type="button"
+                data-analytics="cta.book.match_manual"
+                aria-expanded={moodOpen}
+                onClick={() => setMoodOpen(true)}
+                className="px-5 py-2.5 rounded-xl border border-white/20 bg-white/5 text-white font-medium text-sm hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                Настроить предпочтения вручную
+              </button>
+            </div>
           </div>
         )}
 
@@ -285,10 +301,10 @@ export function BookMatch({
             <div className="rounded-2xl border border-white/10 bg-white/5 p-6 flex flex-col items-center justify-center text-center min-h-55 space-y-4">
               <div className="space-y-1">
                 <p className="text-sm font-medium text-white">
-                  Расчёт выполнен по твоему Книжному ДНК
+                  Расчёт выполнен по вашему Книжному ДНК
                 </p>
                 <p className="text-xs text-white/60 max-w-sm">
-                  Используются постоянные оси твоего архетипа ({dna.archetypeName}). Ты можешь временно скорректировать их для разового подбора книги.
+                  Используются постоянные оси вашего архетипа ({dna.archetypeName}). Их можно временно скорректировать для разового подбора книги.
                 </p>
               </div>
               <button
@@ -329,7 +345,7 @@ export function BookMatch({
             <div className="space-y-6">
               {dna && isOverridden && (
                 <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-200">
-                  <span>Режим текущего настроения (отклонение от твоего ДНК)</span>
+                  <span>Режим текущего настроения (отклонение от вашего ДНК)</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -395,7 +411,7 @@ export function BookMatch({
                 <div className="flex flex-col items-center justify-center h-full min-h-50 text-center">
                   <div className="text-4xl font-bold text-white/20 mb-2">—</div>
                   <p className="text-xs text-white/60">
-                    Настрой хотя бы одну шкалу, чтобы увидеть совпадение
+                    Настройте хотя бы одну шкалу, чтобы увидеть совпадение
                   </p>
                 </div>
               )}

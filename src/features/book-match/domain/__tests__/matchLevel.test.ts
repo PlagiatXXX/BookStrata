@@ -46,11 +46,11 @@ describe("matchLevel", () => {
   });
 
   it("вариант bookPage: спокойные подписи на «вы», пороги те же", () => {
-    expect(matchLevel(95, "bookPage").label).toBe("Попало в точку");
-    expect(matchLevel(80, "bookPage").label).toBe("Похоже, это ваша книга");
-    expect(matchLevel(60, "bookPage").label).toBe("Может сработать");
-    expect(matchLevel(40, "bookPage").label).toBe("Сомнительно");
-    expect(matchLevel(10, "bookPage").label).toBe("Не сейчас");
+    expect(matchLevel(95, "bookPage").label).toBe("Идеально вам подходит");
+    expect(matchLevel(80, "bookPage").label).toBe("Скорее всего, вам понравится");
+    expect(matchLevel(60, "bookPage").label).toBe("Может вас заинтересовать");
+    expect(matchLevel(40, "bookPage").label).toBe("Возможно, не ваш формат");
+    expect(matchLevel(10, "bookPage").label).toBe("Лучше отложить на потом");
     // цвет и диапазон не зависят от варианта
     expect(matchLevel(80, "bookPage").color).toBe(matchLevel(80).color);
     expect(matchLevel(80, "bookPage").range).toBe(matchLevel(80).range);
@@ -59,5 +59,26 @@ describe("matchLevel", () => {
   it("вариант по умолчанию остаётся громким (ДНК-страницы)", () => {
     expect(matchLevel(95).label).toBe("ПОПАЛО В ТОЧКУ");
     expect(matchLevel(10).label).toBe("НЕ СЕЙЧАС");
+  });
+
+  it("нижний диапазон: индикатор нейтральный, бейдж на карточках остаётся красным (§5)", () => {
+    const low = matchLevel(10, "bookPage");
+    expect(low.color).toBe("neutral");
+    expect(low.badgeColor).toBe("rose");
+
+    // На ДНК-страницах цвет прежний — красный
+    expect(matchLevel(10).color).toBe("rose");
+
+    // Остальные диапазоны совпадают в обоих вариантах
+    expect(matchLevel(95, "bookPage").color).toBe("emerald");
+    expect(matchLevel(60, "bookPage").color).toBe("amber");
+    expect(matchLevel(40, "bookPage").color).toBe("amber");
+  });
+
+  it("бейджи верхних диапазонов совпадают с цветом индикатора", () => {
+    expect(matchLevel(95, "bookPage").badgeColor).toBe("emerald");
+    expect(matchLevel(80, "bookPage").badgeColor).toBe("emerald");
+    expect(matchLevel(60, "bookPage").badgeColor).toBe("amber");
+    expect(matchLevel(40, "bookPage").badgeColor).toBe("amber");
   });
 });

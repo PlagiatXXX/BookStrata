@@ -32,6 +32,12 @@ const COLOR_CLASSES: Record<
     dot: "bg-white/40",
     score: "text-(--bp-on-surface-variant)",
   },
+  // Нижний диапазон на странице книги (§5): нейтральный, без красного
+  neutral: {
+    chip: "border-white/15 bg-(--bp-surface-container)/60 text-(--bp-on-surface-variant) hover:border-(--bp-outline-variant)",
+    dot: "bg-white/30",
+    score: "text-(--bp-on-surface-variant)",
+  },
 };
 
 function scrollToMatchBlock() {

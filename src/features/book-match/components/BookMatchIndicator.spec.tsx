@@ -71,7 +71,7 @@ describe("BookMatchIndicator", () => {
     const button = screen.getByRole("button", { name: /Совместимость с ДНК/i });
     expect(button).toHaveAttribute("aria-controls", "book-match");
     // Подпись уровня из варианта bookPage — на «вы», без капса
-    expect(screen.getByText("Попало в точку")).toBeInTheDocument();
+    expect(screen.getByText("Идеально вам подходит")).toBeInTheDocument();
     expect(button.getAttribute("aria-label")).toMatch(/\d+ из 100/);
   });
 

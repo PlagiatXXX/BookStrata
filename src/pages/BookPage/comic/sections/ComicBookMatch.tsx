@@ -124,7 +124,7 @@ export function ComicBookMatch({
           })
         : undefined;
     const score = matchScore(currentMood, book, genreSim);
-    const level = matchLevel(score);
+    const level = matchLevel(score, "bookPage");
     const explanation = explainMatch(currentMood, book, genreSim);
     return { score, level, explanation };
   }, [
@@ -316,7 +316,7 @@ export function ComicBookMatch({
                     to="/reading-dna?tab=test"
                     className="bpc-btn bpc-font-comic bpc-btn--mini no-underline !border-(--bpc-yellow) !text-(--bpc-yellow)"
                   >
-                    ★ Пройти Книжный ДНК
+                    ★ Узнать своё Книжное ДНК
                   </Link>
                 )}
               </div>

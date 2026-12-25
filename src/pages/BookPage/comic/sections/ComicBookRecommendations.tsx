@@ -81,7 +81,7 @@ export function ComicBookRecommendations({
                 {/* Мини-обложка в комикс-рамке + наклонный стикер с % */}
                 <div className="relative shrink-0 w-[72px] sm:w-[80px]">
                   <span
-                    className={`absolute -left-2.5 top-3 z-10 border-2 border-white px-2 py-0.5 bpc-font-comic text-xs shadow-[3px_3px_0_rgba(0,0,0,0.45)] -rotate-6 ${badgeTone(level.color)}`}
+                    className={`absolute -left-2.5 top-3 z-10 border-2 border-white px-2 py-0.5 bpc-font-comic text-xs shadow-[3px_3px_0_rgba(0,0,0,0.45)] -rotate-6 ${badgeTone(level.badgeColor)}`}
                   >
                     {book.score}%
                   </span>

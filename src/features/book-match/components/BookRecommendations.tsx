@@ -8,6 +8,7 @@ import { rememberBookReturnScroll } from "@/utils/bookNavigation";
 import { matchLevel } from "../domain/matchLevel";
 import type { MoodParams } from "@/lib/matchApi";
 import type { CategoryId } from "@/data/genre-taxonomy";
+import type { MatchLevel } from "../domain/types";
 
 interface BookRecommendationsProps {
   mood: MoodParams;
@@ -17,8 +18,11 @@ interface BookRecommendationsProps {
   genres?: CategoryId[];
 }
 
-/** Цвет уровня → Tailwind класс (как в BookMatchResult). */
-function levelColor(color: "emerald" | "amber" | "rose"): string {
+/**
+ * Цвет бейджа с процентом → Tailwind класс. Берём badgeColor, а не цвет
+ * индикатора: на карточках нижний диапазон остаётся красным (§5).
+ */
+function levelColor(color: MatchLevel["badgeColor"]): string {
   if (color === "emerald") return "text-emerald-400";
   if (color === "amber") return "text-amber-400";
   return "text-rose-400";
@@ -77,7 +81,7 @@ export function BookRecommendations({ mood, excludeSlug, genres }: BookRecommend
                   </p>
                   <p className="truncate text-xs text-white/70">{book.author}</p>
                   <span
-                    className={`mt-1 block text-lg font-bold tabular-nums ${levelColor(level.color)}`}
+                    className={`mt-1 block text-lg font-bold tabular-nums ${levelColor(level.badgeColor)}`}
                   >
                     {book.score}%
                   </span>
