@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMatchedBooks } from "@/features/book-match/hooks/useMatchedBooks";
 import { matchLevel } from "@/features/book-match/domain/matchLevel";
@@ -10,6 +11,8 @@ interface ComicBookRecommendationsProps {
   mood: MoodParams;
   excludeSlug?: string;
   genres?: CategoryId[];
+  /** Показ альтернатив по таблице §5 — то же правило, что в варианте A. */
+  mode?: "hidden" | "collapsed" | "expanded";
 }
 
 function badgeTone(color: "emerald" | "amber" | "rose"): string {
@@ -36,15 +39,37 @@ export function ComicBookRecommendations({
   mood,
   excludeSlug,
   genres,
+  mode = "expanded",
 }: ComicBookRecommendationsProps) {
+  const [opened, setOpened] = useState(false);
   const hasMood = Object.values(mood).some((v) => v !== undefined);
   const { data: books, isPending, isError } = useMatchedBooks(mood, {
     excludeSlug,
     genres,
   });
 
-  if (!hasMood || isError) return null;
+  if (!hasMood || isError || mode === "hidden") return null;
   if (!isPending && (!books || books.length === 0)) return null;
+
+  // Свёрнутые альтернативы: кнопка вместо карточек, пока читатель не попросит
+  if (mode === "collapsed" && !opened) {
+    return (
+      <div className="mt-8 flex flex-col items-center gap-3 text-center">
+        <button
+          type="button"
+          aria-expanded={false}
+          data-analytics="book.match.alternatives"
+          onClick={() => setOpened(true)}
+          className="bpc-btn bpc-font-comic bpc-btn--mini"
+        >
+          Посмотреть альтернативы
+        </button>
+        <p className="bpc-font-body text-sm text-(--bpc-body)">
+          Другие книги каталога, которые могут подойти ближе
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="mt-10">

@@ -57,18 +57,19 @@ describe("BookMatchIndicator", () => {
     document.getElementById("book-match")?.remove();
   });
 
-  it("без ДНК и настройки предлагает пройти ДНК", () => {
-    render(<BookMatchIndicator book={BOOK} />);
+  it("без расчёта индикатор скрыт (§5)", () => {
+    const { container } = render(<BookMatchIndicator book={BOOK} />);
+    expect(container).toBeEmptyDOMElement();
     expect(
-      screen.getByRole("button", { name: /узнать совместимость/i }),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: /bookmatch/i }),
+    ).toBeNull();
   });
 
   it("с ДНК показывает процент, архетип и спокойную подпись", () => {
     dnaMock.dna = { archetypeName: "Искатель", axes: AXES };
     render(<BookMatchIndicator book={BOOK} />);
 
-    const button = screen.getByRole("button", { name: /Совместимость с ДНК/i });
+    const button = screen.getByRole("button", { name: /Книжное ДНК/i });
     expect(button).toHaveAttribute("aria-controls", "book-match");
     // Подпись уровня из варианта bookPage — на «вы», без капса
     expect(screen.getByText("Идеально вам подходит")).toBeInTheDocument();
@@ -80,10 +81,10 @@ describe("BookMatchIndicator", () => {
     render(<BookMatchIndicator book={BOOK} />);
 
     expect(
-      screen.getByText(/Совместимость по вашей настройке/i),
+      screen.getByText(/Настройка вручную/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /по вашей настройке/i }),
+      screen.getByRole("button", { name: /настройка вручную/i }),
     ).toBeInTheDocument();
   });
 
@@ -98,19 +99,19 @@ describe("BookMatchIndicator", () => {
     Element.prototype.scrollIntoView = spy;
 
     render(<BookMatchIndicator book={BOOK} />);
-    fireEvent.click(screen.getByRole("button", { name: /Совместимость/i }));
+    fireEvent.click(screen.getByRole("button", { name: /bookmatch/i }));
 
     expect(spy).toHaveBeenCalled();
     vi.useRealTimers();
   });
 
-  it("клик без блока совместимости не падает и ничего не прокручивает", () => {
+  it("клик без блока BookMatch не падает и ничего не прокручивает", () => {
     dnaMock.dna = { archetypeName: "Искатель", axes: AXES };
     const spy = vi.fn();
     Element.prototype.scrollIntoView = spy;
 
     render(<BookMatchIndicator book={BOOK} />);
-    fireEvent.click(screen.getByRole("button", { name: /Совместимость/i }));
+    fireEvent.click(screen.getByRole("button", { name: /bookmatch/i }));
 
     expect(spy).not.toHaveBeenCalled();
   });
@@ -131,7 +132,7 @@ describe("BookMatchIndicator", () => {
     }) as unknown as typeof window.matchMedia;
 
     render(<BookMatchIndicator book={BOOK} />);
-    fireEvent.click(screen.getByRole("button", { name: /Совместимость/i }));
+    fireEvent.click(screen.getByRole("button", { name: /bookmatch/i }));
 
     expect(spy).toHaveBeenCalledWith({ behavior: "auto", block: "start" });
     window.matchMedia = originalMatchMedia;
@@ -141,7 +142,7 @@ describe("BookMatchIndicator", () => {
     dnaMock.dna = { archetypeName: "", axes: AXES };
     render(<BookMatchIndicator book={BOOK} />);
 
-    expect(screen.getByText(/Совместимость с вашим ДНК/i)).toBeInTheDocument();
+    expect(screen.getByText(/Ваше Книжное ДНК/i)).toBeInTheDocument();
   });
 
   it("без профиля книги не рендерится", () => {

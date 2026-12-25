@@ -50,15 +50,17 @@ vi.mock("@/hooks/useGenrePreferences", () => ({
 }));
 
 vi.mock("./BookRecommendations", () => ({
-  BookRecommendations: ({ mood, excludeSlug, genres }: {
+  BookRecommendations: ({ mood, excludeSlug, genres, mode }: {
     mood: Record<string, number | undefined>;
     excludeSlug?: string;
     genres?: string[];
+    mode?: string;
   }) => (
     <div
       data-testid="recs"
       data-mood={JSON.stringify(mood)}
       data-exclude={excludeSlug}
+      data-mode={mode}
       data-genres={genres ? JSON.stringify(genres) : null}
     />
   ),
@@ -339,20 +341,20 @@ describe("BookMatch — Режим Книжного ДНК и Guest Sandbox", ()
     expect(screen.getByText(/Любимый автор из твоего билета/i)).toBeDefined();
     expect(screen.getByText(/Входит в золотую тройку твоего ДНК/i)).toBeDefined();
 
-    // Слайдеры свернуты, видна кнопка настройки под настроение сейчас
+    // Слайдеры свернуты, видна кнопка «Настроить под настроение»
     expect(screen.queryByTestId("slider-darkness")).toBeNull();
     expect(
-      screen.getByRole("button", { name: /настроить под настроение сейчас/i }),
+      screen.getByRole("button", { name: /настроить под настроение/i }),
     ).toBeDefined();
   });
 
-  it("клик по «Настроить под настроение сейчас» раскрывает слайдеры и показывает плашку оверрайда", () => {
+  it("клик по «Настроить под настроение» раскрывает слайдеры и показывает плашку оверрайда", () => {
     dnaMock.dna = SAMPLE_DNA;
     renderUi();
 
     // Кликаем по кнопке настройки под настроение
     fireEvent.click(
-      screen.getByRole("button", { name: /настроить под настроение сейчас/i }),
+      screen.getByRole("button", { name: /настроить под настроение/i }),
     );
 
     // Слайдеры раскрыты
@@ -372,7 +374,7 @@ describe("BookMatch — Режим Книжного ДНК и Guest Sandbox", ()
 
     // Раскрываем оверрайд
     fireEvent.click(
-      screen.getByRole("button", { name: /настроить под настроение сейчас/i }),
+      screen.getByRole("button", { name: /настроить под настроение/i }),
     );
     expect(screen.getByTestId("slider-darkness")).toBeDefined();
 
@@ -382,7 +384,7 @@ describe("BookMatch — Режим Книжного ДНК и Guest Sandbox", ()
     // Слайдеры снова скрыты, кнопка настройки снова на месте
     expect(screen.queryByTestId("slider-darkness")).toBeNull();
     expect(
-      screen.getByRole("button", { name: /настроить под настроение сейчас/i }),
+      screen.getByRole("button", { name: /настроить под настроение/i }),
     ).toBeDefined();
     expect(
       screen.queryByText(/Режим текущего настроения \(отклонение от вашего ДНК\)/i),
@@ -405,7 +407,7 @@ describe("BookMatch — Режим Книжного ДНК и Guest Sandbox", ()
 
     // Открываем оверрайд
     fireEvent.click(
-      screen.getByRole("button", { name: /настроить под настроение сейчас/i }),
+      screen.getByRole("button", { name: /настроить под настроение/i }),
     );
 
     // Двигаем слайдер storyFocus

@@ -15,6 +15,7 @@ import type { MatchAxis, SliderAxis, ReadingProfile, UserMood } from "../domain/
 import { matchScore } from "../domain/matchScore";
 import { genreSimilarity } from "../domain/genreSimilarity";
 import { matchLevel } from "../domain/matchLevel";
+import { alternativesMode } from "../domain/alternatives";
 import { explainMatch } from "../domain/explainMatch";
 import { detectDnaSignals } from "../domain/dnaSignals";
 import { useStoredMood } from "../hooks/useStoredMood";
@@ -206,7 +207,7 @@ export function BookMatch({
     <section
       id="book-match"
       className="rounded-[24px] border border-(--bp-outline-variant)/60 bg-(--bp-surface-container)/60 p-4 backdrop-blur-xl md:p-6"
-      aria-label="Подбор книги по настроению и ДНК"
+      aria-label="BookMatch — подойдёт ли вам эта книга"
     >
       <div className="flex flex-col gap-5">
         {/* Заголовок */}
@@ -220,7 +221,7 @@ export function BookMatch({
           <p className="bp-font-body text-[13px] leading-[18px] text-(--bp-on-surface-variant)">
             {dna
               ? `Расчёт по вашему Книжному ДНК (${dna.archetypeName})`
-              : "Совместимость считается по вашему Книжному ДНК или по шкалам, которые вы зададите ниже"}
+              : "BookMatch посчитается по вашему Книжному ДНК или по шкалам, которые вы зададите ниже"}
           </p>
         </div>
 
@@ -234,7 +235,7 @@ export function BookMatch({
                 Узнайте своё Книжное ДНК за 2 минуты
               </h3>
               <p className="text-sm text-white/70">
-                Совместимость будет считаться сама на каждой книге. Можно и без регистрации — настроить шкалы вручную.
+                BookMatch будет считаться сам на каждой книге. Можно и без регистрации — настроить шкалы вручную.
               </p>
             </div>
             <div className="flex shrink-0 flex-col items-stretch gap-2 sm:flex-row sm:items-center">
@@ -316,7 +317,7 @@ export function BookMatch({
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 text-white border border-white/20 transition-all cursor-pointer shadow-sm hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
               >
                 <Icon name="tune" className="text-sm" />
-                <span>Настроить под настроение сейчас</span>
+                <span>Настроить под настроение</span>
               </button>
             </div>
           ) : !dna && !moodOpen ? (
@@ -327,7 +328,7 @@ export function BookMatch({
                 </p>
                 <p className="text-xs text-white/60 max-w-sm">
                   Шесть шкал настроения скрыты, чтобы блок не занимал весь
-                  экран. Откройте их и задайте ожидания — совместимость
+                  экран. Откройте их и задайте ожидания — BookMatch
                   пересчитается.
                 </p>
               </div>
@@ -389,7 +390,7 @@ export function BookMatch({
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <p className="text-xs font-semibold uppercase tracking-wider text-white/70">
-                Совместимость с {bookTitle}
+                BookMatch: {bookTitle}
               </p>
               {dna && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-(--bp-primary)/20 text-white border border-(--bp-primary)/40">
@@ -453,11 +454,13 @@ export function BookMatch({
           </div>
         </div>
 
-        {/* Рекомендации под настроенное настроение (скрывается сам, если mood пуст) */}
+        {/* Альтернативы (§5): 75 %+ — скрыты, 55–74 % — за кнопкой, ниже — раскрыты.
+            Блок сам исчезает, если настроения нет или книг не нашлось. */}
         <BookRecommendations
           mood={currentMood}
           excludeSlug={bookSlug}
           genres={genresForMatch}
+          mode={alternativesMode(result?.score)}
         />
       </div>
     </section>

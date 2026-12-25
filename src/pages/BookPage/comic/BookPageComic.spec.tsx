@@ -482,7 +482,7 @@ describe("BookPageComic (Вариант B)", () => {
       name: "Стоит ли читать?",
     });
     const match = screen.getByRole("region", {
-      name: "Совместимость с вами",
+      name: "BookMatch — подойдёт ли вам эта книга",
     });
     const context = screen.getByRole("heading", {
       name: "За страницами книги",

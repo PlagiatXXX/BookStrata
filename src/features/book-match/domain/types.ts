@@ -2,7 +2,7 @@
 // Reading Match — доменные типы движка совместимости читателя и книги.
 // Domain layer: не зависит от React, DOM или Framer Motion.
 
-/** Оси совместимости (唯一 — без дублирования). */
+/** Оси совместимости (единожды — без дублирования). */
 export type MatchAxis =
   | "storyFocus" | "emotionalWeight" | "pace" | "darkness" | "scope" | "complexity"
   | "genre";

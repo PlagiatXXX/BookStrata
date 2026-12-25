@@ -8,6 +8,7 @@ import type {
 } from "@/features/book-match/domain/types";
 import { matchScore } from "@/features/book-match/domain/matchScore";
 import { matchLevel } from "@/features/book-match/domain/matchLevel";
+import { alternativesMode } from "@/features/book-match/domain/alternatives";
 import { explainMatch } from "@/features/book-match/domain/explainMatch";
 import { genreSimilarity } from "@/features/book-match/domain/genreSimilarity";
 import { detectDnaSignals } from "@/features/book-match/domain/dnaSignals";
@@ -168,23 +169,23 @@ export function ComicBookMatch({
   };
 
   const kickerText = dna
-    ? `Книжный ДНК · «${dna.archetypeName}»`
-    : "Книжный ДНК";
+    ? `BookMatch · Книжное ДНК «${dna.archetypeName}»`
+    : "BookMatch · Книжное ДНК";
 
   return (
     <section
       id="book-match"
-      aria-label="Совместимость с вами"
+      aria-label="BookMatch — подойдёт ли вам эта книга"
       className="py-8 md:py-11"
     >
       <div className="bpc-wrap">
         <ComicSectionTitle
           kicker={kickerText}
-          title="Совместимость с вами"
+          title="Подойдёт ли вам эта книга?"
           sub={
             dna
-              ? "Расчёт по постоянным осям вашего архетипа. Совпадение ≠ качество книги: это «насколько она подходит под ваш запрос сейчас»"
-              : `Настройте оси настроения или пройдите Книжный ДНК, чтобы увидеть совместимость с «${bookTitle}»`
+              ? "Расчёт по осям вашего архетипа: BookMatch показывает, насколько книга подходит под ваш запрос сейчас, а не её качество"
+              : `Задайте оси настроения или узнайте своё Книжное ДНК, чтобы увидеть, подойдёт ли вам «${bookTitle}»`
           }
         />
 
@@ -378,6 +379,7 @@ export function ComicBookMatch({
           genres={
             showGenreBlock && useGenresInMatch ? selectedGenres : undefined
           }
+          mode={alternativesMode(matchData?.score)}
         />
       </div>
     </section>

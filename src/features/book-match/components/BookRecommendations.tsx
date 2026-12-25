@@ -2,6 +2,7 @@
 // Карточки рекомендаций под слайдерами Book Match.
 // Рендерится только при активном mood и успешном ответе с книгами.
 
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMatchedBooks } from "../hooks/useMatchedBooks";
 import { rememberBookReturnScroll } from "@/utils/bookNavigation";
@@ -16,6 +17,11 @@ interface BookRecommendationsProps {
   excludeSlug?: string;
   /** Жанровые предпочтения профиля — 7-я ось match (csv на бэке). */
   genres?: CategoryId[];
+  /**
+   * Показ альтернатив по таблице §5: при 75 %+ альтернативы скрыты (книга и так
+   * подходит), 55–74 % — свёрнуты за кнопкой, ниже — раскрыты сразу.
+   */
+  mode?: "hidden" | "collapsed" | "expanded";
 }
 
 /**
@@ -28,23 +34,49 @@ function levelColor(color: MatchLevel["badgeColor"]): string {
   return "text-rose-400";
 }
 
-export function BookRecommendations({ mood, excludeSlug, genres }: BookRecommendationsProps) {
+export function BookRecommendations({
+  mood,
+  excludeSlug,
+  genres,
+  mode = "expanded",
+}: BookRecommendationsProps) {
+  const [opened, setOpened] = useState(false);
   const hasMood = Object.values(mood).some((v) => v !== undefined);
   const { data: books, isPending, isError } = useMatchedBooks(mood, { excludeSlug, genres });
 
   // Нет настроения / ошибка — блок скрыт целиком
-  if (!hasMood || isError) return null;
+  if (!hasMood || isError || mode === "hidden") return null;
 
   // Успешный, но пустой ответ — тоже прячем (нечего показать)
   if (!isPending && (!books || books.length === 0)) return null;
+
+  // Свёрнутые альтернативы: кнопка вместо карточек, пока читатель не попросит
+  if (mode === "collapsed" && !opened) {
+    return (
+      <div className="mt-8 flex flex-col items-center gap-2 text-center">
+        <button
+          type="button"
+          aria-expanded={false}
+          data-analytics="book.match.alternatives"
+          onClick={() => setOpened(true)}
+          className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+        >
+          Посмотреть альтернативы
+        </button>
+        <p className="text-xs text-white/60">
+          Другие книги каталога, которые могут подойти ближе
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="mt-10">
       <div className="mb-4 text-center">
         <h3 className="bp-display text-white tracking-[0.2em] uppercase text-sm md:text-base mb-1">
-          Идеально под твоё настроение
+          Идеально под ваше настроение
         </h3>
-        <p className="text-xs text-white/70">Книги каталога с самым высоким совпадением</p>
+        <p className="text-xs text-white/70">Книги каталога с самым высоким совпадением по вашему Книжному ДНК</p>
       </div>
 
       {isPending ? (
