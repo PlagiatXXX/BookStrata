@@ -23,6 +23,8 @@ import {
   getSimilarBooks,
   setCosine,
   weightedSimilarity,
+  SIMILAR_BOOKS_MAX,
+  SIMILAR_BOOKS_RESERVE,
 } from "./similarBooks.service.js";
 
 const mockMatchScore = vi.mocked(matchScore);
@@ -192,7 +194,7 @@ describe("similarBooks.service (§8)", () => {
     expect(result.cards.map((card) => card.id)).toEqual([3, 2, 1]);
   });
 
-  it("отдаёт до 12 карточек для расширения 4→8→12", async () => {
+  it("отдаёт 12 карточек и три в резерв под альтернативы BookMatch (№20)", async () => {
     mockPrisma.book.findMany.mockResolvedValue(
       Array.from({ length: 20 }, (_, index) =>
         row({ id: index + 1, title: `Книга ${index + 1}`, genre: "Фантастика" }),
@@ -201,7 +203,39 @@ describe("similarBooks.service (§8)", () => {
 
     const result = await getSimilarBooks(options());
 
-    expect(result.cards).toHaveLength(12);
+    expect(result.cards).toHaveLength(15);
+    expect(SIMILAR_BOOKS_MAX + SIMILAR_BOOKS_RESERVE).toBe(15);
+  });
+
+  it("берёт лучшего кандидата, даже если он в базе последний (№22)", async () => {
+    // Первые 60 книг совпадают только жанром, 61-я — жанром и всеми тегами
+    const rows = Array.from({ length: 60 }, (_, index) =>
+      row({ id: index + 1, title: `Слабая ${index + 1}`, genre: "Фантастика", tags: ["другое"] }),
+    );
+    rows.push(
+      row({
+        id: 61,
+        title: "Сильная",
+        genre: "Фантастика",
+        tags: ["космос", "будущее"],
+      }),
+    );
+    mockPrisma.book.findMany.mockImplementation(
+      async ({ take, cursor }: { take: number; cursor?: { id: number } }) => {
+        const start = cursor ? cursor.id : 0;
+        return rows.slice(start, start + take);
+      },
+    );
+
+    const result = await getSimilarBooks(options());
+
+    expect(result.cards[0]).toMatchObject({ id: 61, title: "Сильная" });
+  });
+
+  it("setCosine не превышает единицу при повторяющихся тегах (№23)", () => {
+    expect(setCosine(["роман", "роман"], ["роман"])).toBe(1);
+    expect(setCosine(["роман"], ["роман", "роман"])).toBe(1);
+    expect(setCosine(["роман"], ["история"])).toBe(0);
   });
 
   it("отдаёт до трёх общих тегов, без общих — пустой массив", async () => {

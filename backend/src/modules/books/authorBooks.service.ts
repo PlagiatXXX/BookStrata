@@ -13,6 +13,7 @@
 import { prisma } from "../../lib/prisma.js";
 import { validateReadingProfile } from "./readingProfile.schema.js";
 import { matchScore, type UserMood } from "./readingMatch.service.js";
+import { scanCandidates } from "./candidateScan.js";
 
 /** Статус книги на полке читателя; null — книги нет в библиотеке. */
 export type AuthorBookShelfStatus = "want_to_read" | "reading" | "read" | "anhol" | null;
@@ -136,29 +137,32 @@ export async function getOtherBooksByAuthor(
   ];
   if (authorFilter.length === 0) return { cards: [], total: 0 };
 
-  const rows = (await prisma.book.findMany({
-    where: {
-      status: "published",
-      id: { not: bookId },
-      OR: authorFilter,
-    },
-    select: {
-      id: true,
-      slug: true,
-      title: true,
-      author: true,
-      coverImageUrl: true,
-      genre: true,
-      tags: true,
-      rating: true,
-      publishedYear: true,
-      seriesId: true,
-      seriesOrder: true,
-      readingProfile: true,
-    },
-    orderBy: [{ id: "asc" }],
-    take: 60,
-  })) as CandidateRow[];
+  // Обходим все книги автора, а не первые 60: продолжение цикла может
+  // оказаться в любой точке выборки (ревью 25.12, замечание №19).
+  const { rows } = await scanCandidates<CandidateRow>((args) =>
+    prisma.book.findMany({
+      where: {
+        status: "published",
+        id: { not: bookId },
+        OR: authorFilter,
+      },
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        author: true,
+        coverImageUrl: true,
+        genre: true,
+        tags: true,
+        rating: true,
+        publishedYear: true,
+        seriesId: true,
+        seriesOrder: true,
+        readingProfile: true,
+      },
+      ...args,
+    }) as Promise<CandidateRow[]>,
+  );
 
   // 1. Дубликаты: одна и та же книга (название + автор) в каталоге встречается
   //    в нескольких карточках после импорта — оставляем первую по id.
@@ -261,8 +265,10 @@ export async function getOtherBooksByAuthor(
       shelfPriority(a.shelfStatus) - shelfPriority(b.shelfStatus);
     if (priorityDiff !== 0) return priorityDiff;
 
-    const aRelevance = a.score ?? a.closeness;
-    const bRelevance = b.score ?? b.closeness;
+    // Обе величины приводятся к шкале 0–1: процент BookMatch делится на 100,
+    // иначе 60 % несравнимы с близостью 0,6 (ревью 25.12, замечание №19).
+    const aRelevance = a.score !== null ? a.score / 100 : a.closeness;
+    const bRelevance = b.score !== null ? b.score / 100 : b.closeness;
     if (bRelevance !== aRelevance) return bRelevance - aRelevance;
 
     if (b.communityAverage !== a.communityAverage) {

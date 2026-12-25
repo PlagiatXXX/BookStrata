@@ -8,6 +8,7 @@ import { HelmetProvider } from "react-helmet-async";
 import { MemoryRouter, useParams } from "react-router-dom";
 import { PromptProvider } from "@/prompts/PromptProvider";
 import BookPage from "./BookPage";
+import { setShownAlternatives } from "@/features/book-match/alternativesShown";
 import { buildBookJsonLd, buildDescriptionSnippet } from "./seo";
 import type { BookComment, BookPageData } from "@/lib/bookApi";
 
@@ -2013,5 +2014,100 @@ describe("buildDescriptionSnippet", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^Свернуть$/i }));
     expect(similarLinks()).toHaveLength(4);
+  });
+
+  it("оглавление не ведёт к исчезнувшему разделу похожих (§21)", () => {
+    mockedUseBook.mockReturnValue({
+      data: {
+        ...bookPageData,
+        similarBooks: [
+          {
+            id: 1,
+            slug: "similar-1",
+            title: "Похожая 1",
+            author: "Другой автор",
+            coverImageUrl: "/s1.jpg",
+            genre: "Классика",
+            tags: ["роман"],
+            rating: null,
+            publishedYear: 1930,
+            matchScore: null,
+            commonTags: ["роман"],
+          },
+          {
+            id: 2,
+            slug: "similar-2",
+            title: "Похожая 2",
+            author: "Другой автор",
+            coverImageUrl: "/s2.jpg",
+            genre: "Классика",
+            tags: ["роман"],
+            rating: null,
+            publishedYear: 1931,
+            matchScore: null,
+            commonTags: ["роман"],
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+
+    // Обе похожие книги показаны альтернативами BookMatch → раздел исчезает
+    setShownAlternatives(["similar-1", "similar-2"]);
+    const { unmount } = renderPage();
+
+    expect(document.getElementById("similar")).toBeNull();
+    expect(
+      document.querySelector('a[href="#similar"]'),
+    ).toBeNull();
+
+    unmount();
+    setShownAlternatives([]);
+    renderPage();
+
+    expect(document.getElementById("similar")).not.toBeNull();
+    expect(
+      document.querySelector('a[href="#similar"]'),
+    ).not.toBeNull();
+  });
+
+  it("каждый пункт оглавления ведёт к существующему разделу (§16)", async () => {
+    mockedUseBook.mockReturnValue({
+      data: {
+        ...bookPageData,
+        book: {
+          ...bookPageData.book,
+          readingGuide: {
+            short_hook: "Короткая суть романа о мечте",
+            target_audience: "Тем, кто любит тихую прозу о несбыточном",
+            friction_points: "Медленное начало и много имён",
+            reading_pace: "Средний темп",
+            difficulty: "Легкое чтение",
+            vibe: "Меланхолия",
+            key_takeaways: ["Мечта и цена", "Америка двадцатых"],
+          },
+        },
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+
+    renderPage();
+
+    const anchors = screen
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href") ?? "")
+      .filter((href) => href.startsWith("#"));
+
+    expect(anchors.length).toBeGreaterThan(0);
+    for (const href of anchors) {
+      expect(
+        document.querySelectorAll(href),
+        `пункт оглавления ${href} без цели в DOM`,
+      ).toHaveLength(1);
+    }
   });
 });

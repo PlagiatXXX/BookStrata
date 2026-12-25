@@ -9,6 +9,7 @@ import { BookToc } from "../BookToc";
 import { BookTocMobile } from "../BookTocMobile";
 import { buildTocItems } from "../toc/buildTocItems";
 import { useActiveSection } from "../toc/useActiveSection";
+import { useVisibleSimilarBooks } from "@/features/book-match/hooks/useVisibleSimilarBooks";
 import { getAffiliateLinks } from "@/lib/affiliateLinks";
 import type { BookPageViewProps } from "../BookPageTypes";
 import { ComicHero } from "./sections/ComicHero";
@@ -48,6 +49,10 @@ export function BookPageComic(props: BookPageViewProps) {
   const hasContext = restFacts.length > 0;
   const affiliateLinks = getAffiliateLinks(book);
 
+  // §8: состояние сетки похожих живёт здесь — и оглавление, и раздел смотрят
+  // на один и тот же отфильтрованный список (ревью 25.12, замечание №21).
+  const similar = useVisibleSimilarBooks(data.similarBooks);
+
   // Оглавление: те же правила и порядок, что в варианте A (§1)
   const tocItems = buildTocItems({
     hasContext,
@@ -57,7 +62,7 @@ export function BookPageComic(props: BookPageViewProps) {
     hasMatch: Boolean(book.readingProfile),
     commentsTotal: comments.total,
     hasOtherBooksByAuthor: data.otherBooksByAuthor.length > 0,
-    similarBooksCount: data.similarBooks.length,
+    similarBooksCount: similar.visible.length,
     tierListsCount: data.tierLists.length,
     collectionsCount: data.collections.length,
     celebritiesCount: data.celebrities.length,
@@ -152,6 +157,7 @@ export function BookPageComic(props: BookPageViewProps) {
               {/* 8. Книги автора, похожие, тир-листы, подборки и знаменитости */}
               <ComicRelatedBlocks
                 data={data}
+                similar={similar}
                 onOpenTierListDropdown={() => {
                   window.scrollTo({ top: 0, behavior: "smooth" });
                   onOpenTierListDropdown();

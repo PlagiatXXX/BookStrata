@@ -156,6 +156,53 @@ describe("getBookPageData", () => {
     });
   });
 
+  it("собирает tierLists/collections/celebrities только публичные", async () => {
+    (prisma.book.findUnique as any).mockResolvedValue(publishedBook);
+    // Тир-листы матчатся по названию+автору через $queryRaw (решение 17.08)
+    (prisma.$queryRaw as any).mockResolvedValue([
+      { id: "t1", slug: "t-1", title: "Лист", isPublic: true, likesCount: 5 },
+    ]);
+    (prisma.collection.findMany as any).mockResolvedValue([
+      { id: 5, slug: "col-5", title: "Подборка", type: "literary" },
+    ]);
+    (prisma.celebrity.findMany as any).mockResolvedValue([
+      { id: 7, slug: "cel-7", name: "Знаменитость" },
+    ]);
+    (prisma.book.findMany as any).mockResolvedValue([]);
+    (prisma.bookComment.findMany as any).mockResolvedValue([]);
+    (prisma.bookComment.count as any).mockResolvedValue(0);
+    (prisma.bookLike.findUnique as any).mockResolvedValue(null);
+
+    const page = await getBookPageData("voyna-i-mir", 1);
+
+    expect(page).not.toBeNull();
+    expect(asBookPage(page).tierLists).toHaveLength(1);
+    expect(asBookPage(page).collections).toHaveLength(1);
+    expect(asBookPage(page).celebrities).toHaveLength(1);
+    expect(asBookPage(page).book.animatedCoverUrl).toBe("/animated.mp4");
+    expect(asBookPage(page).book.pageCount).toBe(512);
+    // Фильтры видимости в where
+    expect(
+      (prisma.collection.findMany as any).mock.calls[0][0].where.isPublished,
+    ).toBe(true);
+    expect(
+      (prisma.celebrity.findMany as any).mock.calls[0][0].where.isPublished,
+    ).toBe(true);
+    expect(
+      (prisma.collection.findMany as any).mock.calls[0][0].where.catalogBooks
+        .some.bookId,
+    ).toBe(1);
+    // SQL-запрос тир-листов: только публичные + нормализованные title/author книги
+    const sqlCall = (prisma.$queryRaw as any).mock.calls[0];
+    expect(sqlCall[0].join(" ")).toContain("FROM tier_lists tl");
+    expect(sqlCall[0].join(" ")).toContain("tl.is_public = true");
+    expect(sqlCall[0].join(" ")).toContain("ORDER BY tl.likes_count DESC");
+    expect(sqlCall[0].join(" ")).toContain("regexp_replace");
+    // Нормализованные значения title/author передаются параметрами
+    expect(sqlCall).toContain("война и мир");
+    expect(sqlCall).toContain("лев толстой");
+  });
+
   it("similarBooks: передаёт книгу и читателя в §8-модуль и отдаёт его карточки", async () => {
     (prisma.book.findUnique as any).mockResolvedValue(publishedBook);
     (prisma.book.findMany as any).mockResolvedValue([]);

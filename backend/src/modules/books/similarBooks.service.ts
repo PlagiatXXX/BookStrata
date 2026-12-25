@@ -13,6 +13,16 @@
 import { prisma } from "../../lib/prisma.js";
 import { validateReadingProfile } from "./readingProfile.schema.js";
 import { matchScore, type UserMood } from "./readingMatch.service.js";
+import { scanCandidates } from "./candidateScan.js";
+
+/** Сколько похожих книг показывает страница (§8: 4 → 8 → 12) */
+export const SIMILAR_BOOKS_MAX = 12;
+/**
+ * Резерв под альтернативы BookMatch: клиент исключает показанные там книги,
+ * поэтому сервер отдаёт 12 + 3, иначе сетка «Похожие книги» просядет (№20).
+ * Число совпадает с лимитом альтернатив BookMatch (useMatchedBooks, limit 3).
+ */
+export const SIMILAR_BOOKS_RESERVE = 3;
 
 export interface SimilarBookCard {
   id: number;
@@ -46,13 +56,21 @@ interface CandidateRow {
   readingProfile: unknown;
 }
 
-/** Косинусная мера для множеств: |общие| / √(|A|·|B|), от 0 до 1. */
+/**
+ * Косинусная мера для множеств: |A∩B| / √(|A|·|B|), от 0 до 1.
+ * Обе стороны приводятся к уникальным значениям: повтор тега не должен
+ * раздувать меру выше единицы (ревью 25.12, замечание №23).
+ */
 export function setCosine(a: string[], b: string[]): number | null {
-  if (a.length === 0 || b.length === 0) return null;
+  const setA = new Set(a);
   const setB = new Set(b);
-  const common = a.filter((value) => setB.has(value)).length;
+  if (setA.size === 0 || setB.size === 0) return null;
+  let common = 0;
+  for (const value of setA) {
+    if (setB.has(value)) common += 1;
+  }
   if (common === 0) return 0;
-  return common / Math.sqrt(a.length * b.length);
+  return common / Math.sqrt(setA.size * setB.size);
 }
 
 interface WeightedCriterion {
@@ -110,7 +128,7 @@ export async function getSimilarBooks(
     seriesId,
     userId,
     dnaMood,
-    limit = 12,
+    limit = SIMILAR_BOOKS_MAX + SIMILAR_BOOKS_RESERVE,
   } = options;
 
   // Сравнивать не с чем: у самой книги нет ни тегов, ни жанра.
@@ -133,23 +151,27 @@ export async function getSimilarBooks(
     ],
   };
 
-  const rows = (await prisma.book.findMany({
-    where,
-    select: {
-      id: true,
-      slug: true,
-      title: true,
-      author: true,
-      coverImageUrl: true,
-      genre: true,
-      tags: true,
-      rating: true,
-      publishedYear: true,
-      seriesId: true,
-      readingProfile: true,
-    },
-    take: 60,
-  })) as CandidateRow[];
+  // Кандидатов читаем порциями до потолка, а не «первые 60»: иначе порядок
+  // записей в базе решает, кого вообще увидит алгоритм (замечание №22).
+  const { rows } = await scanCandidates<CandidateRow>((args) =>
+    prisma.book.findMany({
+      where,
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        author: true,
+        coverImageUrl: true,
+        genre: true,
+        tags: true,
+        rating: true,
+        publishedYear: true,
+        seriesId: true,
+        readingProfile: true,
+      },
+      ...args,
+    }) as Promise<CandidateRow[]>,
+  );
 
   const candidates = rows.filter((row) => row.tags.length > 0 || Boolean(row.genre));
   if (candidates.length === 0) return { cards: [], hidden: false };
@@ -190,7 +212,10 @@ export async function getSimilarBooks(
   }
 
   const scored = candidates.map((row) => {
-    const commonTags = tags.filter((tag) => row.tags.includes(tag)).slice(0, 3);
+    const commonTags = [...new Set(tags.filter((tag) => row.tags.includes(tag)))].slice(
+      0,
+      3,
+    );
 
     let bookMatch: number | null = null;
     if (dnaMood && row.readingProfile != null) {

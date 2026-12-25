@@ -115,6 +115,12 @@ export function BookPageClassic({
   const affiliateLinks = getAffiliateLinks(book);
   const insights = book.bookInsights;
   // Оглавление: тот же порядок, что и разделы на странице (§1)
+  // §8: 4 → 8 → 12 с раскрытием и сворачиванием; показанные альтернативы BookMatch
+  // исключаются, глубина раскрытия при пересчёте совместимости сохраняется.
+  // Считаем ДО оглавления: пункт «Похожие книги» должен появляться ровно тогда,
+  // когда раздел реально отрисован (ревью 25.12, замечание №21).
+  const similar = useVisibleSimilarBooks(similarBooks);
+
   const tocItems = buildTocItems({
     hasContext,
     hasGuide: Boolean(book.readingGuide),
@@ -123,16 +129,13 @@ export function BookPageClassic({
     hasMatch: Boolean(book.readingProfile),
     commentsTotal: comments.total,
     hasOtherBooksByAuthor: otherBooksByAuthor.length > 0,
-    similarBooksCount: similarBooks.length,
+    similarBooksCount: similar.visible.length,
     tierListsCount: tierLists.length,
     collectionsCount: collections.length,
     celebritiesCount: celebrities.length,
   });
   const tocIds = tocItems.map((item) => item.id);
   const { activeId, select: selectTocItem } = useActiveSection(tocIds);
-  // §8: 4 → 8 → 12 с раскрытием и сворачиванием; показанные альтернативы BookMatch
-  // исключаются, глубина раскрытия при пересчёте совместимости сохраняется.
-  const similar = useVisibleSimilarBooks(similarBooks);
 
   return (
     <div className="book-page" data-book-variant="A">

@@ -33,7 +33,8 @@ describe("useVisibleSimilarBooks (§8)", () => {
 
     act(() => result.current.showMore());
     expect(result.current.visible).toHaveLength(12);
-    expect(result.current.hasMore).toBe(true);
+    // На максимуме раскрытия кнопка исчезает, даже если кандидатов больше
+    expect(result.current.hasMore).toBe(false);
   });
 
   it("сворачивает до первых четырёх", () => {
@@ -72,6 +73,18 @@ describe("useVisibleSimilarBooks (§8)", () => {
       "book-1",
     );
     expect(result.current.visible.at(-1)?.slug).toBe("book-8");
+  });
+
+  it("резерв под альтернативы BookMatch закрывает просадку сетки (№20)", () => {
+    // Сервер отдал 15 = 12 + 3 в резерв; три книги совпали с альтернативами
+    setShownAlternatives(["book-1", "book-2", "book-3"]);
+    const { result } = renderHook(() => useVisibleSimilarBooks(books(15)));
+
+    act(() => result.current.showMore());
+    act(() => result.current.showMore());
+
+    expect(result.current.visible).toHaveLength(12);
+    expect(result.current.hasMore).toBe(false);
   });
 
   it("без книг ничего не показывает", () => {

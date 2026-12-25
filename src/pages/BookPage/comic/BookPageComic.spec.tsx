@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import type { BookPageData } from "@/lib/bookApi";
 import type { BookPageViewProps } from "../BookPageTypes";
 import { BookPageComic } from "./BookPageComic";
+import { setShownAlternatives } from "@/features/book-match/alternativesShown";
 
 vi.mock("@/ui/Header", () => ({ Header: () => null }));
 vi.mock("@/ui/Footer", () => ({ Footer: () => <footer>Footer</footer> }));
@@ -681,5 +682,74 @@ describe("BookPageComic (Вариант B)", () => {
     expect(link.getAttribute("href")).toBe(
       `/authors/${fullData.author?.slug ?? ""}`,
     );
+  });
+
+  it("оглавление и раздел похожих используют одно состояние (§21, вариант B)", () => {
+    const data = {
+      ...fullData,
+      similarBooks: [
+        {
+          id: 1,
+          slug: "similar-1",
+          title: "Похожая 1",
+          author: "Автор 3",
+          coverImageUrl: "",
+          genre: "Фэнтези",
+          tags: ["магия"],
+          rating: null,
+          publishedYear: 2020,
+          commonTags: ["магия"],
+        },
+      ],
+    };
+
+    setShownAlternatives(["similar-1"]);
+    const { unmount } = renderComic(makeProps({ data }));
+
+    expect(document.getElementById("similar")).toBeNull();
+    expect(document.querySelector('a[href="#similar"]')).toBeNull();
+
+    unmount();
+    setShownAlternatives([]);
+    renderComic(makeProps({ data }));
+
+    expect(document.getElementById("similar")).not.toBeNull();
+    expect(document.querySelector('a[href="#similar"]')).not.toBeNull();
+  });
+
+  it("каждый пункт оглавления ведёт к существующему разделу (§16)", () => {
+    const { unmount } = renderComic(makeProps());
+    expect(
+      screen.getAllByRole("link").some((l) => l.getAttribute("href") === "#match"),
+    ).toBe(true);
+
+    const anchors = screen
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href") ?? "")
+      .filter((href) => href.startsWith("#"));
+
+    expect(anchors.length).toBeGreaterThan(0);
+    for (const href of anchors) {
+      expect(
+        document.querySelectorAll(href),
+        `пункт оглавления ${href} без цели в DOM`,
+      ).toHaveLength(1);
+    }
+
+    // Тот же инвариант для книги без профиля чтения: пункт про BookMatch скрыт
+    unmount();
+    renderComic(
+      makeProps({
+        data: { ...fullData, book: { ...fullData.book, readingProfile: null } },
+      }),
+    );
+    const withoutProfile = screen
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href") ?? "")
+      .filter((href) => href.startsWith("#"));
+    expect(withoutProfile).not.toContain("#match");
+    for (const href of withoutProfile) {
+      expect(document.querySelectorAll(href)).toHaveLength(1);
+    }
   });
 });

@@ -1,7 +1,7 @@
 import { useEffect, useState, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import type { BookCard, BookPageData } from "@/lib/bookApi";
-import { useVisibleSimilarBooks } from "@/features/book-match/hooks/useVisibleSimilarBooks";
+import type { SimilarBooksState } from "@/features/book-match/hooks/useVisibleSimilarBooks";
 import { rememberBookReturnScroll } from "@/utils/bookNavigation";
 import { Icon } from "@/components/Icon";
 import { ComicButton, ComicSectionTitle } from "../ui/ComicPrimitives";
@@ -10,26 +10,25 @@ import type { ShelfBookData, ShelfStatus } from "@/lib/shelfApi";
 
 interface ComicRelatedBlocksProps {
   data: BookPageData;
+  /** Состояние сетки похожих — общее с оглавлением (§8, замечание №21) */
+  similar: SimilarBooksState<BookCard>;
   onOpenTierListDropdown: () => void;
 }
 
 export function ComicRelatedBlocks({
   data,
+  similar,
   onOpenTierListDropdown,
 }: ComicRelatedBlocksProps) {
   const {
     author,
     series,
     otherBooksByAuthor,
-    similarBooks,
     tierLists,
     collections,
     celebrities,
     otherBooksByAuthorTotal,
   } = data;
-
-  // §8: 4 → 8 → 12; показанные альтернативы BookMatch исключаются
-  const similar = useVisibleSimilarBooks(similarBooks);
 
   return (
     <>

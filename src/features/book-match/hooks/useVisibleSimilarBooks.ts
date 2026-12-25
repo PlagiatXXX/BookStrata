@@ -16,7 +16,17 @@ interface SimilarBookLike {
   slug: string | null;
 }
 
-export function useVisibleSimilarBooks<T extends SimilarBookLike>(books: T[]) {
+export interface SimilarBooksState<T extends SimilarBookLike = SimilarBookLike> {
+  visible: T[];
+  hasMore: boolean;
+  canCollapse: boolean;
+  showMore: () => void;
+  collapse: () => void;
+}
+
+export function useVisibleSimilarBooks<T extends SimilarBookLike>(
+  books: T[],
+): SimilarBooksState<T> {
   const shown = useSyncExternalStore(
     subscribeShownAlternatives,
     getShownAlternatives,
@@ -42,7 +52,10 @@ export function useVisibleSimilarBooks<T extends SimilarBookLike>(books: T[]) {
 
   return {
     visible,
-    hasMore: pool.length > visible.length,
+    // Раскрытие упирается в максимум 12: даже если сервер прислал резерв под
+    // альтернативы BookMatch, кнопка «Показать ещё» на 12-й карточке исчезает (№20).
+    hasMore:
+      visible.length < SIMILAR_MAX && pool.length > visible.length,
     canCollapse: depth > SIMILAR_STEP,
     showMore,
     collapse,
