@@ -709,7 +709,10 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
   }
   if (data.genre !== undefined) updateData.genre = data.genre?.trim() || null;
   if (data.tags !== undefined) {
-    updateData.tags = data.tags.map((t) => t.trim()).filter(Boolean);
+    // Теги — множество: повторы ломают косинусную меру сходства (§8, №23)
+    updateData.tags = [
+      ...new Set(data.tags.map((t) => t.trim()).filter(Boolean)),
+    ];
   }
   const coverChanged =
     data.coverImageUrl !== undefined &&
