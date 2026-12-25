@@ -1818,4 +1818,90 @@ describe("buildDescriptionSnippet", () => {
       "Дюна — Фрэнк Герберт: Найди книги в тир-листах и подборках BookStrata.",
     );
   });
+
+  it("другие книги автора: бейдж «Продолжение» и процент BookMatch (§7)", () => {
+    mockedUseBook.mockReturnValue({
+      data: {
+        ...bookPageData,
+        otherBooksByAuthor: [
+          {
+            id: 11,
+            slug: "poslednij-magnat",
+            title: "Последний магнат",
+            author: "Ф. Скотт Фицджеральд",
+            coverImageUrl: "/m.jpg",
+            genre: "Классика",
+            tags: [],
+            rating: null,
+            publishedYear: 1941,
+            matchScore: 84,
+            shelfStatus: "want_to_read",
+            isSeriesContinuation: true,
+          },
+          {
+            id: 12,
+            slug: "noch-nezhna",
+            title: "Ночь нежна",
+            author: "Ф. Скотт Фицджеральд",
+            coverImageUrl: "/n.jpg",
+            genre: "Классика",
+            tags: [],
+            rating: null,
+            publishedYear: 1934,
+            matchScore: null,
+            shelfStatus: null,
+            isSeriesContinuation: false,
+          },
+        ],
+        otherBooksByAuthorTotal: 2,
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+
+    renderPage();
+
+    expect(
+      screen.getByRole("heading", { name: "Другие книги автора" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Продолжение")).toBeInTheDocument();
+    expect(screen.getByText("84%")).toBeInTheDocument();
+    // Ссылка «Все книги автора» не нужна: показаны все книги
+    expect(
+      screen.queryByRole("link", { name: /Все книги автора/i }),
+    ).toBeNull();
+  });
+
+  it("другие книги автора: при переполнении появляется «Все книги автора →» (§7)", () => {
+    mockedUseBook.mockReturnValue({
+      data: {
+        ...bookPageData,
+        otherBooksByAuthor: [
+          {
+            id: 11,
+            slug: "poslednij-magnat",
+            title: "Последний магнат",
+            author: "Ф. Скотт Фицджеральд",
+            coverImageUrl: "/m.jpg",
+            genre: "Классика",
+            tags: [],
+            rating: null,
+            publishedYear: 1941,
+            shelfStatus: null,
+            isSeriesContinuation: false,
+          },
+        ],
+        otherBooksByAuthorTotal: 6,
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+
+    renderPage();
+
+    const link = screen.getByRole("link", { name: /Все книги автора/i });
+    expect(link).toHaveAttribute("href", "/authors/f-skott-fitsdzherald");
+  });
 });

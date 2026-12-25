@@ -32,6 +32,8 @@ vi.mock("../../lib/prisma.js", () => ({
     celebrity: { findMany: vi.fn() },
     bookComment: { findMany: vi.fn(), count: vi.fn() },
     bookLike: { findUnique: vi.fn() },
+    bookStatus: { findMany: vi.fn() },
+    bookRating: { findMany: vi.fn() },
     bookSlugHistory: { findUnique: vi.fn() },
     readingDna: { findUnique: vi.fn() },
     $queryRaw: vi.fn(),
@@ -50,6 +52,22 @@ function asBookPage(
   }
   return page;
 }
+
+/** Кандидат «Других книг автора» — полный набор полей карточки §7. */
+const authorBookRow = {
+  id: 11,
+  slug: "anna-karenina",
+  title: "Анна Каренина",
+  author: "Лев Толстой",
+  coverImageUrl: "/ak.jpg",
+  genre: "Классика",
+  tags: ["роман"],
+  rating: 9,
+  publishedYear: 1877,
+  seriesId: null,
+  seriesOrder: null,
+  readingProfile: null,
+};
 
 const publishedBook = {
   id: 1,
@@ -79,6 +97,8 @@ const draftBook = {
 
 describe("getBookPageData", () => {
   beforeEach(() => {
+    (prisma.bookStatus.findMany as any).mockResolvedValue([]);
+    (prisma.bookRating.findMany as any).mockResolvedValue([]);
     vi.clearAllMocks();
     characterMocks.getBookCharactersView.mockReset();
     characterMocks.getBookCharactersView.mockResolvedValue([]);
@@ -299,7 +319,9 @@ describe("getBookPageData", () => {
 
   it("similarBooks: AND статуса + OR по жанру/тегам, лимит 8, без книг автора", async () => {
     (prisma.book.findUnique as any).mockResolvedValue(publishedBook);
-    (prisma.book.findMany as any).mockResolvedValue([{ id: 3 }]);
+    (prisma.book.findMany as any)
+      .mockResolvedValueOnce([{ id: 3, slug: "s", title: "Похожая", author: "Другой", coverImageUrl: null, genre: "Классика", tags: ["роман"], rating: null, publishedYear: null }]) // similarBooks
+      .mockResolvedValueOnce([]); // otherBooksByAuthor
     (prisma.$queryRaw as any).mockResolvedValue([]);
     (prisma.collection.findMany as any).mockResolvedValue([]);
     (prisma.celebrity.findMany as any).mockResolvedValue([]);
@@ -348,7 +370,7 @@ describe("getBookPageData", () => {
     (prisma.book.findUnique as any).mockResolvedValue(publishedBook);
     (prisma.book.findMany as any)
       .mockResolvedValueOnce([]) // similarBooks
-      .mockResolvedValueOnce([{ id: 11 }]); // otherBooksByAuthor
+      .mockResolvedValueOnce([authorBookRow]); // otherBooksByAuthor
     (prisma.$queryRaw as any).mockResolvedValue([]);
     (prisma.collection.findMany as any).mockResolvedValue([]);
     (prisma.celebrity.findMany as any).mockResolvedValue([]);
@@ -364,7 +386,9 @@ describe("getBookPageData", () => {
     ]);
     expect(otherArgs[0].where.id.not).toBe(1);
     expect(otherArgs[0].where.status).toBe("published");
-    expect(otherArgs[0].take).toBe(4);
+    // Кандидатов читаем с запасом: порядок §7 считается в authorBooks.service
+    expect(otherArgs[0].take).toBe(60);
+    expect(otherArgs[0].orderBy).toEqual([{ id: "asc" }]);
     expect(asBookPage(page).otherBooksByAuthor).toHaveLength(1);
   });
 
@@ -373,7 +397,7 @@ describe("getBookPageData", () => {
     (prisma.book.findUnique as any).mockResolvedValue(bookWithoutAuthorId);
     (prisma.book.findMany as any)
       .mockResolvedValueOnce([]) // similarBooks
-      .mockResolvedValueOnce([{ id: 11 }]); // otherBooksByAuthor
+      .mockResolvedValueOnce([authorBookRow]); // otherBooksByAuthor
     (prisma.$queryRaw as any).mockResolvedValue([]);
     (prisma.collection.findMany as any).mockResolvedValue([]);
     (prisma.celebrity.findMany as any).mockResolvedValue([]);

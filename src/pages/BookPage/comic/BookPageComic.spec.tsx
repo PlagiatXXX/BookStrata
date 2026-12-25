@@ -647,4 +647,39 @@ describe("BookPageComic (Вариант B)", () => {
     // Подсказки для старта обсуждения при 0 комментариев
     expect(screen.getByText("идея для старта")).toBeInTheDocument();
   });
+
+  it("другие книги автора: бейджи и ссылка на библиографию (§7, вариант B)", () => {
+    const data = {
+      ...fullData,
+      otherBooksByAuthor: [
+        {
+          id: 11,
+          slug: "novaya-chast",
+          title: "Новая часть",
+          author: "Автор",
+          coverImageUrl: "",
+          genre: "Фэнтези",
+          tags: [],
+          rating: null,
+          publishedYear: 2025,
+          matchScore: 77,
+          shelfStatus: "want_to_read" as const,
+          isSeriesContinuation: true,
+        },
+      ],
+      otherBooksByAuthorTotal: 5,
+    };
+    renderComic(makeProps({ data }));
+
+    // Бейдж — именно span, а не заголовок соседней карточки прототипа
+    const badge = screen
+      .getAllByText("Продолжение")
+      .find((node) => node.tagName.toLowerCase() === "span");
+    expect(badge).toBeDefined();
+    expect(screen.getByText("77%")).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: /Все книги автора/i });
+    expect(link.getAttribute("href")).toBe(
+      `/authors/${fullData.author?.slug ?? ""}`,
+    );
+  });
 });

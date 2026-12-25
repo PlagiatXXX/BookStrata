@@ -17,12 +17,14 @@ export function ComicRelatedBlocks({
   onOpenTierListDropdown,
 }: ComicRelatedBlocksProps) {
   const {
+    author,
     series,
     otherBooksByAuthor,
     similarBooks,
     tierLists,
     collections,
     celebrities,
+    otherBooksByAuthorTotal,
   } = data;
 
   return (
@@ -39,9 +41,28 @@ export function ComicRelatedBlocks({
                   : undefined
               }
             />
+            {/* §7: ссылка на библиографию — когда карточек больше, чем помещается */}
+            {author?.slug &&
+              (otherBooksByAuthorTotal ?? otherBooksByAuthor.length) >
+                otherBooksByAuthor.length && (
+                <Link
+                  to={`/authors/${author.slug}`}
+                  data-analytics="cta.book.author_all"
+                  className="bpc-font-comic inline-block -mt-2 mb-3 text-xs text-(--bpc-yellow) hover:underline"
+                >
+                  Все книги автора →
+                </Link>
+              )}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6 pt-3">
               {otherBooksByAuthor.map((b) => (
-                <ComicBookCardLink key={b.id} book={b} />
+                <ComicBookCardLink
+                  key={b.id}
+                  book={b}
+                  badges={{
+                    continuation: b.isSeriesContinuation,
+                    matchScore: b.matchScore ?? null,
+                  }}
+                />
               ))}
             </div>
           </div>
@@ -197,12 +218,27 @@ export function ComicRelatedBlocks({
   );
 }
 
-function ComicBookCardLink({ book }: { book: BookCard }) {
+interface ComicCardBadges {
+  /** Следующая часть цикла (§7) */
+  continuation?: boolean;
+  /** Процент BookMatch; null — не показываем */
+  matchScore?: number | null;
+}
+
+function ComicBookCardLink({
+  book,
+  analytics = "cta.book.similar_click",
+  badges,
+}: {
+  book: BookCard;
+  analytics?: string;
+  badges?: ComicCardBadges;
+}) {
   if (!book.slug) return null;
   return (
     <Link
       to={`/books/${book.slug}`}
-      data-analytics="cta.book.similar_click"
+      data-analytics={analytics}
       data-analytics-value="B"
       onClick={rememberBookReturnScroll}
       className="bpc-book-card group no-underline flex flex-col"
@@ -234,6 +270,18 @@ function ComicBookCardLink({ book }: { book: BookCard }) {
         {book.rating != null && book.rating > 0 && (
           <span className="absolute -top-2.5 -right-2 z-10 bg-(--bpc-yellow) text-(--bpc-grape) border-2 border-white px-2 py-0.5 bpc-font-comic text-[10.5px] shadow-[3px_3px_0_rgba(0,0,0,0.45)] rotate-3">
             ★ {book.rating.toFixed(1)}
+          </span>
+        )}
+
+        {/* §7: продолжение цикла и процент BookMatch */}
+        {badges?.continuation && (
+          <span className="absolute top-2 left-2 z-10 bg-(--bpc-green) text-white border-2 border-white px-2 py-0.5 bpc-font-comic text-[9.5px] shadow-[3px_3px_0_rgba(0,0,0,0.4)] -rotate-2">
+            Продолжение
+          </span>
+        )}
+        {badges?.matchScore != null && (
+          <span className="absolute top-2 right-2 z-10 bg-(--bpc-ink) text-(--bpc-yellow) border-2 border-(--bpc-yellow) px-2 py-0.5 bpc-font-comic text-[10px] shadow-[3px_3px_0_rgba(0,0,0,0.4)] rotate-2">
+            {badges.matchScore}%
           </span>
         )}
 

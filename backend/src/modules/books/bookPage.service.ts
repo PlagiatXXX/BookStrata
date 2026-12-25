@@ -11,6 +11,10 @@ import {
   type ReadingStatusCounts,
 } from "./bookReadingVotes.service.js";
 import { getUserDnaMood, matchScore, type UserMood } from "./readingMatch.service.js";
+import {
+  getOtherBooksByAuthor,
+  type AuthorBookCard,
+} from "./authorBooks.service.js";
 import { formatBookComment, type FormattedBookComment } from "./bookComment.service.js";
 import {
   getBookCharactersView,
@@ -97,7 +101,10 @@ export interface BookPageData {
   collections: { id: number; slug: string; title: string; type: string }[];
   celebrities: { id: number; slug: string; name: string }[];
   similarBooks: unknown[];
-  otherBooksByAuthor: unknown[];
+  /** До четырёх других книг автора в порядке §7 (продолжение цикла, полка, ДНК) */
+  otherBooksByAuthor: AuthorBookCard[];
+  /** Всего других книг автора — для ссылки «Все книги автора →» */
+  otherBooksByAuthorTotal: number;
   /** Свои тир-листы пользователя и место этой книги в них (для меню «В тир-лист») */
   myTierListMemberships: BookPageTierListMembership[];
   comments: { items: BookPageComment[]; total: number };
@@ -141,6 +148,7 @@ export async function getBookPageData(
       contextChain: true,
       readingGuide: true,
       bookInsights: true,
+      seriesId: true,
       seriesOrder: true,
       seriesRole: true,
       readingProfile: true,
@@ -235,7 +243,6 @@ export async function getBookPageData(
     collections,
     celebrities,
     similarBooks,
-    otherBooksByAuthor,
     comments,
     commentsTotal,
     characters,
@@ -286,33 +293,6 @@ export async function getBookPageData(
       orderBy: [{ likesCount: "desc" }, { publishedAt: "desc" }],
       take: 8,
     }),
-    authorId || book.author
-      ? prisma.book.findMany({
-          where: {
-            status: "published",
-            id: { not: id },
-            OR: [
-              ...(authorId ? [{ authorId }] : []),
-              ...(book.author
-                ? [
-                    {
-                      author: {
-                        equals: book.author,
-                        mode: "insensitive" as const,
-                      },
-                    },
-                  ]
-                : []),
-            ],
-          },
-          select: bookCardSelect,
-          orderBy: [
-            { placements: { _count: "desc" } },
-            { publishedAt: "desc" },
-          ],
-          take: 4,
-        })
-      : Promise.resolve([]),
     prisma.bookComment.findMany({
       where: { bookId: id },
       orderBy: { createdAt: "desc" },
@@ -374,6 +354,21 @@ export async function getBookPageData(
         `
       : Promise.resolve([]),
   ]);
+
+  // Другие книги автора (§7): порядок считается модулем authorBooks.service —
+  // продолжение цикла, приоритет полки, совместимость, равенства по рейтингу.
+  const { cards: otherBooksByAuthor, total: otherBooksByAuthorTotal } =
+    await getOtherBooksByAuthor({
+      bookId: id,
+      authorId,
+      author: book.author,
+      genre,
+      tags,
+      seriesId: book.seriesId ?? null,
+      seriesOrder: book.seriesOrder ?? null,
+      userId,
+      dnaMood,
+    });
 
   // Похожие книги: добавляем matchScore по Книжному ДНК, если он есть.
   // readingProfile — служебное поле для расчёта, в ответ не отдаём.
@@ -442,6 +437,7 @@ export async function getBookPageData(
     celebrities,
     similarBooks: similarCards,
     otherBooksByAuthor,
+    otherBooksByAuthorTotal,
     myTierListMemberships,
     comments: { items: comments.map(formatBookComment), total: commentsTotal },
     characters,

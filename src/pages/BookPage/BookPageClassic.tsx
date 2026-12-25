@@ -97,6 +97,7 @@ export function BookPageClassic({
     celebrities,
     similarBooks,
     otherBooksByAuthor,
+    otherBooksByAuthorTotal,
     comments,
     characters = [],
   } = data;
@@ -654,12 +655,33 @@ export function BookPageClassic({
                   id="author-books"
                   className="relative scroll-mt-24 py-6 md:py-8"
                 >
-                  <h2 className="bp-display mb-6 text-xl text-white md:text-2xl">
-                    Другие книги автора
-                  </h2>
+                  <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3">
+                    <h2 className="bp-display text-xl text-white md:text-2xl">
+                      Другие книги автора
+                    </h2>
+                    {/* §7: ссылка нужна только когда карточек больше, чем помещается */}
+                    {author?.slug &&
+                      (otherBooksByAuthorTotal ?? otherBooksByAuthor.length) > otherBooksByAuthor.length && (
+                        <Link
+                          to={`/authors/${author.slug}`}
+                          data-analytics="cta.book.author_all"
+                          className="bp-font-label text-xs font-bold text-(--bp-primary) transition-colors hover:text-white"
+                        >
+                          Все книги автора →
+                        </Link>
+                      )}
+                  </div>
                   <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
                     {otherBooksByAuthor.map((b) => (
-                      <BookCardLink key={b.id} book={b} />
+                      <BookCardLink
+                        key={b.id}
+                        book={b}
+                        analytics="cta.book.author_book_click"
+                        badges={{
+                          continuation: b.isSeriesContinuation,
+                          matchScore: b.matchScore ?? null,
+                        }}
+                      />
                     ))}
                   </div>
                 </section>
@@ -857,17 +879,32 @@ export function BookPageClassic({
   );
 }
 
-function BookCardLink({ book }: { book: BookCard }) {
+interface BookCardBadges {
+  /** Следующая часть цикла (§7) */
+  continuation?: boolean;
+  /** Процент BookMatch; null — не показываем */
+  matchScore?: number | null;
+}
+
+function BookCardLink({
+  book,
+  analytics = "cta.book.similar_click",
+  badges,
+}: {
+  book: BookCard;
+  analytics?: string;
+  badges?: BookCardBadges;
+}) {
   if (!book.slug) return null;
   return (
     <Link
       to={`/books/${book.slug}`}
-      data-analytics="cta.book.similar_click"
+      data-analytics={analytics}
       data-analytics-value="A"
       onClick={rememberBookReturnScroll}
       className="group block transition-all duration-500 ease-out hover:-translate-y-3 hover:scale-[1.02]"
     >
-      <div className="bp-book-hover-lift mb-3 aspect-2/3 overflow-hidden rounded-lg border border-white/10 shadow-lg">
+      <div className="relative bp-book-hover-lift mb-3 aspect-2/3 overflow-hidden rounded-lg border border-white/10 shadow-lg">
         {book.coverImageUrl ? (
           <img
             src={book.coverImageUrl}
@@ -882,6 +919,16 @@ function BookCardLink({ book }: { book: BookCard }) {
               {book.title}
             </span>
           </div>
+        )}
+        {badges?.continuation && (
+          <span className="absolute left-2 top-2 rounded-full bg-(--bp-primary) px-2 py-0.5 bp-font-label text-[10px] font-bold uppercase tracking-[0.06em] text-white shadow-md">
+            Продолжение
+          </span>
+        )}
+        {badges?.matchScore != null && (
+          <span className="absolute right-2 top-2 rounded-full bg-black/70 px-2 py-0.5 bp-font-mono text-[11px] font-bold text-emerald-300 backdrop-blur-sm">
+            {badges.matchScore}%
+          </span>
         )}
       </div>
       <h3 className="line-clamp-1 text-sm font-semibold text-white/90 transition-colors group-hover:text-(--bp-primary)">

@@ -138,6 +138,17 @@ export interface BookCard {
   matchScore?: number;
 }
 
+/** Статус книги на полке читателя (в «Других книгах автора», §7) */
+export type AuthorBookShelfStatus = "want_to_read" | "reading" | "read" | "anhol" | null;
+
+/** Карточка «Другие книги автора» (§7): полка, продолжение цикла, BookMatch */
+export interface AuthorBookCard extends BookCard {
+  matchScore?: number;
+  shelfStatus: AuthorBookShelfStatus;
+  /** Следующая часть цикла после текущей книги */
+  isSeriesContinuation?: boolean;
+}
+
 /** Накопительные голоса за книгу по статусам чтения */
 export interface ReadingStatusCounts {
   wantToRead: number;
@@ -277,7 +288,10 @@ export interface BookPageData {
   collections: { id: number; slug: string; title: string; type: string }[];
   celebrities: { id: number; slug: string; name: string }[];
   similarBooks: BookCard[];
-  otherBooksByAuthor: BookCard[];
+  /** До четырёх других книг автора в порядке §7 */
+  otherBooksByAuthor: AuthorBookCard[];
+  /** Всего других книг автора — показывать «Все книги автора →», если больше четырёх */
+  otherBooksByAuthorTotal?: number;
   /**
    * Свои тир-листы пользователя и место этой книги в каждом из них
    * (меню «В тир-лист» / «В тир-листах: N»). Пустой массив для гостя.
