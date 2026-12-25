@@ -1,16 +1,15 @@
 // backend/src/modules/books/bookPage.service.ts
-import type { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { normTitleForSql } from "../tier-lists/tierList.books.service.js";
 import type { ReadingGuide } from "./readingGuide.schema.js";
 import type { BookInsights } from "./bookInsights.schema.js";
-import { validateReadingProfile, type ReadingProfile } from "./readingProfile.schema.js";
+import type { ReadingProfile } from "./readingProfile.schema.js";
 import {
   getReadingStatusCounts,
   syncBookReadingVotes,
   type ReadingStatusCounts,
 } from "./bookReadingVotes.service.js";
-import { getUserDnaMood, matchScore, type UserMood } from "./readingMatch.service.js";
+import { getUserDnaMood, type UserMood } from "./readingMatch.service.js";
 import {
   getOtherBooksByAuthor,
   type AuthorBookCard,
@@ -296,7 +295,7 @@ export async function getBookPageData(
             )
           LEFT JOIN "Tier" t ON t.id = bp."tierId"
           WHERE tl."userId" = ${userId}
-          ORDER BY tl."updatedAt" DESC, bp.rank ASC NULLS LAST
+          ORDER BY tl.updated_at DESC NULLS LAST, bp.rank ASC NULLS LAST
         `
       : Promise.resolve([]),
   ]);

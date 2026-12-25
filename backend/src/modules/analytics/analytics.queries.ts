@@ -1106,7 +1106,7 @@ export async function queryBookQuestionsReport(
       pb.no_count::int AS no_count,
       pb.already_read_count::int AS already_read_count
     FROM per_book pb
-    LEFT JOIN "books" b ON b."id" = pb.book_id
+    LEFT JOIN "Book" b ON b."id" = pb.book_id
     ORDER BY pb.answered DESC, pb.shown DESC, pb.book_id ASC NULLS LAST
   `);
 }

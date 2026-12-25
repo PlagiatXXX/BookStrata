@@ -50,12 +50,16 @@ const report: BookQuestionsReport = {
   ],
 };
 
-function renderTab(overrides: Partial<BookQuestionsReport> = {}) {
+function renderTab(
+  overrides: Partial<BookQuestionsReport> = {},
+  flags: { isError?: boolean } = {},
+) {
   return render(
     <MemoryRouter>
       <PageUsefulnessTab
         data={{ ...report, ...overrides }}
         isLoading={false}
+        isError={flags.isError}
         days={30}
         sourceGroup="all"
         onFiltersChange={vi.fn()}
@@ -150,5 +154,16 @@ describe("PageUsefulnessTab", () => {
   it("без ответов за период объясняет пустоту", () => {
     renderTab({ questions: [], books: [] });
     expect(screen.getByText("За выбранный период ответов нет.")).toBeInTheDocument();
+  });
+
+  it("сбой запроса не выдаётся за отсутствие ответов (§9.5)", () => {
+    renderTab({ questions: [], books: [] }, { isError: true });
+
+    expect(
+      screen.getByText(/Не удалось загрузить отчёт полезности/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("За выбранный период ответов нет."),
+    ).toBeNull();
   });
 });

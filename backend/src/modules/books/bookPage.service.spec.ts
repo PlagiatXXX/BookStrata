@@ -69,22 +69,6 @@ function asBookPage(
   return page;
 }
 
-/** Кандидат «Других книг автора» — полный набор полей карточки §7. */
-const authorBookRow = {
-  id: 11,
-  slug: "anna-karenina",
-  title: "Анна Каренина",
-  author: "Лев Толстой",
-  coverImageUrl: "/ak.jpg",
-  genre: "Классика",
-  tags: ["роман"],
-  rating: 9,
-  publishedYear: 1877,
-  seriesId: null,
-  seriesOrder: null,
-  readingProfile: null,
-};
-
 const publishedBook = {
   id: 1,
   slug: "voyna-i-mir",

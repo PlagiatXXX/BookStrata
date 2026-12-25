@@ -18,6 +18,8 @@ import { QUESTION_TITLES, formatUsefulness } from "./usefulnessFormat";
 interface PageUsefulnessTabProps {
   data: BookQuestionsReport | undefined;
   isLoading: boolean;
+  /** Запрос отчёта упал — это не «ответов нет», а сбой */
+  isError?: boolean;
   days: number;
   sourceGroup: IntentSurveySourceFilter;
   onFiltersChange: (filters: {
@@ -97,6 +99,7 @@ function BookRow({ row }: { row: BookQuestionBookRow }) {
 export function PageUsefulnessTab({
   data,
   isLoading,
+  isError = false,
   days,
   sourceGroup,
   onFiltersChange,
@@ -169,6 +172,14 @@ export function PageUsefulnessTab({
       {isLoading ? (
         <div className="py-10 text-sm text-gray-400">
           Загружаем отчёт полезности...
+        </div>
+      ) : isError ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-200"
+        >
+          Не удалось загрузить отчёт полезности. Это сбой запроса, а не
+          отсутствие ответов: по этим данным нельзя делать выводы о пилоте.
         </div>
       ) : (
         <>

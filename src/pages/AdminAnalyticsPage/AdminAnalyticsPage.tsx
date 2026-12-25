@@ -363,7 +363,11 @@ export default function AdminAnalyticsPage() {
     placeholderData: keepPreviousData,
   });
 
-  const { data: bookQuestions, isLoading: bookQuestionsLoading } = useQuery({
+  const {
+    data: bookQuestions,
+    isLoading: bookQuestionsLoading,
+    isError: bookQuestionsError,
+  } = useQuery({
     queryKey: [
       "admin-analytics-book-questions",
       intentSurveyDays,
@@ -994,6 +998,7 @@ export default function AdminAnalyticsPage() {
           <PageUsefulnessTab
             data={bookQuestions}
             isLoading={bookQuestionsLoading}
+            isError={bookQuestionsError}
             days={intentSurveyDays}
             sourceGroup={intentSurveySource}
             onFiltersChange={({ days, sourceGroup }) => {

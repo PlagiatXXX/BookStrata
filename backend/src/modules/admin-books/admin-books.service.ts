@@ -772,7 +772,9 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
           "Внешние оценки: нужна известная площадка (ЛитРес, LiveLib, MyBook, Goodreads, The StoryGraph), балл в пределах шкалы и число оценок больше нуля",
         );
       }
-      updateData.externalRatings = clean;
+      // Поле Json?: Prisma ждёт InputJsonValue, а не доменный тип площадки.
+      // Приведение, как и у contextChain/readingGuide/bookInsights ниже.
+      updateData.externalRatings = clean as unknown as Prisma.InputJsonValue;
     }
   }
 
