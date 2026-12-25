@@ -15,6 +15,10 @@ import {
   getOtherBooksByAuthor,
   type AuthorBookCard,
 } from "./authorBooks.service.js";
+import {
+  getSimilarBooks,
+  type SimilarBookCard,
+} from "./similarBooks.service.js";
 import { formatBookComment, type FormattedBookComment } from "./bookComment.service.js";
 import {
   getBookCharactersView,
@@ -24,25 +28,6 @@ import {
   summarizeExternalRatings,
   type ExternalRatingSummary,
 } from "./externalRating.js";
-
-/** Компактная выборка книги для карточек (similarBooks / otherBooksByAuthor) */
-const bookCardSelect = {
-  id: true,
-  slug: true,
-  title: true,
-  author: true,
-  coverImageUrl: true,
-  genre: true,
-  tags: true,
-  rating: true,
-  publishedYear: true,
-} satisfies Prisma.BookSelect;
-
-/** Для similarBooks дополнительно читаем readingProfile, чтобы посчитать matchScore. */
-const similarBookSelect = {
-  ...bookCardSelect,
-  readingProfile: true,
-} satisfies Prisma.BookSelect;
 
 export type BookPageComment = FormattedBookComment;
 
@@ -100,7 +85,8 @@ export interface BookPageData {
   }[];
   collections: { id: number; slug: string; title: string; type: string }[];
   celebrities: { id: number; slug: string; name: string }[];
-  similarBooks: unknown[];
+  /** До 12 похожих книг в порядке §8 — расширение 4→8→12 делает клиент */
+  similarBooks: SimilarBookCard[];
   /** До четырёх других книг автора в порядке §7 (продолжение цикла, полка, ДНК) */
   otherBooksByAuthor: AuthorBookCard[];
   /** Всего других книг автора — для ссылки «Все книги автора →» */
@@ -194,39 +180,6 @@ export async function getBookPageData(
 
   const { id, authorId, genre, tags } = book;
 
-  // Похожие: тот же жанр или пересечение тегов (если нет ни одного — пусто).
-  // Книги автора исключаются — они уже показаны в «Другие книги автора»,
-  // чтобы разделы не пересекались (вариативность для пользователя).
-  // authorId может отсутствовать у старых/импортированных книг, поэтому
-  // текстовое имя автора остаётся резервным критерием группировки.
-  const similarWhere: Prisma.BookWhereInput = {
-    status: "published",
-    id: { not: id },
-    ...(authorId || book.author
-      ? {
-          NOT: [
-            ...(authorId ? [{ authorId }] : []),
-            ...(book.author
-              ? [
-                  {
-                    author: {
-                      equals: book.author,
-                      mode: "insensitive" as const,
-                    },
-                  },
-                ]
-              : []),
-          ],
-        }
-      : {}),
-  };
-  if (genre || tags.length > 0) {
-    similarWhere.OR = [
-      ...(genre ? [{ genre }] : []),
-      ...(tags.length > 0 ? [{ tags: { hasSome: tags } }] : []),
-    ];
-  }
-
   // Накопительные голоса: синхронизируем полку/тир-листы и читаем счётчики.
   // Запускаем сразу, чтобы перекрыть по времени с остальными запросами.
   const readingVotesPromise = (async () => {
@@ -242,7 +195,6 @@ export async function getBookPageData(
     tierLists,
     collections,
     celebrities,
-    similarBooks,
     comments,
     commentsTotal,
     characters,
@@ -286,12 +238,6 @@ export async function getBookPageData(
       where: { catalogBooks: { some: { bookId: id } }, isPublished: true },
       select: { id: true, slug: true, name: true },
       orderBy: { order: "asc" },
-    }),
-    prisma.book.findMany({
-      where: similarWhere,
-      select: similarBookSelect,
-      orderBy: [{ likesCount: "desc" }, { publishedAt: "desc" }],
-      take: 8,
     }),
     prisma.bookComment.findMany({
       where: { bookId: id },
@@ -370,17 +316,17 @@ export async function getBookPageData(
       dnaMood,
     });
 
-  // Похожие книги: добавляем matchScore по Книжному ДНК, если он есть.
-  // readingProfile — служебное поле для расчёта, в ответ не отдаём.
-  const similarCards = (similarBooks as Array<Record<string, unknown>>).map((row) => {
-    const { readingProfile, ...card } = row;
-    if (!dnaMood || readingProfile == null) return card;
-    try {
-      const profile = validateReadingProfile(readingProfile);
-      return { ...card, matchScore: matchScore(dnaMood, profile) };
-    } catch {
-      return card;
-    }
+  // Похожие книги (§8): порядок считается модулем similarBooks.service —
+  // критерии с весами, приоритет непрочитанным, общие теги в карточках.
+  const similarBooks = await getSimilarBooks({
+    bookId: id,
+    authorId,
+    author: book.author,
+    genre,
+    tags,
+    seriesId: book.seriesId ?? null,
+    userId,
+    dnaMood,
   });
 
   // Один и тот же список может вернуться несколько раз, если в нём лежит
@@ -435,7 +381,7 @@ export async function getBookPageData(
     tierLists,
     collections,
     celebrities,
-    similarBooks: similarCards,
+    similarBooks: similarBooks.cards,
     otherBooksByAuthor,
     otherBooksByAuthorTotal,
     myTierListMemberships,

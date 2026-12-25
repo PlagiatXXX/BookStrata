@@ -1,7 +1,7 @@
 // src/pages/BookPage/BookPage.test.tsx
 // Рендер, загрузка, ошибка, 404 — по плану (Фаза 5, тесты).
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HelmetProvider } from "react-helmet-async";
@@ -1903,5 +1903,115 @@ describe("buildDescriptionSnippet", () => {
 
     const link = screen.getByRole("link", { name: /Все книги автора/i });
     expect(link).toHaveAttribute("href", "/authors/f-skott-fitsdzherald");
+  });
+
+  it("похожие книги: четыре карточки, «Показать ещё 4 книги» и общие теги (§8)", () => {
+    mockedUseBook.mockReturnValue({
+      data: {
+        ...bookPageData,
+        similarBooks: [
+          {
+            id: 1,
+            slug: "similar-1",
+            title: "Похожая 1",
+            author: "Другой автор",
+            coverImageUrl: "/s1.jpg",
+            genre: "Классика",
+            tags: ["роман"],
+            rating: null,
+            publishedYear: 1930 + 1,
+            matchScore: null,
+            commonTags: ["роман"],
+          },
+          {
+            id: 2,
+            slug: "similar-2",
+            title: "Похожая 2",
+            author: "Другой автор",
+            coverImageUrl: "/s2.jpg",
+            genre: "Классика",
+            tags: ["роман"],
+            rating: null,
+            publishedYear: 1930 + 2,
+            matchScore: null,
+            commonTags: ["роман"],
+          },
+          {
+            id: 3,
+            slug: "similar-3",
+            title: "Похожая 3",
+            author: "Другой автор",
+            coverImageUrl: "/s3.jpg",
+            genre: "Классика",
+            tags: ["роман"],
+            rating: null,
+            publishedYear: 1930 + 3,
+            matchScore: null,
+            commonTags: ["роман"],
+          },
+          {
+            id: 4,
+            slug: "similar-4",
+            title: "Похожая 4",
+            author: "Другой автор",
+            coverImageUrl: "/s4.jpg",
+            genre: "Классика",
+            tags: ["роман"],
+            rating: null,
+            publishedYear: 1930 + 4,
+            matchScore: null,
+            commonTags: ["роман"],
+          },
+          {
+            id: 5,
+            slug: "similar-5",
+            title: "Похожая 5",
+            author: "Другой автор",
+            coverImageUrl: "/s5.jpg",
+            genre: "Классика",
+            tags: ["роман"],
+            rating: null,
+            publishedYear: 1930 + 5,
+            matchScore: null,
+            commonTags: ["роман"],
+          },
+          {
+            id: 6,
+            slug: "similar-6",
+            title: "Похожая 6",
+            author: "Другой автор",
+            coverImageUrl: "/s6.jpg",
+            genre: "Классика",
+            tags: ["роман"],
+            rating: null,
+            publishedYear: 1930 + 6,
+            matchScore: null,
+            commonTags: ["роман"],
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+
+    renderPage();
+
+    const similarLinks = () =>
+      screen
+        .getAllByRole("link")
+        .filter((link) => link.getAttribute("href")?.startsWith("/books/similar-"));
+
+    expect(similarLinks()).toHaveLength(4);
+    // Общие теги объясняют подборку и доступны гостю
+    expect(screen.getAllByLabelText("Общие теги").length).toBeGreaterThan(0);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Показать ещё 4 книги/i }),
+    );
+    expect(similarLinks()).toHaveLength(6);
+
+    fireEvent.click(screen.getByRole("button", { name: /^Свернуть$/i }));
+    expect(similarLinks()).toHaveLength(4);
   });
 });

@@ -174,7 +174,7 @@ export async function getOtherBooksByAuthor(
 
   // 2. Полка и рейтинг сообщества — двумя запросами на всех кандидатов.
   const ids = unique.map((row) => row.id);
-  const [shelfRows, ratingRows] = await Promise.all([
+  const [shelfRows, ratingRows] = (await Promise.all([
     userId
       ? prisma.bookStatus.findMany({
           where: { userId, bookId: { in: ids } },
@@ -185,13 +185,16 @@ export async function getOtherBooksByAuthor(
       where: { bookId: { in: ids } },
       select: { bookId: true, ratings: true },
     }),
-  ]);
+  ])) as [
+    Array<{ bookId: number; status: string }>,
+    Array<{ bookId: number; ratings: unknown }>,
+  ];
 
   const shelfByBook = new Map<number, AuthorBookShelfStatus>();
-  for (const row of shelfRows) {
-    const status = row.status;
+  for (const shelfRow of shelfRows) {
+    const status = shelfRow.status;
     shelfByBook.set(
-      row.bookId,
+      shelfRow.bookId,
       status === "want_to_read" ||
         status === "reading" ||
         status === "read" ||
@@ -202,15 +205,15 @@ export async function getOtherBooksByAuthor(
   }
 
   const communityByBook = new Map<number, { average: number; votes: number }>();
-  for (const row of ratingRows) {
-    const ratings = row.ratings as Record<string, unknown> | null;
+  for (const ratingRow of ratingRows) {
+    const ratings = ratingRow.ratings as Record<string, unknown> | null;
     const overall =
       ratings && typeof ratings.overall === "number" ? ratings.overall : null;
     if (overall === null) continue;
-    const entry = communityByBook.get(row.bookId) ?? { average: 0, votes: 0 };
+    const entry = communityByBook.get(ratingRow.bookId) ?? { average: 0, votes: 0 };
     entry.average += overall;
     entry.votes += 1;
-    communityByBook.set(row.bookId, entry);
+    communityByBook.set(ratingRow.bookId, entry);
   }
 
   // 3. Следующая часть цикла — только точное «следующее» звено.

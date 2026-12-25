@@ -1,6 +1,7 @@
 import { useEffect, useState, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import type { BookCard, BookPageData } from "@/lib/bookApi";
+import { useVisibleSimilarBooks } from "@/features/book-match/hooks/useVisibleSimilarBooks";
 import { rememberBookReturnScroll } from "@/utils/bookNavigation";
 import { Icon } from "@/components/Icon";
 import { ComicButton, ComicSectionTitle } from "../ui/ComicPrimitives";
@@ -26,6 +27,9 @@ export function ComicRelatedBlocks({
     celebrities,
     otherBooksByAuthorTotal,
   } = data;
+
+  // §8: 4 → 8 → 12; показанные альтернативы BookMatch исключаются
+  const similar = useVisibleSimilarBooks(similarBooks);
 
   return (
     <>
@@ -70,7 +74,7 @@ export function ComicRelatedBlocks({
       )}
 
       {/* 2. Похожие книги */}
-      {similarBooks.length > 0 && (
+      {similar.visible.length > 0 && (
         <section id="similar" className="scroll-mt-24 py-8 md:py-10">
           <div className="bpc-wrap">
             <ComicSectionTitle
@@ -79,10 +83,33 @@ export function ComicRelatedBlocks({
               sub="Книги каталога с близким настроением и жанром"
             />
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6 pt-3">
-              {similarBooks.slice(0, 4).map((b) => (
+              {similar.visible.map((b) => (
                 <ComicBookCardLink key={b.id} book={b} />
               ))}
             </div>
+            {(similar.hasMore || similar.canCollapse) && (
+              <div className="mt-6 flex justify-center gap-3">
+                {similar.hasMore && (
+                  <button
+                    type="button"
+                    onClick={similar.showMore}
+                    data-analytics="cta.book.similar_more"
+                    className="bpc-btn bpc-font-comic bpc-btn--mini"
+                  >
+                    Показать ещё 4 книги
+                  </button>
+                )}
+                {similar.canCollapse && (
+                  <button
+                    type="button"
+                    onClick={similar.collapse}
+                    className="bpc-font-comic text-xs text-(--bpc-muted) hover:text-white"
+                  >
+                    Свернуть
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </section>
       )}
@@ -300,6 +327,19 @@ function ComicBookCardLink({
         <p className="text-xs text-(--bpc-muted) mt-1 line-clamp-1">
           {book.author}
         </p>
+      )}
+      {/* §8: до трёх общих тегов — объяснение подборки */}
+      {book.commonTags && book.commonTags.length > 0 && (
+        <ul className="mt-1.5 flex flex-wrap gap-1" aria-label="Общие теги">
+          {book.commonTags.map((tag) => (
+            <li
+              key={tag}
+              className="bpc-font-comic border border-(--bpc-muted)/40 px-1.5 py-0.5 text-[9.5px] text-(--bpc-muted)"
+            >
+              {tag}
+            </li>
+          ))}
+        </ul>
       )}
     </Link>
   );

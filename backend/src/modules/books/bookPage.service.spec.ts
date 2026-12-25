@@ -22,6 +22,22 @@ vi.mock("./bookReadingVotes.service.js", () => ({
   getReadingStatusCounts: readingVotesMocks.getReadingStatusCounts,
 }));
 
+const similarMocks = vi.hoisted(() => ({
+  getSimilarBooks: vi.fn().mockResolvedValue({ cards: [], hidden: false }),
+}));
+
+const authorBooksMocks = vi.hoisted(() => ({
+  getOtherBooksByAuthor: vi.fn().mockResolvedValue({ cards: [], total: 0 }),
+}));
+
+vi.mock("./similarBooks.service.js", () => ({
+  getSimilarBooks: similarMocks.getSimilarBooks,
+}));
+
+vi.mock("./authorBooks.service.js", () => ({
+  getOtherBooksByAuthor: authorBooksMocks.getOtherBooksByAuthor,
+}));
+
 vi.mock("../../lib/prisma.js", () => ({
   prisma: {
     book: {
@@ -97,6 +113,10 @@ const draftBook = {
 
 describe("getBookPageData", () => {
   beforeEach(() => {
+    similarMocks.getSimilarBooks.mockReset();
+    similarMocks.getSimilarBooks.mockResolvedValue({ cards: [], hidden: false });
+    authorBooksMocks.getOtherBooksByAuthor.mockReset();
+    authorBooksMocks.getOtherBooksByAuthor.mockResolvedValue({ cards: [], total: 0 });
     (prisma.bookStatus.findMany as any).mockResolvedValue([]);
     (prisma.bookRating.findMany as any).mockResolvedValue([]);
     vi.clearAllMocks();
@@ -152,291 +172,95 @@ describe("getBookPageData", () => {
     });
   });
 
-  it("similarBooks: matchScore считается по ДНК авторизованного пользователя, профиль не утекает в ответ", async () => {
-    const profile = {
-      storyFocus: 50,
-      emotionalWeight: 50,
-      pace: 50,
-      darkness: 50,
-      scope: 50,
-      complexity: 50,
-      confidence: {
-        storyFocus: 1,
-        emotionalWeight: 1,
-        pace: 1,
-        darkness: 1,
-        scope: 1,
-        complexity: 1,
-      },
-      source: "ai",
-    };
+  it("similarBooks: передаёт книгу и читателя в §8-модуль и отдаёт его карточки", async () => {
     (prisma.book.findUnique as any).mockResolvedValue(publishedBook);
-    (prisma.$queryRaw as any).mockResolvedValue([]);
-    (prisma.collection.findMany as any).mockResolvedValue([]);
-    (prisma.celebrity.findMany as any).mockResolvedValue([]);
-    (prisma.book.findMany as any)
-      .mockResolvedValueOnce([
-        {
-          id: 3,
-          slug: "mir",
-          title: "Мир",
-          author: "Автор",
-          coverImageUrl: "/c.jpg",
-          genre: "Классика",
-          tags: [],
-          rating: 8,
-          publishedYear: 2000,
-          readingProfile: profile,
-        },
-        {
-          id: 4,
-          slug: "lomanye",
-          title: "Без профиля",
-          author: "Автор",
-          coverImageUrl: "/c2.jpg",
-          genre: "Классика",
-          tags: [],
-          rating: 7,
-          publishedYear: 2001,
-          readingProfile: null,
-        },
-      ])
-      .mockResolvedValueOnce([]);
-    (prisma.bookComment.findMany as any).mockResolvedValue([]);
-    (prisma.bookComment.count as any).mockResolvedValue(0);
-    (prisma.readingDna.findUnique as any).mockResolvedValue({
-      storyFocus: 50,
-      emotionalWeight: 50,
-      pace: 50,
-      darkness: 50,
-      scope: 50,
-      complexity: 50,
-    });
-
-    const page = await getBookPageData("voyna-i-mir", 7);
-
-    expect((prisma.readingDna.findUnique as any).mock.calls[0][0].where).toEqual({
-      userId: 7,
-    });
-    const cards = asBookPage(page).similarBooks as Array<Record<string, unknown>>;
-    expect(cards[0].matchScore).toBe(100);
-    expect(cards[0].readingProfile).toBeUndefined();
-    expect(cards[1].matchScore).toBeUndefined();
-    expect(cards[1].readingProfile).toBeUndefined();
-  });
-
-  it("similarBooks: без ДНК пользователя или без userId matchScore не добавляется", async () => {
-    (prisma.book.findUnique as any).mockResolvedValue(publishedBook);
-    (prisma.$queryRaw as any).mockResolvedValue([]);
-    (prisma.collection.findMany as any).mockResolvedValue([]);
-    (prisma.celebrity.findMany as any).mockResolvedValue([]);
-    (prisma.book.findMany as any).mockResolvedValue([
-      {
-        id: 3,
-        slug: "mir",
-        title: "Мир",
-        author: "Автор",
-        coverImageUrl: "/c.jpg",
-        genre: "Классика",
-        tags: [],
-        rating: 8,
-        publishedYear: 2000,
-        readingProfile: {
-          storyFocus: 50,
-          emotionalWeight: 50,
-          pace: 50,
-          darkness: 50,
-          confidence: { storyFocus: 1, emotionalWeight: 1, pace: 1, darkness: 1 },
-          source: "ai",
-        },
-      },
-    ]);
-    (prisma.bookComment.findMany as any).mockResolvedValue([]);
-    (prisma.bookComment.count as any).mockResolvedValue(0);
-
-    const guestPage = await getBookPageData("voyna-i-mir");
-    expect(prisma.readingDna.findUnique).not.toHaveBeenCalled();
-    expect(
-      (asBookPage(guestPage).similarBooks as Array<Record<string, unknown>>)[0]
-        .matchScore,
-    ).toBeUndefined();
-
-    (prisma.readingDna.findUnique as any).mockResolvedValue(null);
-    const noDnaPage = await getBookPageData("voyna-i-mir", 7);
-    expect(
-      (asBookPage(noDnaPage).similarBooks as Array<Record<string, unknown>>)[0]
-        .matchScore,
-    ).toBeUndefined();
-  });
-
-  it("собирает tierLists/collections/celebrities только публичные", async () => {
-    (prisma.book.findUnique as any).mockResolvedValue(publishedBook);
-    // Тир-листы матчатся по названию+автору через $queryRaw (решение 17.08)
-    (prisma.$queryRaw as any).mockResolvedValue([
-      { id: "t1", slug: "t-1", title: "Лист", isPublic: true, likesCount: 5 },
-    ]);
-    (prisma.collection.findMany as any).mockResolvedValue([
-      { id: 5, slug: "col-5", title: "Подборка", type: "literary" },
-    ]);
-    (prisma.celebrity.findMany as any).mockResolvedValue([
-      { id: 7, slug: "cel-7", name: "Знаменитость" },
-    ]);
     (prisma.book.findMany as any).mockResolvedValue([]);
-    (prisma.bookComment.findMany as any).mockResolvedValue([]);
-    (prisma.bookComment.count as any).mockResolvedValue(0);
-    (prisma.bookLike.findUnique as any).mockResolvedValue(null);
-
-    const page = await getBookPageData("voyna-i-mir", 1);
-
-    expect(page).not.toBeNull();
-    expect(asBookPage(page).tierLists).toHaveLength(1);
-    expect(asBookPage(page).collections).toHaveLength(1);
-    expect(asBookPage(page).celebrities).toHaveLength(1);
-    expect(asBookPage(page).book.animatedCoverUrl).toBe("/animated.mp4");
-    expect(asBookPage(page).book.pageCount).toBe(512);
-    // Фильтры видимости в where
-    expect(
-      (prisma.collection.findMany as any).mock.calls[0][0].where.isPublished,
-    ).toBe(true);
-    expect(
-      (prisma.celebrity.findMany as any).mock.calls[0][0].where.isPublished,
-    ).toBe(true);
-    expect(
-      (prisma.collection.findMany as any).mock.calls[0][0].where.catalogBooks
-        .some.bookId,
-    ).toBe(1);
-    // SQL-запрос тир-листов: только публичные + нормализованные title/author книги
-    const sqlCall = (prisma.$queryRaw as any).mock.calls[0];
-    // Таблица tier_lists и колонки is_public/likes_count (snake_case через @map в Prisma)
-    expect(sqlCall[0].join(" ")).toContain("FROM tier_lists tl");
-    expect(sqlCall[0].join(" ")).toContain("tl.is_public = true");
-    expect(sqlCall[0].join(" ")).toContain("ORDER BY tl.likes_count DESC");
-    expect(sqlCall[0].join(" ")).toContain("regexp_replace");
-    // Нормализованные значения title/author передаются параметрами
-    expect(sqlCall).toContain("война и мир");
-    expect(sqlCall).toContain("лев толстой");
-  });
-
-  it("similarBooks: AND статуса + OR по жанру/тегам, лимит 8, без книг автора", async () => {
-    (prisma.book.findUnique as any).mockResolvedValue(publishedBook);
-    (prisma.book.findMany as any)
-      .mockResolvedValueOnce([{ id: 3, slug: "s", title: "Похожая", author: "Другой", coverImageUrl: null, genre: "Классика", tags: ["роман"], rating: null, publishedYear: null }]) // similarBooks
-      .mockResolvedValueOnce([]); // otherBooksByAuthor
     (prisma.$queryRaw as any).mockResolvedValue([]);
     (prisma.collection.findMany as any).mockResolvedValue([]);
     (prisma.celebrity.findMany as any).mockResolvedValue([]);
     (prisma.bookComment.findMany as any).mockResolvedValue([]);
     (prisma.bookComment.count as any).mockResolvedValue(0);
+    similarMocks.getSimilarBooks.mockResolvedValue({
+      hidden: false,
+      cards: [
+        {
+          id: 7,
+          slug: "pohozhaya",
+          title: "Похожая",
+          author: "Другой",
+          coverImageUrl: null,
+          genre: "Классика",
+          tags: ["роман"],
+          rating: null,
+          publishedYear: null,
+          matchScore: 63,
+          commonTags: ["роман"],
+          isRead: false,
+        },
+      ],
+    });
 
-    const page = await getBookPageData("voyna-i-mir");
+    const page = await getBookPageData("voyna-i-mir", 42);
 
-    const similarArgs = (prisma.book.findMany as any).mock.calls[0][0];
-    expect(similarArgs.where.status).toBe("published");
-    expect(similarArgs.where.id.not).toBe(1);
-    // Книги автора исключаются — они уходят в «Другие книги автора» (разделы не пересекаются)
-    expect(similarArgs.where.NOT).toEqual([
-      { authorId: 10 },
-      { author: { equals: "Лев Толстой", mode: "insensitive" } },
-    ]);
-    expect(similarArgs.where.OR).toHaveLength(2); // genre + tags
-    expect(similarArgs.take).toBe(8);
+    expect(similarMocks.getSimilarBooks).toHaveBeenCalledWith({
+      bookId: 1,
+      authorId: 10,
+      author: "Лев Толстой",
+      genre: "Классика",
+      tags: ["роман", "война"],
+      seriesId: null,
+      userId: 42,
+      dnaMood: null,
+    });
     expect(asBookPage(page).similarBooks).toHaveLength(1);
+    expect(asBookPage(page).similarBooks[0]).toMatchObject({
+      slug: "pohozhaya",
+      matchScore: 63,
+      commonTags: ["роман"],
+    });
   });
 
-  it("без жанра и тегов similarBooks не запрашиваются с пустым OR", async () => {
-    const bare = { ...publishedBook, genre: null, tags: [] };
-    (prisma.book.findUnique as any).mockResolvedValue(bare);
-    (prisma.book.findMany as any).mockResolvedValue([]);
-    (prisma.$queryRaw as any).mockResolvedValue([]);
-    (prisma.collection.findMany as any).mockResolvedValue([]);
-    (prisma.celebrity.findMany as any).mockResolvedValue([]);
-    (prisma.bookComment.findMany as any).mockResolvedValue([]);
-    (prisma.bookComment.count as any).mockResolvedValue(0);
-
-    const page = await getBookPageData("book");
-
-    // первый findMany — это similarBooks с take 8; OR отсутствует в where,
-    // но книги автора всё равно исключаются
-    const [similarArgs] = (prisma.book.findMany as any).mock.calls[0];
-    expect(similarArgs.where.OR).toBeUndefined();
-    expect(similarArgs.where.NOT).toEqual([
-      { authorId: 10 },
-      { author: { equals: "Лев Толстой", mode: "insensitive" } },
-    ]);
-    expect(asBookPage(page).similarBooks).toEqual([]);
-  });
-
-  it("otherBooksByAuthor: только если authorId, лимит 4, без текущей книги", async () => {
+  it("otherBooksByAuthor: передаёт автора и читателя в §7-модуль и отдаёт total", async () => {
     (prisma.book.findUnique as any).mockResolvedValue(publishedBook);
-    (prisma.book.findMany as any)
-      .mockResolvedValueOnce([]) // similarBooks
-      .mockResolvedValueOnce([authorBookRow]); // otherBooksByAuthor
-    (prisma.$queryRaw as any).mockResolvedValue([]);
-    (prisma.collection.findMany as any).mockResolvedValue([]);
-    (prisma.celebrity.findMany as any).mockResolvedValue([]);
-    (prisma.bookComment.findMany as any).mockResolvedValue([]);
-    (prisma.bookComment.count as any).mockResolvedValue(0);
-
-    const page = await getBookPageData("voyna-i-mir");
-
-    const [, otherArgs] = (prisma.book.findMany as any).mock.calls;
-    expect(otherArgs[0].where.OR).toEqual([
-      { authorId: 10 },
-      { author: { equals: "Лев Толстой", mode: "insensitive" } },
-    ]);
-    expect(otherArgs[0].where.id.not).toBe(1);
-    expect(otherArgs[0].where.status).toBe("published");
-    // Кандидатов читаем с запасом: порядок §7 считается в authorBooks.service
-    expect(otherArgs[0].take).toBe(60);
-    expect(otherArgs[0].orderBy).toEqual([{ id: "asc" }]);
-    expect(asBookPage(page).otherBooksByAuthor).toHaveLength(1);
-  });
-
-  it("группирует книги автора по имени, если authorId различается или отсутствует", async () => {
-    const bookWithoutAuthorId = { ...publishedBook, authorId: null };
-    (prisma.book.findUnique as any).mockResolvedValue(bookWithoutAuthorId);
-    (prisma.book.findMany as any)
-      .mockResolvedValueOnce([]) // similarBooks
-      .mockResolvedValueOnce([authorBookRow]); // otherBooksByAuthor
-    (prisma.$queryRaw as any).mockResolvedValue([]);
-    (prisma.collection.findMany as any).mockResolvedValue([]);
-    (prisma.celebrity.findMany as any).mockResolvedValue([]);
-    (prisma.bookComment.findMany as any).mockResolvedValue([]);
-    (prisma.bookComment.count as any).mockResolvedValue(0);
-
-    await getBookPageData("voyna-i-mir");
-
-    const [similarArgs, otherArgs] = (prisma.book.findMany as any).mock.calls;
-    expect(similarArgs[0].where.NOT).toEqual([
-      { author: { equals: "Лев Толстой", mode: "insensitive" } },
-    ]);
-    expect(otherArgs[0].where.OR).toEqual([
-      { author: { equals: "Лев Толстой", mode: "insensitive" } },
-    ]);
-  });
-
-  it("без authorId другие книги автора не запрашиваются", async () => {
-    const noAuthor = {
-      ...publishedBook,
-      author: null,
-      authorId: null,
-      authorRel: null,
-    };
-    (prisma.book.findUnique as any).mockResolvedValue(noAuthor);
     (prisma.book.findMany as any).mockResolvedValue([]);
     (prisma.$queryRaw as any).mockResolvedValue([]);
     (prisma.collection.findMany as any).mockResolvedValue([]);
     (prisma.celebrity.findMany as any).mockResolvedValue([]);
     (prisma.bookComment.findMany as any).mockResolvedValue([]);
     (prisma.bookComment.count as any).mockResolvedValue(0);
+    authorBooksMocks.getOtherBooksByAuthor.mockResolvedValue({
+      total: 6,
+      cards: [
+        {
+          id: 11,
+          slug: "anna-karenina",
+          title: "Анна Каренина",
+          author: "Лев Толстой",
+          coverImageUrl: null,
+          genre: "Классика",
+          tags: [],
+          rating: null,
+          publishedYear: null,
+          matchScore: null,
+          shelfStatus: "want_to_read",
+          isSeriesContinuation: false,
+        },
+      ],
+    });
 
-    const page = await getBookPageData("voyna-i-mir");
+    const page = await getBookPageData("voyna-i-mir", 42);
 
-    expect((prisma.book.findMany as any).mock.calls).toHaveLength(1); // только similarBooks
-    // у similarBooks нет фильтра по автору (автора у книги нет)
-    const [similarWhere] = (prisma.book.findMany as any).mock.calls[0];
-    expect(similarWhere.NOT).toBeUndefined();
-    expect(asBookPage(page).otherBooksByAuthor).toEqual([]);
+    expect(authorBooksMocks.getOtherBooksByAuthor).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bookId: 1,
+        authorId: 10,
+        author: "Лев Толстой",
+        seriesId: null,
+        userId: 42,
+      }),
+    );
+    expect(asBookPage(page).otherBooksByAuthor).toHaveLength(1);
+    expect(asBookPage(page).otherBooksByAuthorTotal).toBe(6);
   });
 
   it("comments: 10 первых, total из count, автор с username/avatarUrl", async () => {

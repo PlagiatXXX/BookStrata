@@ -39,6 +39,7 @@ import { hasBookInsights } from "@/lib/bookApi";
 import { pluralize } from "@/lib/plural";
 import { SERIES_ROLE_META } from "@/lib/seriesRoles";
 import type { BookCard } from "@/lib/bookApi";
+import { useVisibleSimilarBooks } from "@/features/book-match/hooks/useVisibleSimilarBooks";
 import type { BookPageViewProps } from "./BookPageTypes";
 import "./BookPage.css";
 
@@ -129,6 +130,9 @@ export function BookPageClassic({
   });
   const tocIds = tocItems.map((item) => item.id);
   const { activeId, select: selectTocItem } = useActiveSection(tocIds);
+  // §8: 4 → 8 → 12 с раскрытием и сворачиванием; показанные альтернативы BookMatch
+  // исключаются, глубина раскрытия при пересчёте совместимости сохраняется.
+  const similar = useVisibleSimilarBooks(similarBooks);
 
   return (
     <div className="book-page" data-book-variant="A">
@@ -688,7 +692,7 @@ export function BookPageClassic({
               )}
 
               {/* ── Похожие книги ── */}
-              {similarBooks.length > 0 && (
+              {similar.visible.length > 0 && (
                 <section
                   id="similar"
                   className="relative scroll-mt-24 border-t border-primary/20 py-6 md:py-8"
@@ -697,10 +701,33 @@ export function BookPageClassic({
                     Похожие книги
                   </h2>
                   <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
-                    {similarBooks.slice(0, 4).map((b) => (
+                    {similar.visible.map((b) => (
                       <BookCardLink key={b.id} book={b} />
                     ))}
                   </div>
+                  {(similar.hasMore || similar.canCollapse) && (
+                    <div className="mt-6 flex justify-center gap-3">
+                      {similar.hasMore && (
+                        <button
+                          type="button"
+                          onClick={similar.showMore}
+                          data-analytics="cta.book.similar_more"
+                          className="rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/10"
+                        >
+                          Показать ещё 4 книги
+                        </button>
+                      )}
+                      {similar.canCollapse && (
+                        <button
+                          type="button"
+                          onClick={similar.collapse}
+                          className="rounded-xl px-4 py-2.5 text-xs font-semibold text-white/70 transition-colors hover:text-white"
+                        >
+                          Свернуть
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </section>
               )}
 
@@ -934,6 +961,19 @@ function BookCardLink({
       <h3 className="line-clamp-1 text-sm font-semibold text-white/90 transition-colors group-hover:text-(--bp-primary)">
         {book.title}
       </h3>
+      {/* §8: до трёх общих тегов — объяснение, почему книга здесь */}
+      {book.commonTags && book.commonTags.length > 0 && (
+        <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Общие теги">
+          {book.commonTags.map((tag) => (
+            <li
+              key={tag}
+              className="rounded-full border border-(--bp-outline-variant)/60 px-2 py-0.5 text-[10px] text-white/60"
+            >
+              {tag}
+            </li>
+          ))}
+        </ul>
+      )}
     </Link>
   );
 }

@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMatchedBooks } from "@/features/book-match/hooks/useMatchedBooks";
+import { setShownAlternatives } from "@/features/book-match/alternativesShown";
 import { matchLevel } from "@/features/book-match/domain/matchLevel";
 import { rememberBookReturnScroll } from "@/utils/bookNavigation";
 import type { MoodParams } from "@/lib/matchApi";
@@ -47,6 +48,15 @@ export function ComicBookRecommendations({
     excludeSlug,
     genres,
   });
+
+  // §8: «Похожие книги» убирают только фактически показанные альтернативы
+  const cardsShown =
+    mode !== "hidden" && (mode !== "collapsed" || opened) && !isPending;
+  useEffect(() => {
+    if (!cardsShown || !books) return;
+    setShownAlternatives(books.map((book) => book.slug));
+    return () => setShownAlternatives([]);
+  }, [cardsShown, books]);
 
   if (!hasMood || isError || mode === "hidden") return null;
   if (!isPending && (!books || books.length === 0)) return null;

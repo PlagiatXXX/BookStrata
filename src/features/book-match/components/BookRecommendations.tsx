@@ -2,9 +2,10 @@
 // Карточки рекомендаций под слайдерами Book Match.
 // Рендерится только при активном mood и успешном ответе с книгами.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMatchedBooks } from "../hooks/useMatchedBooks";
+import { setShownAlternatives } from "../alternativesShown";
 import { rememberBookReturnScroll } from "@/utils/bookNavigation";
 import { matchLevel } from "../domain/matchLevel";
 import type { MoodParams } from "@/lib/matchApi";
@@ -43,6 +44,15 @@ export function BookRecommendations({
   const [opened, setOpened] = useState(false);
   const hasMood = Object.values(mood).some((v) => v !== undefined);
   const { data: books, isPending, isError } = useMatchedBooks(mood, { excludeSlug, genres });
+
+  // §8: «Похожие книги» убирают только фактически показанные альтернативы
+  const cardsShown =
+    mode !== "hidden" && (mode !== "collapsed" || opened) && !isPending;
+  useEffect(() => {
+    if (!cardsShown || !books) return;
+    setShownAlternatives(books.map((book) => book.slug));
+    return () => setShownAlternatives([]);
+  }, [cardsShown, books]);
 
   // Нет настроения / ошибка — блок скрыт целиком
   if (!hasMood || isError || mode === "hidden") return null;
