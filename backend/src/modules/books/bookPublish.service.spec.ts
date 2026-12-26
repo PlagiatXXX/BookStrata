@@ -29,6 +29,18 @@ const mockBookTx = {
 import { publishBook, unpublishBook, IncompleteBookError } from "./bookPublish.service.js";
 
 describe("publishBook", () => {
+  it('для редакции требует обязательные сведения и полный отчёт независимо от отметки готовности', async () => {
+    const { checkEditorialPublication } = await import('./bookPublish.service.js');
+    const { editorialPayloadSchema } = await import('../admin-books/editorialDraft.schema.js');
+    const data = editorialPayloadSchema.parse({ schemaVersion: 1, book: { title: '  ' }, cover: {}, progress: {
+      passport: 'processed', guide: 'processed', dna: 'processed', chain: 'processed', insights: 'processed', characters: 'processed', review: 'processed' } });
+    const result = checkEditorialPublication(1, data);
+    expect(result.errors.join(' ')).toMatch(/название/i);
+    expect(result.errors.join(' ')).toMatch(/автор/i);
+    expect(result.errors.join(' ')).toMatch(/источник/i);
+    expect(result.errors.join(' ')).toMatch(/полная независимая проверка/i);
+    expect(result.errors.join(' ')).not.toMatch(/год|теги|ISBN|рейтинг/i);
+  });
   beforeEach(() => vi.clearAllMocks());
 
   it("публикует полную книгу и проставляет publishedAt", async () => {
@@ -86,7 +98,7 @@ describe("unpublishBook", () => {
     const publishedAt = new Date("2026-08-01T10:00:00Z");
     mockBookTx.findUnique.mockResolvedValue({ ...completeBook, status: "published", publishedAt });
 
-    await unpublishBook(1);
+    await unpublishBook(1, true);
 
     expect(mockBookTx.update).toHaveBeenCalledWith({
       where: { id: 1 },

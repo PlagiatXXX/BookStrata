@@ -252,6 +252,7 @@ export async function collectFavorites(
           year: year ?? null,
           systemKind: FAVORITES_SYSTEM_KIND,
           isPublic: true,
+          publishedAt: new Date(),
           tiers: { create: [...DEFAULT_TIER_LIST_TIERS] },
         },
         select: {

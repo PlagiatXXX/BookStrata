@@ -1,8 +1,9 @@
 // src/pages/BookPage/BookReadingStatusPanel.tsx
-// Блок «Отметить книгу»: три кнопки-плитки (В планах / Читаю / Прочел),
+// Блок «Отметить книгу»: три кнопки-плитки (В планах / Читаю / Прочёл),
 // строка накопительных счётчиков и синхронизация с полкой.
 // Повторное нажатие на активный статус ничего не делает — отменить голос
 // нельзя, можно только сменить статус. «Анхол» не отображается в кнопках.
+import { BookReadingCounters } from "./BookReadingCounters";
 import type { RefObject } from "react";
 import { sileo } from "sileo";
 import { Icon } from "@/components/Icon";
@@ -26,41 +27,27 @@ const STATUS_OPTIONS: Array<{
   status: ReadingVoteStatus;
   label: string;
   icon: string;
-  countKey: keyof ReadingStatusCounts;
-  countLabel: string;
   toastTitle: string;
 }> = [
   {
     status: "want_to_read",
     label: "В планах",
     icon: "bookmark",
-    countKey: "wantToRead",
-    countLabel: "хотят",
     toastTitle: "Книга в планах",
   },
   {
     status: "reading",
     label: "Читаю",
     icon: "auto_stories",
-    countKey: "reading",
-    countLabel: "читают",
     toastTitle: "Книга читается",
   },
   {
     status: "read",
-    label: "Прочел",
+    label: "Прочёл",
     icon: "check_circle",
-    countKey: "read",
-    countLabel: "прочли",
     toastTitle: "Книга прочитана",
   },
 ];
-
-const COUNT_FORMATTER = new Intl.NumberFormat("ru-RU");
-
-function formatCount(value: number): string {
-  return COUNT_FORMATTER.format(Math.max(0, value));
-}
 
 export function BookReadingStatusPanel({
   bookId,
@@ -137,24 +124,10 @@ export function BookReadingStatusPanel({
         })}
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 border-t border-(--bp-outline-variant)/60 pt-2">
-        {STATUS_OPTIONS.map((option, index) => (
-          <span
-            key={option.status}
-            className="inline-flex items-baseline gap-1 bp-font-body text-[12px] leading-4 text-(--bp-on-surface-variant)"
-          >
-            {index > 0 && (
-              <span aria-hidden="true" className="mr-1 text-(--bp-outline)">
-                ·
-              </span>
-            )}
-            <span className="bp-font-mono text-[13px] font-bold tabular-nums text-(--bp-on-surface)">
-              {formatCount(counts?.[option.countKey] ?? 0)}
-            </span>
-            {option.countLabel}
-          </span>
-        ))}
-      </div>
+      <BookReadingCounters
+        counts={counts}
+        className="border-t border-(--bp-outline-variant)/60 pt-2"
+      />
 
       {!onShelf && (
         <p className="bp-font-body text-center text-[12px] leading-4 text-(--bp-on-surface-variant)/80">

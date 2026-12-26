@@ -1,13 +1,10 @@
 // src/pages/AdminBooksPage/components/BookEditModal.tsx
 // Редактор книги (Фаза 7): поля SEO-карточки, slug с историей, статус
 // (publish через инвариант полноты), обогащение из Google Books, merge,
-// редактор contextChain ({ icon, title, text }) с иконками Material Symbols.
+// редактор contextChain ({ icon, title, text, sources }) — см. ContextChainEditor.
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowUp,
-  ArrowDown,
   Plus,
-  Trash2,
   X,
   Upload,
   Film,
@@ -17,12 +14,19 @@ import {
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
+import {
+  CONTEXT_FACTS_MAX,
+  QUOTE_ICON,
+  countContextFacts,
+} from "../../BookPage/contextChain";
 import type {
   AdminBookDetail,
   AdminCharacterSearchItem,
   BookCharacterInput,
   BookUpdateInput,
   ContextChainItem,
+  ContextReviewConclusion,
+  ExternalRatingSourceInput,
   ReadingGuide,
   ReadingProfile,
 } from "@/lib/adminBooksApi";
@@ -46,6 +50,13 @@ import { BookUsage } from "./BookUsage";
 import { BookCharactersEditor } from "./BookCharactersEditor";
 import { BookInsightsPrompt } from "./BookInsightsPrompt";
 import { BookInsightsEditor } from "./BookInsightsEditor";
+import { ContextChainEditor } from "./ContextChainEditor";
+import { ContextChainPrompts } from "./ContextChainPrompts";
+import {
+  contextReviewBadgeClass,
+  contextReviewLabel,
+} from "./contextReviewBadge";
+import { sourcePolicyIssue } from "@/lib/sourcePolicy";
 import { PasteFromClipboardButton } from "./PasteFromClipboardButton";
 import { validateBookInsights } from "./bookInsightsUtils";
 import { hasBookInsights, type BookInsights } from "@/lib/bookApi";
@@ -86,6 +97,117 @@ function padChain(items: ContextChainItem[]): ContextChainItem[] {
   ];
 }
 
+/** Площадки внешнего рейтинга в порядке приоритета групп (§3.3) */
+const EXTERNAL_RATING_PLATFORMS = [
+  "ЛитРес",
+  "LiveLib",
+  "MyBook",
+  "Goodreads",
+  "The StoryGraph",
+] as const;
+
+/** Строка редактора внешних оценок: числа держим строками, чтобы поле можно было очистить */
+interface ExternalRatingRow {
+  platform: string;
+  score: string;
+  scale: string;
+  votes: string;
+}
+
+function toExternalRatingRows(
+  sources: ExternalRatingSourceInput[] | null | undefined,
+): ExternalRatingRow[] {
+  return (sources ?? []).map((source) => ({
+    platform: source.platform,
+    score: String(source.score),
+    scale: String(source.scale),
+    votes: String(source.votes),
+  }));
+}
+
+/**
+ * Проверяет строки редактора и собирает payload (§3.3): балл в пределах шкалы,
+ * число оценок — положительное целое. Пустой список означает «внешних оценок нет».
+ */
+function buildExternalRatings(
+  rows: ExternalRatingRow[],
+): { items: ExternalRatingSourceInput[] | null } | { error: string } {
+  const items: ExternalRatingSourceInput[] = [];
+  for (const row of rows) {
+    if (!row.platform) {
+      return { error: "Выберите площадку внешнего рейтинга" };
+    }
+    const score = Number(row.score.replace(",", "."));
+    const scale = Number(row.scale.replace(",", "."));
+    const votes = Number(row.votes);
+    if (!Number.isFinite(score) || score <= 0) {
+      return { error: `${row.platform}: укажите балл больше нуля` };
+    }
+    if (!Number.isFinite(scale) || scale <= 0) {
+      return { error: `${row.platform}: укажите шкалу больше нуля` };
+    }
+    if (score > scale) {
+      return { error: `${row.platform}: балл не может превышать шкалу` };
+    }
+    if (!Number.isSafeInteger(votes) || votes <= 0) {
+      return { error: `${row.platform}: число оценок — положительное целое` };
+    }
+    items.push({ platform: row.platform, score, scale, votes });
+  }
+  return { items: items.length > 0 ? items : null };
+}
+
+/** Собирает блоки рубрики к отправке: пустые источники отбрасываются. */
+function normalizeChainForSave(
+  items: ContextChainItem[],
+): { items: ContextChainItem[] } | { error: string } {
+  const result: ContextChainItem[] = [];
+
+  for (const item of items) {
+    if (!item.title.trim() && !item.text.trim()) continue;
+
+    const sources = (item.sources ?? [])
+      .map((source) => ({
+        title: source.title.trim(),
+        url: (source.url ?? "").trim(),
+        place: ((source.place ?? "") as string).trim() || undefined,
+      }))
+      .filter((source) => source.title || source.url);
+
+    for (const source of sources) {
+      if (!source.title || !source.url) {
+        return { error: "У источника нужны и название, и ссылка (§2.2)" };
+      }
+      if (!/^https?:\/\//i.test(source.url)) {
+        return { error: "Ссылка источника должна начинаться с http(s)://" };
+      }
+      const policyIssue = sourcePolicyIssue(source.url);
+      if (policyIssue) {
+        return { error: policyIssue };
+      }
+    }
+
+    result.push({
+      icon: item.icon,
+      title: item.title.trim(),
+      text: item.text.trim(),
+      ...(sources.length > 0 ? { sources } : {}),
+      ...(item.icon === QUOTE_ICON
+        ? { quoteKind: item.quoteKind ?? "work" }
+        : {}),
+    });
+  }
+
+  if (countContextFacts(result) > CONTEXT_FACTS_MAX) {
+    return { error: `Не больше ${CONTEXT_FACTS_MAX} фактов и одной цитаты` };
+  }
+  if (result.filter((i) => i.icon === QUOTE_ICON).length > 1) {
+    return { error: "Цитата может быть только одна" };
+  }
+
+  return { items: result };
+}
+
 /** Парсит JSON из чата ИИ → объект паспорта | null (битый JSON) */
 function parseGuideJson(raw: string): ReadingGuide | null {
   try {
@@ -100,51 +222,6 @@ function parseGuideJson(raw: string): ReadingGuide | null {
     return null;
   }
 }
-
-const MATERIAL_SYMBOLS = [
-  "menu_book",
-  "lightbulb",
-  "history_edu",
-  "movie",
-  "flag",
-  "groups",
-  "format_quote",
-  "fact_check",
-  "person",
-  "palette",
-  "music_note",
-  "theater_comedy",
-  "public",
-  "psychology",
-  "forum",
-  "newspaper",
-  "code",
-  "translate",
-  "emoji_objects",
-];
-
-// Русские названия иконок для выбора в админке
-const ICON_LABELS: Record<string, string> = {
-  menu_book: "Книга",
-  lightbulb: "Идея",
-  history_edu: "История",
-  movie: "Фильм",
-  flag: "Достижение",
-  groups: "Сообщество",
-  format_quote: "Цитата",
-  fact_check: "Факт",
-  person: "Автор",
-  palette: "Художники",
-  music_note: "Музыка",
-  theater_comedy: "Театр",
-  public: "Мир",
-  psychology: "Психология",
-  forum: "Обсуждение",
-  newspaper: "Пресса",
-  code: "Технологии",
-  translate: "Перевод",
-  emoji_objects: "Заметка",
-};
 
 interface Props {
   book: AdminBookDetail;
@@ -179,11 +256,24 @@ export function BookEditModal({
   onClose,
 }: Props) {
   const [form, setForm] = useState<BookUpdateInput>({});
+  // Внешние оценки площадок (§3.3): правится списком, уходит в патч только при изменении
+  const [externalRatings, setExternalRatings] = useState<ExternalRatingRow[]>(
+    () => toExternalRatingRows(book.externalRatings),
+  );
+  const [externalRatingsDirty, setExternalRatingsDirty] = useState(false);
+  const [externalRatingsError, setExternalRatingsError] = useState<
+    string | null
+  >(null);
   // Всегда минимум 5 готовых блоков: чаще всего админ заполняет именно 5.
   // Пустые блоки не сохраняются в книгу (см. patch при сохранении).
   const [chain, setChain] = useState<ContextChainItem[]>(() =>
     padChain(book.contextChain ?? []),
   );
+  const [chainError, setChainError] = useState<string | null>(null);
+  // Заключение итогового ревью фактов: сохраняется вместе с карточкой
+  const [reviewConclusion, setReviewConclusion] = useState<
+    ContextReviewConclusion | null
+  >(book.contextReviewConclusion ?? null);
   const [characters, setCharacters] = useState<BookCharacterInput[]>(() =>
     toCharacterInputs(book.characters),
   );
@@ -373,20 +463,6 @@ export function BookEditModal({
     key: K,
     value: BookUpdateInput[K],
   ) => setForm((f) => ({ ...f, [key]: value }));
-
-  const setChainItem = (i: number, patch: Partial<ContextChainItem>) =>
-    setChain((c) =>
-      c.map((item, idx) => (idx === i ? { ...item, ...patch } : item)),
-    );
-
-  const moveChain = (i: number, dir: -1 | 1) =>
-    setChain((c) => {
-      const j = i + dir;
-      if (j < 0 || j >= c.length) return c;
-      const next = [...c];
-      [next[i], next[j]] = [next[j], next[i]];
-      return next;
-    });
 
   // Валидация AI-паспорта при уходе из поля: чистый JSON → pretty-print в
   // поле + объект в форму; пусто → null (паспорт снимается); битый → ошибка
@@ -629,6 +705,156 @@ export function BookEditModal({
               className="w-full rounded-lg border border-(--ink-3) bg-(--bg-0) px-3 py-2 text-sm text-(--ink-0) outline-none focus:border-(--accent-main)"
             />
           </label>
+          <div className="rounded-lg border border-(--ink-3)/70 bg-(--bg-0)/40 p-3 md:col-span-2">
+            <div className="mb-2 flex items-start justify-between gap-3">
+              <div>
+                <span className="block text-sm text-(--ink-1)">
+                  Внешний рейтинг (§3.3)
+                </span>
+                <span className="block text-xs text-(--ink-2)">
+                  ЛитРес / LiveLib / MyBook приоритетнее Goodreads и The
+                  StoryGraph; группы не смешиваются. Балл приводится к шкале
+                  0–10 и взвешивается по числу оценок — на странице книги
+                  показывается итог и число учтённых оценок.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setExternalRatings((rows) => [
+                    ...rows,
+                    { platform: "", score: "", scale: "5", votes: "" },
+                  ]);
+                  setExternalRatingsDirty(true);
+                }}
+                className="shrink-0 cursor-pointer rounded-lg border border-(--ink-3) px-2.5 py-1 text-xs text-(--ink-1) hover:text-white"
+              >
+                <Plus size={12} className="mr-1 inline" />
+                Площадка
+              </button>
+            </div>
+
+            {externalRatings.length === 0 && (
+              <p className="text-xs text-(--ink-2)">
+                Внешних оценок нет — строка «Внешний рейтинг» на странице книги
+                скрыта.
+              </p>
+            )}
+
+            {externalRatings.map((row, idx) => (
+              <div
+                key={idx}
+                className="mb-2 grid grid-cols-[1.4fr_0.7fr_0.7fr_0.9fr_auto] items-end gap-2"
+              >
+                <label className="block">
+                  <span className="mb-0.5 block text-[11px] text-(--ink-2)">
+                    Площадка
+                  </span>
+                  <select
+                    aria-label={`Площадка ${idx + 1}`}
+                    value={row.platform}
+                    onChange={(e) => {
+                      const platform = e.target.value;
+                      setExternalRatings((rows) =>
+                        rows.map((r, i) =>
+                          i === idx ? { ...r, platform } : r,
+                        ),
+                      );
+                      setExternalRatingsDirty(true);
+                    }}
+                    className="w-full rounded-lg border border-(--ink-3) bg-(--bg-0) px-2 py-1.5 text-sm text-(--ink-0) outline-none focus:border-(--accent-main)"
+                  >
+                    <option value="">—</option>
+                    {EXTERNAL_RATING_PLATFORMS.map((platform) => (
+                      <option key={platform} value={platform}>
+                        {platform}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-0.5 block text-[11px] text-(--ink-2)">
+                    Балл
+                  </span>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min={0}
+                    aria-label={`Балл ${idx + 1}`}
+                    value={row.score}
+                    onChange={(e) => {
+                      const score = e.target.value;
+                      setExternalRatings((rows) =>
+                        rows.map((r, i) => (i === idx ? { ...r, score } : r)),
+                      );
+                      setExternalRatingsDirty(true);
+                    }}
+                    className="w-full rounded-lg border border-(--ink-3) bg-(--bg-0) px-2 py-1.5 text-sm text-(--ink-0) outline-none focus:border-(--accent-main)"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-0.5 block text-[11px] text-(--ink-2)">
+                    Шкала
+                  </span>
+                  <input
+                    type="number"
+                    step="1"
+                    min={1}
+                    aria-label={`Шкала ${idx + 1}`}
+                    value={row.scale}
+                    onChange={(e) => {
+                      const scale = e.target.value;
+                      setExternalRatings((rows) =>
+                        rows.map((r, i) => (i === idx ? { ...r, scale } : r)),
+                      );
+                      setExternalRatingsDirty(true);
+                    }}
+                    className="w-full rounded-lg border border-(--ink-3) bg-(--bg-0) px-2 py-1.5 text-sm text-(--ink-0) outline-none focus:border-(--accent-main)"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-0.5 block text-[11px] text-(--ink-2)">
+                    Оценок
+                  </span>
+                  <input
+                    type="number"
+                    step="1"
+                    min={1}
+                    aria-label={`Оценок ${idx + 1}`}
+                    value={row.votes}
+                    onChange={(e) => {
+                      const votes = e.target.value;
+                      setExternalRatings((rows) =>
+                        rows.map((r, i) => (i === idx ? { ...r, votes } : r)),
+                      );
+                      setExternalRatingsDirty(true);
+                    }}
+                    className="w-full rounded-lg border border-(--ink-3) bg-(--bg-0) px-2 py-1.5 text-sm text-(--ink-0) outline-none focus:border-(--accent-main)"
+                  />
+                </label>
+                <button
+                  type="button"
+                  aria-label={`Удалить площадку ${idx + 1}`}
+                  onClick={() => {
+                    setExternalRatings((rows) =>
+                      rows.filter((_, i) => i !== idx),
+                    );
+                    setExternalRatingsDirty(true);
+                  }}
+                  className="mb-0.5 cursor-pointer rounded-lg p-1.5 text-(--ink-1) hover:bg-(--ink-3) hover:text-white"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
+
+            {externalRatingsError && (
+              <p className="mt-1 text-xs text-rose-400">
+                {externalRatingsError}
+              </p>
+            )}
+          </div>
+
           <label className="block">
             <span className="mb-1 block text-sm text-(--ink-1)">
               Теги (через запятую)
@@ -1204,100 +1430,50 @@ export function BookEditModal({
           />
         </section>
 
-        {/* Погружение в контекст */}
-        <div className="mt-5">
-          <div className="mb-2 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-(--ink-0)">
-              «Погружение в контекст» (contextChain)
-            </h3>
-            <button
-              onClick={() =>
-                setChain((c) => [
-                  ...c,
-                  { icon: "menu_book", title: "", text: "" },
-                ])
-              }
-              className="flex items-center gap-1 rounded-lg bg-(--accent-main) px-2.5 py-1.5 text-xs font-medium text-(--bg-0) hover:opacity-90 cursor-pointer"
-            >
-              <Plus size={14} /> Добавить
-            </button>
-          </div>
-          {chain.length === 0 && (
-            <p className="text-xs text-(--ink-2)">
-              Пусто — блок не отображается на странице книги.
-            </p>
-          )}
-          <div className="space-y-2">
-            {chain.map((item, i) => (
-              <div
-                key={i}
-                className="flex items-start gap-2 rounded-lg border border-(--ink-3) bg-(--bg-0) p-2.5"
-              >
-                <select
-                  value={item.icon}
-                  onChange={(e) => {
-                    const icon = e.target.value;
-                    setChainItem(i, {
-                      icon,
-                      ...(icon === "format_quote" && !item.title.trim() && { title: "Цитата" }),
-                    });
-                  }}
-                  className="rounded-lg border border-(--ink-3) bg-(--bg-0) px-2 py-1.5 text-sm text-(--ink-0) outline-none"
-                >
-                  {[
-                    ...new Set([
-                      ...MATERIAL_SYMBOLS,
-                      ...chain.map((c) => c.icon),
-                    ]),
-                  ].map((icon) => (
-                    <option key={icon} value={icon}>
-                      {ICON_LABELS[icon] ?? icon} ({icon})
-                    </option>
-                  ))}
-                </select>
-                <input
-                  value={item.title}
-                  onChange={(e) => setChainItem(i, { title: e.target.value })}
-                  placeholder="Заголовок"
-                  className="w-1/3 rounded-lg border border-(--ink-3) bg-(--bg-0) px-2 py-1.5 text-sm text-(--ink-0) outline-none focus:border-(--accent-main)"
-                />
-                <input
-                  value={item.text}
-                  onChange={(e) => setChainItem(i, { text: e.target.value })}
-                  placeholder="Текст"
-                  className="flex-1 rounded-lg border border-(--ink-3) bg-(--bg-0) px-2 py-1.5 text-sm text-(--ink-0) outline-none focus:border-(--accent-main)"
-                />
-                <div className="flex flex-col gap-1">
-                  <button
-                    onClick={() => moveChain(i, -1)}
-                    disabled={i === 0}
-                    className="rounded p-1 text-(--ink-1) hover:bg-(--ink-3) hover:text-white disabled:opacity-30 cursor-pointer"
-                    aria-label="Вверх"
-                  >
-                    <ArrowUp size={14} />
-                  </button>
-                  <button
-                    onClick={() => moveChain(i, 1)}
-                    disabled={i === chain.length - 1}
-                    className="rounded p-1 text-(--ink-1) hover:bg-(--ink-3) hover:text-white disabled:opacity-30 cursor-pointer"
-                    aria-label="Вниз"
-                  >
-                    <ArrowDown size={14} />
-                  </button>
-                </div>
-                <button
-                  onClick={() =>
-                    setChain((c) => c.filter((_, idx) => idx !== i))
-                  }
-                  className="rounded p-1 text-red-400 hover:bg-red-500/10 cursor-pointer"
-                  aria-label="Удалить"
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            ))}
-          </div>
+        {/* Готовность карточки по ревью фактов (этап 3) */}
+        <div className="mt-5 flex items-center gap-2">
+          <span className="text-sm font-semibold text-(--ink-0)">
+            Готовность рубрики
+          </span>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${contextReviewBadgeClass(reviewConclusion)}`}
+          >
+            {contextReviewLabel(reviewConclusion)}
+          </span>
+          <span className="text-[11px] text-(--ink-2)">
+            заключение сохраняется вместе с карточкой
+          </span>
         </div>
+
+        {/* «За страницами книги»: три шага — факты → фактчек → ревью */}
+        <ContextChainPrompts
+          bookTitle={currentBookTitle}
+          bookAuthor={currentBookAuthor}
+          genre={form.genre !== undefined ? form.genre : book.genre}
+          tags={
+            form.tags !== undefined
+              ? form.tags
+              : tagsInput
+                  .split(",")
+                  .map((t) => t.trim())
+                  .filter(Boolean)
+          }
+          description={
+            form.description !== undefined ? form.description : book.description
+          }
+          items={chain}
+          onApply={(items) => setChain(items)}
+          onError={setChainError}
+          onConclusion={setReviewConclusion}
+        />
+
+        {/* «За страницами книги»: факты с источниками и цитата */}
+        <ContextChainEditor
+          items={chain}
+          onChange={setChain}
+          error={chainError}
+          onErrorChange={setChainError}
+        />
 
         {/* Персонажи книги */}
         <BookCharactersEditor
@@ -1562,6 +1738,24 @@ export function BookEditModal({
                 ? Number(seriesOrderInput.trim())
                 : null;
 
+              let externalRatingsPatch: ExternalRatingSourceInput[] | null =
+                null;
+              if (externalRatingsDirty) {
+                const ratingsResult = buildExternalRatings(externalRatings);
+                if ("error" in ratingsResult) {
+                  setExternalRatingsError(ratingsResult.error);
+                  return;
+                }
+                externalRatingsPatch = ratingsResult.items;
+                setExternalRatingsError(null);
+              }
+
+              const chainResult = normalizeChainForSave(chain);
+              if ("error" in chainResult) {
+                setChainError(chainResult.error);
+                return;
+              }
+
               const patch: BookUpdateInput = {
                 ...nextForm,
                 ...(seriesDirty
@@ -1579,11 +1773,15 @@ export function BookEditModal({
                   .split(",")
                   .map((t) => t.trim())
                   .filter(Boolean),
-                contextChain: chain.filter(
-                  (item) => item.title.trim() || item.text.trim(),
-                ),
+                contextChain: chainResult.items,
+                ...(reviewConclusion !== (book.contextReviewConclusion ?? null)
+                  ? { contextReviewConclusion: reviewConclusion }
+                  : {}),
                 ...(bookInsightsDirty
                   ? { bookInsights: hasBookInsights(bookInsights) ? bookInsights : null }
+                  : {}),
+                ...(externalRatingsDirty
+                  ? { externalRatings: externalRatingsPatch }
                   : {}),
               };
               try {
@@ -1596,6 +1794,7 @@ export function BookEditModal({
                   await Promise.resolve(onSave(patch));
                 }
                 setBookInsightsDirty(false);
+                setExternalRatingsDirty(false);
               } catch {
                 // Ошибка сохранения отображается вызывающей стороной; dirty сохраняется
               }

@@ -2,7 +2,7 @@
 // Reading Match — доменные типы движка совместимости читателя и книги.
 // Domain layer: не зависит от React, DOM или Framer Motion.
 
-/** Оси совместимости (唯一 — без дублирования). */
+/** Оси совместимости (единожды — без дублирования). */
 export type MatchAxis =
   | "storyFocus" | "emotionalWeight" | "pace" | "darkness" | "scope" | "complexity"
   | "genre";
@@ -61,16 +61,33 @@ export interface UserMood {
 }
 
 /** Уровень совместимости. */
-export type MatchLevelLabel =
+/** Громкие подписи ДНК-страниц (стиль «капс») */
+export type MatchLevelLabelLoud =
   | "ПОПАЛО В ТОЧКУ"
   | "ПОХОЖЕ, ЭТО ТВОЁ"
   | "МОЖЕТ СРАБОТАТЬ"
   | "СОМНИТЕЛЬНО"
   | "НЕ СЕЙЧАС";
 
+/** Спокойные подписи страницы книги: обращение на «вы», без капса (§5) */
+export type MatchLevelLabelCalm =
+  | "Идеально вам подходит"
+  | "Скорее всего, вам понравится"
+  | "Может вас заинтересовать"
+  | "Возможно, не ваш формат"
+  | "Лучше отложить на потом";
+
+export type MatchLevelLabel = MatchLevelLabelLoud | MatchLevelLabelCalm;
+
+/** Вариант подписей: ДНК-страницы — громкие, страница книги — спокойные */
+export type MatchLevelVariant = "default" | "bookPage";
+
 export interface MatchLevel {
   label: MatchLevelLabel;
-  color: "emerald" | "amber" | "rose";
+  /** Цвет верхнего индикатора и диаграммы; «нейтральный» — нижний диапазон на странице книги */
+  color: "emerald" | "amber" | "rose" | "neutral";
+  /** Цвет бейджа на карточках рекомендаций (§5, §7–§8): он остаётся красным */
+  badgeColor: "emerald" | "amber" | "rose";
   range: string;
 }
 

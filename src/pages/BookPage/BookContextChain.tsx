@@ -1,15 +1,24 @@
 // src/pages/BookPage/BookContextChain.tsx
-// «Погружение в контекст»: узлы в одну строку с бегущей пунктирной линией,
-// выбор узла и панель деталей под ними (Bento-структура референса).
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+// «За страницами книги» (§1.4): узлы в одну строку с бегущей пунктирной линией,
+// выбор узла и панель деталей с источниками под ними. Первый факт рубрики
+// живёт в hero (§9.2), поэтому сюда приходит уже без него.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import type { BookContextChainItem } from "@/lib/bookApi";
+import { ContextSources } from "./ContextSources";
+import { FactShareButton } from "./FactShareButton";
+import { factAnchor } from "./factLinks";
 
 interface BookContextChainProps {
   items: BookContextChainItem[];
+  /** Номер первого факта в этом блоке (первый факт страницы живёт в hero) */
+  firstFactNumber?: number;
 }
 
-export function BookContextChain({ items }: BookContextChainProps) {
+export function BookContextChain({
+  items,
+  firstFactNumber = 2,
+}: BookContextChainProps) {
   const valid = useMemo(
     () =>
       items.filter(
@@ -88,25 +97,43 @@ export function BookContextChain({ items }: BookContextChainProps) {
     };
   }, [safeIdx, valid.length]);
 
+  // Прямая ссылка на факт (#fact-N) открывает нужный узел, а не начало страницы
+  useEffect(() => {
+    const syncFromHash = () => {
+      const hash = window.location.hash.replace(/^#/, "");
+      if (!hash) return;
+      const index = valid.findIndex(
+        (_, i) => factAnchor(firstFactNumber + i) === hash,
+      );
+      if (index >= 0) setActiveIdx(index);
+    };
+    syncFromHash();
+    window.addEventListener("hashchange", syncFromHash);
+    return () => window.removeEventListener("hashchange", syncFromHash);
+  }, [valid, firstFactNumber]);
+
   if (valid.length === 0) return null;
 
   return (
     <section
-      id="context"
+      aria-labelledby="book-context-heading"
       className="flex flex-col gap-3.5 rounded-[24px] border border-(--bp-outline-variant)/60 bg-(--bp-surface-container)/60 p-4 backdrop-blur-xl md:gap-5 md:p-6"
     >
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="bp-font-headline text-[28px] font-semibold leading-[34px] text-(--bp-on-surface)">
-            Погружение в контекст
+          <h2
+            id="book-context-heading"
+            className="bp-font-headline text-[28px] font-semibold leading-[34px] text-(--bp-on-surface)"
+          >
+            За страницами книги
           </h2>
           <p className="hidden bp-font-body text-[14px] leading-[20px] text-(--bp-on-surface-variant) md:block">
-            Нажмите на узел, чтобы раскрыть детальную заметку
+            История создания, неожиданные детали и скрытые связи
           </p>
         </div>
         <span className="bp-font-mono text-[12px] font-semibold text-(--bp-primary)">
           {valid.length}{" "}
-          {valid.length === 1 ? "шаг" : valid.length < 5 ? "шага" : "шагов"}
+          {valid.length === 1 ? "факт" : valid.length < 5 ? "факта" : "фактов"}
         </span>
       </div>
 
@@ -174,7 +201,8 @@ export function BookContextChain({ items }: BookContextChainProps) {
             key={`detail-${idx}`}
             hidden={idx !== safeIdx}
             style={{ marginLeft: detailOffset }}
-            className="bp-context-detail flex flex-col gap-1 rounded-[16px] border border-(--bp-primary)/40 bg-(--bp-surface-container-low)/80 p-4 max-w-[78ch]"
+            id={factAnchor(firstFactNumber + idx)}
+            className="bp-context-detail flex scroll-mt-24 flex-col gap-1 rounded-[16px] border border-(--bp-primary)/40 bg-(--bp-surface-container-low)/80 p-4 max-w-[78ch]"
           >
             <h3 className="bp-font-title text-[16px] font-bold leading-6 text-(--bp-primary)">
               {item.title}
@@ -182,6 +210,13 @@ export function BookContextChain({ items }: BookContextChainProps) {
             <p className="bp-font-body text-[15px] leading-[22px] text-(--bp-on-surface-variant)">
               {item.text}
             </p>
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+              <ContextSources sources={item.sources} />
+              <FactShareButton
+                factNumber={firstFactNumber + idx}
+                anchorId={factAnchor(firstFactNumber + idx)}
+              />
+            </div>
           </div>
         ))}
       </div>

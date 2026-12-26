@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMatchedBooks } from "@/features/book-match/hooks/useMatchedBooks";
+import { setShownAlternatives } from "@/features/book-match/alternativesShown";
 import { matchLevel } from "@/features/book-match/domain/matchLevel";
 import { rememberBookReturnScroll } from "@/utils/bookNavigation";
 import type { MoodParams } from "@/lib/matchApi";
@@ -10,6 +12,8 @@ interface ComicBookRecommendationsProps {
   mood: MoodParams;
   excludeSlug?: string;
   genres?: CategoryId[];
+  /** Показ альтернатив по таблице §5 — то же правило, что в варианте A. */
+  mode?: "hidden" | "collapsed" | "expanded";
 }
 
 function badgeTone(color: "emerald" | "amber" | "rose"): string {
@@ -24,33 +28,64 @@ function badgeTone(color: "emerald" | "amber" | "rose"): string {
 
 function matchHint(score: number): string {
   if (score >= 85) {
-    return "максимальное попадание по твоим осям настроения и ритма чтения.";
+    return "максимальное попадание по вашим осям настроения и ритма чтения.";
   }
   if (score >= 70) {
     return "близкий эмоциональный вектор и комфортный порог входа.";
   }
-  return "интересное пересечение по ключевым параметрам твоего ДНК.";
+  return "интересное пересечение по ключевым параметрам вашего ДНК.";
 }
 
 export function ComicBookRecommendations({
   mood,
   excludeSlug,
   genres,
+  mode = "expanded",
 }: ComicBookRecommendationsProps) {
+  const [opened, setOpened] = useState(false);
   const hasMood = Object.values(mood).some((v) => v !== undefined);
   const { data: books, isPending, isError } = useMatchedBooks(mood, {
     excludeSlug,
     genres,
   });
 
-  if (!hasMood || isError) return null;
+  // §8: «Похожие книги» убирают только фактически показанные альтернативы
+  const cardsShown =
+    mode !== "hidden" && (mode !== "collapsed" || opened) && !isPending;
+  useEffect(() => {
+    if (!cardsShown || !books) return;
+    setShownAlternatives(books.map((book) => book.slug));
+    return () => setShownAlternatives([]);
+  }, [cardsShown, books]);
+
+  if (!hasMood || isError || mode === "hidden") return null;
   if (!isPending && (!books || books.length === 0)) return null;
+
+  // Свёрнутые альтернативы: кнопка вместо карточек, пока читатель не попросит
+  if (mode === "collapsed" && !opened) {
+    return (
+      <div className="mt-8 flex flex-col items-center gap-3 text-center">
+        <button
+          type="button"
+          aria-expanded={false}
+          data-analytics="book.match.alternatives"
+          onClick={() => setOpened(true)}
+          className="bpc-btn bpc-font-comic bpc-btn--mini"
+        >
+          Посмотреть альтернативы
+        </button>
+        <p className="bpc-font-body text-sm text-(--bpc-body)">
+          Другие книги каталога, которые могут подойти ближе
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="mt-10">
       <ComicSectionTitle
         title="Идеально под настроение"
-        sub="Книги каталога с самым высоким совпадением по твоему ДНК-запросу сейчас"
+        sub="Книги каталога с самым высоким совпадением по вашему ДНК-запросу сейчас"
       />
 
       {isPending ? (
@@ -81,7 +116,7 @@ export function ComicBookRecommendations({
                 {/* Мини-обложка в комикс-рамке + наклонный стикер с % */}
                 <div className="relative shrink-0 w-[72px] sm:w-[80px]">
                   <span
-                    className={`absolute -left-2.5 top-3 z-10 border-2 border-white px-2 py-0.5 bpc-font-comic text-xs shadow-[3px_3px_0_rgba(0,0,0,0.45)] -rotate-6 ${badgeTone(level.color)}`}
+                    className={`absolute -left-2.5 top-3 z-10 border-2 border-white px-2 py-0.5 bpc-font-comic text-xs shadow-[3px_3px_0_rgba(0,0,0,0.45)] -rotate-6 ${badgeTone(level.badgeColor)}`}
                   >
                     {book.score}%
                   </span>

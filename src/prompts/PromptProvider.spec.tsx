@@ -1,6 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PROMPT_DEFINITIONS } from "./registry";
 import { PROMPT_STATE_KEY } from "./storage";
 import {
   PromptProvider,
@@ -61,22 +62,16 @@ describe("PromptProvider", () => {
     vi.useRealTimers();
   });
 
-  it("shows the intent survey after engagement on a book landing", () => {
+  it("опрос о цели визита больше не показывается на странице книги (§9.4)", () => {
     renderApp();
     advance(20);
-    expect(screen.getByTestId("active").textContent).toBe("intent_survey");
+    expect(screen.getByTestId("active").textContent).toBe("none");
   });
 
-  it("uses only one prompt per session", () => {
-    renderApp();
-    advance(20);
-    expect(screen.getByTestId("active").textContent).toBe("intent_survey");
-
-    act(() => {
-      screen.getByText("dismiss").click();
-    });
-    advance(120);
-    expect(screen.getByTestId("active").textContent).toBe("none");
+  it("реестр промптов не содержит опрос о цели визита (§9.4)", () => {
+    expect(
+      PROMPT_DEFINITIONS.some((def) => def.id === "intent_survey"),
+    ).toBe(false);
   });
 
   it("honours the global 7-day cooldown", () => {

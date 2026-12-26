@@ -8,12 +8,13 @@ import {
 } from "@/hooks/useBookRating";
 import { Icon } from "@/components/Icon";
 import { pluralize } from "@/lib/plural";
+import type { ExternalRatingSummary } from "@/lib/bookApi";
 import { ComicButton, ComicPanel } from "../ui/ComicPrimitives";
 
 interface ComicRatingPanelProps {
   bookId: number;
-  /** Рейтинг каталога (редакционный) — стартовое значение слайдера и фоллбек, если голосов 0 */
-  defaultRating: number | null;
+  /** Внешний рейтинг площадок (§3.3); null/undefined — строку не показываем */
+  externalRating?: ExternalRatingSummary | null;
 }
 
 const LS_PREFIX = "book-rating:";
@@ -30,7 +31,7 @@ function readLocalRating(bookId: number): number | null {
 
 export function ComicRatingPanel({
   bookId,
-  defaultRating,
+  externalRating = null,
 }: ComicRatingPanelProps) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -44,9 +45,8 @@ export function ComicRatingPanel({
   const myValue = myQuery.data?.ratings?.overall ?? null;
   const localValue = readLocalRating(bookId);
 
-  const [value, setValue] = useState<number>(
-    () => localValue ?? defaultRating ?? 5,
-  );
+  // Слайдер стартует с 5,0 (позиция не считается оценкой) — §4.3
+  const [value, setValue] = useState<number>(() => localValue ?? 5);
 
   const [prevMyValue, setPrevMyValue] = useState(myValue);
   if (myValue !== null && myValue !== prevMyValue) {
@@ -57,7 +57,10 @@ export function ComicRatingPanel({
   const average = ratingsQuery.data?.overall ?? null;
   const votes = ratingsQuery.data?.count ?? 0;
   const hasVoted = isAuthed && (myValue !== null || localValue !== null);
-  const displayRating = average !== null && votes > 0 ? average : defaultRating;
+  // Каталожная Book.rating в расчёт не входит (§3): пока читатели
+  // не голосовали — честное «Пока нет оценок».
+  const displayRating = average !== null && votes > 0 ? average : null;
+  const hasVotes = displayRating !== null;
 
   const handleSubmit = () => {
     if (!isAuthed) {
@@ -76,7 +79,60 @@ export function ComicRatingPanel({
 
   return (
     <ComicPanel accent="magenta" hoverable={false} className="!p-4 space-y-3.5">
+      {/* Внешний рейтинг площадок — над рейтингом сообщества (§3.3) */}
+      {externalRating && (
+        <details className="pb-3 border-b-2 border-dashed border-white/20">
+          <summary className="flex items-center justify-between gap-2 cursor-pointer list-none">
+            <span className="bpc-font-comic text-[10px] text-(--bpc-muted)">
+              Внешний рейтинг
+            </span>
+            <Icon
+              name="expand_more"
+              className="text-base text-(--bpc-muted)"
+            />
+          </summary>
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5">
+            <strong className="bpc-font-comic text-xl text-white leading-none">
+              {externalRating.value.toFixed(1)}
+            </strong>
+            <span className="bpc-font-comic text-[10px] text-(--bpc-faint)">
+              /10
+            </span>
+            <span aria-hidden="true" className="text-[10px] text-(--bpc-faint)">
+              ·
+            </span>
+            <span className="text-[10px] text-(--bpc-muted)">
+              {externalRating.votes}{" "}
+              {pluralize(externalRating.votes, ["оценка", "оценки", "оценок"])}
+            </span>
+          </div>
+          <ul className="mt-2 space-y-1">
+            {externalRating.platforms.map((platform) => (
+              <li
+                key={platform.key}
+                className="flex items-baseline justify-between gap-2 text-[10.5px] text-(--bpc-muted)"
+              >
+                <span>{platform.label}</span>
+                <span>
+                  {platform.score} / {platform.scale} · {platform.votes}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
       {/* Единый рейтинг книги (без дубля в правой колонке) */}
+      {!hasVotes && (
+        <div className="pb-3 border-b-2 border-dashed border-white/20">
+          <span className="bpc-font-comic block text-[10px] text-(--bpc-muted)">
+            Рейтинг BookStrata
+          </span>
+          <span className="bpc-font-comic text-sm text-white">
+            Пока нет оценок
+          </span>
+        </div>
+      )}
       {displayRating !== null && displayRating !== undefined && (
         <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-dashed border-white/20">
           <div>
@@ -105,7 +161,7 @@ export function ComicRatingPanel({
       <div>
         <div className="flex items-baseline justify-between gap-2 mb-2">
           <span className="bpc-font-comic text-[10px] text-(--bpc-muted)">
-            {hasVoted ? "Твоя оценка" : "Оценить книгу"}
+            {hasVoted ? "Ваша оценка" : "Оценить книгу"}
           </span>
           <span className="bpc-font-comic text-lg text-white leading-none">
             {value.toFixed(1)}

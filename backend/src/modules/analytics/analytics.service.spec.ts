@@ -796,3 +796,122 @@ describe("Analytics: новые поля контекста, batch и фильт
     );
   });
 });
+
+describe("Analytics: полезность книжных страниц (§9.4–9.5)", () => {
+  it("сводит вопросы и книги, «Уже читал» отдельно от «Нет»", async () => {
+    const prismaMock = {
+      $queryRaw: vi.fn().mockResolvedValueOnce([
+        {
+          question: "facts_value",
+          book_id: 7,
+          book_slug: "dune",
+          book_title: "Дюна",
+          shown: 12n,
+          answered: 10n,
+          yes_count: 8n,
+          no_count: 2n,
+          already_read_count: 5n,
+        },
+        {
+          question: "guide_value",
+          book_id: 7,
+          book_slug: "dune",
+          book_title: "Дюна",
+          shown: 9n,
+          answered: 3n,
+          yes_count: 1n,
+          no_count: 2n,
+          already_read_count: 0n,
+        },
+        {
+          question: "facts_value",
+          book_id: null,
+          book_slug: null,
+          book_title: null,
+          shown: 2n,
+          answered: 1n,
+          yes_count: 1n,
+          no_count: 0n,
+          already_read_count: 0n,
+        },
+      ]),
+    };
+
+    const service = createAnalyticsService(
+      prismaMock as unknown as PrismaClient,
+    );
+    const result = await service.getBookQuestionsReport({ days: 30 });
+
+    const facts = result.questions.find((q) => q.question === "facts_value")!;
+    expect(facts).toMatchObject({
+      shown: 14,
+      answered: 11,
+      yes: 9,
+      no: 2,
+      alreadyRead: 5,
+    });
+    // Доля «Да» считается только по «Да» + «Нет»
+    expect(facts.usefulness).toBeCloseTo(9 / 11);
+    expect(facts.preliminary).toBe(false);
+
+    const guide = result.questions.find((q) => q.question === "guide_value")!;
+    expect(guide).toMatchObject({ yes: 1, no: 2, alreadyRead: 0 });
+    expect(guide.usefulness).toBeCloseTo(1 / 3);
+    // Меньше пяти пар «Да»/«Нет» — результат предварительный
+    expect(guide.preliminary).toBe(true);
+
+    expect(result.books).toHaveLength(3);
+    expect(result.books[0]).toMatchObject({
+      question: "facts_value",
+      bookId: 7,
+      bookSlug: "dune",
+      bookTitle: "Дюна",
+      yes: 8,
+      no: 2,
+      alreadyRead: 5,
+    });
+    expect(result.books[0].usefulness).toBeCloseTo(0.8);
+  });
+
+  it("без ответов «Да»/«Нет» доля полезности не показывается", async () => {
+    const prismaMock = {
+      $queryRaw: vi.fn().mockResolvedValueOnce([
+        {
+          question: "facts_value",
+          book_id: 3,
+          book_slug: "x",
+          book_title: "Икс",
+          shown: 4n,
+          answered: 4n,
+          yes_count: 0n,
+          no_count: 0n,
+          already_read_count: 4n,
+        },
+      ]),
+    };
+
+    const service = createAnalyticsService(
+      prismaMock as unknown as PrismaClient,
+    );
+    const result = await service.getBookQuestionsReport({ days: 7 });
+
+    const facts = result.questions.find((q) => q.question === "facts_value")!;
+    expect(facts.usefulness).toBeNull();
+    expect(facts.alreadyRead).toBe(4);
+    expect(result.days).toBe(7);
+  });
+
+  it("пустая выборка даёт нули по обоим вопросам", async () => {
+    const prismaMock = { $queryRaw: vi.fn().mockResolvedValueOnce([]) };
+    const service = createAnalyticsService(
+      prismaMock as unknown as PrismaClient,
+    );
+    const result = await service.getBookQuestionsReport({ days: 90 });
+
+    expect(result.questions).toEqual([
+      expect.objectContaining({ question: "facts_value", shown: 0, answered: 0 }),
+      expect.objectContaining({ question: "guide_value", shown: 0, answered: 0 }),
+    ]);
+    expect(result.books).toEqual([]);
+  });
+});

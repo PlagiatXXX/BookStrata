@@ -29,6 +29,7 @@ export async function forkTierList(id: string, userId: number) {
         slug,
         description: original.description ?? null,
         isPublic: true,
+        publishedAt: new Date(),
         originalTierListId: original.id,
         tiers: {
           create: original.tiers.map((tier) => ({

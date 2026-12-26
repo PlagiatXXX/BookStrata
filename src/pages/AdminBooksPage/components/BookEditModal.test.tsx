@@ -380,18 +380,27 @@ describe("BookEditModal — readingGuide", () => {
       />,
     );
 
-  it("подставляет «Цитата» только в пустой заголовок при выборе иконки", () => {
+  it("у блока-цитаты появляется вид цитаты, заголовок остаётся подписью", () => {
     renderModal();
-    // В редакторе минимум 5 готовых блоков — работаем с первым
-    const icon = screen.getAllByRole("option", { name: /Цитата \(format_quote\)/ })[0]!.closest("select")!;
+    const icon = screen
+      .getAllByRole("option", { name: /Цитата \(format_quote\)/ })[0]!
+      .closest("select")!;
     const title = screen.getAllByPlaceholderText("Заголовок")[0]!;
     expect(title).toHaveValue("");
+
     fireEvent.change(icon, { target: { value: "format_quote" } });
-    expect(title).toHaveValue("Цитата");
-    fireEvent.change(title, { target: { value: "Из письма" } });
-    fireEvent.change(icon, { target: { value: "menu_book" } });
-    fireEvent.change(icon, { target: { value: "format_quote" } });
-    expect(title).toHaveValue("Из письма");
+
+    // Заголовок больше не заполняется «Цитата»: это подпись автора/интервьюера
+    expect(title).toHaveValue("");
+    expect(title).toHaveAttribute(
+      "placeholder",
+      "Подпись цитаты (автор, интервьюер)",
+    );
+    const kind = screen.getByLabelText("Вид цитаты 1") as HTMLSelectElement;
+    expect(kind.value).toBe("work");
+
+    fireEvent.change(kind, { target: { value: "epigraph" } });
+    expect(kind.value).toBe("epigraph");
   });
 
   it("валидный JSON с markdown-обёрткой: pretty-print + объект в патче", () => {
@@ -1116,6 +1125,168 @@ describe("BookEditModal — contextChain: пять готовых блоков",
   });
 });
 
+describe("BookEditModal — источники рубрики", () => {
+  const renderModal = (overrides: Record<string, unknown> = {}, onSave = vi.fn()) =>
+    render(
+      <BookEditModal
+        book={{ ...baseBook, ...overrides }}
+        saving={false}
+        publishing={false}
+        unpublishing={false}
+        enriching={false}
+        enrichResult={null}
+        onSave={onSave}
+        onPublish={vi.fn()}
+        onUnpublish={vi.fn()}
+        onEnrich={vi.fn()}
+        onMerge={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+  it("источники факта уходят в патч с обрезанными пробелами", async () => {
+    const onSave = vi.fn();
+    renderModal(
+      {
+        contextChain: [
+          {
+            icon: "history",
+            title: "Зеркальное начало",
+            text: "Совпадение завязок",
+            sources: [
+              {
+                title: " Эксмо PDF ",
+                url: "https://cdn.eksmo.ru/a.pdf",
+                place: " с. 7 ",
+              },
+            ],
+          },
+        ],
+      },
+      onSave,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^Сохранить$/ }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+
+    const patch = onSave.mock.calls[0]![0] as BookUpdateInput;
+    expect(patch.contextChain).toEqual([
+      {
+        icon: "history",
+        title: "Зеркальное начало",
+        text: "Совпадение завязок",
+        sources: [
+          { title: "Эксмо PDF", url: "https://cdn.eksmo.ru/a.pdf", place: "с. 7" },
+        ],
+      },
+    ]);
+  });
+
+  it("пустая строка источника отбрасывается, а цитата получает вид", async () => {
+    const onSave = vi.fn();
+    renderModal(
+      {
+        contextChain: [
+          {
+            icon: "format_quote",
+            title: "Посвящение автора",
+            text: "Посвящается всем, кто остался",
+            sources: [{ title: "", url: "", place: "" }],
+          },
+        ],
+      },
+      onSave,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^Сохранить$/ }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+
+    const patch = onSave.mock.calls[0]![0] as BookUpdateInput;
+    expect(patch.contextChain).toEqual([
+      {
+        icon: "format_quote",
+        title: "Посвящение автора",
+        text: "Посвящается всем, кто остался",
+        quoteKind: "work",
+      },
+    ]);
+  });
+
+  it("источник без ссылки не даёт сохранить и объясняет причину", async () => {
+    const onSave = vi.fn();
+    renderModal(
+      {
+        contextChain: [
+          {
+            icon: "history",
+            title: "Деталь",
+            text: "Текст",
+            sources: [{ title: "Эксмо", url: "" }],
+          },
+        ],
+      },
+      onSave,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^Сохранить$/ }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "У источника нужны и название, и ссылка",
+    );
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("источник с Wikipedia не сохраняется (§2.3)", async () => {
+    const onSave = vi.fn();
+    renderModal(
+      {
+        contextChain: [
+          {
+            icon: "history",
+            title: "Деталь",
+            text: "Текст",
+            sources: [
+              { title: "Википедия", url: "https://ru.wikipedia.org/wiki/X" },
+            ],
+          },
+        ],
+      },
+      onSave,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^Сохранить$/ }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Wikipedia нельзя публиковать",
+    );
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("ссылка источника не http(s) не сохраняется", async () => {
+    const onSave = vi.fn();
+    renderModal(
+      {
+        contextChain: [
+          {
+            icon: "history",
+            title: "Деталь",
+            text: "Текст",
+            sources: [{ title: "Эксмо", url: "eksmo.ru/a.pdf" }],
+          },
+        ],
+      },
+      onSave,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^Сохранить$/ }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "должна начинаться с http(s)://",
+    );
+    expect(onSave).not.toHaveBeenCalled();
+  });
+});
+
 describe("BookEditModal — смысловые блоки (bookInsights)", () => {
   const validInsights = {
     terms: [
@@ -1197,5 +1368,147 @@ describe("BookEditModal — смысловые блоки (bookInsights)", () =>
   it("отображает существующие bookInsights книги", () => {
     renderModal({ bookInsights: validInsights });
     expect(screen.getByText("Ментальная модель")).toBeInTheDocument();
+  });
+});
+
+describe("BookEditModal — готовность рубрики по ревью", () => {
+  const renderModal = (book: unknown, onSave = vi.fn()) => {
+    render(
+      <BookEditModal
+        book={book as never}
+        saving={false}
+        publishing={false}
+        unpublishing={false}
+        enriching={false}
+        enrichResult={null}
+        onSave={onSave}
+        onPublish={vi.fn()}
+        onUnpublish={vi.fn()}
+        onEnrich={vi.fn()}
+        onMerge={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    return onSave;
+  };
+
+  it("показывает «Без ревью», если заключения нет", () => {
+    renderModal(baseBook);
+    expect(screen.getByText("Готовность рубрики")).toBeDefined();
+    expect(screen.getByText("Без ревью")).toBeDefined();
+  });
+
+  it("показывает сохранённое заключение и дату в подсказке", () => {
+    renderModal({ ...baseBook, contextReviewConclusion: "attention_needed" });
+    expect(screen.getByText("Требует внимания")).toBeDefined();
+  });
+
+  it("сохраняет заключение ревью в патче после применения итогового JSON", () => {
+    const onSave = renderModal({ ...baseBook, contextChain: [] });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /Промпты рубрики: факты → фактчек → ревью/i,
+      }),
+    );
+    fireEvent.change(screen.getByLabelText("Итоговый JSON после ревью"), {
+      target: {
+        value: JSON.stringify({
+          conclusion: "ready",
+          facts: [
+            {
+              icon: "history_edu",
+              title: "Название придумала Зельда",
+              text: "Текст факта.",
+              sources: [{ title: "Письма", url: "https://example.com/l" }],
+            },
+          ],
+        }),
+      },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Применить итоговые факты/i }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Сохранить$/i }));
+
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ contextReviewConclusion: "ready" }),
+    );
+  });
+});
+
+describe("BookEditModal — внешний рейтинг (§3.3)", () => {
+  function renderModal(onSave = vi.fn()) {
+    render(
+      <BookEditModal
+        book={baseBook}
+        saving={false}
+        publishing={false}
+        unpublishing={false}
+        enriching={false}
+        enrichResult={null}
+        onSave={onSave}
+        onPublish={vi.fn()}
+        onUnpublish={vi.fn()}
+        onEnrich={vi.fn()}
+        onMerge={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    return onSave;
+  }
+
+  it("отправляет площадку, балл, шкалу и число оценок", () => {
+    const onSave = renderModal();
+
+    fireEvent.click(screen.getByRole("button", { name: "Площадка" }));
+    fireEvent.change(screen.getByLabelText("Площадка 1"), {
+      target: { value: "ЛитРес" },
+    });
+    fireEvent.change(screen.getByLabelText("Балл 1"), {
+      target: { value: "4.8" },
+    });
+    fireEvent.change(screen.getByLabelText("Оценок 1"), {
+      target: { value: "787" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /сохранить/i }));
+
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        externalRatings: [
+          { platform: "ЛитРес", score: 4.8, scale: 5, votes: 787 },
+        ],
+      }),
+    );
+  });
+
+  it("блокирует сохранение, если балл больше шкалы", () => {
+    const onSave = renderModal();
+
+    fireEvent.click(screen.getByRole("button", { name: "Площадка" }));
+    fireEvent.change(screen.getByLabelText("Площадка 1"), {
+      target: { value: "Goodreads" },
+    });
+    fireEvent.change(screen.getByLabelText("Балл 1"), {
+      target: { value: "9" },
+    });
+    fireEvent.change(screen.getByLabelText("Оценок 1"), {
+      target: { value: "10" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /сохранить/i }));
+
+    expect(screen.getByText(/балл не может превышать шкалу/i)).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("при отсутствии внешних оценок строку не отправляет", () => {
+    const onSave = renderModal();
+    expect(
+      screen.getByText(/Внешних оценок нет/i),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /сохранить/i }));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.not.objectContaining({ externalRatings: expect.anything() }),
+    );
   });
 });

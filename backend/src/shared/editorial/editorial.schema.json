@@ -1,0 +1,136 @@
+{
+  "$schema":"http://json-schema.org/draft-07/schema#",
+  "title":"BookStrata · один вход или ответ пилота 1–7",
+  "anyOf":[
+    {"$ref":"#/definitions/passportIn"},{"$ref":"#/definitions/guideIn"},{"$ref":"#/definitions/dnaIn"},{"$ref":"#/definitions/chainIn"},{"$ref":"#/definitions/insightsIn"},{"$ref":"#/definitions/charactersIn"},{"$ref":"#/definitions/reviewIn"},
+    {"$ref":"#/definitions/passportOut"},{"$ref":"#/definitions/guideOut"},{"$ref":"#/definitions/dnaOut"},{"$ref":"#/definitions/chainOut"},{"$ref":"#/definitions/insightsOut"},{"$ref":"#/definitions/charactersOut"},{"$ref":"#/definitions/reviewOut"}
+  ],
+  "definitions":{
+    "notes":{"description":"Актуальные решения редактора, словарь имён, ограничения и причины пропусков текущего черновика","allOf":[{"$ref":"#/definitions/list"}]},
+    "omission":{"type":"object","additionalProperties":false,"required":["path","reason","comment"],"properties":{
+      "path":{"type":"string","pattern":"^(book|guide|contextChain|insights|characters|dna[.]analysis)([.][a-zA-Z_]+|\\[(0|[1-9][0-9]*)\\])*$"},
+      "reason":{"enum":["not_confirmed","source_unavailable","conflicting_data","insufficient_materials","edition_unknown","not_applicable","editor_hidden","other"]},"comment":{"$ref":"#/definitions/str"}
+    }},
+    "omissions":{"type":"array","items":{"$ref":"#/definitions/omission"}},
+    "str":{"type":"string","pattern":"\\S"},
+    "maybe":{"type":["string","null"],"pattern":"\\S"},
+    "list":{"type":"array","items":{"$ref":"#/definitions/str"}},
+    "url":{"type":"string","description":"Прямая HTTP(S)-ссылка. Разрешены русские названия в пути. Проверить адрес парсером URL и политикой источников перед импортом.","pattern":"^https?://[^\\s/?#@\\\\]+(?:[/?#][^\\s\\\\]*)?$","maxLength":1000,"anyOf":[{"format":"uri"},{"pattern":"[^\\x00-\\x7F]"}]},
+    "date":{"type":"string","format":"date"},
+    "year":{"type":["integer","null"],"maximum":9999},
+    "link":{"type":"object","additionalProperties":false,"required":["title","url"],"properties":{
+      "title":{"$ref":"#/definitions/str"},"url":{"$ref":"#/definitions/url"},"place":{"type":"string","minLength":1,"maxLength":80}
+    }},
+    "material":{"type":"object","additionalProperties":false,"required":["title","url","scope"],"properties":{
+      "title":{"$ref":"#/definitions/str"},"url":{"$ref":"#/definitions/url"},"scope":{"$ref":"#/definitions/str"}
+    }},
+    "materials":{"type":"array","items":{"$ref":"#/definitions/material"}},
+    "series":{"type":["object","null"],"additionalProperties":false,"required":["name","type","number"],"properties":{
+      "name":{"$ref":"#/definitions/str"},"type":{"$ref":"#/definitions/maybe"},"number":{"type":["number","null"],"minimum":0}
+    }},
+    "edition":{"type":"object","additionalProperties":false,"required":["format","publisher","year","isbn","pages","age","translators","illustrators","compilers"],"properties":{
+      "format":{"enum":["print","ebook","audio",null]},"publisher":{"$ref":"#/definitions/maybe"},"year":{"$ref":"#/definitions/year"},"isbn":{"$ref":"#/definitions/maybe"},
+      "pages":{"type":["integer","null"],"minimum":1},"age":{"$ref":"#/definitions/maybe"},"translators":{"$ref":"#/definitions/list"},"illustrators":{"$ref":"#/definitions/list"},"compilers":{"$ref":"#/definitions/list"}
+    },"if":{"properties":{"format":{"enum":["ebook","audio",null]}}},"then":{"properties":{"pages":{"type":"null"}}}},
+    "passportIn":{"type":"object","additionalProperties":false,"required":["id","title","authors","coverPage"],"properties":{
+      "id":{"$ref":"#/definitions/str"},"title":{"$ref":"#/definitions/str"},"authors":{"$ref":"#/definitions/list"},"coverPage":{"$ref":"#/definitions/url"},
+      "isbn":{"$ref":"#/definitions/maybe"},"materials":{"type":"array","items":{"$ref":"#/definitions/url"}},"genres":{"$ref":"#/definitions/list"},"notes":{"$ref":"#/definitions/notes"}
+    }},
+    "work":{"type":"object","additionalProperties":false,"required":["title","authors","originalTitle","series","genre","tags","description"],"properties":{
+      "title":{"$ref":"#/definitions/str"},"authors":{"$ref":"#/definitions/list"},"originalTitle":{"$ref":"#/definitions/maybe"},"series":{"$ref":"#/definitions/series"},"genre":{"$ref":"#/definitions/maybe"},"tags":{"$ref":"#/definitions/list"},"description":{"$ref":"#/definitions/maybe"}
+    }},
+    "context":{"type":"object","additionalProperties":false,"required":["id","work","edition","materials","notes"],"properties":{
+      "id":{"$ref":"#/definitions/str"},"work":{"$ref":"#/definitions/work"},"edition":{"$ref":"#/definitions/edition"},"materials":{"$ref":"#/definitions/materials"},"notes":{"$ref":"#/definitions/notes"},"guide":{"$ref":"#/definitions/guide"},"usedFacts":{"$ref":"#/definitions/chain"}
+    }},
+    "guideIn":{"allOf":[{"$ref":"#/definitions/context"},{"not":{"anyOf":[{"required":["guide"]},{"required":["usedFacts"]}]}}]},
+    "dnaIn":{"allOf":[{"$ref":"#/definitions/context"},{"required":["guide"],"not":{"required":["usedFacts"]}}]},
+    "chainIn":{"allOf":[{"$ref":"#/definitions/context"},{"required":["guide","usedFacts"]}]},
+    "insightsIn":{"$ref":"#/definitions/chainIn"},"charactersIn":{"$ref":"#/definitions/chainIn"},
+    "citation":{"type":"object","additionalProperties":false,"required":["id","title","url","date","status","scope","fields","note"],"properties":{
+      "id":{"$ref":"#/definitions/str"},"title":{"$ref":"#/definitions/str"},"url":{"$ref":"#/definitions/url"},"date":{"$ref":"#/definitions/date"},"status":{"enum":["read","found"]},"scope":{"$ref":"#/definitions/maybe"},"fields":{"$ref":"#/definitions/list"},"note":{"$ref":"#/definitions/str"}
+    },"if":{"properties":{"status":{"const":"found"}}},"then":{"properties":{"fields":{"maxItems":0},"scope":{"type":"null"}}},"else":{"properties":{"scope":{"type":"string"}}}},
+    "rating":{"type":"object","additionalProperties":false,"required":["site","score","scale","count","method","date","ref"],"properties":{
+      "site":{"enum":["ЛитРес","LiveLib","MyBook","Goodreads","The StoryGraph"]},"score":{"type":["number","null"],"minimum":0},"scale":{"type":["number","null"],"exclusiveMinimum":0},"count":{"type":["integer","null"],"minimum":1},"method":{"enum":["visible","structured"]},"date":{"$ref":"#/definitions/date"},"ref":{"$ref":"#/definitions/str"}
+    }},
+    "check":{"type":"object","additionalProperties":false,"required":["status","note","refs"],"properties":{"status":{"$ref":"#/definitions/str"},"note":{"$ref":"#/definitions/str"},"refs":{"$ref":"#/definitions/list"}},
+      "if":{"properties":{"status":{"enum":["confirmed","absent","not_found","possible"]}}},
+      "then":{"properties":{"refs":{"minItems":1}}}
+    },
+    "service":{"type":"object","additionalProperties":false,"required":["representation","restrictionsRU"],"properties":{
+      "representation":{"allOf":[{"$ref":"#/definitions/check"},{"properties":{"status":{"enum":["unknown","confirmed","absent"]}}}]},
+      "restrictionsRU":{"allOf":[{"$ref":"#/definitions/check"},{"properties":{"status":{"enum":["unverified","not_found","possible","confirmed"]}}}]}
+    }},
+    "book":{"type":"object","additionalProperties":false,"required":["title","authors","originalTitle","firstYear","serialYears","firstVolumeYear","contents","series","genre","genreReason","tags","description","edition","ratings","service"],"properties":{
+      "title":{"$ref":"#/definitions/str"},"authors":{"$ref":"#/definitions/list"},"originalTitle":{"$ref":"#/definitions/maybe"},"firstYear":{"$ref":"#/definitions/year"},"serialYears":{"$ref":"#/definitions/maybe"},"firstVolumeYear":{"$ref":"#/definitions/year"},
+      "contents":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["title","year"],"properties":{"title":{"$ref":"#/definitions/str"},"year":{"$ref":"#/definitions/year"}}}},
+      "series":{"$ref":"#/definitions/series"},"genre":{"$ref":"#/definitions/maybe"},"genreReason":{"$ref":"#/definitions/maybe"},"tags":{"type":"array","items":{"$ref":"#/definitions/str"},"maxItems":8,"uniqueItems":true},"description":{"$ref":"#/definitions/maybe"},
+      "edition":{"$ref":"#/definitions/edition"},"ratings":{"type":"array","maxItems":5,"items":{"$ref":"#/definitions/rating"}},"service":{"$ref":"#/definitions/service"}
+    }},
+    "passportOut":{"type":"object","additionalProperties":false,"required":["id","book","sources","alerts"],"properties":{
+      "id":{"$ref":"#/definitions/str"},"book":{"$ref":"#/definitions/book"},"sources":{"type":"array","items":{"$ref":"#/definitions/citation"}},"alerts": {"$ref":"#/definitions/list"},
+      "omissions":{"allOf":[{"$ref":"#/definitions/omissions"},{"items":{"properties":{"path":{"pattern":"^book($|[.]|\\[)"}}}}]}
+    }},
+    "preference":{"type":"object","additionalProperties":false,"required":["preference","reason"],"properties":{"preference":{"$ref":"#/definitions/str"},"reason":{"$ref":"#/definitions/str"}}},
+    "guide":{"type":"object","additionalProperties":false,"required":["short_hook","howToRead","likes","friction","before"],"properties":{
+      "short_hook":{"$ref":"#/definitions/maybe"},"howToRead":{"$ref":"#/definitions/maybe"},"likes":{"type":"array","items":{"$ref":"#/definitions/preference"}},"friction":{"type":"array","items":{"$ref":"#/definitions/preference"}},"before":{"type":"array","maxItems":3,"items":{"$ref":"#/definitions/str"}}
+    }},
+    "guideOut":{"type":"object","additionalProperties":false,"required":["id","guide","sources","alerts"],"properties":{"id":{"$ref":"#/definitions/str"},"guide":{"$ref":"#/definitions/guide"},"sources":{"$ref":"#/definitions/materials"},"alerts": {"$ref":"#/definitions/list"},
+      "omissions":{"allOf":[{"$ref":"#/definitions/omissions"},{"items":{"properties":{"path":{"pattern":"^guide($|[.]|\\[)"}}}}]}}},
+    "axis":{"type":"object","additionalProperties":false,"required":["value","level","reason","sources"],"properties":{
+      "value":{"type":["integer","null"],"minimum":0,"maximum":100},"level":{"enum":["insufficient","preliminary","medium","good","high"]},"reason":{"$ref":"#/definitions/str"},
+      "sources":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["type","title","url","date","scope"],"properties":{"type":{"$ref":"#/definitions/str"},"title":{"$ref":"#/definitions/str"},"url":{"$ref":"#/definitions/url"},"date":{"$ref":"#/definitions/date"},"scope":{"$ref":"#/definitions/str"}}}}
+    },"if":{"properties":{"level":{"const":"insufficient"}}},"then":{"properties":{"value":{"type":"null"}}},"else":{"properties":{"value":{"type":"integer"},"sources":{"minItems":1}}}},
+    "dna":{"type":"object","additionalProperties":false,"required":["analysis","storyFocus","emotionalWeight","pace","darkness","scope","complexity"],"properties":{
+      "analysis":{"$ref":"#/definitions/maybe"},"storyFocus":{"$ref":"#/definitions/axis"},"emotionalWeight":{"$ref":"#/definitions/axis"},"pace":{"$ref":"#/definitions/axis"},"darkness":{"$ref":"#/definitions/axis"},"scope":{"$ref":"#/definitions/axis"},"complexity":{"$ref":"#/definitions/axis"}
+    }},
+    "dnaOut":{"type":"object","additionalProperties":false,"required":["id","dna","alerts"],"properties":{"id":{"$ref":"#/definitions/str"},"dna":{"$ref":"#/definitions/dna"},"alerts": {"$ref":"#/definitions/list"},
+      "omissions":{"allOf":[{"$ref":"#/definitions/omissions"},{"items":{"properties":{"path":{"pattern":"^dna($|[.]|\\[)"}}}}]}}},
+    "chainItem":{"type":"object","additionalProperties":false,"required":["icon","title","text","sources"],"properties":{
+      "icon":{"enum":["menu_book","history_edu","person","movie","flag","groups","translate","theater_comedy","music_note","palette","public","fact_check","format_quote"]},
+      "title":{"type":"string","pattern":"\\S","maxLength":200},"text":{"type":"string","pattern":"\\S","maxLength":4000},"quoteKind":{"enum":["work","dedication","epigraph","author_words"]},
+      "sources":{"type":"array","minItems":1,"maxItems":6,"items":{"allOf":[{"$ref":"#/definitions/link"},{"properties":{"title":{"maxLength":200}}}]}}
+    },"if":{"properties":{"icon":{"const":"format_quote"}}},"then":{"required":["quoteKind"]},"else":{"not":{"required":["quoteKind"]}}},
+    "chain":{"type":"array","maxItems":7,"items":{"$ref":"#/definitions/chainItem"},"if":{"minItems":7},"then":{"contains":{"required":["quoteKind"]}},
+      "description":"Draft 7: после первой цитаты на любой из семи позиций разрешены только факты.",
+      "allOf":[
+        {"if":{"minItems":2,"items":[{"required":["quoteKind"]}]},"then":{"items":[true],"additionalItems":{"not":{"required":["quoteKind"]}}}},
+        {"if":{"minItems":3,"items":[true,{"required":["quoteKind"]}]},"then":{"items":[true,true],"additionalItems":{"not":{"required":["quoteKind"]}}}},
+        {"if":{"minItems":4,"items":[true,true,{"required":["quoteKind"]}]},"then":{"items":[true,true,true],"additionalItems":{"not":{"required":["quoteKind"]}}}},
+        {"if":{"minItems":5,"items":[true,true,true,{"required":["quoteKind"]}]},"then":{"items":[true,true,true,true],"additionalItems":{"not":{"required":["quoteKind"]}}}},
+        {"if":{"minItems":6,"items":[true,true,true,true,{"required":["quoteKind"]}]},"then":{"items":[true,true,true,true,true],"additionalItems":{"not":{"required":["quoteKind"]}}}},
+        {"if":{"minItems":7,"items":[true,true,true,true,true,{"required":["quoteKind"]}]},"then":{"items":[true,true,true,true,true,true],"additionalItems":{"not":{"required":["quoteKind"]}}}}
+      ]
+    },
+    "chainOut":{"type":"object","additionalProperties":false,"required":["id","contextChain","alerts"],"properties":{"id":{"$ref":"#/definitions/str"},"contextChain":{"$ref":"#/definitions/chain"},"alerts": {"$ref":"#/definitions/list"},
+      "omissions":{"allOf":[{"$ref":"#/definitions/omissions"},{"items":{"properties":{"path":{"pattern":"^contextChain($|[.]|\\[)"}}}}]}}},
+    "name":{"type":"string","minLength":2,"maxLength":120},"prose":{"type":"string","minLength":10,"maxLength":500},"brief":{"type":["string","null"],"maxLength":300},"step":{"type":"string","minLength":2,"maxLength":300},
+    "term":{"type":"object","additionalProperties":false,"required":["term","definition"],"properties":{"term":{"$ref":"#/definitions/name"},"definition":{"$ref":"#/definitions/prose"}}},
+    "framework":{"type":"object","additionalProperties":false,"required":["name","editorialName","essence","ordered","steps","useCase"],"properties":{
+      "name":{"$ref":"#/definitions/name"},"editorialName":{"type":"boolean"},"essence":{"$ref":"#/definitions/prose"},"ordered":{"type":"boolean"},"steps":{"type":"array","maxItems":8,"items":{"$ref":"#/definitions/step"}},"useCase":{"$ref":"#/definitions/brief"}
+    }},
+    "practice":{"type":"object","additionalProperties":false,"required":["title","duration","steps","effect"],"properties":{"title":{"$ref":"#/definitions/name"},"duration":{"type":["string","null"],"maxLength":80},"steps":{"type":"array","minItems":1,"maxItems":10,"items":{"$ref":"#/definitions/step"}},"effect":{"$ref":"#/definitions/brief"}}},
+    "claim":{"type":"object","additionalProperties":false,"required":["claim","status","basis","limits","sources"],"properties":{"claim":{"$ref":"#/definitions/str"},"status":{"enum":["confirmed","partial","disputed","opinion",null]},"basis":{"$ref":"#/definitions/str"},"limits":{"$ref":"#/definitions/maybe"},"sources":{"type":"array","minItems":1,"items":{"$ref":"#/definitions/link"}}}},
+    "evidence":{"type":["object","null"],"additionalProperties":false,"required":["summary","checkedAt","claims"],"properties":{"summary":{"$ref":"#/definitions/str"},"checkedAt":{"$ref":"#/definitions/date"},"claims":{"type":"array","minItems":1,"items":{"$ref":"#/definitions/claim"}}}},
+    "insights":{"type":"object","additionalProperties":false,"required":["terms","frameworks","practices","evidence","questions"],"properties":{
+      "terms":{"type":"array","maxItems":20,"items":{"$ref":"#/definitions/term"}},"frameworks":{"type":"array","maxItems":10,"items":{"$ref":"#/definitions/framework"}},"practices":{"type":"array","maxItems":10,"items":{"$ref":"#/definitions/practice"}},"evidence":{"$ref":"#/definitions/evidence"},"questions":{"type":"array","maxItems":3,"items":{"type":"string","minLength":10,"maxLength":300}}
+    }},
+    "insightsOut":{"type":"object","additionalProperties":false,"required":["id","insights","sources","alerts"],"properties":{"id":{"$ref":"#/definitions/str"},"insights":{"$ref":"#/definitions/insights"},"sources":{"$ref":"#/definitions/materials"},"alerts": {"$ref":"#/definitions/list"},
+      "omissions":{"allOf":[{"$ref":"#/definitions/omissions"},{"items":{"properties":{"path":{"pattern":"^insights($|[.]|\\[)"}}}}]}}},
+    "line":{"type":["object","null"],"additionalProperties":false,"required":["text","edition","translator","source"],"properties":{"text":{"type":"string","pattern":"\\S","maxLength":300},"edition":{"$ref":"#/definitions/str"},"translator":{"$ref":"#/definitions/maybe"},"source":{"allOf":[{"$ref":"#/definitions/link"},{"required":["place"]}]}}},
+    "character":{"type":"object","additionalProperties":false,"required":["key","name","originalName","aliases","privateAliases","role","description","traits","relations","quote","sources"],"properties":{
+      "key":{"$ref":"#/definitions/str"},"name":{"$ref":"#/definitions/str"},"originalName":{"$ref":"#/definitions/maybe"},"aliases":{"$ref":"#/definitions/list"},"privateAliases":{"$ref":"#/definitions/list"},"role":{"enum":["main","supporting"]},"description":{"type":"string","pattern":"\\S","maxLength":500},
+      "traits":{"type":"array","maxItems":5,"uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":40}},"relations":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["to","label"],"properties":{"to":{"$ref":"#/definitions/str"},"label":{"$ref":"#/definitions/str"}}}},"quote":{"$ref":"#/definitions/line"},"sources":{"type":"array","minItems":1,"items":{"$ref":"#/definitions/material"}}
+    }},
+    "charactersOut":{"type":"object","additionalProperties":false,"required":["id","characters","alerts"],"properties":{"id":{"$ref":"#/definitions/str"},"characters":{"type":"array","maxItems":20,"items":{"$ref":"#/definitions/character"}},"alerts": {"$ref":"#/definitions/list"},
+      "omissions":{"allOf":[{"$ref":"#/definitions/omissions"},{"items":{"properties":{"path":{"pattern":"^characters($|[.]|\\[)"}}}}]}}},
+    "card":{"type":"array","minItems":6,"maxItems":6,"items":[{"$ref":"#/definitions/passportOut"},{"$ref":"#/definitions/guideOut"},{"$ref":"#/definitions/dnaOut"},{"$ref":"#/definitions/chainOut"},{"$ref":"#/definitions/insightsOut"},{"$ref":"#/definitions/charactersOut"}]},
+    "reviewIn":{"type":"object","additionalProperties":false,"required":["id","revision","coverPage","card","focus"],"properties":{"id":{"$ref":"#/definitions/str"},"revision":{"$ref":"#/definitions/str"},"coverPage":{"$ref":"#/definitions/url"},"card":{"$ref":"#/definitions/card"},"focus":{"$ref":"#/definitions/list"},"notes":{"$ref":"#/definitions/notes"}}},
+    "issue":{"type":"object","additionalProperties":false,"required":["path","status","current","problem","proposed","sources"],"properties":{
+      "path":{"$ref":"#/definitions/str"},"status":{"enum":["error","disputed","unconfirmed","suggestion","unchecked"]},"current":{},"problem":{"$ref":"#/definitions/str"},"proposed":{},"sources":{"type":"array","items":{"$ref":"#/definitions/link"}}
+    }},
+    "section":{"type":"object","additionalProperties":false,"required":["section","status","checked","issues"],"properties":{
+      "section":{"enum":["book","guide","dna","contextChain","insights","characters"]},"status":{"enum":["verified","error","disputed","unconfirmed","suggestion","unchecked","na"]},"checked":{"type":"array","items":{"$ref":"#/definitions/str"},"uniqueItems":true},"issues":{"type":"array","items":{"$ref":"#/definitions/issue"}}
+    },"if":{"properties":{"status":{"const":"verified"}}},"then":{"properties":{"checked":{"minItems":1},"issues":{"maxItems":0}}},"else":{"if":{"properties":{"status":{"const":"na"}}},"then":{"properties":{"issues":{"maxItems":0}}},"else":{"properties":{"issues":{"minItems":1}}}}},
+    "reviewOut":{"type":"object","additionalProperties":false,"required":["id","revision","review","alerts"],"properties":{"id":{"$ref":"#/definitions/str"},"revision":{"$ref":"#/definitions/str"},"review":{"type":"array","minItems":1,"maxItems":6,"items":{"$ref":"#/definitions/section"}},"alerts":{"$ref":"#/definitions/list"}}}
+  }
+}

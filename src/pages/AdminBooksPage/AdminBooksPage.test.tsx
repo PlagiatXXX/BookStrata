@@ -6,7 +6,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router-dom";
+import { draftFixture } from "./editorial/fixtures.test-utils";
 import AdminBooksPage from "./AdminBooksPage";
 import * as adminBooksApi from "@/lib/adminBooksApi";
 import type { AdminBookListItem } from "@/lib/adminBooksApi";
@@ -15,10 +16,15 @@ import type { AdminBookListItem } from "@/lib/adminBooksApi";
 vi.mock("@/ui/Header", () => ({ Header: () => null }));
 vi.mock("@/ui/Footer", () => ({ Footer: () => null }));
 vi.mock("@/ui/MobileBottomNav", () => ({ MobileBottomNav: () => null }));
+vi.mock("@/hooks/useAuthContext", () => ({ useAuth: () => ({ user: { userId: 1, role: "admin" } }) }));
 
 vi.mock("@/lib/adminBooksApi", () => ({
   listAdminBooks: vi.fn(),
+  setBookEditorMode: vi.fn(),
   getAdminBook: vi.fn(),
+  getEditorialDraft: vi.fn(),
+  createAdminBook: vi.fn(),
+  uploadBookCover: vi.fn(),
   updateAdminBook: vi.fn(),
   publishAdminBook: vi.fn(),
   unpublishAdminBook: vi.fn(),
@@ -71,6 +77,32 @@ const bookDetail = {
   slugHistory: [],
 };
 
+function renderWithEditor() {
+  const router = createMemoryRouter([{ path: '/', element: <AdminBooksPage /> }]);
+  render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider>);
+  return router;
+}
+
+it.each(['Редактировать', 'Добавить книгу'])("при включении редактора сразу открывает рабочее место: %s", async action => {
+  vi.clearAllMocks();
+  vi.mocked(adminBooksApi.listAdminBooks).mockResolvedValue({ items: [bookRow], total: 1, editorialEnabled: true, editorialLocked: false });
+  vi.mocked(adminBooksApi.createAdminBook).mockResolvedValue(bookDetail);
+  vi.mocked(adminBooksApi.getEditorialDraft).mockResolvedValue(draftFixture());
+  const router = renderWithEditor();
+  const user = userEvent.setup();
+  await screen.findByText(bookRow.title);
+  expect(screen.getByRole('checkbox', { name: 'Новый редактор книг' })).toBeChecked();
+  await user.click(await screen.findByRole("button", { name: action }));
+  expect(await screen.findByRole("heading", { name: "Паспорт книги" })).toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(adminBooksApi.getAdminBook).not.toHaveBeenCalled();
+  expect(adminBooksApi.getEditorialDraft).toHaveBeenCalledWith(10);
+  expect(router.state.location.search).toBe("?editorial=10");
+  await user.click(screen.getByRole("button", { name: "К каталогу" }));
+  expect(await screen.findByText("Каталог книг")).toBeInTheDocument();
+  expect(await screen.findByRole('checkbox', { name: 'Новый редактор книг' })).toBeChecked();
+});
+
 function renderPage() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -104,6 +136,96 @@ describe("AdminBooksPage (Фаза 7)", () => {
     mockedUpdate.mockResolvedValue(bookDetail);
   });
 
+  describe('общий режим редактора', () => {
+    const label = { name: 'Новый редактор книг' };
+    const mode = vi.mocked(adminBooksApi.setBookEditorMode);
+    const catalog = { items: [{ ...bookRow, editorialProtected: true }], total: 1, editorialLocked: false };
+
+    it('во время сохранения блокирует повторный клик, после подтверждения открывает новый редактор', async () => {
+      const user = userEvent.setup();
+      mockedList.mockResolvedValueOnce({ ...catalog, editorialEnabled: false })
+        .mockResolvedValue({ ...catalog, editorialEnabled: true });
+      let finish!: () => void;
+      mode.mockImplementationOnce(() => new Promise(resolve => {
+        finish = () => resolve({ editorialEnabled: true, editorialLocked: false });
+      }));
+      vi.mocked(adminBooksApi.getEditorialDraft).mockResolvedValue(draftFixture());
+      renderWithEditor();
+      const checkbox = await screen.findByRole('checkbox', label);
+      expect(checkbox).not.toBeChecked();
+      expect(checkbox).toHaveAccessibleDescription(/для всех администраторов/i);
+      await user.click(checkbox);
+      await waitFor(() => expect(checkbox).toBeDisabled());
+      expect(checkbox).not.toBeChecked();
+      expect(screen.getByRole('button', { name: 'Добавить книгу' })).toBeDisabled();
+      expect(mode).toHaveBeenCalledWith(true);
+      finish();
+      await waitFor(() => expect(checkbox).toBeEnabled());
+      expect(checkbox).toBeChecked();
+      await user.click(screen.getByRole('button', { name: 'Редактировать' }));
+      expect(await screen.findByRole('heading', { name: 'Паспорт книги' })).toBeInTheDocument();
+    });
+
+    it('даёт отменить отключение и после подтверждения защищает книги с редакциями', async () => {
+      const user = userEvent.setup();
+      mockedList.mockResolvedValueOnce({ ...catalog, editorialEnabled: true })
+        .mockResolvedValue({ ...catalog, editorialEnabled: false });
+      mode.mockResolvedValueOnce({ editorialEnabled: false, editorialLocked: false });
+      const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+      vi.stubGlobal('confirm', confirm);
+      try {
+        renderPage();
+        const checkbox = await screen.findByRole('checkbox', label);
+        await user.click(checkbox);
+        expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/проверк[аиу] №7/));
+        expect(mode).not.toHaveBeenCalled();
+        expect(checkbox).toBeChecked();
+        await user.click(checkbox);
+        await screen.findByText(/Только чтение/);
+        expect(mode).toHaveBeenCalledWith(false);
+        expect(checkbox).not.toBeChecked();
+        expect(screen.getByRole('button', { name: 'Редактировать' })).toBeDisabled();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('при ошибке не показывает успешное включение и сверяет режим с каталогом', async () => {
+      mockedList.mockResolvedValue({ ...catalog, editorialEnabled: false });
+      mode.mockRejectedValueOnce(new Error('Не удалось сохранить'));
+      const user = userEvent.setup();
+      renderPage();
+      const checkbox = await screen.findByRole('checkbox', label);
+      await user.click(checkbox);
+      await waitFor(() => expect(sileoMock.error).toHaveBeenCalled());
+      expect(mockedList).toHaveBeenCalledTimes(2);
+      expect(checkbox).not.toBeChecked();
+      expect(checkbox).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Редактировать' })).toBeDisabled();
+    });
+
+    it('при ошибке загрузки каталога позволяет повторить запрос и получить состояние редактора', async () => {
+      const user = userEvent.setup();
+      mockedList.mockRejectedValueOnce(new Error('Сервис недоступен'))
+        .mockResolvedValue({ ...catalog, editorialEnabled: true });
+      renderPage();
+      expect(await screen.findByRole('alert')).toHaveTextContent(/не удалось загрузить каталог/i);
+      expect(screen.queryByText('Ничего не найдено')).toBeNull();
+      expect(screen.queryByRole('checkbox', label)).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Повторить' }));
+      expect(await screen.findByRole('checkbox', label)).toBeChecked();
+      expect(screen.getByText(bookRow.title)).toBeInTheDocument();
+    });
+
+    it('объясняет, почему режим нельзя изменить при явной настройке сервера', async () => {
+      mockedList.mockResolvedValue({ ...catalog, editorialEnabled: false, editorialLocked: true });
+      renderPage();
+      const checkbox = await screen.findByRole('checkbox', label);
+      expect(checkbox).toBeDisabled();
+      expect(checkbox).toHaveAccessibleDescription(/на сервере/i);
+    });
+  });
+
   it("рендерит таблицу книг с просмотрами", async () => {
     renderPage();
 
@@ -111,6 +233,7 @@ describe("AdminBooksPage (Фаза 7)", () => {
     expect(screen.getByText(/Лев Толстой/)).toBeInTheDocument();
     // Просмотры из AnalyticsEvent — колонка в общей таблице
     expect(screen.getByText("42")).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Новый редактор книг' })).toBeNull();
     expect(mockedList).toHaveBeenCalledWith(
       expect.objectContaining({ limit: 50 }),
     );
@@ -184,15 +307,62 @@ describe("AdminBooksPage (Фаза 7)", () => {
     });
   });
 
-  it("открывает модалку редактирования по кнопке", async () => {
+  it("при отключении редактора открывает прежнюю форму по кнопке", async () => {
+    mockedList.mockResolvedValue({ items: [bookRow], total: 1, editorialEnabled: false });
     const user = userEvent.setup();
     renderPage();
     await screen.findByText("Анна Каренина");
 
     await user.click(screen.getByRole("button", { name: "Редактировать" }));
 
-    expect(await screen.findByText("«Погружение в контекст» (contextChain)")).toBeInTheDocument();
+    expect(await screen.findByText("«За страницами книги» (contextChain)")).toBeInTheDocument();
     expect(screen.getByDisplayValue("1877")).toBeInTheDocument();
+  });
+
+  it('при отключении редактора объясняет запрет правок защищённой книги', async () => {
+    mockedList.mockResolvedValue({ items: [{ ...bookRow, editorialProtected: true }], total: 1, editorialEnabled: false });
+    renderPage();
+    expect(await screen.findByText(/Только чтение/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Редактировать' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: `Редактировать название: ${bookRow.title}` })).toBeDisabled();
+    expect(screen.getByRole('button', { name: `Редактировать обложку: ${bookRow.title}` })).toBeDisabled();
+    expect(mockedDetail).not.toHaveBeenCalled();
+  });
+
+  it('показывает название сохранённого черновика рядом с текущей карточкой', async () => {
+    mockedList.mockResolvedValue({ items: [{ ...bookRow, draftTitle: 'Новое название' }], total: 1, editorialEnabled: true });
+    renderPage();
+    expect(await screen.findByText('Черновик: Новое название')).toBeInTheDocument();
+  });
+
+  it.each(['архив', 'создание'])('открывает актуальную книгу в редакторе: %s', async action => {
+    mockedList.mockResolvedValue({ items: [{ ...bookRow, id: 55, mergedIntoId: 10 }], total: 1, editorialEnabled: action === 'архив' });
+    vi.mocked(adminBooksApi.createAdminBook).mockResolvedValue({ ...bookDetail, editorialEnabled: true });
+    vi.mocked(adminBooksApi.getEditorialDraft).mockResolvedValue(draftFixture());
+    const router = createMemoryRouter([{ path: '/', element: <AdminBooksPage /> }]);
+    render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider>);
+    await screen.findByText(bookRow.title);
+    await userEvent.setup().click(screen.getByRole('button', { name: action === 'архив' ? 'Открыть основную книгу №10' : 'Добавить книгу' }));
+    expect(await screen.findByRole('heading', { name: 'Паспорт книги' })).toBeInTheDocument();
+    expect(adminBooksApi.getEditorialDraft).toHaveBeenCalledWith(10);
+    expect(mockedDetail).not.toHaveBeenCalled();
+  });
+
+  it('при включённом редакторе администратор может снять книгу с публикации только после подтверждения', async () => {
+    mockedList.mockResolvedValue({ items: [bookRow], total: 1, editorialEnabled: true });
+    vi.mocked(adminBooksApi.unpublishAdminBook).mockResolvedValue({ ...bookDetail, status: 'draft' });
+    vi.stubGlobal('confirm', vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true));
+    try {
+      renderPage();
+      const user = userEvent.setup();
+      const button = await screen.findByRole('button', { name: 'Снять с публикации: Анна Каренина' });
+      await user.click(button);
+      expect(adminBooksApi.unpublishAdminBook).not.toHaveBeenCalled();
+      await user.click(button);
+      await waitFor(() => expect(adminBooksApi.unpublishAdminBook).toHaveBeenCalledWith(10));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("клик по названию открывает модалку редактирования", async () => {
@@ -204,7 +374,7 @@ describe("AdminBooksPage (Фаза 7)", () => {
       screen.getByRole("button", { name: "Редактировать название: Анна Каренина" }),
     );
 
-    expect(await screen.findByText("«Погружение в контекст» (contextChain)")).toBeInTheDocument();
+    expect(await screen.findByText("«За страницами книги» (contextChain)")).toBeInTheDocument();
     expect(screen.getByDisplayValue("1877")).toBeInTheDocument();
   });
 
@@ -217,7 +387,7 @@ describe("AdminBooksPage (Фаза 7)", () => {
       screen.getByRole("button", { name: "Редактировать обложку: Анна Каренина" }),
     );
 
-    expect(await screen.findByText("«Погружение в контекст» (contextChain)")).toBeInTheDocument();
+    expect(await screen.findByText("«За страницами книги» (contextChain)")).toBeInTheDocument();
   });
 
   it("кнопка «Опубликовать» вызывает publishAdminBook", async () => {
@@ -247,7 +417,7 @@ describe("AdminBooksPage (Фаза 7)", () => {
       expect(mockedUpdate).toHaveBeenCalled();
     });
     // Редактор остаётся открытым
-    expect(screen.getByText("«Погружение в контекст» (contextChain)")).toBeInTheDocument();
+    expect(screen.getByText("«За страницами книги» (contextChain)")).toBeInTheDocument();
     expect(sileoMock.success).toHaveBeenCalledWith({ title: "Изменения сохранены" });
   });
 
@@ -266,7 +436,7 @@ describe("AdminBooksPage (Фаза 7)", () => {
     });
     // Редактор закрыт
     await waitFor(() => {
-      expect(screen.queryByText("«Погружение в контекст» (contextChain)")).not.toBeInTheDocument();
+      expect(screen.queryByText("«За страницами книги» (contextChain)")).not.toBeInTheDocument();
     });
   });
 
@@ -347,6 +517,40 @@ describe("AdminBooksPage (Фаза 7)", () => {
     await user.click(buttons[0]);
     await waitFor(() => {
       expect(mockedMerge).toHaveBeenCalledWith(77, 10);
+    });
+  });
+
+  it("показывает бейдж готовности по заключению ревью", async () => {
+    mockedList.mockResolvedValue({
+      items: [
+        { ...bookRow, contextReviewConclusion: "ready" },
+        { ...bookRow, id: 11, title: "Без ревью", contextReviewConclusion: null },
+        { ...bookRow, id: 12, title: "С замечаниями", contextReviewConclusion: "fix_required" },
+      ],
+      total: 3,
+    });
+    renderPage();
+
+    expect(await screen.findByText("Готово")).toBeInTheDocument();
+    expect(screen.getByText("Без ревью")).toBeInTheDocument();
+    expect(screen.getByText("Требует исправлений")).toBeInTheDocument();
+  });
+
+  it("фильтр по готовности уходит в запрос и сбрасывает offset", async () => {
+    const user = userEvent.setup();
+    mockedList.mockResolvedValue({ items: [bookRow], total: 1 });
+    renderPage();
+    await screen.findByText("Анна Каренина");
+
+    await user.selectOptions(
+      screen.getByLabelText("Фильтр по готовности карточки"),
+      "fix_required",
+    );
+
+    await waitFor(() => {
+      expect(mockedList).toHaveBeenLastCalledWith(
+        expect.objectContaining({ review: "fix_required", offset: 0 }),
+      );
     });
   });
 

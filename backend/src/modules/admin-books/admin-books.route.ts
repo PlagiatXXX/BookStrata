@@ -1,6 +1,7 @@
 // backend/src/modules/admin-books/admin-books.route.ts
 // Админка каталога книг (Фаза 7, seobook.md). Все роуты — только admin.
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyReply } from "fastify";
+import { getBookEditorMode, setBookEditorMode } from "./editorMode.service.js";
 import { z, ZodError } from "zod";
 import { authMiddleware } from "../auth/auth.middleware.js";
 import { requireRole } from "../../middleware/requireRole.js";
@@ -23,10 +24,16 @@ import {
   deleteCommentAdmin,
   createBookAdmin,
   updateBookCharactersAdmin,
+  isContextReviewConclusion,
   type BookUpdateInput,
   type BookCreateInput,
 } from "./admin-books.service.js";
 import { getBookUsage } from "./bookUsage.service.js";
+import { ConflictError, NotFoundError, ValidationError } from "../../lib/errors.js";
+import { editorialDraftBodySchema, editorialPublishSchema } from "./editorialDraft.schema.js";
+import { publishEditorial } from './editorialPublish.service.js';
+import { invalidateTrendingCache } from '../books/trending.service.js';
+import { getEditorialDraft, saveEditorialDraft } from "./editorialDraft.service.js";
 import { bookCharactersListSchema } from "../characters/characters.schema.js";
 import {
   processAndUploadAnimatedCover,
@@ -44,6 +51,9 @@ const mergeBookBodySchema = z.object({
   targetId: z.number().int().positive(),
 });
 
+const editorialBookId = z.string().regex(/^[1-9]\d{0,9}$/, "Некорректный ID книги")
+  .transform(Number).pipe(z.int().max(2_147_483_647));
+
 function parsePositiveIntId(raw: string): number | null {
   const num = Number(raw);
   return Number.isInteger(num) && num > 0 ? num : null;
@@ -52,6 +62,7 @@ function parsePositiveIntId(raw: string): number | null {
 const handleError = (error: unknown, reply: {
   code: (code: number) => { send: (payload: unknown) => unknown };
 }) => {
+  if (error instanceof ConflictError) return reply.code(409).send(createApiError(ErrorCodes.CONFLICT, error.message));
   if (error instanceof AdminBookError) {
     const map: Record<string, number> = {
       book_not_found: 404,
@@ -59,6 +70,7 @@ const handleError = (error: unknown, reply: {
       slug_exists: 409,
       invalid_merge: 400,
       already_merged: 409,
+      editorial_conflict: 409,
       cannot_merge_published_into_draft: 409,
       google_empty: 404,
       invalid_comment_content: 400,
@@ -82,9 +94,81 @@ const handleError = (error: unknown, reply: {
   throw error;
 };
 
+function handleDraftError(error: unknown, reply: Parameters<typeof handleError>[1]) {
+  if (error instanceof NotFoundError) {
+    return reply.code(404).send(createApiError(ErrorCodes.BOOK_NOT_FOUND, error.message));
+  }
+  if (error instanceof ConflictError || error instanceof ValidationError) {
+    const code = error instanceof ConflictError ? ErrorCodes.CONFLICT : ErrorCodes.VALIDATION_ERROR;
+    return reply.code(error.statusCode).send(createApiError(code, error.message, error.details));
+  }
+  return handleError(error, reply);
+}
+
+const editorModeBody = z.strictObject({ enabled: z.boolean() });
+
+function editorialUnavailable(reply: FastifyReply) {
+  return reply.code(503).send(createApiError(ErrorCodes.SERVICE_UNAVAILABLE,
+    'Редактор временно отключён. Сохранённые черновики останутся доступны после включения.'));
+}
+
+function legacyUnavailable(reply: FastifyReply) {
+  return reply.code(409).send(createApiError(ErrorCodes.CONFLICT,
+    'Для изменения книги откройте редактор заново из каталога.'));
+}
+
 export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authMiddleware);
   fastify.addHook("preHandler", requireRole("admin"));
+
+  const draftUrl = "/:id/editorial-draft";
+  const draftDocs = { tags: ["Admin Books"], security: [{ bearerAuth: [] }] };
+  fastify.put('/editorial-mode', {
+    schema: { ...draftDocs, summary: 'Выбрать редактор книг для всех администраторов',
+      description: 'Тело: { enabled: boolean }. Возвращает editorialEnabled и editorialLocked. 409 — режим закреплён на сервере.' },
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    try {
+      const { enabled } = editorModeBody.parse(request.body);
+      const mode = await setBookEditorMode(enabled);
+      request.log.info({ userId: request.user!.userId, enabled }, 'Изменён режим редактора книг');
+      return reply.send(createSuccessResponse(mode));
+    } catch (error) {
+      return handleError(error, reply);
+    }
+  });
+
+  fastify.get<{ Params: { id: string } }>(draftUrl, {
+    schema: { ...draftDocs, summary: "Открыть черновик, последнюю редакцию или карточку каталога без записи",
+      description: '503 — редактор временно отключён.' },
+  }, async (request, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    if (!(await getBookEditorMode()).editorialEnabled) return editorialUnavailable(reply);
+    try {
+      const bookId = editorialBookId.parse(request.params.id);
+      return reply.send(createSuccessResponse(await getEditorialDraft(bookId)));
+    } catch (error) {
+      return handleDraftError(error, reply);
+    }
+  });
+
+  fastify.put<{ Params: { id: string } }>(draftUrl, {
+    bodyLimit: 1024 * 1024,
+    schema: { ...draftDocs, summary: "Сохранить редакторский черновик целиком",
+      description: "expectedVersion — version из GET без преобразований (строка catalog:… для первого сохранения, далее число). payload — форма со schemaVersion: 1. При конфликте версий — 409 и currentVersion. Публичная книга не меняется. 503 — редактор временно отключён.",
+    },
+  }, async (request, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    if (!(await getBookEditorMode()).editorialEnabled) return editorialUnavailable(reply);
+    try {
+      const bookId = editorialBookId.parse(request.params.id);
+      const input = editorialDraftBodySchema.parse(request.body);
+      const result = await saveEditorialDraft(bookId, request.user!.userId, input);
+      return reply.send(createSuccessResponse(result));
+    } catch (error) {
+      return handleDraftError(error, reply);
+    }
+  });
 
   // GET /api/admin/books — листинг с фильтрами
   fastify.get<{
@@ -96,6 +180,7 @@ export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
       origin?: string;
       authorId?: string;
       seriesRole?: string;
+      review?: string;
       sort?: string;
       offset?: string;
       limit?: string;
@@ -115,11 +200,17 @@ export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
       seriesRole: isSeriesRoleValue(request.query.seriesRole)
         ? request.query.seriesRole
         : undefined,
+      review:
+        request.query.review === "none" ||
+        isContextReviewConclusion(request.query.review)
+          ? request.query.review
+          : undefined,
       sort: request.query.sort,
       offset: Number(request.query.offset ?? 0),
       limit: Number(request.query.limit ?? 50),
     });
-    return reply.send(createSuccessResponse(result));
+    const mode = await getBookEditorMode();
+    return reply.header('Cache-Control', 'private, no-store').send(createSuccessResponse({ ...result, ...mode }));
   });
 
   // POST /api/admin/books — создание новой книги (draft)
@@ -127,8 +218,9 @@ export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
     Body: BookCreateInput;
   }>("/", async (request, reply) => {
     try {
+      const mode = await getBookEditorMode();
       const book = await createBookAdmin(request.body, request.user?.userId);
-      return reply.code(201).send(createSuccessResponse(book));
+      return reply.code(201).send(createSuccessResponse({ ...book, ...mode }));
     } catch (error) {
       return handleError(error, reply);
     }
@@ -196,6 +288,7 @@ export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.patch<{ Params: { id: string }; Body: BookUpdateInput }>(
     "/:id",
     async (request, reply) => {
+      if ((await getBookEditorMode()).editorialEnabled) return legacyUnavailable(reply);
       try {
         const book = await updateBookAdmin(Number(request.params.id), request.body);
         return reply.send(createSuccessResponse(book));
@@ -209,6 +302,7 @@ export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.put<{ Params: { id: string }; Body: unknown }>(
     "/:id/characters",
     async (request, reply) => {
+      if ((await getBookEditorMode()).editorialEnabled) return legacyUnavailable(reply);
       const bookId = parsePositiveIntId(request.params.id);
       if (bookId === null) {
         return reply
@@ -305,9 +399,24 @@ export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   // POST /api/admin/books/:id/publish — через publishBook() (инвариант полноты)
-  fastify.post<{ Params: { id: string } }>("/:id/publish", async (request, reply) => {
+  fastify.post<{ Params: { id: string } }>("/:id/publish", {
+    bodyLimit: 1024 * 1024,
+    schema: { ...draftDocs, summary: 'Опубликовать книгу или её новую редакцию',
+      description: 'expectedVersion и payload как в PUT. Ответ review требует подтверждения с token и решением по каждой паре. published содержит bookId, slug и version. 409 — конфликт версий или устаревшая форма, 422 — неполные данные, 503 — редактор временно отключён.' },
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
     try {
-      const result = await publishBookById(Number(request.params.id));
+      const id = editorialBookId.parse(request.params.id);
+      const { editorialEnabled } = await getBookEditorMode();
+      if (request.body !== undefined) {
+        if (!editorialEnabled) return editorialUnavailable(reply);
+        const result = await publishEditorial(id, request.user!.userId, editorialPublishSchema.parse(request.body));
+        if (result.status === 'invalid') return reply.code(422).send(createApiError(ErrorCodes.VALIDATION_ERROR, result.errors.join('; '), result.errors));
+        if (result.status === 'published') invalidateTrendingCache();
+        return reply.send(createSuccessResponse(result));
+      }
+      if (editorialEnabled) return legacyUnavailable(reply);
+      const result = await publishBookById(id);
       return reply.send(createSuccessResponse(result));
     } catch (error) {
       if (error instanceof Error && error.name === "IncompleteBookError") {
@@ -315,14 +424,15 @@ export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
           createApiError(ErrorCodes.VALIDATION_ERROR, error.message),
         );
       }
-      return handleError(error, reply);
+      return handleDraftError(error, reply);
     }
   });
 
   // POST /api/admin/books/:id/unpublish — возврат в draft
   fastify.post<{ Params: { id: string } }>("/:id/unpublish", async (request, reply) => {
     try {
-      const book = await unpublishBookById(Number(request.params.id));
+      const { editorialEnabled } = await getBookEditorMode();
+      const book = await unpublishBookById(Number(request.params.id), editorialEnabled);
       return reply.send(createSuccessResponse(book));
     } catch (error) {
       return handleError(error, reply);
@@ -331,6 +441,7 @@ export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
 
   // POST /api/admin/books/:id/enrich — обогащение из Google Books
   fastify.post<{ Params: { id: string } }>("/:id/enrich", async (request, reply) => {
+    if ((await getBookEditorMode()).editorialEnabled) return legacyUnavailable(reply);
     try {
       const result = await enrichBookFromGoogle(Number(request.params.id));
       return reply.send(createSuccessResponse(result));
@@ -343,6 +454,7 @@ export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post<{ Params: { id: string }; Body: unknown }>(
     "/:id/merge",
     async (request, reply) => {
+      if ((await getBookEditorMode()).editorialEnabled) return legacyUnavailable(reply);
       const bookId = parsePositiveIntId(request.params.id);
       if (bookId === null) {
         return reply

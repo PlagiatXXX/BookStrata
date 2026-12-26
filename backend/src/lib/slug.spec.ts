@@ -39,6 +39,14 @@ describe("createBookWithSlug", () => {
     });
   });
 
+  it('сохраняет адрес временно снятой с публикации редакции', async () => {
+    const tx = createTxMock();
+    tx.book.findUnique.mockResolvedValueOnce({ id: 12, status: 'draft', editorialPublications: [{ version: 1 }] });
+    await createBookWithSlug(tx as unknown as Prisma.TransactionClient, { title: 'Роман', coverImageUrl: '/a' }, 'roman', { reclaimFromDraft: true });
+    expect(tx.book.update).not.toHaveBeenCalled();
+    expect(tx.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ slug: 'roman-2' }) });
+  });
+
   it("при reclaimFromDraft не занимает slug из bookSlugHistory", async () => {
     const tx = createTxMock();
     tx.bookSlugHistory.findUnique

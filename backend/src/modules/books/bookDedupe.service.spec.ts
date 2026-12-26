@@ -303,6 +303,12 @@ describe("mergeGroup", () => {
     (prisma.bookStatus.deleteMany as any).mockResolvedValue({ count: 1 });
   });
 
+  it('останавливает старую склейку при появлении редакторского черновика', async () => {
+    vi.mocked(prisma.book.findMany).mockResolvedValueOnce([{ id: 1, authorId: 1 }, { id: 2, authorId: 1, editorialDraft: { version: 1 } }] as never);
+    await expect(mergeGroup(group)).rejects.toMatchObject({ code: 'editorial_conflict' });
+    expect(prisma.book.update).not.toHaveBeenCalled();
+  });
+
   it('при смене автора после формирования группы останавливает автоматическое объединение', async () => {
     (prisma.book.findMany as any).mockResolvedValue([{ id: 1, authorId: 1 }, { id: 2, authorId: 9 }]);
     await expect(mergeGroup(group)).rejects.toMatchObject({ code: 'different_editions' });

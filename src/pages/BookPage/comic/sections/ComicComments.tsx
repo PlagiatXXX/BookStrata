@@ -358,14 +358,14 @@ export function ComicComments({
 
   const badgeLabel =
     total === 0
-      ? "0 писем · будь первым!"
+      ? "0 писем · будьте первым!"
       : `${total} ${pluralize(total, ["мысль", "мысли", "мыслей"])}`;
 
   return (
     <section
       id="discussion"
       aria-labelledby="book-discussion-heading"
-      className="py-8 md:py-11 scroll-mt-20"
+      className="py-8 md:py-11 scroll-mt-24"
     >
       <div className="bpc-wrap">
         {/* Заголовок + жёлтый стикер-счётчик (как на макете) */}
@@ -374,7 +374,7 @@ export function ComicComments({
             id="book-discussion-heading"
             className="bpc-font-comic bpc-shadow-h2 text-[22px] sm:text-[28px] md:text-[32px] text-white leading-tight"
           >
-            Обсуждение
+            Отзывы и обсуждение
           </h2>
           <ComicSticker color="yellow" rotate={-2}>
             {badgeLabel}
@@ -399,8 +399,8 @@ export function ComicComments({
                     </span>
                   </div>
                   <p className="text-[13.5px] text-(--bpc-body) leading-relaxed">
-                    Какая сцена или мысль в «{bookTitle}» зацепила тебя сильнее
-                    всего — и кому бы ты точно посоветовал эту книгу?
+                    Какая сцена или мысль в «{bookTitle}» зацепила вас сильнее
+                    всего — и кому бы вы точно посоветовали эту книгу?
                   </p>
                 </ComicPanel>
 
@@ -417,8 +417,8 @@ export function ComicComments({
                     </span>
                   </div>
                   <p className="text-[13.5px] text-(--bpc-body) leading-relaxed">
-                    Оправдала ли книга ожидания по темпу и финалу? Поделись
-                    впечатлением справа — твой отзыв поможет другим читателям.
+                    Оправдала ли книга ожидания по темпу и финалу? Поделитесь
+                    впечатлением справа — ваш отзыв поможет другим читателям.
                   </p>
                 </ComicPanel>
 
@@ -459,7 +459,7 @@ export function ComicComments({
                   <textarea
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
-                    placeholder="Поделись впечатлением о книге… без спойлеров!"
+                    placeholder="Поделитесь впечатлением о книге… без спойлеров!"
                     maxLength={2000}
                     rows={5}
                     className="w-full min-w-0 bg-black/50 border-2 border-white p-3 text-sm text-white placeholder-white/40 outline-none focus:border-(--bpc-yellow) transition-colors resize-y"
@@ -481,7 +481,7 @@ export function ComicComments({
               ) : (
                 <div className="space-y-3">
                   <p className="text-[13.5px] text-(--bpc-body) leading-relaxed">
-                    Войди в аккаунт, чтобы оставить впечатление о книге и
+                    Войдите в аккаунт, чтобы оставить впечатление о книге и
                     обсудить её с другими читателями.
                   </p>
                   <Link

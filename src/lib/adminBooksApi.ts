@@ -5,11 +5,54 @@
 import { apiClient } from "./api-client";
 import { type BookCharacterView, type BookInsights, type CharacterRole } from "./bookApi";
 import type { SeriesRole } from "./seriesRoles";
+import type { BookSource, ContextQuoteKind } from "./bookApi";
+import type { EditorialDraftBody, EditorialPublishInput } from "../../backend/src/modules/admin-books/editorialDraft.schema";
+import type { PublicationResult } from '../../backend/src/shared/editorial/publication';
+export type { PublicationCandidate, PublicationResult } from '../../backend/src/shared/editorial/publication';
+export type PublicationConfirmation = NonNullable<EditorialPublishInput['confirmation']>;
+
+// Только типы. Серверная схема и её валидаторы в браузер не попадают.
+export type EditorialChanges = EditorialDraftBody;
+export type EditorialPayload = EditorialChanges["payload"];
+export interface EditorialDraft {
+  source: "catalog" | "publication" | "draft";
+  bookId: number;
+  version: EditorialChanges["expectedVersion"];
+  basePublicationVersion: number | null;
+  updatedAt: string | null;
+  updatedById: number | null;
+  payload: EditorialPayload;
+}
+
+export interface BookEditorMode {
+  editorialEnabled: boolean;
+  editorialLocked: boolean;
+}
+
+export function setBookEditorMode(enabled: boolean) {
+  return apiClient.put<BookEditorMode>('/admin/books/editorial-mode', { enabled });
+}
+
+export function getEditorialDraft(bookId: number) {
+  return apiClient.get<EditorialDraft>(`/admin/books/${bookId}/editorial-draft`);
+}
+
+export function saveEditorialDraft(bookId: number, changes: EditorialChanges) {
+  return apiClient.put<EditorialDraft>(`/admin/books/${bookId}/editorial-draft`, changes);
+}
+
+export function publishEditorialBook(bookId: number, input: EditorialPublishInput) {
+  return apiClient.post<PublicationResult>(`/admin/books/${bookId}/publish`, input);
+}
 
 export interface ContextChainItem {
   icon: string;
   title: string;
   text: string;
+  /** Источники факта или цитаты (§2.2) */
+  sources?: BookSource[];
+  /** Вид цитаты — только у блока с иконкой format_quote (§1.3) */
+  quoteKind?: ContextQuoteKind;
 }
 
 /** AI-паспорт «Гид по чтению» (Book.readingGuide). Значения темпа/сложности
@@ -48,8 +91,17 @@ export interface ReadingProfile {
   source: "ai" | "manual" | "calibrated";
 }
 
+/** Заключение итогового ревью рубрики «За страницами книги» (этап 3) */
+export type ContextReviewConclusion =
+  | "ready"
+  | "attention_needed"
+  | "fix_required"
+  | "unverified";
+
 export interface AdminBookListItem {
   id: number;
+  editorialProtected?: boolean;
+  draftTitle?: string | null;
   title: string;
   author: string | null;
   slug: string | null;
@@ -73,6 +125,9 @@ export interface AdminBookListItem {
   _count: { comments: number; placements: number; statuses: number };
   isTrending: boolean;
   ageRating?: string | null;
+  /** Готовность карточки по ревью фактов; null — ревью не проводилось */
+  contextReviewConclusion?: ContextReviewConclusion | null;
+  contextReviewedAt?: string | null;
   /** Первая цитата лонгрида (блок format_quote) — автозаполнение
    *  «Избранных книг» админки авторов (отдаётся только при фильтре authorId) */
   pullQuote?: string | null;
@@ -84,6 +139,14 @@ export interface AdminBookUsage {
   tierListUsers: number;
   uniqueUsers: number;
   ratings: number;
+}
+
+/** Исходные данные площадки внешнего рейтинга (спека §3.3) */
+export interface ExternalRatingSourceInput {
+  platform: string;
+  score: number;
+  scale: number;
+  votes: number;
 }
 
 export interface AdminBookDetail extends AdminBookListItem {
@@ -106,6 +169,8 @@ export interface AdminBookDetail extends AdminBookListItem {
   slugHistory: { id: number; oldSlug: string; createdAt: string }[];
   characters?: BookCharacterView[];
   bookInsights?: BookInsights | null;
+  /** Внешние оценки площадок: [{ platform, score, scale, votes }] */
+  externalRatings?: ExternalRatingSourceInput[] | null;
 }
 
 export interface AdminCharacterSearchItem {
@@ -144,6 +209,8 @@ export interface BookListParams {
   authorId?: number;
   /** Фильтр по роли книги в цикле */
   seriesRole?: SeriesRole;
+  /** Фильтр по заключению ревью: "none" — ревью не проводилось */
+  review?: ContextReviewConclusion | "none";
   sort?: string;
   offset?: number;
   limit?: number;
@@ -163,12 +230,16 @@ export interface BookUpdateInput {
   ageRating?: string | null;
   slug?: string;
   contextChain?: ContextChainItem[] | null;
+  /** Заключение ревью фактов (null — снять отметку) */
+  contextReviewConclusion?: ContextReviewConclusion | null;
   readingGuide?: ReadingGuide | null;
   readingProfile?: ReadingProfile | null;
   bookInsights?: BookInsights | null;
   isTrending?: boolean;
   /** Рейтинг каталога 0–10 */
   rating?: number | null;
+  /** Внешние оценки площадок (null — очистить) */
+  externalRatings?: ExternalRatingSourceInput[] | null;
   /** ID цикла (null — отвязать) */
   seriesId?: number | null;
   /** Номер книги в цикле */
@@ -197,20 +268,21 @@ export async function listAdminBooks(params: BookListParams = {}) {
   if (params.origin) query.set("origin", params.origin);
   if (params.authorId != null) query.set("authorId", String(params.authorId));
   if (params.seriesRole) query.set("seriesRole", params.seriesRole);
+  if (params.review) query.set("review", params.review);
   if (params.sort) query.set("sort", params.sort);
   if (params.offset) query.set("offset", String(params.offset));
   if (params.limit) query.set("limit", String(params.limit));
 
   const qs = query.toString();
-  return apiClient.get<{ items: AdminBookListItem[]; total: number }>(
+  return apiClient.get<{ items: AdminBookListItem[]; total: number } & Partial<BookEditorMode>>(
     qs ? `/admin/books?${qs}` : "/admin/books",
   );
 }
 
 export async function createAdminBook(
   data: { title?: string; coverImageUrl?: string } = {},
-): Promise<AdminBookDetail> {
-  return apiClient.post<AdminBookDetail>("/admin/books", data);
+) {
+  return apiClient.post<AdminBookDetail & { editorialEnabled?: boolean }>("/admin/books", data);
 }
 
 export async function getAdminBook(

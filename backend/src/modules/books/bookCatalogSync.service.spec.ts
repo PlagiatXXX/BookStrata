@@ -271,6 +271,14 @@ describe("syncCatalogCards", () => {
     expect(publishBookTxMock).toHaveBeenCalledWith(mockTx, 42);
   });
 
+  it('связывает подборку с редакторской книгой без перезаписи текста, жанра и года', async () => {
+    matchBookMock.mockResolvedValue({ book: canon({ status: 'published' }), confidence: 'HIGH', candidates: [] });
+    mockTx.$queryRaw.mockResolvedValueOnce([{ id: 10 }]).mockResolvedValueOnce([{ id: 10 }]);
+    await syncCatalogCards('collection', 5, { k1: { ...FULL_CARD, rating: 8.8 } });
+    expect(mockTx.collectionBook.upsert).toHaveBeenCalledOnce();
+    expect(mockTx.book.update.mock.calls.map(([input]) => input.data)).toEqual([{ rating: 8.8 }]);
+  });
+
   it("канон найден → эталонное обновление (genre/tags/description/year), НЕ title/author/cover", async () => {
     matchBookMock.mockResolvedValue({
       book: canon({ status: "published" }),

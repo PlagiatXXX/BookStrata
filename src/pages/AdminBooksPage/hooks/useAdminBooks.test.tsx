@@ -4,9 +4,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useAdminBooks } from "./useAdminBooks";
 import * as adminBooksApi from "@/lib/adminBooksApi";
+import { ApiRequestError } from '@/lib/api-client';
 
 vi.mock("@/lib/adminBooksApi", () => ({
   listAdminBooks: vi.fn(),
+  setBookEditorMode: vi.fn(),
   getAdminBook: vi.fn(),
   updateAdminBook: vi.fn(),
   publishAdminBook: vi.fn(),
@@ -50,5 +52,51 @@ describe("useAdminBooks — инвалидация кэша трендов", () 
     });
 
     expect(spy).toHaveBeenCalledWith({ queryKey: ["trending-books"] });
+  });
+
+  it('после сохранения режима обновляет все фильтры каталога, сохраняя списки книг', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const filteredKey = ['admin-books', 'Каштанка', 'published'];
+    client.setQueryData(filteredKey, { items: [{ id: 15 }], total: 1, editorialEnabled: false });
+    vi.mocked(adminBooksApi.setBookEditorMode).mockResolvedValueOnce({ editorialEnabled: true, editorialLocked: false });
+    const { result } = renderHook(() => useAdminBooks(), { wrapper: makeWrapper(client) });
+    await act(async () => { await result.current.editorModeMutation.mutateAsync(true); });
+    expect(client.getQueryData(filteredKey)).toEqual({
+      items: [{ id: 15 }], total: 1, editorialEnabled: true, editorialLocked: false,
+    });
+  });
+
+  it('при переключении между двумя запросами отличает сохранённые поля от несохранённых персонажей', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result } = renderHook(() => useAdminBooks(), { wrapper: makeWrapper(client) });
+    const conflict = new ApiRequestError('conflict', 'Откройте редактор заново из каталога', 409);
+    vi.mocked(adminBooksApi.replaceAdminBookCharacters).mockRejectedValueOnce(conflict);
+    await act(async () => {
+      await expect(result.current.saveMutation.mutateAsync({
+        id: 10, patch: { title: 'Исправленное название' }, characters: [],
+      })).rejects.toThrow();
+    });
+    expect(mockedUpdate).toHaveBeenCalledWith(10, { title: 'Исправленное название' });
+    expect(sileoMock.error).toHaveBeenCalledWith({
+      title: 'Поля книги сохранены, изменения персонажей не применены',
+      description: conflict.message,
+    });
+    expect(sileoMock.success).not.toHaveBeenCalled();
+  });
+
+  it('после смены режима обновляет каталог и оставляет открытую форму с правками', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useAdminBooks(), { wrapper: makeWrapper(client) });
+    vi.mocked(adminBooksApi.getAdminBook).mockResolvedValueOnce({ id: 10 } as adminBooksApi.AdminBookDetail);
+    act(() => result.current.setEditingId(10));
+    const conflict = new ApiRequestError('conflict', 'Откройте редактор заново из каталога', 409);
+    mockedUpdate.mockRejectedValueOnce(conflict);
+    await act(async () => {
+      await expect(result.current.saveMutation.mutateAsync({ id: 10, patch: { title: 'Правка' } })).rejects.toBe(conflict);
+    });
+    expect(result.current.editingId).toBe(10);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin-books'] });
+    expect(sileoMock.error).toHaveBeenCalledWith(expect.objectContaining({ description: conflict.message }));
   });
 });

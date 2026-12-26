@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import type { BookPageData } from "@/lib/bookApi";
 import type { BookPageViewProps } from "../BookPageTypes";
 import { BookPageComic } from "./BookPageComic";
+import { setShownAlternatives } from "@/features/book-match/alternativesShown";
 
 vi.mock("@/ui/Header", () => ({ Header: () => null }));
 vi.mock("@/ui/Footer", () => ({ Footer: () => <footer>Footer</footer> }));
@@ -15,7 +16,9 @@ const authMock = vi.hoisted(() => ({
   isAuthenticated: false,
 }));
 const genreMock = vi.hoisted(() => ({ genres: [] as string[] }));
-const dnaMock = vi.hoisted(() => ({ dna: null as null | Record<string, unknown> }));
+const dnaMock = vi.hoisted(() => ({
+  dna: null as null | Record<string, unknown>,
+}));
 vi.mock("@/hooks/useAuthContext", () => ({
   useAuth: () => ({
     user: authMock.user,
@@ -59,12 +62,26 @@ const fullData: BookPageData = {
     isbn: null,
     seriesOrder: 1,
     contextChain: [
-      { icon: "format_quote", title: "Цитата", text: "Тьма боится тех, кто смеётся первым." },
-      { icon: "history_edu", title: "Контекст", text: "Роман стал хитом испанского BookTok." },
+      {
+        icon: "format_quote",
+        title: "Цитата",
+        text: "Тьма боится тех, кто смеётся первым.",
+      },
+      {
+        icon: "history_edu",
+        title: "Контекст",
+        text: "Роман стал хитом испанского BookTok.",
+      },
+      {
+        icon: "menu_book",
+        title: "Продолжение",
+        text: "Вторая книга цикла вышла через год.",
+      },
     ],
     readingGuide: {
       short_hook: "Охотник влюбляется в цель.",
-      target_audience: "Любителям городского фэнтези и тропа от врагов к возлюбленным.",
+      target_audience:
+        "Любителям городского фэнтези и тропа от врагов к возлюбленным.",
       friction_points: "Тем, кто ждёт мрачный хоррор без романтики.",
       reading_pace: "Быстрый",
       difficulty: "Легко",
@@ -90,13 +107,27 @@ const fullData: BookPageData = {
     },
     bookInsights: {
       terms: [
-        { term: "Анхол", definition: "Магический договор.", context: "Встречается в первой главе." },
+        {
+          term: "Анхол",
+          definition: "Магический договор.",
+          context: "Встречается в первой главе.",
+        },
       ],
       frameworks: [
-        { name: "Модель охоты", essence: "Цикл преследования.", steps: ["Найти след", "Сделать выбор"], useCase: "Разбор сюжета" },
+        {
+          name: "Модель охоты",
+          essence: "Цикл преследования.",
+          steps: ["Найти след", "Сделать выбор"],
+          useCase: "Разбор сюжета",
+        },
       ],
       practices: [
-        { title: "Дневник читателя", duration: "10 минут", steps: ["Записать эмоции"], effect: "Глубокое погружение" },
+        {
+          title: "Дневник читателя",
+          duration: "10 минут",
+          steps: ["Записать эмоции"],
+          effect: "Глубокое погружение",
+        },
       ],
       evidence: {
         strength: "средняя",
@@ -107,7 +138,11 @@ const fullData: BookPageData = {
         sources: [{ title: "Источник", url: "https://example.com/source" }],
         checkedAt: "2026-01-01",
       },
-      questions: ["Кто здесь настоящий монстр?", "Чем оправдана месть?", "Что сильнее долга?"],
+      questions: [
+        "Кто здесь настоящий монстр?",
+        "Чем оправдана месть?",
+        "Что сильнее долга?",
+      ],
     },
   },
   author: { id: 1, name: "Хулия де ла Фуэнте", slug: "huliya-de-la-fuente" },
@@ -119,10 +154,22 @@ const fullData: BookPageData = {
       title: "Тир-лист 2025",
       isPublic: true,
       authorUsername: "reader1",
+      likesCount: 0,
+      booksCount: 0,
+      bookTier: null,
     },
   ],
-  collections: [{ id: 1, slug: "urban-fantasy", title: "Городское фэнтези", type: "collection" }],
-  celebrities: [{ id: 1, slug: "celeb-1", name: "Известный читатель" }],
+  collections: [
+    {
+      id: 1,
+      slug: "urban-fantasy",
+      title: "Городское фэнтези",
+      type: "collection",
+      coverImageUrl: "",
+      booksCount: 1,
+    },
+  ],
+  celebrities: [{ id: 1, slug: "celeb-1", name: "Известный читатель", photoUrl: "", category: "writer" }],
   similarBooks: [
     {
       id: 99,
@@ -150,7 +197,9 @@ const fullData: BookPageData = {
       role: "protagonist",
       summary: "Потомственный охотник на монстров.",
       traits: ["Дерзкий", "Импульсивный"],
-      relations: [{ targetCharacterId: 102, targetName: "Прокурорша", label: "Цель" }],
+      relations: [
+        { targetCharacterId: 102, targetName: "Прокурорша", label: "Цель" },
+      ],
       otherBooks: [],
     },
     {
@@ -169,7 +218,9 @@ const fullData: BookPageData = {
   ],
 };
 
-function makeProps(overrides: Partial<BookPageViewProps> = {}): BookPageViewProps {
+function makeProps(
+  overrides: Partial<BookPageViewProps> = {},
+): BookPageViewProps {
   return {
     slug: "ej-dyavolica",
     canonicalSlug: "ej-dyavolica",
@@ -188,9 +239,9 @@ function makeProps(overrides: Partial<BookPageViewProps> = {}): BookPageViewProp
     onOpenTierListDropdown: vi.fn(),
     tierDropdownOpen: false,
     dropdownRef: { current: null },
-    myTierLists: [],
-    myTierListsLoading: false,
+    myTierListMemberships: [],
     onAddToTierList: vi.fn(),
+    onOpenTierList: vi.fn(),
     showCreateForm: false,
     setShowCreateForm: vi.fn(),
     newListTitle: "",
@@ -223,20 +274,44 @@ describe("BookPageComic (Вариант B)", () => {
     dnaMock.dna = null;
   });
 
+  it('показывает оригинал и пометку для рабочего перевода в комиксной теме', () => {
+    const props = makeProps();
+    const editorialInfo = { unofficialTitle: true, originalTitle: 'Insatiable', alternateTitles: ['Ненасытная'], authorNames: ['Псевдоним', 'Соавтор'], edition: { year: 2024 } };
+    renderComic({ ...props, data: { ...props.data, book: { ...props.data.book, editorialInfo, authorLinks: [{ position: 0, slug: 'alias' }] } } });
+    expect(screen.getByText('Insatiable')).toBeVisible();
+    expect(screen.getByText(/неофициальное название/i)).toBeVisible();
+    expect(screen.getByText(/Другие названия: Ненасытная/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Псевдоним' })).toHaveAttribute('href', '/authors/alias');
+    expect(screen.getByText('Соавтор').closest('a')).toBeNull();
+  });
+
   it("рендерит смысловые блоки книги (bookInsights) как в варианте A", () => {
     renderComic(makeProps());
 
-    expect(screen.getByRole("heading", { name: "Глоссарий книги" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Глоссарий книги" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Анхол")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Модели и схемы" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Модели и схемы" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Модель охоты")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Практикум" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Практикум" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Дневник читателя")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Насколько это доказательно" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Насколько это доказательно" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Опора на фольклор.")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Вопросы для размышления" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Вопросы для размышления" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Кто здесь настоящий монстр?")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Источник" })).toHaveAttribute("href", "https://example.com/source");
+    expect(screen.getByRole("link", { name: "Источник" })).toHaveAttribute(
+      "href",
+      "https://example.com/source",
+    );
   });
 
   it("копирует вопрос из смысловых блоков", async () => {
@@ -264,17 +339,45 @@ describe("BookPageComic (Вариант B)", () => {
     };
     renderComic(makeProps({ data }));
 
-    expect(screen.queryByRole("heading", { name: "Глоссарий книги" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Вопросы для размышления" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Глоссарий книги" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Вопросы для размышления" }),
+    ).not.toBeInTheDocument();
   });
 
   it("показывает подсказку под CTA и кнопку «Читать полностью» даже для короткого описания", () => {
     renderComic(makeProps());
 
     expect(
-      screen.getByText("Сохраняйте книги и создавайте тир-листы из прочитанных"),
+      screen.getByText(
+        "Сохраняйте книги и создавайте тир-листы из прочитанных",
+      ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Читать полностью" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Читать полностью" }),
+    ).toBeInTheDocument();
+  });
+
+  it("не больше пяти тегов и подсказка о пользе гида (§2)", () => {
+    const data = {
+      ...fullData,
+      book: {
+        ...fullData.book,
+        tags: ["вампиры", "охотники", "магия", "детектив", "романтика", "шестой"],
+      },
+    };
+    renderComic(makeProps({ data }));
+
+    expect(screen.getByText("#вампиры")).toBeInTheDocument();
+    expect(screen.getByText(/#романтика/)).toBeInTheDocument();
+    expect(screen.queryByText(/#шестой/)).not.toBeInTheDocument();
+
+    expect(
+      screen.getByText(/Полного текста и файла для скачивания здесь нет/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("в Book Match показывает мои жанры и сигналы ДНК как в варианте A", () => {
@@ -299,26 +402,46 @@ describe("BookPageComic (Вариант B)", () => {
     renderComic(makeProps());
 
     expect(screen.getByText("Мои жанры")).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: /Учитывать мои жанры/ })).toBeInTheDocument();
-    expect(screen.getByText(/Любимый автор из твоего билета/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", { name: /Учитывать мои жанры/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Любимый автор из твоего билета/),
+    ).toBeInTheDocument();
   });
 
   it("рендерит полную книгу в стиле Pulp-Comic без аффилиат-ссылок", async () => {
     const onShelfStatusChange = vi.fn();
     const { container } = renderComic(makeProps({ onShelfStatusChange }));
 
-    expect(container.querySelector(".book-page-comic[data-book-variant='B']")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1, name: "Эй, дьяволица!" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Погружение в контекст" })).toBeInTheDocument();
-    expect(screen.getByText(/Тьма боится тех, кто смеётся первым/)).toBeInTheDocument();
-    expect(screen.getByText("Гид по чтению")).toBeInTheDocument();
+    expect(
+      container.querySelector(".book-page-comic[data-book-variant='B']"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Эй, дьяволица!" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "За страницами книги" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Тьма боится тех, кто смеётся первым/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Стоит ли читать?" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Ключевые акценты")).toBeInTheDocument();
     expect(screen.getByText("✓ Зайдёт, если…")).toBeInTheDocument();
     expect(screen.getByText("✗ Пропусти, если…")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Ключевые герои" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Ключевые герои" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Хадсон" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Прокурорша" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Похожая книга" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Прокурорша" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Похожая книга" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Тир-лист 2025")).toBeInTheDocument();
 
     // Темп и Сложность не дублируются в Hero (остаются только в «Гиде по чтению»)
@@ -329,8 +452,10 @@ describe("BookPageComic (Вариант B)", () => {
     expect(screen.queryByText("Где читать")).not.toBeInTheDocument();
     expect(screen.queryByText("Читай-город")).not.toBeInTheDocument();
 
-    // Кнопка «Хочу прочитать» работает
-    await userEvent.click(screen.getByRole("button", { name: /на полку/i }));
+    // Основная часть разделённой кнопки «+ Хочу прочитать» работает
+    await userEvent.click(
+      screen.getByRole("button", { name: /хочу прочитать/i }),
+    );
     expect(onShelfStatusChange).toHaveBeenCalledWith("want_to_read");
 
     // Ссылка на цикл ведёт на чистый канонический URL без ?from=
@@ -340,13 +465,164 @@ describe("BookPageComic (Вариант B)", () => {
     );
   });
 
-  it("единая кнопка добавляет книгу на полку со страницы книги", async () => {
+  it("разделённая кнопка полки добавляет книгу в «Хочу прочитать»", async () => {
     const onShelfStatusChange = vi.fn();
     renderComic(makeProps({ onShelfStatusChange }));
 
-    await userEvent.click(screen.getByRole("button", { name: /на полку/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /хочу прочитать/i }),
+    );
 
     expect(onShelfStatusChange).toHaveBeenCalledWith("want_to_read");
+  });
+
+  it("стрелка полки открывает меню из трёх статусов и «Убрать с полки»", async () => {
+    renderComic(makeProps());
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Статус на полке" }),
+    );
+
+    const items = screen.getAllByRole("menuitemradio");
+    expect(items.map((item) => item.textContent?.trim())).toEqual([
+      "Хочу прочитать",
+      "Читаю",
+      "Прочёл",
+    ]);
+    expect(screen.queryByRole("menuitemradio", { name: /анхол/i })).toBeNull();
+  });
+
+  it("порядок секций: гид → совместимость → контекст (§5)", () => {
+    renderComic(makeProps());
+
+    const guide = screen.getByRole("heading", {
+      name: "Стоит ли читать?",
+    });
+    const match = screen.getByRole("region", {
+      name: "BookMatch — подойдёт ли вам эта книга",
+    });
+    const context = screen.getByRole("heading", {
+      name: "За страницами книги",
+    });
+
+    const following = (a: Element, b: Element) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    expect(following(guide, match)).toBe(true);
+    expect(following(match, context)).toBe(true);
+  });
+
+  it("блок «Книга» в hero, остальные — в рубрике, цитата под рубрикой", () => {
+    renderComic(makeProps());
+
+    // Блок «Книга» поднимается в hero с любой позиции, с ссылкой на остальные
+    expect(screen.getByText("Факт о книге")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Ещё 1 факт о книге/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Продолжение")).toBeInTheDocument();
+
+    const section = screen.getByRole("region", { name: "За страницами книги" });
+    expect(
+      within(section).getByRole("heading", { name: "Контекст" }),
+    ).toBeInTheDocument();
+    expect(within(section).queryByText("Продолжение")).toBeNull();
+
+    // Цитата — отдельный блок, внизу рубрики её нет
+    expect(screen.getByText(/Тьма боится тех, кто смеётся первым/)).toBeInTheDocument();
+  });
+
+  it("оглавление: пункты в порядке §1, «Где читать» — под ним в липкой колонке", () => {
+    renderComic(
+      makeProps({
+        // «Где читать» без аффилиатов показывает честную заглушку
+      }),
+    );
+
+    const nav = screen.getByRole("navigation", {
+      name: "Содержание страницы книги",
+    });
+    const labels = within(nav)
+      .getAllByRole("link")
+      .map((link) => link.querySelector("span")?.textContent?.trim());
+    expect(labels).toEqual([
+      "Стоит ли читать?",
+      "Подойдёт ли вам книга",
+      "За страницами книги",
+      "Глоссарий книги",
+      "Модели и схемы",
+      "Практикум",
+      "Насколько это доказательно",
+      "Вопросы для размышления",
+      "Ключевые герои",
+      "Отзывы и обсуждение",
+      "Похожие книги",
+      "Встречается в тир-листах",
+      "В подборках",
+    ]);
+
+    const where = within(nav.closest("aside")!).getByText(/Где читать/);
+    expect(
+      nav.compareDocumentPosition(where) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("мобильная панель оглавления открывается кнопкой «Содержание»", async () => {
+    renderComic(makeProps());
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /содержание/i }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Содержание страницы книги" }),
+    ).toBeInTheDocument();
+  });
+
+  it("объём книги показан в тикере рядом с жанром", () => {
+    renderComic(makeProps());
+
+    expect(screen.getByText("Объём")).toBeInTheDocument();
+    expect(screen.getByText(/384\s*страницы/)).toBeInTheDocument();
+  });
+
+  it("«В тир-листах: N» и ряд книги в меню тир-листов", async () => {
+    renderComic(
+      makeProps({
+        tierDropdownOpen: true,
+        myTierListMemberships: [
+          {
+            tierListId: "tl-1",
+            title: "Топ-100 классики",
+            slug: "top-100",
+            isPublic: true,
+            isInList: true,
+            tierId: 3,
+            tierTitle: "S",
+            tierColor: "#ff0000",
+          },
+          {
+            tierListId: "tl-2",
+            title: "Фэнтези 2026",
+            slug: null,
+            isPublic: false,
+            isInList: false,
+            tierId: null,
+            tierTitle: null,
+            tierColor: null,
+          },
+        ],
+      }),
+    );
+
+    expect(
+      screen.getByRole("button", { name: /в тир-листах: 1/i }),
+    ).toBeInTheDocument();
+
+    const listItem = screen
+      .getByText("Топ-100 классики")
+      .closest("button")!;
+    expect(listItem.textContent).toContain("Ряд: S");
+    expect(screen.getByText("Фэнтези 2026")).toBeInTheDocument();
   });
 
   it("корректно рендерит книгу с пустыми опциональными полями (без гида, героев, цикла)", () => {
@@ -373,10 +649,124 @@ describe("BookPageComic (Вариант B)", () => {
 
     renderComic(makeProps({ data: minimalData }));
 
-    expect(screen.getByRole("heading", { level: 1, name: "Эй, дьяволица!" })).toBeInTheDocument();
-    expect(screen.queryByText("Гид по чтению")).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Ключевые герои" })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Эй, дьяволица!" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Стоит ли читать?" }),
+    ).not.toBeInTheDocument();
+    // В оглавлении пункта тоже нет — раздел не отрендерится
+    expect(
+      screen.queryByRole("link", { name: /Стоит ли читать/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Ключевые герои" }),
+    ).not.toBeInTheDocument();
     // Подсказки для старта обсуждения при 0 комментариев
     expect(screen.getByText("идея для старта")).toBeInTheDocument();
+  });
+
+  it("другие книги автора: бейджи и ссылка на библиографию (§7, вариант B)", () => {
+    const data = {
+      ...fullData,
+      otherBooksByAuthor: [
+        {
+          id: 11,
+          slug: "novaya-chast",
+          title: "Новая часть",
+          author: "Автор",
+          coverImageUrl: "",
+          genre: "Фэнтези",
+          tags: [],
+          rating: null,
+          publishedYear: 2025,
+          matchScore: 77,
+          shelfStatus: "want_to_read" as const,
+          isSeriesContinuation: true,
+        },
+      ],
+      otherBooksByAuthorTotal: 5,
+    };
+    renderComic(makeProps({ data }));
+
+    // Бейдж — именно span, а не заголовок соседней карточки прототипа
+    const badge = screen
+      .getAllByText("Продолжение")
+      .find((node) => node.tagName.toLowerCase() === "span");
+    expect(badge).toBeDefined();
+    expect(screen.getByText("77%")).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: /Все книги автора/i });
+    expect(link.getAttribute("href")).toBe(
+      `/authors/${fullData.author?.slug ?? ""}`,
+    );
+  });
+
+  it("оглавление и раздел похожих используют одно состояние (§21, вариант B)", () => {
+    const data = {
+      ...fullData,
+      similarBooks: [
+        {
+          id: 1,
+          slug: "similar-1",
+          title: "Похожая 1",
+          author: "Автор 3",
+          coverImageUrl: "",
+          genre: "Фэнтези",
+          tags: ["магия"],
+          rating: null,
+          publishedYear: 2020,
+          commonTags: ["магия"],
+        },
+      ],
+    };
+
+    setShownAlternatives(["similar-1"]);
+    const { unmount } = renderComic(makeProps({ data }));
+
+    expect(document.getElementById("similar")).toBeNull();
+    expect(document.querySelector('a[href="#similar"]')).toBeNull();
+
+    unmount();
+    setShownAlternatives([]);
+    renderComic(makeProps({ data }));
+
+    expect(document.getElementById("similar")).not.toBeNull();
+    expect(document.querySelector('a[href="#similar"]')).not.toBeNull();
+  });
+
+  it("каждый пункт оглавления ведёт к существующему разделу (§16)", () => {
+    const { unmount } = renderComic(makeProps());
+    expect(
+      screen.getAllByRole("link").some((l) => l.getAttribute("href") === "#match"),
+    ).toBe(true);
+
+    const anchors = screen
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href") ?? "")
+      .filter((href) => href.startsWith("#"));
+
+    expect(anchors.length).toBeGreaterThan(0);
+    for (const href of anchors) {
+      expect(
+        document.querySelectorAll(href),
+        `пункт оглавления ${href} без цели в DOM`,
+      ).toHaveLength(1);
+    }
+
+    // Тот же инвариант для книги без профиля чтения: пункт про BookMatch скрыт
+    unmount();
+    renderComic(
+      makeProps({
+        data: { ...fullData, book: { ...fullData.book, readingProfile: null } },
+      }),
+    );
+    const withoutProfile = screen
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href") ?? "")
+      .filter((href) => href.startsWith("#"));
+    expect(withoutProfile).not.toContain("#match");
+    for (const href of withoutProfile) {
+      expect(document.querySelectorAll(href)).toHaveLength(1);
+    }
   });
 });

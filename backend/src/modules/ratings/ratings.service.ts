@@ -31,25 +31,44 @@ export async function rateBook(
   });
 }
 
-export async function getBookRatings(bookId: number, adminRating?: number | null) {
+export interface BookRatingsAggregate {
+  /** Число оценок читателей (записи с ключом `overall`). */
+  count: number;
+  /** Средние редакторские оценки по категориям (админка), в `overall` не входят. */
+  averages: Record<string, number>;
+  /** Средний балл читателей 0–10; null, если читательских оценок ещё нет. */
+  overall: number | null;
+}
+
+/**
+ * Агрегаты оценок книги.
+ *
+ * `overall` считается ТОЛЬКО по оценкам читателей (ключ `overall` в JSON).
+ * Каталожная оценка `Book.rating` (синхронизируется из подборок и знаменитостей)
+ * в расчёт не попадает — решение §3 спецификации редизайна страницы книги,
+ * приложение 3.4: старые значения каталога не переносятся в рейтинг сообщества.
+ * Редакторские оценки по категориям остаются отдельным полем `averages`.
+ */
+export async function getBookRatings(bookId: number): Promise<BookRatingsAggregate> {
   const ratings = await prisma.bookRating.findMany({
     where: { bookId },
     select: { ratings: true },
   });
 
-  if (ratings.length === 0 && (adminRating === null || adminRating === undefined)) return null;
-
-  // Пользовательские голоса — записи с ключом "overall" (одна оценка 0–10).
-  // Редакторские — по категориям (style/plot/...) из админ-модалки.
-  const userRatings = ratings.filter((r) => "overall" in (r.ratings as Record<string, number>));
-
   const totals: Record<string, number> = {};
   const counts: Record<string, number> = {};
+  let votesSum = 0;
+  let votesCount = 0;
 
   for (const r of ratings) {
-    const entry = r.ratings as Record<string, number>;
+    const entry = (r.ratings ?? {}) as Record<string, number>;
     for (const [category, value] of Object.entries(entry)) {
-      if (category === "overall") continue; // пользовательские усредняем отдельно
+      if (!Number.isFinite(value)) continue;
+      if (category === "overall") {
+        votesSum += value;
+        votesCount += 1;
+        continue;
+      }
       totals[category] = (totals[category] || 0) + value;
       counts[category] = (counts[category] || 0) + 1;
     }
@@ -60,39 +79,10 @@ export async function getBookRatings(bookId: number, adminRating?: number | null
     averages[category] = Math.round(((totals[category] as number) / (counts[category] as number)) * 10) / 10;
   }
 
-  let overall: number;
-  let count: number;
-
-  if (userRatings.length > 0) {
-    const sum = userRatings.reduce(
-      (acc, r) => acc + ((r.ratings as Record<string, number>).overall ?? 0),
-      0,
-    );
-    // Оценка редакции — начальная точка отправления: усредняется с голосами пользователей
-    const hasAdmin = adminRating !== null && adminRating !== undefined;
-    overall =
-      hasAdmin && userRatings.length > 0
-        ? Math.round(((adminRating! + sum) / (userRatings.length + 1)) * 10) / 10
-        : Math.round((sum / userRatings.length) * 10) / 10;
-    count = userRatings.length;
-  } else if (adminRating !== null && adminRating !== undefined) {
-    // Голосов ещё нет — показываем оценку редакции как начальную точку
-    overall = adminRating;
-    count = 0;
-  } else {
-    // Пользовательских голосов нет — fallback: среднее редакторских категорий
-    const allValues = Object.values(averages);
-    overall =
-      allValues.length > 0
-        ? Math.round((allValues.reduce((a, b) => a + b, 0) / allValues.length) * 10) / 10
-        : 0;
-    count = ratings.length;
-  }
-
   return {
-    count,
+    count: votesCount,
     averages,
-    overall,
+    overall: votesCount > 0 ? Math.round((votesSum / votesCount) * 10) / 10 : null,
   };
 }
 

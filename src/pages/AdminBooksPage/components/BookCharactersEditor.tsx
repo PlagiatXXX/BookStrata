@@ -38,6 +38,14 @@ export interface BookCharactersEditorProps {
   universeSlugSuggestions?: string[];
 }
 
+/** Направление связи всегда читается от владельца карточки к цели. */
+export function CharacterRelations({ name, relations }: Pick<BookCharacterInput, "name" | "relations">) {
+  if (!relations.length) return null;
+  return <ul className="space-y-1 text-sm text-[var(--ink-1)]">
+    {relations.map((link, index) => <li key={index}>{name} → {link.label} → {link.targetName}</li>)}
+  </ul>;
+}
+
 export function BookCharactersEditor({
   bookTitle,
   bookAuthor,

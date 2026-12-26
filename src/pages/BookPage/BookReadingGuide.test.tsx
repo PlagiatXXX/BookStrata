@@ -23,7 +23,7 @@ const guide: ReadingGuide = {
 describe("BookReadingGuide", () => {
   it("рендерит все секции паспорта", () => {
     render(<BookReadingGuide guide={guide} />);
-    expect(screen.getByText(/гид по чтению/i)).toBeInTheDocument();
+    expect(screen.getByText(/стоит ли читать/i)).toBeInTheDocument();
     expect(screen.getByText(/кому понравится/i)).toBeInTheDocument();
     expect(screen.getByText(/кому пропустить/i)).toBeInTheDocument();
     expect(screen.getByText(guide.short_hook)).toBeInTheDocument();
@@ -78,31 +78,32 @@ describe("BookReadingGuide", () => {
     expect(screen.getByText("Медленный")).toBeInTheDocument();
   });
 
-  it("рендерит шкалу сложности: легко — 1 деление (green)", () => {
+  it("рендерит шкалу сложности книгами: легко — 1 зелёная книга", () => {
     render(
       <BookReadingGuide guide={{ ...guide, difficulty: "легко" }} />,
     );
     const diffSection = screen.getByLabelText(/сложность/i) as HTMLElement;
-    const dots = diffSection.querySelectorAll(".bg-green-400");
-    expect(dots.length).toBe(1);
+    const books = diffSection.querySelectorAll(".text-emerald-400");
+    expect(books.length).toBe(1);
+    expect(diffSection.querySelectorAll("svg")).toHaveLength(3);
   });
 
-  it("рендерит шкалу сложности: средне — 2 деления (amber)", () => {
+  it("рендерит шкалу сложности книгами: средне — 2 оранжевые книги", () => {
     render(
       <BookReadingGuide guide={{ ...guide, difficulty: "средне" }} />,
     );
     const diffSection = screen.getByLabelText(/сложность/i) as HTMLElement;
-    const dots = diffSection.querySelectorAll(".bg-amber-400");
-    expect(dots.length).toBe(2);
+    const books = diffSection.querySelectorAll(".text-amber-400");
+    expect(books.length).toBe(2);
   });
 
-  it("рендерит шкалу сложности: сложно — 3 деления (rose)", () => {
+  it("рендерит шкалу сложности книгами: сложно — 3 красные книги", () => {
     render(
       <BookReadingGuide guide={{ ...guide, difficulty: "сложно" }} />,
     );
     const diffSection = screen.getByLabelText(/сложность/i) as HTMLElement;
-    const dots = diffSection.querySelectorAll(".bg-rose-400");
-    expect(dots.length).toBe(3);
+    const books = diffSection.querySelectorAll(".text-rose-400");
+    expect(books.length).toBe(3);
   });
 
   it("fallback: неизвестное значение темпа → текстовый бейдж без шкалы", () => {
@@ -125,15 +126,30 @@ describe("BookReadingGuide", () => {
     expect(screen.getByText("Размеренный")).toBeInTheDocument();
   });
 
-  it("нормализация: «Средняя сложность» → шкала сложности (средне)", () => {
+  it("нормализация: «Средняя сложность» → две раскрытые книги (средне)", () => {
     render(
       <BookReadingGuide guide={{ ...guide, difficulty: "Средняя сложность" }} />,
     );
     const diffSection = screen.getByRole("img", { name: /сложность:/i });
     expect(diffSection).toBeInTheDocument();
-    const dots = diffSection.querySelectorAll(".bg-amber-400");
-    expect(dots.length).toBe(2);
+    // Сложность — три контурные книги, а не точки (§4)
+    expect(diffSection.querySelectorAll("svg")).toHaveLength(3);
+    expect(diffSection.querySelectorAll(".text-amber-400")).toHaveLength(2);
     expect(screen.getByText("Средне")).toBeInTheDocument();
+  });
+
+  it("сложность книгами: легко — одна зелёная, сложно — три красные", () => {
+    const { unmount } = render(
+      <BookReadingGuide guide={{ ...guide, difficulty: "легко" }} />,
+    );
+    const easy = screen.getByRole("img", { name: /сложность: легко/i });
+    expect(easy.querySelectorAll(".text-emerald-400")).toHaveLength(1);
+    expect(easy.querySelectorAll("svg")).toHaveLength(3);
+    unmount();
+
+    render(<BookReadingGuide guide={{ ...guide, difficulty: "сложно" }} />);
+    const hard = screen.getByRole("img", { name: /сложность: сложно/i });
+    expect(hard.querySelectorAll(".text-rose-400")).toHaveLength(3);
   });
 
   it("fallback: неизвестное значение сложности → текстовый бейдж без шкалы", () => {
@@ -198,7 +214,7 @@ describe("BookReadingGuide", () => {
   it("имеет aria-label для доступности", () => {
     render(<BookReadingGuide guide={guide} />);
     expect(
-      screen.getByRole("region", { name: /гид по чтению/i }),
+      screen.getByRole("region", { name: /стоит ли читать/i }),
     ).toBeInTheDocument();
   });
 
@@ -216,5 +232,25 @@ describe("BookReadingGuide", () => {
     // Размеры поменялись местами: акценты шире (4 колонки), параметры — уже (3)
     expect(takeaways.closest("div")?.className).toContain("lg:col-span-4");
     expect(metrics.closest("div")?.className).toContain("lg:col-span-3");
+  });
+
+  it("держит «Ключевые акценты» и «Параметры чтения» на одном уровне: акценты слева, параметры справа", () => {
+    render(<BookReadingGuide guide={guide} />);
+
+    const takeawaysCard = screen
+      .getByText("Ключевые акценты")
+      .closest('[class*="md:col-span-6"]');
+    const metricsCard = screen
+      .getByText("Параметры чтения")
+      .closest('[class*="md:col-span-6"]');
+
+    expect(takeawaysCard).not.toBeNull();
+    expect(metricsCard).not.toBeNull();
+    expect(takeawaysCard?.parentElement).toBe(metricsCard?.parentElement);
+    // Акценты идут первыми в разметке — значит слева
+    expect(
+      takeawaysCard!.compareDocumentPosition(metricsCard!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });

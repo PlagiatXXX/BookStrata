@@ -3,30 +3,8 @@ import { DNA_WELCOME_COMPLETED_KEY } from "./dnaStatus";
 import type { PromptDefinition } from "./types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const BOOK_ROUTE = /^\/books\/[^/]+\/?$/;
 
 export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
-  {
-    id: "intent_survey",
-    priority: 90,
-    variant: "inline",
-    audience: "guest",
-    routes: { allowPrefixes: ["/books/"] },
-    sourceGroups: ["search", "unknown"],
-    firstLandingOnly: true,
-    cooldownAfterDismissDays: 30,
-    cooldownAfterAnswerDays: null,
-    isTriggered: (ctx) =>
-      BOOK_ROUTE.test(ctx.pathname) &&
-      ctx.activeSeconds >= 8 &&
-      (ctx.scrollPercent >= 40 || ctx.activeSeconds >= 15),
-    analytics: {
-      shown: "intent_survey_shown",
-      dismissed: "intent_survey_dismissed",
-      answered: "intent_survey_answered",
-      meta: (ctx) => ({ surveyVersion: 1, sourceGroup: ctx.sourceGroup }),
-    },
-  },
   {
     id: "dna_welcome",
     priority: 70,

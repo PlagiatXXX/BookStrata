@@ -61,7 +61,7 @@ export class MergeError extends Error {
 
 export async function collectDuplicateGroups(): Promise<DuplicateGroup[]> {
   const books = await db.book.findMany({
-    where: { mergedIntoId: null, userId: null },
+    where: { mergedIntoId: null, userId: null, editorialDraft: null, editorialPublications: { none: {} } },
     select: {
       id: true,
       title: true,
@@ -195,7 +195,7 @@ export async function mergeGroup(
   });
 }
 
-async function mergeGroupTx(
+export async function mergeGroupTx(
   prisma: Prisma.TransactionClient,
   group: DuplicateGroup,
   options: MergeGroupOptions,
@@ -216,9 +216,13 @@ async function mergeGroupTx(
     where: { id: { in: group.books.map((b) => b.id) } },
     select: {
       id: true, mergedIntoId: true, source: true, externalId: true, userId: true, editionMatch: true,
+      editorialDraft: { select: { version: true } }, editorialPublications: { take: 1, select: { version: true } },
       slug: true, status: true, title: true, authorId: true, publishedYear: true, coverImageUrl: true,
     },
   });
+  if (!group.key.startsWith('editorial:') && current.some(b => b.editorialDraft || b.editorialPublications?.length)) {
+    throw new MergeError('editorial_conflict', 'Сравните редакторские материалы перед объединением');
+  }
   if (current.length !== group.books.length || current.some((b) => b.mergedIntoId != null)) {
     throw new MergeError("already_merged", "Книга уже поглощена или удалена");
   }

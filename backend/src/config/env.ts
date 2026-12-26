@@ -17,6 +17,7 @@ const envSchema = z.object({
     .enum(["development", "production", "test"])
     .default("development"),
   PORT: z.coerce.number().default(8080),
+  BOOK_EDITORIAL_ENABLED: z.enum(["true", "false"]).transform(value => value === "true").optional(),
 
   // Сколько прокси стоит перед сервером (у нас один — nginx).
   // Именно число, а не `true`: при `true` Fastify верит любому

@@ -6,6 +6,10 @@
 import { Prisma } from "@prisma/client";
 import type { PrismaClient } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
+import {
+  sanitizeExternalRatingSources,
+  type ExternalRatingSource,
+} from "../books/externalRating.js";
 import { excludedUserFilter } from "../analytics/analytics.service.js";
 import {
   publishBookTx,
@@ -20,6 +24,11 @@ import {
   readingGuideSchema,
   type ReadingGuide,
 } from "../books/readingGuide.schema.js";
+import {
+  contextChainSchema,
+  dropEmptyContextItems,
+  type ContextChainItemInput,
+} from "../books/contextChain.schema.js";
 import {
   bookInsightsSchema,
   hasBookInsightsData,
@@ -39,6 +48,7 @@ import { createBookWithSlug } from "../../lib/slug.js";
 import { deleteIfOrphaned } from "../../lib/storage/file-cleanup.js";
 import { generateBookOgFromUrl } from "../../lib/og-image.js";
 import { ValidationError } from "../../lib/errors.js";
+import { lockLegacyBook } from '../books/legacyWrite.js';
 import { validateRemoteImageDimensions } from "../../lib/validators.js";
 import {
   getBookCharactersView,
@@ -81,6 +91,8 @@ export interface BookListParams {
   authorId?: number;
   /** Фильтр по роли книги в цикле */
   seriesRole?: SeriesRoleValue;
+  /** Фильтр по заключению ревью рубрики: "none" — ревью не проводилось */
+  review?: ContextReviewConclusion | "none";
   sort?: string;
   offset?: number;
   limit?: number;
@@ -106,6 +118,8 @@ const BOOK_LIST_SELECT = {
   source: true,
   externalId: true,
   userId: true,
+  contextReviewConclusion: true,
+  contextReviewedAt: true,
   _count: { select: { comments: true, placements: true, statuses: true } },
 } satisfies Prisma.BookSelect;
 
@@ -271,7 +285,12 @@ async function searchBooksByRelevance(params: BookListParams) {
   // raw-запросом, иначе total разойдётся с выдачей (Prisma contains не умеет replace)
   const searchWhere = Prisma.sql`
     WHERE (lower(replace(b.title, 'ё', 'е')) LIKE ${`%${q}%`}
-        OR lower(replace(coalesce(b.author, ''), 'ё', 'е')) LIKE ${`%${q}%`})
+        OR lower(replace(coalesce(b.author, ''), 'ё', 'е')) LIKE ${`%${q}%`}
+        OR b.id IN (
+          SELECT book_id FROM book_editorial_drafts
+          WHERE replace(lower(payload->'book'->>'title'), 'ё', 'е') LIKE ${`%${q}%`}
+             OR replace(lower((payload->'book'->'authors')::text), 'ё', 'е') LIKE ${`%${q}%`}
+        ))
       ${params.status ? Prisma.sql`AND b.status::text = ${params.status}` : Prisma.empty}
       ${params.genre ? Prisma.sql`AND b.genre = ${params.genre}` : Prisma.empty}
       ${params.duplicatesOnly ? Prisma.sql`AND b."mergedIntoId" IS NOT NULL` : Prisma.sql`AND b."mergedIntoId" IS NULL`}
@@ -405,6 +424,11 @@ export async function listBooks(params: BookListParams) {
   }
   if (params.authorId != null && Number.isFinite(params.authorId))
     where.authorId = params.authorId;
+  if (params.review === "none") {
+    where.contextReviewConclusion = null;
+  } else if (isContextReviewConclusion(params.review)) {
+    where.contextReviewConclusion = params.review;
+  }
   where.mergedIntoId = params.duplicatesOnly ? { not: null } : null;
   // «Из тир-листов»: личные книги (userId) + легаси-общие, у которых есть вхождения
   if (params.origin === "tier-list") {
@@ -484,8 +508,19 @@ export async function listBooks(params: BookListParams) {
     ]);
   }
 
-  // Владелец (для draft) и тир-листы — единый каталог (19.08)
-  const enriched = await enrichWithOwnerAndTierLists(items);
+  // Запрашиваем только признак защиты и рабочее название для текущей страницы.
+  // Весь документ с отчётами и служебными заметками остаётся в редакторе.
+  const [enriched, editorial] = await Promise.all([
+    enrichWithOwnerAndTierLists(items),
+    items.length ? prisma.$queryRaw<{ id: number; title: string | null }[]>`
+      SELECT b.id, d.payload->'book'->>'title' AS title
+      FROM "Book" b LEFT JOIN book_editorial_drafts d ON d.book_id = b.id
+      WHERE b.id IN (${Prisma.join(items.map(book => book.id))})
+        AND (d.book_id IS NOT NULL OR EXISTS (
+          SELECT 1 FROM book_editorial_publications p WHERE p.book_id = b.id
+        ))` : [],
+  ]);
+  const draftTitles = new Map(editorial.map(row => [row.id, row.title]));
 
   // Цитаты лонгридов — для автозаполнения «Избранных книг» админки авторов
   // (запрашивается только при фильтре по authorId — селект showcase)
@@ -507,6 +542,8 @@ export async function listBooks(params: BookListParams) {
   return {
     items: withPullQuote.map((book) => ({
       ...book,
+      editorialProtected: draftTitles.has(book.id),
+      draftTitle: draftTitles.get(book.id) ?? null,
       views: viewsBySlug.get(book.slug ?? "") ?? 0,
     })),
     total,
@@ -514,8 +551,8 @@ export async function listBooks(params: BookListParams) {
 }
 
 /** Полная книга для редактора (contextChain, история slug, персонажи). */
-export async function getBookAdmin(id: number) {
-  const book = await prisma.book.findUnique({
+export async function getBookAdmin(id: number, tx?: Prisma.TransactionClient) {
+  const book = await (tx ?? prisma).book.findUnique({
     where: { id },
     select: {
       id: true,
@@ -535,9 +572,12 @@ export async function getBookAdmin(id: number) {
       ageRating: true,
       isbn: true,
       rating: true,
+      externalRatings: true,
       likesCount: true,
       isTrending: true,
       contextChain: true,
+      contextReviewConclusion: true,
+      contextReviewedAt: true,
       readingGuide: true,
       bookInsights: true,
       readingProfile: true,
@@ -559,7 +599,7 @@ export async function getBookAdmin(id: number) {
   if (!book) {
     return null;
   }
-  const characters = await getBookCharactersView(id);
+  const characters = tx ? await getBookCharactersView(id, tx) : await getBookCharactersView(id);
   return { ...book, characters };
 }
 
@@ -570,12 +610,33 @@ export async function updateBookCharactersAdmin(
 ): Promise<BookCharacterView[]> {
   const book = await prisma.book.findUnique({
     where: { id },
-    select: { id: true },
+    select: { id: true, ...editorialState },
   });
   if (!book) {
     throw new AdminBookError("Книга не найдена", "book_not_found");
   }
+  requireLegacyBook(book);
   return replaceBookCharacters(id, items);
+}
+
+/** Заключения итогового ревью рубрики (этап 3) */
+export const CONTEXT_REVIEW_CONCLUSIONS = [
+  "ready",
+  "attention_needed",
+  "fix_required",
+  "unverified",
+] as const;
+
+export type ContextReviewConclusion =
+  (typeof CONTEXT_REVIEW_CONCLUSIONS)[number];
+
+export function isContextReviewConclusion(
+  value: unknown,
+): value is ContextReviewConclusion {
+  return (
+    typeof value === "string" &&
+    (CONTEXT_REVIEW_CONCLUSIONS as readonly string[]).includes(value)
+  );
 }
 
 export interface BookUpdateInput {
@@ -591,7 +652,9 @@ export interface BookUpdateInput {
   pageCount?: number | null;
   ageRating?: string | null;
   slug?: string;
-  contextChain?: Array<{ icon: string; title: string; text: string }> | null;
+  contextChain?: ContextChainItemInput[] | null;
+  /** Заключение итогового ревью рубрики (этап 3); null снимает отметку */
+  contextReviewConclusion?: ContextReviewConclusion | null;
   /** AI-паспорт «Гид по чтению» (структура см. readingGuide.schema) */
   readingGuide?: ReadingGuide | null;
   /** Смысловые блоки книги (структура см. bookInsights.schema) */
@@ -601,6 +664,8 @@ export interface BookUpdateInput {
   isTrending?: boolean;
   /** Рейтинг каталога 0–10 (как в коллекциях/знаменитостях) */
   rating?: number | null;
+  /** Внешние оценки площадок (спека §3.3): [{ platform, score, scale, votes }] */
+  externalRatings?: ExternalRatingSource[] | null;
   /** ID цикла книг (null — отвязать от цикла) */
   seriesId?: number | null;
   /** Номер книги в цикле (допускает дробные, напр. 1.5) */
@@ -621,6 +686,17 @@ export class AdminBookError extends Error {
   ) {
     super(message);
     this.name = "AdminBookError";
+  }
+}
+
+const editorialState = {
+  editorialDraft: { select: { version: true } },
+  editorialPublications: { select: { version: true }, take: 1 },
+} as const;
+
+function requireLegacyBook(book: { editorialDraft: unknown; editorialPublications: unknown[] }) {
+  if (book.editorialDraft || book.editorialPublications?.length) {
+    throw new AdminBookError('Откройте книгу в редакторе черновиков. Прямое изменение этой карточки запрещено.', 'editorial_conflict');
   }
 }
 
@@ -653,8 +729,9 @@ export async function createBookAdmin(data: BookCreateInput, createdById?: numbe
  * slug в BookSlugHistory — старый URL отдаёт 301 (Фаза 6), а не 404.
  */
 export async function updateBookAdmin(id: number, data: BookUpdateInput) {
-  const book = await prisma.book.findUnique({ where: { id } });
+  const book = await prisma.book.findUnique({ where: { id }, include: editorialState });
   if (!book) throw new AdminBookError("Книга не найдена", "book_not_found");
+  requireLegacyBook(book);
 
   const updateData: Prisma.BookUpdateInput = {};
 
@@ -664,7 +741,10 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
   }
   if (data.genre !== undefined) updateData.genre = data.genre?.trim() || null;
   if (data.tags !== undefined) {
-    updateData.tags = data.tags.map((t) => t.trim()).filter(Boolean);
+    // Теги — множество: повторы ломают косинусную меру сходства (§8, №23)
+    updateData.tags = [
+      ...new Set(data.tags.map((t) => t.trim()).filter(Boolean)),
+    ];
   }
   const coverChanged =
     data.coverImageUrl !== undefined &&
@@ -716,6 +796,23 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
     updateData.rating = data.rating;
   }
 
+  if (data.externalRatings !== undefined) {
+    if (data.externalRatings === null || data.externalRatings.length === 0) {
+      // Пустой массив = «внешних оценок нет»: страница книги прячет строку
+      updateData.externalRatings = [];
+    } else {
+      const clean = sanitizeExternalRatingSources(data.externalRatings);
+      if (clean.length === 0) {
+        throw new ValidationError(
+          "Внешние оценки: нужна известная площадка (ЛитРес, LiveLib, MyBook, Goodreads, The StoryGraph), балл в пределах шкалы и число оценок больше нуля",
+        );
+      }
+      // Поле Json?: Prisma ждёт InputJsonValue, а не доменный тип площадки.
+      // Приведение, как и у contextChain/readingGuide/bookInsights ниже.
+      updateData.externalRatings = clean as unknown as Prisma.InputJsonValue;
+    }
+  }
+
   if (data.author !== undefined) {
     if (data.author?.trim()) {
       const author = await authorService.findOrCreate(data.author.trim());
@@ -764,10 +861,30 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
     }
   }
   if (data.contextChain !== undefined) {
-    updateData.contextChain =
-      data.contextChain && data.contextChain.length > 0
-        ? (data.contextChain as unknown as Prisma.InputJsonValue)
-        : Prisma.JsonNull;
+    if (data.contextChain === null) {
+      updateData.contextChain = Prisma.JsonNull;
+    } else {
+      // Стена валидации: лимиты §1.1, источники §2.2 и нормализация текста
+      const items = dropEmptyContextItems(
+        contextChainSchema.parse(data.contextChain),
+      );
+      updateData.contextChain =
+        items.length > 0
+          ? (items as unknown as Prisma.InputJsonValue)
+          : Prisma.JsonNull;
+    }
+  }
+  if (data.contextReviewConclusion !== undefined) {
+    if (data.contextReviewConclusion === null) {
+      updateData.contextReviewConclusion = null;
+      updateData.contextReviewedAt = null;
+    } else {
+      if (!isContextReviewConclusion(data.contextReviewConclusion)) {
+        throw new ValidationError("Некорректное заключение ревью");
+      }
+      updateData.contextReviewConclusion = data.contextReviewConclusion;
+      updateData.contextReviewedAt = new Date();
+    }
   }
   if (data.readingGuide !== undefined) {
     if (data.readingGuide === null) {
@@ -844,6 +961,7 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
   const oldAnimatedCover = book.animatedCoverUrl;
 
   const updated = await prisma.$transaction(async (tx) => {
+    await lockLegacyBook(tx, id);
 
     if (shouldDeleteReclaimedHistorySlug) {
       await tx.bookSlugHistory.delete({
@@ -1008,22 +1126,14 @@ export interface PublishResult {
   affectedTierListIds: string[];
 }
 
-/** Публикация через publishBookTx() — инвариант полноты полей.
- *  Единый каталог (19.08): публикация книги из тир-листа разрешена; чужие
- *  draft-дубли поглощаются каноном (mergeGroup), userId снимается — книга
- *  становится общей. Склейка и публикация выполняются в отдельных транзакциях.
- *
- *  Порядок операций важен (19.08, фикс): полнота полей проверяется ДО любых
- *  мутаций (раньше — на последнем шаге, и неполная книга оставалась без
- *  владельца с уже поглощёнными дублями). Если каталог уже содержит
- *  published-книгу той же книги — текущая запись вливается в неё, а не
- *  публикуется как новый дубликат. */
+/** Совместимость до переключения старой формы. При совпадении не записываем ничего. */
 export async function publishBookById(id: number): Promise<PublishResult> {
   const allAffectedTierListIds: string[] = [];
 
   const book = await prisma.book.findUnique({
     where: { id },
     select: {
+      ...editorialState,
       id: true,
       title: true,
       author: true,
@@ -1048,6 +1158,7 @@ export async function publishBookById(id: number): Promise<PublishResult> {
     throw new AdminBookError("Нельзя опубликовать поглощённую книгу", "already_merged");
   }
 
+  requireLegacyBook(book);
   // 0. Инвариант полноты полей — сухой прогон ДО мутаций. Провал не трогает
   //    ни дубли, ни владельца: книга остаётся у пользователя.
   const missing = PUBLISH_REQUIRED_FIELDS.filter((field) => {
@@ -1059,38 +1170,8 @@ export async function publishBookById(id: number): Promise<PublishResult> {
     throw new IncompleteBookError(missing as PublishRequiredField[]);
   }
 
-  // 1. Каталог уже содержит published-книгу той же книги? Тогда вливаем
-  //    текущую запись в каталоговый канон (его связи выигрывают как у
-  //    published) — вместо создания второго published-дубликата.
-  if (book.status !== "published") {
-    const catalogBook = await findCatalogPublished(prisma, book);
-    if (catalogBook) {
-      const [canonBook, dupBook] = await Promise.all([
-        fetchDedupeBook(catalogBook),
-        fetchDedupeBook(book),
-      ]);
-      const result = await mergeGroup(
-        { key: `publish-catalog:${id}`, books: [canonBook!, dupBook!] },
-        { forceCanonId: catalogBook.id },
-      );
-      allAffectedTierListIds.push(...result.affectedTierListIds);
-      const publishedBook = await prisma.book.findUniqueOrThrow({ where: { id: catalogBook.id } });
-      return { book: publishedBook, affectedTierListIds: allAffectedTierListIds };
-    }
-  }
-
-  // 2. Поглощение чужих draft (до снятия userId)
-  const dupes = await findDraftDuplicates(prisma, book);
-  if (dupes.length > 0) {
-    const [canonBook, ...dupBooks] = await Promise.all(
-      [book, ...dupes].map((b) => fetchDedupeBook(b)),
-    );
-    const result = await mergeGroup(
-      { key: `publish:${id}`, books: [canonBook!, ...dupBooks] },
-      { forceCanonId: id },
-    );
-    allAffectedTierListIds.push(...result.affectedTierListIds);
-  }
+  const match = await findCatalogPublished(prisma, book) ?? (await findDraftDuplicates(prisma, book))[0];
+  if (match) throw new AdminBookError(`Возможный дубль №${match.id}. Сравните книги в редакторе перед публикацией.`, 'editorial_conflict');
 
   // 3. Книга становится общей (каталоговой) + best-effort OG при отсутствии
   const generatedOg =
@@ -1100,6 +1181,7 @@ export async function publishBookById(id: number): Promise<PublishResult> {
   // Условный UPDATE блокирует строку до публикации и отсеивает книги,
   // архивированные во время сопоставления или генерации OG.
   const publishedBook = await prisma.$transaction(async (tx) => {
+    await lockLegacyBook(tx, id);
     const updated = await tx.book.updateMany({
       where: { id, mergedIntoId: null },
       data: {
@@ -1115,8 +1197,8 @@ export async function publishBookById(id: number): Promise<PublishResult> {
   return { book: publishedBook, affectedTierListIds: allAffectedTierListIds };
 }
 
-export async function unpublishBookById(id: number) {
-  return unpublishBook(id);
+export async function unpublishBookById(id: number, editorialEnabled: boolean) {
+  return unpublishBook(id, editorialEnabled);
 }
 
 /**
@@ -1126,8 +1208,9 @@ export async function unpublishBookById(id: number) {
 export async function enrichBookFromGoogle(
   id: number,
 ): Promise<{ updated: string[] }> {
-  const book = await prisma.book.findUnique({ where: { id } });
+  const book = await prisma.book.findUnique({ where: { id }, include: editorialState });
   if (!book) throw new AdminBookError("Книга не найдена", "book_not_found");
+  requireLegacyBook(book);
 
   const query = [book.title, book.author].filter(Boolean).join(" ");
   const results = await searchBooks(query, 0);
@@ -1171,7 +1254,10 @@ export async function enrichBookFromGoogle(
   if (Object.keys(updateData).length === 0) {
     return { updated: [] };
   }
-  await prisma.book.update({ where: { id }, data: updateData });
+  await prisma.$transaction(async tx => {
+    await lockLegacyBook(tx, id);
+    await tx.book.update({ where: { id }, data: updateData });
+  });
 
   // Обложка заменилась на внешнюю (Google Books) — старые файлы чистим
   if (updateData.coverImageUrl !== undefined) {
@@ -1196,12 +1282,14 @@ export async function mergeBooksByIds(dupId: number, canonId: number) {
     );
   }
   const [dup, canon] = await Promise.all([
-    prisma.book.findUnique({ where: { id: dupId } }),
-    prisma.book.findUnique({ where: { id: canonId } }),
+    prisma.book.findUnique({ where: { id: dupId }, include: editorialState }),
+    prisma.book.findUnique({ where: { id: canonId }, include: editorialState }),
   ]);
   if (!dup || !canon) {
     throw new AdminBookError("Книга не найдена", "book_not_found");
   }
+  requireLegacyBook(dup);
+  requireLegacyBook(canon);
   if (dup.mergedIntoId != null || canon.mergedIntoId != null) {
     throw new AdminBookError(
       "Книга уже поглощена другим каноном",

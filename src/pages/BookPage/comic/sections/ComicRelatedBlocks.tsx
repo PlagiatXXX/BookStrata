@@ -1,6 +1,7 @@
 import { useEffect, useState, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import type { BookCard, BookPageData } from "@/lib/bookApi";
+import type { SimilarBooksState } from "@/features/book-match/hooks/useVisibleSimilarBooks";
 import { rememberBookReturnScroll } from "@/utils/bookNavigation";
 import { Icon } from "@/components/Icon";
 import { ComicButton, ComicSectionTitle } from "../ui/ComicPrimitives";
@@ -9,27 +10,111 @@ import type { ShelfBookData, ShelfStatus } from "@/lib/shelfApi";
 
 interface ComicRelatedBlocksProps {
   data: BookPageData;
+  /** Состояние сетки похожих — общее с оглавлением (§8, замечание №21) */
+  similar: SimilarBooksState<BookCard>;
   onOpenTierListDropdown: () => void;
 }
 
 export function ComicRelatedBlocks({
   data,
+  similar,
   onOpenTierListDropdown,
 }: ComicRelatedBlocksProps) {
   const {
+    author,
     series,
     otherBooksByAuthor,
-    similarBooks,
     tierLists,
     collections,
     celebrities,
+    otherBooksByAuthorTotal,
   } = data;
 
   return (
     <>
-      {/* 1. Встречается в тир-листах */}
+      {/* 1. Другие книги автора */}
+      {otherBooksByAuthor.length > 0 && (
+        <section id="author-books" className="scroll-mt-24 py-8 md:py-10">
+          <div className="bpc-wrap">
+            <ComicSectionTitle
+              title="Другие книги автора"
+              sub={
+                series
+                  ? `Цикл «${series.name}» и другие книги автора`
+                  : undefined
+              }
+            />
+            {/* §7: ссылка на библиографию — когда карточек больше, чем помещается */}
+            {author?.slug &&
+              (otherBooksByAuthorTotal ?? otherBooksByAuthor.length) >
+                otherBooksByAuthor.length && (
+                <Link
+                  to={`/authors/${author.slug}`}
+                  data-analytics="cta.book.author_all"
+                  className="bpc-font-comic inline-block -mt-2 mb-3 text-xs text-(--bpc-yellow) hover:underline"
+                >
+                  Все книги автора →
+                </Link>
+              )}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6 pt-3">
+              {otherBooksByAuthor.map((b) => (
+                <ComicBookCardLink
+                  key={b.id}
+                  book={b}
+                  badges={{
+                    continuation: b.isSeriesContinuation,
+                    matchScore: b.matchScore ?? null,
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 2. Похожие книги */}
+      {similar.visible.length > 0 && (
+        <section id="similar" className="scroll-mt-24 py-8 md:py-10">
+          <div className="bpc-wrap">
+            <ComicSectionTitle
+              kicker="Похожее"
+              title="Похожие книги"
+              sub="Книги каталога с близким настроением и жанром"
+            />
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6 pt-3">
+              {similar.visible.map((b) => (
+                <ComicBookCardLink key={b.id} book={b} />
+              ))}
+            </div>
+            {(similar.hasMore || similar.canCollapse) && (
+              <div className="mt-6 flex justify-center gap-3">
+                {similar.hasMore && (
+                  <button
+                    type="button"
+                    onClick={similar.showMore}
+                    data-analytics="cta.book.similar_more"
+                    className="bpc-btn bpc-font-comic bpc-btn--mini"
+                  >
+                    Показать ещё 4 книги
+                  </button>
+                )}
+                {similar.canCollapse && (
+                  <button
+                    type="button"
+                    onClick={similar.collapse}
+                    className="bpc-font-comic text-xs text-(--bpc-muted) hover:text-white"
+                  >
+                    Свернуть
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+      {/* 3. Встречается в тир-листах */}
       {tierLists.length > 0 && (
-        <section className="py-8 md:py-10">
+        <section id="tier-lists" className="scroll-mt-24 py-8 md:py-10">
           <div className="bpc-wrap">
             <ComicSectionTitle title="Встречается в тир-листах" />
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 pt-2">
@@ -72,7 +157,7 @@ export function ComicRelatedBlocks({
                     Собрать свой тир-лист
                   </strong>
                   <span className="block text-xs text-(--bpc-muted) mt-1">
-                    добавь книгу и поделись
+                    добавьте книгу и поделитесь
                   </span>
                 </div>
               </button>
@@ -81,9 +166,9 @@ export function ComicRelatedBlocks({
         </section>
       )}
 
-      {/* 2. В подборках */}
+      {/* 4. В подборках */}
       {collections.length > 0 && (
-        <section className="py-8 md:py-10">
+        <section id="collections" className="scroll-mt-24 py-8 md:py-10">
           <div className="bpc-wrap">
             <ComicSectionTitle
               kicker="Коллекции"
@@ -118,9 +203,9 @@ export function ComicRelatedBlocks({
         </section>
       )}
 
-      {/* 3. У знаменитостей */}
+      {/* 5. У знаменитостей */}
       {celebrities.length > 0 && (
-        <section className="py-8 md:py-10">
+        <section id="celebrities" className="scroll-mt-24 py-8 md:py-10">
           <div className="bpc-wrap">
             <ComicSectionTitle
               kicker="Читают"
@@ -155,54 +240,31 @@ export function ComicRelatedBlocks({
         </section>
       )}
 
-      {/* 4. Другие книги автора */}
-      {otherBooksByAuthor.length > 0 && (
-        <section className="py-8 md:py-10">
-          <div className="bpc-wrap">
-            <ComicSectionTitle
-              title="Другие книги автора"
-              sub={
-                series
-                  ? `Цикл «${series.name}» и другие книги автора`
-                  : undefined
-              }
-            />
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6 pt-3">
-              {otherBooksByAuthor.map((b) => (
-                <ComicBookCardLink key={b.id} book={b} />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* 5. Похожие книги */}
-      {similarBooks.length > 0 && (
-        <section className="py-8 md:py-10">
-          <div className="bpc-wrap">
-            <ComicSectionTitle
-              kicker="Похожее"
-              title="Похожие книги"
-              sub="Книги каталога с близким настроением и жанром"
-            />
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6 pt-3">
-              {similarBooks.slice(0, 4).map((b) => (
-                <ComicBookCardLink key={b.id} book={b} />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
     </>
   );
 }
 
-function ComicBookCardLink({ book }: { book: BookCard }) {
+interface ComicCardBadges {
+  /** Следующая часть цикла (§7) */
+  continuation?: boolean;
+  /** Процент BookMatch; null — не показываем */
+  matchScore?: number | null;
+}
+
+function ComicBookCardLink({
+  book,
+  analytics = "cta.book.similar_click",
+  badges,
+}: {
+  book: BookCard;
+  analytics?: string;
+  badges?: ComicCardBadges;
+}) {
   if (!book.slug) return null;
   return (
     <Link
       to={`/books/${book.slug}`}
-      data-analytics="cta.book.similar_click"
+      data-analytics={analytics}
       data-analytics-value="B"
       onClick={rememberBookReturnScroll}
       className="bpc-book-card group no-underline flex flex-col"
@@ -237,6 +299,18 @@ function ComicBookCardLink({ book }: { book: BookCard }) {
           </span>
         )}
 
+        {/* §7: продолжение цикла и процент BookMatch */}
+        {badges?.continuation && (
+          <span className="absolute top-2 left-2 z-10 bg-(--bpc-green) text-white border-2 border-white px-2 py-0.5 bpc-font-comic text-[9.5px] shadow-[3px_3px_0_rgba(0,0,0,0.4)] -rotate-2">
+            Продолжение
+          </span>
+        )}
+        {badges?.matchScore != null && (
+          <span className="absolute top-2 right-2 z-10 bg-(--bpc-ink) text-(--bpc-yellow) border-2 border-(--bpc-yellow) px-2 py-0.5 bpc-font-comic text-[10px] shadow-[3px_3px_0_rgba(0,0,0,0.4)] rotate-2">
+            {badges.matchScore}%
+          </span>
+        )}
+
         {/* Стикер года выпуска */}
         {book.publishedYear && (
           <span className="absolute bottom-2.5 -left-2 z-10 bg-(--bpc-violet) text-white border-2 border-white px-2 py-0.5 bpc-font-comic text-[9.5px] shadow-[3px_3px_0_rgba(0,0,0,0.4)] -rotate-3">
@@ -252,6 +326,19 @@ function ComicBookCardLink({ book }: { book: BookCard }) {
         <p className="text-xs text-(--bpc-muted) mt-1 line-clamp-1">
           {book.author}
         </p>
+      )}
+      {/* §8: до трёх общих тегов — объяснение подборки */}
+      {book.commonTags && book.commonTags.length > 0 && (
+        <ul className="mt-1.5 flex flex-wrap gap-1" aria-label="Общие теги">
+          {book.commonTags.map((tag) => (
+            <li
+              key={tag}
+              className="bpc-font-comic border border-(--bpc-muted)/40 px-1.5 py-0.5 text-[9.5px] text-(--bpc-muted)"
+            >
+              {tag}
+            </li>
+          ))}
+        </ul>
       )}
     </Link>
   );

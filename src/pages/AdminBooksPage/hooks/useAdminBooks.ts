@@ -8,6 +8,7 @@ import { sileo } from "sileo";
 import { ApiRequestError } from "@/lib/api-client";
 import {
   listAdminBooks,
+  setBookEditorMode,
   getAdminBook,
   updateAdminBook,
   replaceAdminBookCharacters,
@@ -21,6 +22,7 @@ import {
   createAdminBook,
   type BookCharacterInput,
   type BookUpdateInput,
+  type ContextReviewConclusion,
 } from "@/lib/adminBooksApi";
 
 import type { SeriesRole } from "@/lib/seriesRoles";
@@ -29,14 +31,19 @@ export type StatusFilter = "all" | "published" | "draft";
 
 export type OriginFilter = "all" | "tier-list" | "catalog";
 export type SeriesRoleFilter = "all" | SeriesRole;
+/** Фильтр по готовности карточки: заключение ревью или «без ревью» */
+export type ReviewFilter = "all" | "none" | ContextReviewConclusion;
 
-export function useAdminBooks() {
+class CharacterSaveError extends Error {}
+
+export function useAdminBooks(openWorkspace?: (bookId: number) => void, workspaceOpen = false) {
   const queryClient = useQueryClient();
 
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [origin, setOrigin] = useState<OriginFilter>("all");
   const [seriesRoleFilter, setSeriesRoleFilter] = useState<SeriesRoleFilter>("all");
+  const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("all");
   const [genre, setGenre] = useState("");
   const [duplicatesOnly, setDuplicatesOnly] = useState(false);
   const [sort, setSort] = useState("updatedAt");
@@ -49,13 +56,17 @@ export function useAdminBooks() {
   const [commentsBook, setCommentsBook] = useState<{ id: number; title: string } | null>(null);
 
   const listQuery = useQuery({
-    queryKey: ["admin-books", q, status, origin, seriesRoleFilter, genre, duplicatesOnly, sort, offset],
+    enabled: !workspaceOpen,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    queryKey: ["admin-books", q, status, origin, seriesRoleFilter, reviewFilter, genre, duplicatesOnly, sort, offset],
     queryFn: () =>
       listAdminBooks({
         q: q || undefined,
         status: status === "all" ? undefined : status,
         origin: origin === "all" ? undefined : origin,
         seriesRole: seriesRoleFilter === "all" ? undefined : seriesRoleFilter,
+        review: reviewFilter === "all" ? undefined : reviewFilter,
         genre: genre || undefined,
         duplicatesOnly,
         sort,
@@ -66,6 +77,33 @@ export function useAdminBooks() {
       }),
     placeholderData: (prev) => prev,
   });
+  const editorialEnabled = listQuery.data?.editorialEnabled === true;
+  const editorModeMutation = useMutation({
+    mutationFn: (enabled: boolean) => setBookEditorMode(enabled),
+    networkMode: 'always',
+    retry: false,
+    onSuccess: async (mode) => {
+      // Отменяем старые ответы и обновляем режим сразу для всех страниц и фильтров.
+      const catalog = { queryKey: ['admin-books'] };
+      await queryClient.cancelQueries(catalog);
+      queryClient.setQueriesData<Awaited<ReturnType<typeof listAdminBooks>>>(
+        catalog, data => data && { ...data, ...mode },
+      );
+    },
+    onError: (error) => {
+      sileo.error({
+        title: 'Не удалось переключить редактор',
+        description: error instanceof ApiRequestError ? error.message : undefined,
+      });
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['admin-books'] }),
+  });
+
+  function refreshOnConflict(error: unknown) {
+    if (error instanceof ApiRequestError && error.status === 409) {
+      void queryClient.invalidateQueries({ queryKey: ['admin-books'] });
+    }
+  }
 
   const detailQuery = useQuery({
     queryKey: ["admin-book", editingId],
@@ -95,8 +133,10 @@ export function useAdminBooks() {
         try {
           await replaceAdminBookCharacters(id, characters);
         } catch (err) {
-          invalidateLists();
-          throw err;
+          const message = err instanceof ApiRequestError && err.status === 409
+            ? 'Поля книги сохранены, изменения персонажей не применены'
+            : 'Поля книги сохранены. Не удалось подтвердить сохранение персонажей';
+          throw new CharacterSaveError(message, { cause: err });
         }
       }
       return updated;
@@ -106,6 +146,15 @@ export function useAdminBooks() {
       sileo.success({ title: "Изменения сохранены" });
     },
     onError: (err) => {
+      if (err instanceof CharacterSaveError) {
+        invalidateLists();
+        sileo.error({
+          title: err.message,
+          description: err.cause instanceof ApiRequestError ? err.cause.message : undefined,
+        });
+        return;
+      }
+      refreshOnConflict(err);
       sileo.error({
         title: "Не удалось сохранить",
         description: err instanceof ApiRequestError ? err.message : undefined,
@@ -125,6 +174,7 @@ export function useAdminBooks() {
       sileo.success({ title: "Книга опубликована" });
     },
     onError: (err) => {
+      refreshOnConflict(err);
       sileo.error({
         title: "Не удалось опубликовать",
         description: err instanceof ApiRequestError ? err.message : undefined,
@@ -135,10 +185,18 @@ export function useAdminBooks() {
   const unpublishMutation = useMutation({
     mutationFn: (id: number) => unpublishAdminBook(id),
     onSuccess: () => invalidateLists(),
+    onError: (err) => {
+      refreshOnConflict(err);
+      sileo.error({
+        title: 'Не удалось снять книгу с публикации',
+        description: err instanceof ApiRequestError ? err.message : undefined,
+      });
+    },
   });
 
   const enrichMutation = useMutation({
     mutationFn: (id: number) => enrichAdminBook(id),
+    onError: refreshOnConflict,
     onSuccess: () => {
       invalidateLists();
       queryClient.invalidateQueries({ queryKey: ["admin-book", editingId] });
@@ -153,6 +211,7 @@ export function useAdminBooks() {
       setMergeCanon(null);
     },
     onError: (err) => {
+      refreshOnConflict(err);
       sileo.error({
         title: "Не удалось склеить",
         description: err instanceof ApiRequestError ? err.message : undefined,
@@ -165,7 +224,8 @@ export function useAdminBooks() {
       createAdminBook(data),
     onSuccess: (book) => {
       invalidateLists();
-      setEditingId(book.id);
+      if ((book.editorialEnabled ?? editorialEnabled) && openWorkspace) openWorkspace(book.id);
+      else setEditingId(book.id);
       sileo.success({ title: "Книга создана" });
     },
     onError: (err) => {
@@ -206,13 +266,20 @@ export function useAdminBooks() {
 
   return {
     // список
+    editorialEnabled,
+    editorialLocked: listQuery.isError ? undefined : listQuery.data?.editorialLocked,
+    editorModeMutation,
+    canCreate: listQuery.isSuccess && !editorModeMutation.isPending,
     items: listQuery.data?.items ?? [],
     total: listQuery.data?.total ?? 0,
     loading: listQuery.isLoading,
+    catalogError: listQuery.isError,
+    retryCatalog: listQuery.refetch,
     q, setQ,
     status, setStatus,
     origin, setOrigin,
     seriesRoleFilter, setSeriesRoleFilter,
+    reviewFilter, setReviewFilter,
     genre, setGenre,
     duplicatesOnly, setDuplicatesOnly,
     sort, setSort,

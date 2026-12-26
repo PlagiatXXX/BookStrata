@@ -292,6 +292,7 @@ export class TierListRepository {
         ...(data.description ? { description: data.description } : {}),
         ...(data.theme ? { theme: data.theme } : {}),
         isPublic: true,
+        publishedAt: new Date(),
         tiers: {
           create: [...DEFAULT_TIER_LIST_TIERS],
         },
@@ -311,9 +312,12 @@ export class TierListRepository {
   }
 
   async update(id: string, data: { title?: string; description?: string | null; isPublic?: boolean; year?: number; theme?: string; coverImageUrl?: string }) {
+    const updateData: typeof data & { publishedAt?: Date | null } = { ...data };
+    if (data.isPublic === true) updateData.publishedAt = new Date();
+    else if (data.isPublic === false) updateData.publishedAt = null;
     return this.db.tierList.update({
       where: getWhereClause(id),
-      data,
+      data: updateData,
     });
   }
 
@@ -334,7 +338,7 @@ export class TierListRepository {
   async togglePublic(id: string, isPublic: boolean) {
     return this.db.tierList.update({
       where: getWhereClause(id),
-      data: { isPublic },
+      data: { isPublic, publishedAt: isPublic ? new Date() : null },
       select: { id: true, isPublic: true },
     });
   }

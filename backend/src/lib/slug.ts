@@ -77,13 +77,15 @@ export async function createBookWithSlug(
 
     const occupant = await tx.book.findUnique({
       where: { slug },
-      select: { id: true, status: true },
+      select: { id: true, status: true, editorialDraft: { select: { version: true } },
+        editorialPublications: { take: 1, select: { version: true } } },
     });
 
     if (occupant) {
       // Каталог забирает чистый slug у draft-книги (страниц у draft нет);
       // published не трогаем — переходим к следующему суффиксу.
-      if (options?.reclaimFromDraft && attempt === 1 && occupant.status === "draft") {
+      if (options?.reclaimFromDraft && attempt === 1 && occupant.status === "draft" &&
+        !occupant.editorialDraft && !occupant.editorialPublications?.length) {
         await tx.book.update({
           where: { id: occupant.id },
           data: { slug: null },

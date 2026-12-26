@@ -75,7 +75,7 @@ describe("BookReadingStatusPanel", () => {
     expect(screen.getByText("Отметить книгу")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "В планах" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Читаю" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Прочел" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Прочёл" })).toBeInTheDocument();
     expect(screen.getByText("хотят")).toBeInTheDocument();
     expect(screen.getByText("читают")).toBeInTheDocument();
     expect(screen.getByText("прочли")).toBeInTheDocument();
@@ -86,7 +86,7 @@ describe("BookReadingStatusPanel", () => {
 
   it("кнопки кликабельны: имеют cursor-pointer и подсказку для новой отметки", () => {
     renderPanel();
-    for (const name of ["В планах", "Читаю", "Прочел"]) {
+    for (const name of ["В планах", "Читаю", "Прочёл"]) {
       expect(screen.getByRole("button", { name })).toHaveClass("cursor-pointer");
     }
     expect(
@@ -117,7 +117,7 @@ describe("BookReadingStatusPanel", () => {
     const user = userEvent.setup();
     const { cover } = renderPanel();
 
-    await user.click(screen.getByRole("button", { name: "Прочел" }));
+    await user.click(screen.getByRole("button", { name: "Прочёл" }));
 
     expect(mocks.flyToShelf).toHaveBeenCalledWith(cover.current);
     expect(mocks.setStatus).toHaveBeenCalledWith(
@@ -143,7 +143,7 @@ describe("BookReadingStatusPanel", () => {
   it("при статусе anhol ни одна из трёх кнопок не активна", () => {
     mocks.state.current = "anhol";
     renderPanel({ status: "anhol" });
-    for (const name of ["В планах", "Читаю", "Прочел"]) {
+    for (const name of ["В планах", "Читаю", "Прочёл"]) {
       expect(screen.getByRole("button", { name })).toHaveAttribute(
         "aria-pressed",
         "false",

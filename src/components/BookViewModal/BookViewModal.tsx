@@ -101,13 +101,12 @@ export const BookViewModal: React.FC<BookViewModalProps> = ({
   if (descState.key !== descIdentity) {
     setDescState({ key: descIdentity, expanded: false });
   }
-  const descExpanded = descState.key === descIdentity ? descState.expanded : false;
+  const descExpanded =
+    descState.key === descIdentity ? descState.expanded : false;
   const [apiRatings, setApiRatings] = useState<BookRatingsResult | null>(null);
-  // Рейтинг для отображения: из данных книги (коллекции) или с сервера
-  const displayRating =
-    book?.rating != null
-      ? { count: 0, averages: {}, overall: book.rating }
-      : apiRatings;
+  // Показываем только рейтинг читателей с сервера: каталожная Book.rating
+  // (редакционная) в оценку не подмешивается и на странице не показывается.
+  const displayRating = apiRatings;
 
   // При открытии модалки всегда скроллим контент вверх
   useEffect(() => {
@@ -195,7 +194,9 @@ export const BookViewModal: React.FC<BookViewModalProps> = ({
                 {book.author || book.author_name || "Автор неизвестен"}
               </Link>
             ) : (
-              <span>{book.author || book.author_name || "Автор неизвестен"}</span>
+              <span>
+                {book.author || book.author_name || "Автор неизвестен"}
+              </span>
             )}
             {book.authorSlug && (
               <Link
@@ -241,7 +242,7 @@ export const BookViewModal: React.FC<BookViewModalProps> = ({
                 </div>
               )}
 
-              {displayRating && (
+              {displayRating?.overall != null && (
                 <div className="flex flex-col items-center gap-0.5">
                   <StarDisplay value={displayRating.overall} />
                   <span className="text-[11px] text-(--theme-text-muted)">
@@ -276,52 +277,62 @@ export const BookViewModal: React.FC<BookViewModalProps> = ({
             </div>
 
             <div className="flex flex-col gap-4 sm:gap-5">
-              {!isSearchPreview && !isReadOnly && tiers && tiers.length > 0 && onMoveToTier && (
-                <div>
-                  <span className={sectionTitleClass}>Поставить на полку</span>
-                  <div className="flex flex-wrap gap-2">
-                    {tiers.map((tier) => {
-                      const isCurrent = currentTierId === tier.id;
-                      return (
-                        <button
-                          key={tier.id}
-                          type="button"
-                          disabled={isCurrent}
-                          onClick={() => moveToTier(tier.id, tier.title)}
-                          className={`inline-flex min-h-11 max-w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left text-xs font-bold nb-heavy-border transition-colors focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus:outline-none sm:min-h-0 ${
-                            isCurrent
-                              ? "bg-(--theme-surface-2) text-(--theme-text-muted) opacity-75 cursor-default"
-                              : "bg-(--theme-surface-4) text-(--theme-text) hover:border-(--theme-accent-primary) active:scale-[0.98] cursor-pointer"
-                          }`}
-                        >
-                          <span
-                            className="size-3 shrink-0 border border-black/30"
-                            style={{ background: tier.color }}
-                            aria-hidden="true"
-                          />
-                          <span className="min-w-0 wrap-break-word">{tier.title}</span>
-                          {isCurrent && (
-                            <Check
-                              size={12}
-                              className="text-(--theme-accent-primary) shrink-0"
+              {!isSearchPreview &&
+                !isReadOnly &&
+                tiers &&
+                tiers.length > 0 &&
+                onMoveToTier && (
+                  <div>
+                    <span className={sectionTitleClass}>
+                      Поставить на полку
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {tiers.map((tier) => {
+                        const isCurrent = currentTierId === tier.id;
+                        return (
+                          <button
+                            key={tier.id}
+                            type="button"
+                            disabled={isCurrent}
+                            onClick={() => moveToTier(tier.id, tier.title)}
+                            className={`inline-flex min-h-11 max-w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left text-xs font-bold nb-heavy-border transition-colors focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus:outline-none sm:min-h-0 ${
+                              isCurrent
+                                ? "bg-(--theme-surface-2) text-(--theme-text-muted) opacity-75 cursor-default"
+                                : "bg-(--theme-surface-4) text-(--theme-text) hover:border-(--theme-accent-primary) active:scale-[0.98] cursor-pointer"
+                            }`}
+                          >
+                            <span
+                              className="size-3 shrink-0 border border-black/30"
+                              style={{ background: tier.color }}
+                              aria-hidden="true"
                             />
-                          )}
+                            <span className="min-w-0 wrap-break-word">
+                              {tier.title}
+                            </span>
+                            {isCurrent && (
+                              <Check
+                                size={12}
+                                className="text-(--theme-accent-primary) shrink-0"
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+                      {currentTierId && currentTierId !== UNRANKED_AREA_ID && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            moveToTier(UNRANKED_AREA_ID, "Без рейтинга")
+                          }
+                          className="inline-flex min-h-11 max-w-full items-center gap-1.5 px-3 py-1.5 text-xs font-semibold nb-heavy-border bg-(--theme-surface-2) text-(--theme-text-muted) hover:text-(--theme-text) hover:border-(--theme-accent-primary) transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus:outline-none sm:min-h-0"
+                        >
+                          <Inbox size={13} />
+                          <span>Без рейтинга</span>
                         </button>
-                      );
-                    })}
-                    {currentTierId && currentTierId !== UNRANKED_AREA_ID && (
-                      <button
-                        type="button"
-                        onClick={() => moveToTier(UNRANKED_AREA_ID, "Без рейтинга")}
-                        className="inline-flex min-h-11 max-w-full items-center gap-1.5 px-3 py-1.5 text-xs font-semibold nb-heavy-border bg-(--theme-surface-2) text-(--theme-text-muted) hover:text-(--theme-text) hover:border-(--theme-accent-primary) transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-(--theme-focus) focus:outline-none sm:min-h-0"
-                      >
-                        <Inbox size={13} />
-                        <span>Без рейтинга</span>
-                      </button>
-                    )}
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
               {isSearchPreview ? (
                 <p className="text-sm leading-relaxed text-(--theme-text-muted)">
@@ -334,7 +345,9 @@ export const BookViewModal: React.FC<BookViewModalProps> = ({
                       <span className={sectionTitleClass}>Описание</span>
                       <p
                         className={`text-sm leading-relaxed text-(--theme-text)/90 ${
-                          !descExpanded && book.description.length > 450 ? "line-clamp-5" : ""
+                          !descExpanded && book.description.length > 450
+                            ? "line-clamp-5"
+                            : ""
                         }`}
                       >
                         {book.description}
@@ -342,7 +355,12 @@ export const BookViewModal: React.FC<BookViewModalProps> = ({
                       {book.description.length > 450 && (
                         <button
                           type="button"
-                          onClick={() => setDescState({ key: descIdentity, expanded: !descExpanded })}
+                          onClick={() =>
+                            setDescState({
+                              key: descIdentity,
+                              expanded: !descExpanded,
+                            })
+                          }
                           className="mt-1.5 text-xs font-semibold text-(--theme-accent-primary) hover:underline cursor-pointer"
                         >
                           {descExpanded ? "Свернуть" : "Показать полностью"}
@@ -387,9 +405,12 @@ export const BookViewModal: React.FC<BookViewModalProps> = ({
             <ShelfStatusControl
               bookId={shelfBookKey(book)}
               bookData={{
-                ...(book.source && book.source !== "bookstrata" && book.source !== "local" && {
-                  source: book.source, externalId: book.externalId ?? book.openLibraryKey,
-                }),
+                ...(book.source &&
+                  book.source !== "bookstrata" &&
+                  book.source !== "local" && {
+                    source: book.source,
+                    externalId: book.externalId ?? book.openLibraryKey,
+                  }),
                 title: book.title,
                 author: book.author || book.author_name,
                 coverImageUrl:

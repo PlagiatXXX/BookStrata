@@ -143,3 +143,96 @@
     transition: none;
   }
 }
+
+/* Якорь для меню в режиме addOnly (без Tailwind-класса relative) */
+.shelf-status-control__anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+/* Меню статуса на странице книги: под кнопкой, в стиле тёмного героя */
+.shelf-status-menu--below {
+  top: calc(100% + 0.5rem);
+  bottom: auto;
+}
+
+.shelf-status-control--glass .shelf-status-menu {
+  min-width: 13rem;
+  border-color: color-mix(in srgb, var(--bp-outline-variant, #3d444d) 80%, transparent);
+  background: var(--bp-surface-container-high, #1b2126);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+
+.shelf-status-control--glass .shelf-status-menu__item {
+  color: var(--bp-on-surface, #e8eaed);
+}
+
+.shelf-status-control--glass .shelf-status-menu__item:hover {
+  background: color-mix(in srgb, var(--bp-on-surface, #e8eaed) 8%, transparent);
+}
+
+.shelf-status-control--glass .shelf-status-menu__item.is-active {
+  color: var(--bp-primary, #f4b183);
+  background: color-mix(in srgb, var(--bp-primary, #f4b183) 16%, transparent);
+}
+
+.shelf-status-control--glass .shelf-status-menu__remove {
+  color: var(--bp-error, #ff8a80);
+  border-top-color: color-mix(in srgb, var(--bp-outline-variant, #3d444d) 80%, transparent);
+}
+
+/* Разделённая кнопка страницы книги: основная часть + стрелка */
+.shelf-status-control--split {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 0;
+}
+
+.shelf-status-control--split > .shelf-status-control__btn {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right-width: 0;
+}
+
+.shelf-status-control__arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  border: 1px solid color-mix(in srgb, var(--theme-text, #3b3226) 18%, transparent);
+  border-radius: 0 999px 999px 0;
+  background: color-mix(in srgb, var(--theme-surface, #fff) 86%, transparent);
+  color: var(--theme-text-muted, #8a7d6b);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.shelf-status-control__arrow:hover {
+  color: var(--theme-text, #3b3226);
+}
+
+.shelf-status-control__arrow:focus-visible {
+  outline: 2px solid var(--theme-focus, #7c4df7);
+  outline-offset: 2px;
+}
+
+.shelf-status-control--glass.shelf-status-control--split > .shelf-status-control__btn {
+  height: 3rem;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.shelf-status-control--glass .shelf-status-control__arrow {
+  height: 3rem;
+  width: 2.5rem;
+  border-color: rgba(255, 255, 255, 0.2);
+  border-radius: 0 0.5rem 0.5rem 0;
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(8px);
+  color: #fff;
+}
+
+.shelf-status-control--glass .shelf-status-control__arrow:hover {
+  border-color: rgba(255, 255, 255, 0.5);
+  color: #fff;
+}

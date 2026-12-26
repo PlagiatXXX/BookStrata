@@ -12,6 +12,7 @@ import { apiGetMe } from "@/lib/userApi";
 import { claimReadingDna } from "@/lib/readingDnaApi";
 import { getDnaGuestToken, clearDnaGuestToken } from "@/pages/ReadingDnaPage/utils/dnaStorage";
 import { ApiRequestError } from "@/lib/api-client";
+import { clearEditorCopies } from "@/lib/editorialRecovery";
 import { createLogger } from "@/lib/logger";
 
 export { AuthContext, type AuthContextType };
@@ -23,6 +24,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(() => hasSession());
   const refreshUserDataRef = useRef<(() => void) | null>(null);
+  const previousEditor = useRef<number | null>(null);
+  const editorId = user?.role === "admin" ? user.userId : null;
+  React.useEffect(() => {
+    const prior = previousEditor.current;
+    previousEditor.current = editorId;
+    if (prior !== null && prior !== editorId) {
+      void clearEditorCopies(prior).catch(() => authLogger.warn("Не удалось удалить локальные копии редактора"));
+    }
+  }, [editorId]);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const mapApiUserToAuthUser = (fullUserData: any): User => ({

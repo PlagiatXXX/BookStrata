@@ -4,11 +4,30 @@
 import { apiClient, ApiRequestError } from "./api-client";
 import type { SeriesRole } from "./seriesRoles";
 
-/** Элемент редакторского блока «Погружение в контекст» (Book.contextChain) */
+/** Вид цитаты в рубрике «За страницами книги» (§1.3) */
+export type ContextQuoteKind = "work" | "dedication" | "epigraph" | "author_words";
+
+/** Источник факта или цитаты (§2.2): название и URL обязательны, место опционально */
+export interface BookSource {
+  title: string;
+  url: string;
+  /** Страница или раздел: «с. 7», «гл. 3» */
+  place?: string | null;
+}
+
+/**
+ * Блок рубрики «За страницами книги» (Book.contextChain).
+ * icon === "format_quote" — цитата (одна на книгу, §1.1), остальные — факты.
+ */
 export interface BookContextChainItem {
   icon: string;
+  /** Заголовок, называющий саму деталь (у цитаты — подпись-атрибуция) */
   title: string;
   text: string;
+  /** Источники факта или цитаты (§2.1) */
+  sources?: BookSource[];
+  /** Только у цитаты */
+  quoteKind?: ContextQuoteKind;
 }
 
 /** AI-паспорт «Гид по чтению» (Book.readingGuide). Структура валидируется
@@ -28,8 +47,18 @@ export interface ReadingGuide {
 /** Смысловые блоки книги (Book.bookInsights) — структура см. backend bookInsights.schema */
 export interface BookInsights {
   terms?: Array<{ term: string; definition: string; context?: string }>;
-  frameworks?: Array<{ name: string; essence: string; steps: string[]; useCase?: string }>;
-  practices?: Array<{ title: string; duration?: string; steps: string[]; effect?: string }>;
+  frameworks?: Array<{
+    name: string;
+    essence: string;
+    steps: string[];
+    useCase?: string;
+  }>;
+  practices?: Array<{
+    title: string;
+    duration?: string;
+    steps: string[];
+    effect?: string;
+  }>;
   evidence?: {
     strength: string;
     summary: string;
@@ -49,12 +78,12 @@ export function hasBookInsightEvidence(
   if (!evidence) return false;
   return Boolean(
     evidence.strength ||
-      evidence.summary ||
-      evidence.supports?.length ||
-      evidence.limitations?.length ||
-      evidence.critique?.length ||
-      evidence.sources?.length ||
-      evidence.checkedAt,
+    evidence.summary ||
+    evidence.supports?.length ||
+    evidence.limitations?.length ||
+    evidence.critique?.length ||
+    evidence.sources?.length ||
+    evidence.checkedAt,
   );
 }
 
@@ -65,10 +94,10 @@ export function hasBookInsights(
   if (!insights) return false;
   return Boolean(
     insights.terms?.length ||
-      insights.frameworks?.length ||
-      insights.practices?.length ||
-      hasBookInsightEvidence(insights.evidence) ||
-      insights.questions?.length,
+    insights.frameworks?.length ||
+    insights.practices?.length ||
+    hasBookInsightEvidence(insights.evidence) ||
+    insights.questions?.length,
   );
 }
 
@@ -105,8 +134,23 @@ export interface BookCard {
   rating: number | null;
   publishedYear: number | null;
   ageRating?: string | null;
-  /** Совпадение с Книжным ДНК пользователя (0–100), только для авторизованных с ДНК */
+  /** Настоящий процент BookMatch (0–100) — только при Книжном ДНК */
   matchScore?: number;
+  /** До трёх общих с текущей книгой тегов — объяснение подборки (§8) */
+  commonTags?: string[];
+  /** Книга уже отмечена прочитанной или брошенной (§8) */
+  isRead?: boolean;
+}
+
+/** Статус книги на полке читателя (в «Других книгах автора», §7) */
+export type AuthorBookShelfStatus = "want_to_read" | "reading" | "read" | "anhol" | null;
+
+/** Карточка «Другие книги автора» (§7): полка, продолжение цикла, BookMatch */
+export interface AuthorBookCard extends BookCard {
+  matchScore?: number;
+  shelfStatus: AuthorBookShelfStatus;
+  /** Следующая часть цикла после текущей книги */
+  isSeriesContinuation?: boolean;
 }
 
 /** Накопительные голоса за книгу по статусам чтения */
@@ -114,6 +158,23 @@ export interface ReadingStatusCounts {
   wantToRead: number;
   reading: number;
   read: number;
+}
+
+/** Площадка во внешнем рейтинге книги (§3.3) */
+export interface ExternalRatingPlatform {
+  key: string;
+  label: string;
+  score: number;
+  scale: number;
+  votes: number;
+  normalized: number;
+}
+
+/** Внешний средневзвешенный рейтинг: балл 0–10 и учтённые площадки (§3.3) */
+export interface ExternalRatingSummary {
+  value: number;
+  votes: number;
+  platforms: ExternalRatingPlatform[];
 }
 
 /** Статусы, участвующие в голосовании (без «Анхола») */
@@ -141,7 +202,8 @@ export interface BookPageCommentList {
   total: number;
 }
 
-export type CharacterRole = "protagonist" | "antagonist" | "supporting" | "minor";
+export type CharacterRole =
+  "protagonist" | "antagonist" | "supporting" | "minor";
 
 export interface BookCharacterRelationView {
   targetCharacterId: number;
@@ -171,6 +233,37 @@ export interface BookCharacterView {
   otherBooks: BookCharacterOtherBook[];
 }
 
+/** Место книги в своём тир-листе пользователя */
+export interface BookPageTierListMembership {
+  tierListId: string;
+  title: string;
+  slug: string | null;
+  isPublic: boolean;
+  /** Лежит ли книга в этом списке (false — список есть, книги в нём нет) */
+  isInList: boolean;
+  /** Ряд, в который поставлена книга; null — «Без ряда» */
+  tierId: number | null;
+  tierTitle: string | null;
+  tierColor: string | null;
+}
+
+/** Публичный тир-лист с этой книгой — карточка раздела «Встречается в тир-листах». */
+export interface BookPageTierList {
+  id: string;
+  slug: string | null;
+  title: string;
+  isPublic: boolean;
+  authorUsername: string;
+  coverImageUrl?: string | null;
+  likesCount: number;
+  booksCount: number;
+  /** Количество комментариев показываем, только если бэкенд его отдал */
+  commentsCount?: number;
+  publishedAt?: string | null;
+  /** Ряд, в который поставлена именно эта книга; null — «Без ряда» */
+  bookTier: { title: string; color: string } | null;
+}
+
 /** Полный ответ GET /api/books/:slug */
 export interface BookPageData {
   book: {
@@ -190,6 +283,14 @@ export interface BookPageData {
     publishedYear: number | null;
     pageCount: number | null;
     ageRating: string | null;
+    authorLinks?: { position: number; slug: string | null }[];
+    editorialInfo?: {
+      authorNames?: string[];
+      originalTitle?: string | null; unofficialTitle?: boolean; alternateTitles?: string[]; anonymous?: boolean;
+      serialYears?: string | null; firstVolumeYear?: number | null; contents?: { title: string; year?: number | null }[];
+      seriesName?: string; seriesType?: string | null; originalSeriesName?: string | null;
+      edition: { year?: number | null; publisher?: string | null; translators?: string[]; illustrators?: string[]; compilers?: string[] };
+    } | null;
     isbn: string | null;
     seriesOrder?: number | null;
     seriesRole?: SeriesRole | null;
@@ -200,14 +301,32 @@ export interface BookPageData {
     bookInsights?: BookInsights | null;
     /** Накопительные голоса по статусам чтения (опционально для старых фикстур) */
     readingStatusCounts?: ReadingStatusCounts;
+
+    /** Внешний рейтинг площадок (§3.3); нет данных — строку не показываем */
+    externalRating?: ExternalRatingSummary | null;
   };
   author: { id: number; name: string; slug: string | null } | null;
   series?: { id: number; name: string; slug: string } | null;
-  tierLists: { id: string; slug: string | null; title: string; isPublic: boolean; authorUsername: string }[];
-  collections: { id: number; slug: string; title: string; type: string }[];
-  celebrities: { id: number; slug: string; name: string }[];
+  tierLists: BookPageTierList[];
+  collections: {
+    id: number; slug: string; title: string; type: string;
+    coverImageUrl: string; booksCount: number;
+  }[];
+  celebrities: {
+    id: number; slug: string; name: string; photoUrl: string; category: string;
+    focalX?: number; focalY?: number;
+  }[];
   similarBooks: BookCard[];
-  otherBooksByAuthor: BookCard[];
+  /** До четырёх других книг автора в порядке §7 */
+  otherBooksByAuthor: AuthorBookCard[];
+  /** Всего других книг автора — показывать «Все книги автора →», если больше четырёх */
+  otherBooksByAuthorTotal?: number;
+  /**
+   * Свои тир-листы пользователя и место этой книги в каждом из них
+   * (меню «В тир-лист» / «В тир-листах: N»). Пустой массив для гостя.
+   * `tierId === null` — «Без ряда».
+   */
+  myTierListMemberships?: BookPageTierListMembership[];
   comments: BookPageCommentList;
   userLike: boolean;
   characters?: BookCharacterView[];
@@ -240,7 +359,10 @@ export async function getBookComments(
   offset: number,
   limit = 10,
 ): Promise<BookPageCommentList> {
-  return apiClient.get<BookPageCommentList>(`/books/${slug}/comments`, { offset, limit });
+  return apiClient.get<BookPageCommentList>(`/books/${slug}/comments`, {
+    offset,
+    limit,
+  });
 }
 
 /** Создать комментарий (auth). parentId — для ответов на комментарии. */
@@ -261,7 +383,10 @@ export async function updateBookComment(
   commentId: number,
   content: string,
 ): Promise<{ comment: BookComment }> {
-  return apiClient.patch<{ comment: BookComment }>(`/books/${slug}/comments/${commentId}`, { content });
+  return apiClient.patch<{ comment: BookComment }>(
+    `/books/${slug}/comments/${commentId}`,
+    { content },
+  );
 }
 
 /** Удалить комментарий (свой или admin/moderator). */
@@ -277,7 +402,9 @@ export async function toggleBookCommentLike(
   slug: string,
   commentId: number,
 ): Promise<LikeToggleResult> {
-  return apiClient.post<LikeToggleResult>(`/books/${slug}/comments/${commentId}/like`);
+  return apiClient.post<LikeToggleResult>(
+    `/books/${slug}/comments/${commentId}/like`,
+  );
 }
 
 /** Лайк/анлайк книги (auth). */
@@ -290,7 +417,9 @@ export async function addBookToTierList(
   slug: string,
   tierListId: string,
 ): Promise<BookPlacementResult> {
-  return apiClient.post<BookPlacementResult>(`/books/${slug}/tier-lists`, { tierListId });
+  return apiClient.post<BookPlacementResult>(`/books/${slug}/tier-lists`, {
+    tierListId,
+  });
 }
 
 /** Голос за статус чтения (страница книги). Для гостя передаётся guestToken. */
@@ -328,7 +457,9 @@ export interface TrendingBook {
 
 /** Получить трендовые книги (admin отмечает через isTrending) */
 export async function getTrendingBooks(): Promise<TrendingBook[]> {
-  const { books } = await apiClient.get<{ books: TrendingBook[] }>("/books/trending");
+  const { books } = await apiClient.get<{ books: TrendingBook[] }>(
+    "/books/trending",
+  );
   return books;
 }
 

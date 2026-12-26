@@ -111,7 +111,7 @@ export default function TopicTropePage() {
         description={`${trope.description} Подборка книг на BookStrata: ${books
           .slice(0, 4)
           .map((b) => b.title)
-          .join(", ")}. Рейтинги читателей и оценки редакции.`}
+          .join(", ")}. Рейтинги читателей и книжные подборки.`}
         url={`/topics/${slug}/${trope.id}`}
         breadcrumbs={[
           { name: "Главная", url: "/" },

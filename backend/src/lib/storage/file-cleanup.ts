@@ -68,11 +68,14 @@ export function extractStorageKey(url: string | null | undefined): string | null
  */
 export async function isUrlInUse(url: string): Promise<boolean> {
   const cleanUrl = url.split('#')[0]?.split('?')[0] ?? url;
+  const key = extractStorageKey(cleanUrl);
 
   const [
     book,
     bookOg,
     bookVideo,
+    editorialDraft,
+    editorialPublication,
     author,
     collection,
     collectionCover,
@@ -96,6 +99,8 @@ export async function isUrlInUse(url: string): Promise<boolean> {
       },
       select: { id: true },
     }),
+    key && prisma.bookEditorialDraft.findFirst({ where: { coverKeys: { has: key } }, select: { bookId: true } }),
+    key && prisma.bookEditorialPublication.findFirst({ where: { coverKeys: { has: key } }, select: { bookId: true } }),
     prisma.author.findFirst({ where: { heroImageUrl: cleanUrl }, select: { id: true } }),
     prisma.collection.findFirst({ where: { bookCovers: { has: cleanUrl } }, select: { id: true } }),
     prisma.collection.findFirst({ where: { coverImageUrl: cleanUrl }, select: { id: true } }),
@@ -109,7 +114,8 @@ export async function isUrlInUse(url: string): Promise<boolean> {
   ]);
 
   return Boolean(
-    book || bookOg || bookVideo || author || collection || collectionCover || celebrity || tierList ||
+    book || bookOg || bookVideo || editorialDraft || editorialPublication ||
+      author || collection || collectionCover || celebrity || tierList ||
       placement || news || user || flag || achievement,
   );
 }

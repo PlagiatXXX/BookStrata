@@ -195,11 +195,11 @@ export function BookCover3D({
       {/* Зона обложки: mouseenter / mouseleave привязаны только к ней */}
       <div
         ref={setCoverRef}
-        className="relative cursor-pointer"
+        className="relative cursor-pointer lg:w-full"
       >
         <div
           ref={innerRef}
-          className="book-3d-parallax-inner relative w-48 md:w-52 lg:w-70 max-w-70 aspect-2/3 min-[1600px]:w-80 min-[1600px]:max-w-80"
+          className="book-3d-parallax-inner relative aspect-2/3 w-48 md:w-52 lg:w-full"
           style={{ transition: "transform 0.5s ease-out" }}
         >
           <div className="book-3d relative w-full h-full rounded-r-lg overflow-visible group">

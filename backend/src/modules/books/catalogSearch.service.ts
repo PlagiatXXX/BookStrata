@@ -54,12 +54,13 @@ export async function searchCatalogBooks(
       : null;
 
   const titleNorm = Prisma.sql`lower(replace(b.title, 'ё', 'е'))`;
+  const variants = Prisma.sql`replace(lower(array_to_string(b.search_titles, ' ')), 'ё', 'е')`;
   const authorNorm = Prisma.sql`lower(replace(coalesce(b.author, ''), 'ё', 'е'))`;
 
   // AND по словам: каждое слово должно встретиться в названии или авторе
   const tokenConditions = tokens.map(
     (token) =>
-      Prisma.sql`(${titleNorm} LIKE ${`%${token}%`} OR ${authorNorm} LIKE ${`%${token}%`})`,
+      Prisma.sql`(${titleNorm} LIKE ${`%${token}%`} OR ${variants} LIKE ${`%${token}%`} OR ${authorNorm} LIKE ${`%${token}%`})`,
   );
   const tokensMatch =
     tokenConditions.length > 0
@@ -99,6 +100,7 @@ export async function searchCatalogBooks(
       WHERE b.status = 'published'
         AND (
           ${titleNorm} LIKE ${`%${q}%`}
+          OR ${variants} LIKE ${`%${q}%`}
           OR ${authorNorm} LIKE ${`%${q}%`}
           OR (${tokensMatch})
           ${seqMatch}

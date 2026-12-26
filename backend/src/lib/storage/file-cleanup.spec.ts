@@ -6,6 +6,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const mocks = vi.hoisted(() => ({
   prisma: {
     book: { findFirst: vi.fn() },
+    bookEditorialDraft: { findFirst: vi.fn() },
+    bookEditorialPublication: { findFirst: vi.fn() },
     author: { findFirst: vi.fn() },
     collection: { findFirst: vi.fn() },
     celebrity: { findFirst: vi.fn() },
@@ -129,6 +131,23 @@ describe("isUrlInUse", () => {
 
 describe("deleteIfOrphaned", () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it.each(["bookEditorialDraft", "bookEditorialPublication"] as const)("не удаляет файл, используемый только в %s", async table => {
+    for (const model of Object.values(mocks.prisma)) model.findFirst.mockResolvedValue(null);
+    mocks.prisma[table].findFirst.mockImplementation(({ where }) =>
+      where.coverKeys?.has === "/uploads/covers/b.mp4" ? { bookId: 7 } : null);
+    expect(await deleteIfOrphaned("/uploads/covers/b.mp4#pos=20")).toBe(false);
+    expect(mocks.storage.deleteFile).not.toHaveBeenCalled();
+  });
+
+  it("сохраняет файл из черновика при очистке через другой домен того же хранилища", async () => {
+    for (const model of Object.values(mocks.prisma)) model.findFirst.mockResolvedValue(null);
+    const saved = extractStorageKey("https://re406cj9uj.cdn.twcstorage.ru/covers/book.webp?v=2");
+    mocks.prisma.bookEditorialDraft.findFirst.mockImplementation(({ where }) =>
+      where.coverKeys?.has === saved ? { bookId: 7 } : null);
+    expect(await deleteIfOrphaned("https://s3.twcstorage.ru/bookstrata-bucket/covers/book.webp")).toBe(false);
+    expect(mocks.storage.deleteFile).not.toHaveBeenCalled();
+  });
 
   it("наш URL без ссылок в БД → файл удаляется", async () => {
     for (const model of Object.values(mocks.prisma)) {

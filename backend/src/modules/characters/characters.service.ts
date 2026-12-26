@@ -2,6 +2,7 @@
 import type { Character, Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { slugify } from "../../lib/slug.js";
+import { lockLegacyBook } from '../books/legacyWrite.js';
 import type { BookCharacterInput, CharacterRoleValue } from "./characters.schema.js";
 
 export interface BookCharacterRelationView {
@@ -73,7 +74,7 @@ function arraysEqual(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((val, idx) => val === b[idx]);
 }
 
-async function generateUniqueCharacterSlug(
+export async function generateUniqueCharacterSlug(
   tx: Prisma.TransactionClient,
   name: string,
 ): Promise<string> {
@@ -209,8 +210,9 @@ function buildBookCharacterRelations(
 /** Возвращает отсортированных персонажей книги со связями и другими опубликованными книгами героя. */
 export async function getBookCharactersView(
   bookId: number,
+  client: Pick<Prisma.TransactionClient, "bookCharacter"> = prisma,
 ): Promise<BookCharacterView[]> {
-  const rows = await prisma.bookCharacter.findMany({
+  const rows = await client.bookCharacter.findMany({
     where: { bookId },
     orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
     include: {
@@ -271,7 +273,7 @@ export async function getBookCharactersView(
     const relations: BookCharacterRelationView[] = row.relationsFrom.map(
       (rel) => ({
         targetCharacterId: rel.to.character.id,
-        targetName: rel.to.character.name,
+        targetName: rel.to.displayName ?? rel.to.character.name,
         label: rel.label,
       }),
     );
@@ -280,8 +282,8 @@ export async function getBookCharactersView(
       id: row.id,
       characterId: row.characterId,
       slug: row.character.slug,
-      name: row.character.name,
-      aliases: row.character.aliases,
+      name: row.displayName ?? row.character.name,
+      aliases: row.displayName ? row.publicAliases : row.character.aliases,
       universeSlug: row.character.universeSlug,
       role: row.role,
       summary: row.summary,
@@ -368,6 +370,7 @@ export async function replaceBookCharacters(
   items: BookCharacterInput[],
 ): Promise<BookCharacterView[]> {
   await prisma.$transaction(async (tx) => {
+    await lockLegacyBook(tx, bookId);
     await tx.bookCharacter.deleteMany({ where: { bookId } });
 
     if (items.length === 0) {

@@ -3,6 +3,7 @@ import { render, screen, waitFor, act } from "@testing-library/react";
 import { useContext, useEffect } from "react";
 import { AuthProvider, AuthContext } from "./AuthContext";
 import type { AuthContextType } from "./auth.context";
+import { ApiRequestError } from "@/lib/api-client";
 
 const authApiMocks = vi.hoisted(() => ({
   getAuthToken: vi.fn(),
@@ -12,6 +13,8 @@ const authApiMocks = vi.hoisted(() => ({
   hasSession: vi.fn(),
 }));
 const apiGetMeMock = vi.fn();
+const clearEditorCopies = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock("@/lib/editorialRecovery", () => ({ clearEditorCopies }));
 
 vi.mock("@/lib/authApi", () => authApiMocks);
 vi.mock("@/lib/userApi", () => ({
@@ -74,6 +77,26 @@ describe("AuthProvider refreshUser", () => {
       </AuthProvider>,
     );
     await waitFor(() => expect(screen.getByTestId("loading").textContent).toBe("false"));
+  });
+
+  it("при выходе удаляет аварийные копии только текущего редактора", async () => {
+    authApiMocks.getAuthToken.mockReturnValue("token");
+    apiGetMeMock.mockResolvedValueOnce({ ...apiUser, role: "admin" });
+    await act(async () => { await ctxRef!.refreshUser(); });
+    act(() => ctxRef!.logout());
+    await waitFor(() => expect(clearEditorCopies).toHaveBeenCalledWith(1));
+  });
+
+  it.each([401, 404])("очищает копии завершённой сессии после %s, сохраняя их при сетевом сбое", async status => {
+    authApiMocks.getAuthToken.mockReturnValue("token");
+    apiGetMeMock.mockResolvedValueOnce({ ...apiUser, role: "admin" });
+    await act(async () => { await ctxRef!.refreshUser(); });
+    apiGetMeMock.mockRejectedValueOnce(new Error("Нет сети"));
+    await act(async () => { await ctxRef!.refreshUser(); });
+    expect(clearEditorCopies).not.toHaveBeenCalled();
+    apiGetMeMock.mockRejectedValueOnce(new ApiRequestError("auth", "Сессия завершена", status));
+    await act(async () => { await ctxRef!.refreshUser(); });
+    expect(clearEditorCopies).toHaveBeenCalledWith(1);
   });
 
   it("silent refresh не включает глобальный isLoading и обновляет профиль", async () => {

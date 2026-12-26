@@ -162,7 +162,25 @@ export function BookInsightsEditor({
         </p>
       )}
 
-      <div className="space-y-3 text-xs">
+      <InsightsOverview value={value} />
+        </>
+      )}
+    </div>
+  );
+}
+
+type Overview = {
+  terms?: { term?: string; definition?: string }[];
+  frameworks?: { name?: string; essence?: string }[];
+  practices?: { title?: string; duration?: string | null }[];
+  evidence?: { strength?: string; summary?: string } | null;
+  questions?: string[];
+};
+
+export function InsightsOverview({ value }: { value: Overview }) {
+  const { terms = [], frameworks = [], practices = [], questions = [], evidence } = value;
+  return (
+      <div className="space-y-3 text-sm">
         <section>
           <h4 className="mb-1 font-semibold text-(--ink-0)">
             Термины ({terms.length})
@@ -253,8 +271,5 @@ export function BookInsightsEditor({
           )}
         </section>
       </div>
-        </>
-      )}
-    </div>
   );
 }

@@ -46,6 +46,8 @@ templateLikes        TemplateLike[]
 newsArticles         NewsArticle[]
 books                Book[] @relation("BookToUser")
 createdBooks         Book[] @relation("BookCreator")
+editorialDrafts       BookEditorialDraft[]
+editorialPublications BookEditorialPublication[]
 passwordResetTokens  PasswordResetToken[]
 achievements         UserAchievement[]
   badges               UserBadge[]
@@ -127,14 +129,24 @@ source          BookSource?     // см. enum
 status          BookCatalogStatus @default(draft)
 publishedAt     DateTime?       // дата ПЕРВОГО перехода в published; не перезаписывается
 isbn            String?         // ISBN издания (для affiliate — этап 3 Roadmap)
-publishedYear   Int?            // Год издания; обязателен для published (решение 13.08)
+publishedYear   Int?            // В новых редакциях — год первой публикации оригинала
+  editorialInfo Json?           @map("editorial_info")
+  searchTitles String[]         @default([]) @map("search_titles")
+  authors BookAuthor[]
 pageCount       Int?            @map("page_count")
 ageRating       String?         @map("age_rating") // Возрастной ценз: "0+" | "6+" | "12+" | "16+" | "18+"
 rating          Float?          // Рейтинг каталога 0–10; синхронизируется из последней сохранённой коллекции/знаменитости (last write wins)
+/// Исходные внешние оценки (спека §3.3): [{ platform, score, scale, votes }].
+  /// Взвешенный балл 0–10 считается на чтении (books/externalRating.ts) и не смешивается с рейтингом сообщества.
+  externalRatings Json?           @map("external_ratings")
 likesCount      Int             @default(0) // Счётчик лайков (денормализация)
 isTrending      Boolean         @default(false) @map("is_trending")
 mergedIntoId    Int?            // Аудит дедупа: id книги-канона, поглотившего эту запись (иная запись)
   contextChain    Json?           // Редакторский блок «Погружение в контекст»: [{ icon, title, text }]
+  /// Заключение итогового ревью рубрики (этап 3): ready | attention_needed | fix_required | unverified
+  contextReviewConclusion String? @map("context_review_conclusion")
+  /// Когда вынесено заключение ревью
+  contextReviewedAt       DateTime? @map("context_reviewed_at")
   readingGuide   Json?           // AI-паспорт «Гид по чтению»: { short_hook, target_audience, not_recommended_for, reading_pace, difficulty, vibe, key_takeaways }
   /// Смысловые блоки: terms, frameworks, practices, evidence, questions
   bookInsights   Json?
@@ -156,6 +168,8 @@ series          Series?         @relation(fields: [seriesId], references: [id], 
 seriesRole      SeriesRole      @default(main) @map("series_role")
 authorShowcase  AuthorShowcase[]
 characters      BookCharacter[]
+editorialDraft  BookEditorialDraft?
+editorialPublications BookEditorialPublication[]
 createdAt       DateTime        @default(now()) @map("created_at")
 updatedAt       DateTime        @default(now()) @updatedAt @map("updated_at")
 
@@ -170,6 +184,65 @@ updatedAt       DateTime        @default(now()) @updatedAt @map("updated_at")
 @@index([status])
 @@index([status, userId, likesCount])
 @@index([status, isTrending])
+}
+
+model BookAuthor {
+  bookId Int @map("book_id")
+  authorId Int @map("author_id")
+  position Int
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  author Author @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@id([bookId, authorId])
+  @@unique([bookId, position])
+  @@index([authorId])
+  @@map("book_authors")
+}
+
+/// Одна сохранённая форма на книгу. Версия возрастает и при публикации.
+model BookEditorialDraft {
+  bookId                 Int       @id @map("book_id")
+  version                Int
+  schemaVersion          Int       @map("schema_version")
+  basePublicationVersion Int?      @map("base_publication_version")
+  payload                Json
+  coverKeys              String[]  @default([]) @map("cover_keys")
+  updatedById            Int?      @map("updated_by_id")
+  updatedAt              DateTime  @updatedAt @map("updated_at")
+  book                   Book      @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  updatedBy              User?     @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  basePublication        BookEditorialPublication? @relation(fields: [bookId, basePublicationVersion], references: [bookId, version], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([coverKeys], type: Gin)
+  @@map("book_editorial_drafts")
+}
+
+/// Принятый снимок формы, включая решения редактора, сверки и источники.
+model BookEditorialPublication {
+  replacedDraft Json? @map("replaced_draft")
+  bookId        Int      @map("book_id")
+  version       Int
+  schemaVersion Int      @map("schema_version")
+  snapshot      Json
+  coverKeys     String[] @default([]) @map("cover_keys")
+  publishedById Int?     @map("published_by_id")
+  publishedAt   DateTime @default(now()) @map("published_at")
+  book          Book     @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  publishedBy   User?    @relation(fields: [publishedById], references: [id], onDelete: SetNull)
+  drafts        BookEditorialDraft[]
+
+  @@id([bookId, version])
+  @@index([coverKeys], type: Gin)
+  @@map("book_editorial_publications")
+}
+
+/// Одна настройка на весь каталог. До первого выбора действует режим окружения.
+model BookEditorSetting {
+  id        Int      @id @default(1)
+  enabled   Boolean
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("book_editor_setting")
 }
 
 // Первое внешнее совпадение по автору и названию. Не меняет редакторские поля Book.
@@ -362,6 +435,7 @@ year        Int?
 systemKind String? @map("system_kind") // "favorites" — системная подборка
 isTemplate  Boolean         @default(false) @map("is_template")
 isPublic   Boolean         @default(false) @map("is_public")
+publishedAt DateTime?      @map("published_at")
 likesCount  Int             @default(0) @map("likes_count")
 coverImageUrl String?       @map("cover_image_url")
 theme       String          @default("default")
@@ -380,6 +454,7 @@ updatedAt   DateTime        @updatedAt @map("updated_at")
 @@index([likesCount])
 @@index([isPublic, likesCount])
 @@index([isPublic, createdAt])
+@@index([isPublic, publishedAt])
 @@map("tier_lists")
 }
  
@@ -886,6 +961,7 @@ model AnalyticsDailyStat {
 }
 
 model Author {
+  contributions BookAuthor[]
   id              Int     @id @default(autoincrement())
   name            String  @unique
   slug            String? @unique
@@ -1106,6 +1182,8 @@ model Character {
 }
 
 model BookCharacter {
+  displayName String? @map("display_name")
+  publicAliases String[] @default([]) @map("public_aliases")
   id          Int           @id @default(autoincrement())
   bookId      Int           @map("book_id")
   characterId Int           @map("character_id")

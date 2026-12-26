@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import type { CategoryId } from "@/data/genre-taxonomy";
@@ -44,6 +44,7 @@ type UiProps = {
   mood: Record<string, number | undefined>;
   excludeSlug?: string;
   genres?: CategoryId[];
+  mode?: "hidden" | "collapsed" | "expanded";
 };
 
 function renderUi(props: UiProps) {
@@ -51,7 +52,12 @@ function renderUi(props: UiProps) {
   const ui = (p: UiProps) => (
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <BookRecommendations mood={p.mood} excludeSlug={p.excludeSlug} genres={p.genres} />
+        <BookRecommendations
+          mood={p.mood}
+          excludeSlug={p.excludeSlug}
+          genres={p.genres}
+          mode={p.mode}
+        />
       </MemoryRouter>
     </QueryClientProvider>
   );
@@ -114,6 +120,41 @@ describe("BookRecommendations", () => {
       undefined,
       ["fantasy"],
     );
+  });
+
+  it("mode=hidden не рендерит альтернативы даже при найденных книгах (§5)", () => {
+    mockGetMatchedBooks.mockResolvedValue(BOOKS);
+    const { container } = renderUi({ mood: { darkness: 90 }, mode: "hidden" });
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("mode=collapsed прячет карточки за кнопкой и раскрывает по клику", async () => {
+    mockGetMatchedBooks.mockResolvedValue(BOOKS);
+    renderUi({ mood: { darkness: 90 }, mode: "collapsed" });
+
+    const toggle = await screen.findByRole("button", {
+      name: /посмотреть альтернативы/i,
+    });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
+
+    fireEvent.click(toggle);
+    await waitFor(() => expect(screen.getAllByRole("link")).toHaveLength(3));
+    expect(
+      screen.queryByRole("button", { name: /посмотреть альтернативы/i }),
+    ).toBeNull();
+  });
+
+  it("mode=expanded показывает карточки сразу", async () => {
+    mockGetMatchedBooks.mockResolvedValue(BOOKS);
+    renderUi({ mood: { darkness: 90 }, mode: "expanded" });
+    await waitFor(() => expect(screen.getAllByRole("link")).toHaveLength(3));
+  });
+
+  it("mode=collapsed без найденных книг не оставляет висячую кнопку", async () => {
+    mockGetMatchedBooks.mockResolvedValue([]);
+    const { container } = renderUi({ mood: { darkness: 90 }, mode: "collapsed" });
+    await waitFor(() => expect(container.firstChild).toBeNull());
   });
 
   it("без genres вызывает DAO с пустым 4-м аргументом", async () => {

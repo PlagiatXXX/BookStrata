@@ -1,6 +1,7 @@
 // src/hooks/useBook.ts
 // TanStack Query хуки страницы книги: данные, лайки, комментарии, «В тир-лист».
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { sileo } from "sileo";
 import {
   addBookToTierList,
@@ -68,7 +69,10 @@ export function useToggleBookLike(slug: string | undefined) {
           userLike: !prev.userLike,
           book: {
             ...prev.book,
-            likesCount: Math.max(prev.book.likesCount + (prev.userLike ? -1 : 1), 0),
+            likesCount: Math.max(
+              prev.book.likesCount + (prev.userLike ? -1 : 1),
+              0,
+            ),
           },
         });
       }
@@ -85,18 +89,37 @@ export function useToggleBookLike(slug: string | undefined) {
 /** Добавить книгу в тир-лист (кнопка «В тир-лист»). */
 export function useAddBookToTierList(slug: string | undefined) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   return useMutation({
     mutationFn: (tierListId: string) => addBookToTierList(slug!, tierListId),
-    onSuccess: ({ placement }) => {
+    onSuccess: ({ placement }, tierListId) => {
       if (!placement) {
-        sileo.info({ title: "Книга уже добавлена", description: "Эта книга уже есть в тир-листе" });
+        sileo.info({
+          title: "Книга уже добавлена",
+          description: "Эта книга уже есть в тир-листе",
+        });
         return;
       }
-      sileo.success({ title: "✓ Книга добавлена в тир-лист", duration: 2500 });
+      // Уведомление со ссылкой в редактор (§3.1): добавлять книгу в ряд
+      // и раскладывать по рядам можно только в редакторе тир-листа.
+      sileo.success({
+        title: "✓ Книга добавлена в тир-лист",
+        duration: 5000,
+        button: {
+          title: "Открыть редактор",
+          onClick: () => navigate(`/tier-lists/${tierListId}`),
+        },
+      });
       void queryClient.invalidateQueries({ queryKey: ["userTierLists"] });
+      // Членство книги в тир-листах приходит вместе со страницей книги
+      void queryClient.invalidateQueries({ queryKey: bookKey(slug ?? "") });
     },
     onError: (error: Error) => {
-      sileo.error({ title: "Не удалось добавить книгу", description: error.message, duration: 3000 });
+      sileo.error({
+        title: "Не удалось добавить книгу",
+        description: error.message,
+        duration: 3000,
+      });
     },
   });
 }
@@ -124,8 +147,13 @@ export function useCreateBookComment(slug: string | undefined) {
 export function useUpdateBookComment(slug: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ commentId, content }: { commentId: number; content: string }) =>
-      updateBookComment(slug!, commentId, content),
+    mutationFn: ({
+      commentId,
+      content,
+    }: {
+      commentId: number;
+      content: string;
+    }) => updateBookComment(slug!, commentId, content),
     onSuccess: (result) => {
       updateCommentInCache(queryClient, slug, (c) =>
         c.id === result.comment.id ? result.comment : c,
@@ -155,7 +183,9 @@ export function useDeleteBookComment(slug: string | undefined) {
             : c,
         );
       } else {
-        updateCommentInCache(queryClient, slug, (c) => (c.id === commentId ? null : c));
+        updateCommentInCache(queryClient, slug, (c) =>
+          c.id === commentId ? null : c,
+        );
       }
       // Счётчик total должен уменьшиться в обоих случаях.
       decrementCommentsTotal(queryClient, slug);
@@ -242,9 +272,7 @@ function updateCommentInCache(
       if (!old) return old;
       return {
         ...old,
-        items: old.items
-          .map(fn)
-          .filter((c): c is BookComment => c !== null),
+        items: old.items.map(fn).filter((c): c is BookComment => c !== null),
       };
     },
   );

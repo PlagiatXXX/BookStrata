@@ -5,6 +5,7 @@ import type { BookCharacterInput } from "./characters.schema.js";
 
 const { mockTx, mockPrisma } = vi.hoisted(() => {
   const tx = {
+    $queryRaw: vi.fn(),
     character: {
       findUnique: vi.fn(),
       findFirst: vi.fn(),
@@ -353,6 +354,11 @@ describe("characters.service", () => {
   });
 
   describe("replaceBookCharacters", () => {
+    it('проверяет появившийся черновик под блокировкой до удаления связей', async () => {
+      mockTx.$queryRaw.mockResolvedValueOnce([{ id: 10 }]).mockResolvedValueOnce([{ id: 10 }]);
+      await expect(replaceBookCharacters(10, [])).rejects.toThrow(/редактор/);
+      expect(mockTx.bookCharacter.deleteMany).not.toHaveBeenCalled();
+    });
     it("удаляет старых персонажей книги и при пустом списке возвращает []", async () => {
       mockPrisma.bookCharacter.findMany.mockResolvedValue([]);
 

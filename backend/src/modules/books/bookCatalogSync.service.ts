@@ -14,6 +14,7 @@ import { createAuthorService } from "../authors/authors.service.js";
 import { matchBook } from "./bookMatching.service.js";
 import { publishBookTx, IncompleteBookError } from "./bookPublish.service.js";
 import { createBookWithSlug } from "../../lib/slug.js";
+import { canWriteLegacyBook } from './legacyWrite.js';
 import type { Prisma } from "@prisma/client";
 
 /** Карточка книги в JSON коллекции/знаменитости (CuratedBook) */
@@ -149,7 +150,7 @@ export async function syncCatalogCards(
         if (tags.length > 0) patch.tags = tags;
         if (card.description) patch.description = card.description;
         if (card.year) patch.publishedYear = card.year;
-        if (Object.keys(patch).length > 0) {
+        if (Object.keys(patch).length > 0 && await canWriteLegacyBook(tx, bookId)) {
           await tx.book.update({ where: { id: bookId }, data: patch });
         }
         result.linked++;

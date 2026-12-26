@@ -8,11 +8,14 @@ const { findUnique, getBookAdmin, listBooks } = vi.hoisted(() => ({
   listBooks: vi.fn(),
 }));
 
-vi.mock("../../lib/prisma.js", () => ({ prisma: { book: { findUnique } } }));
+vi.mock("../../lib/prisma.js", () => ({
+  prisma: { book: { findUnique }, bookEditorSetting: { findUnique: vi.fn().mockResolvedValue(null) } },
+}));
 vi.mock("./admin-books.service.js", () => ({
   getBookAdmin,
   listBooks,
   isSeriesRoleValue: (value: unknown) => typeof value === "string",
+  isContextReviewConclusion: (value: unknown) => typeof value === "string",
 }));
 vi.mock("../auth/auth.middleware.js", () => ({
   authMiddleware: async (request: FastifyRequest) => {
@@ -83,6 +86,7 @@ describe("Использование книги в админской карто
   it("пропускает статистику при запросе списка и отсутствующей книги", async () => {
     listBooks.mockResolvedValueOnce({ items: [{ id: 42 }], total: 1 });
     const list = await app.inject({ url: "/api/admin/books", headers });
+    expect(list.statusCode).toBe(200);
     expect(list.json().data.items).toEqual([{ id: 42 }]);
     getBookAdmin.mockResolvedValueOnce(null);
     expect((await app.inject({ url, headers })).statusCode).toBe(404);

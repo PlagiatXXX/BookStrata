@@ -345,11 +345,51 @@ export interface IntentSurveyReport {
   }>;
 }
 
+/** §9.4–9.5: сводка полезности книжных страниц по двум инлайн-вопросам */
+export type BookQuestionId = "facts_value" | "guide_value";
+
+export interface BookQuestionSummary {
+  question: BookQuestionId;
+  shown: number;
+  answered: number;
+  yes: number;
+  no: number;
+  /** «Уже читал» — отдельно от «Нет» */
+  alreadyRead: number;
+  /** Доля «Да» среди «Да» + «Нет»; null без пар ответов */
+  usefulness: number | null;
+  /** Мало данных — результат предварительный */
+  preliminary: boolean;
+}
+
+export interface BookQuestionBookRow extends BookQuestionSummary {
+  bookId: number;
+  bookSlug: string | null;
+  bookTitle: string | null;
+}
+
+export interface BookQuestionsReport {
+  days: number;
+  sourceGroup: "search" | "unknown" | null;
+  questions: BookQuestionSummary[];
+  books: BookQuestionBookRow[];
+}
+
 export function apiGetIntentSurveyReport(
   days: number = 30,
   sourceGroup?: "search" | "unknown",
 ) {
   return apiClient.get<IntentSurveyReport>("/admin/analytics/intent-survey", {
+    days,
+    ...(sourceGroup ? { sourceGroup } : {}),
+  });
+}
+
+export function apiGetBookQuestionsReport(
+  days: number = 30,
+  sourceGroup?: "search" | "unknown",
+) {
+  return apiClient.get<BookQuestionsReport>("/admin/analytics/book-questions", {
     days,
     ...(sourceGroup ? { sourceGroup } : {}),
   });

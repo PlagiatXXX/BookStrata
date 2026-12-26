@@ -1,15 +1,10 @@
 import type { RefObject } from "react";
-import type { BookPageData } from "@/lib/bookApi";
+import type { BookPageData, BookPageTierListMembership } from "@/lib/bookApi";
 import type { ShelfBookData, ShelfStatus } from "@/lib/shelfApi";
 
 export interface BookBreadcrumb {
   name: string;
   url: string;
-}
-
-export interface MyTierListOption {
-  id: string;
-  title: string;
 }
 
 export interface BookPageViewProps {
@@ -27,9 +22,11 @@ export interface BookPageViewProps {
   onOpenTierListDropdown: () => void;
   tierDropdownOpen: boolean;
   dropdownRef: RefObject<HTMLDivElement | null>;
-  myTierLists: MyTierListOption[] | null;
-  myTierListsLoading: boolean;
+  /** Полное членство книги в своих тир-листах: отрезки «В тир-листах: N», ряд или «Без ряда» */
+  myTierListMemberships: BookPageTierListMembership[];
   onAddToTierList: (tierListId: string) => void;
+  /** Переход в редактор тир-листа (для списков, где книга уже лежит) */
+  onOpenTierList: (tierListId: string) => void;
   showCreateForm: boolean;
   setShowCreateForm: (value: boolean) => void;
   newListTitle: string;

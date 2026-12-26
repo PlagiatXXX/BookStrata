@@ -228,6 +228,7 @@ describe("tierList.service", () => {
             title: mockTitle,
             theme: "default",
             isPublic: true,
+            publishedAt: expect.any(Date),
             tiers: {
               create: [
                 { title: "Шедевр", color: "#FF6B6B", rank: 0 },
@@ -1068,11 +1069,26 @@ describe("tierList.service", () => {
 
       expect(prisma.tierList.update).toHaveBeenCalledWith({
         where: { id: mockTierListId },
-        data: { isPublic: true },
+        data: { isPublic: true, publishedAt: expect.any(Date) },
         select: { id: true, isPublic: true },
       });
 
       expect(result).toEqual({ id: mockTierListId, isPublic: true });
+    });
+
+    it("снимает дату публикации при переводе в приватный", async () => {
+      (prisma.tierList.update as any).mockResolvedValue({
+        id: mockTierListId,
+        isPublic: false,
+      });
+
+      await service.togglePublic(mockTierListId, false);
+
+      expect(prisma.tierList.update).toHaveBeenCalledWith({
+        where: { id: mockTierListId },
+        data: { isPublic: false, publishedAt: null },
+        select: { id: true, isPublic: true },
+      });
     });
   });
 

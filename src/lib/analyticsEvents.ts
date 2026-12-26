@@ -36,8 +36,12 @@ export const KNOWN_EVENT_LABELS: Record<string, string> = {
   book_page_dwell: 'Время на странице книги',
   'cta.book.want_to_read': 'Книга: Хочу прочитать',
   'nav.book.open_shelf': 'Книга: открыть свою полку',
+  'cta.book.shelf_menu': 'Книга: меню статуса на полке',
   'cta.book.add_tierlist': 'Книга: В тир-лист',
   'cta.book.similar_click': 'Книга: переход на похожую',
+  fact_share_clicked: 'Книга: поделились фактом',
+  book_question_shown: 'Книга: вопрос показан',
+  book_question_answered: 'Книга: ответ на вопрос',
 
   // Полка
   shelf_tab_changed: 'Полка: переключение статуса',

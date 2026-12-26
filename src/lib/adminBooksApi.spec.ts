@@ -4,6 +4,7 @@ import { apiClient } from "./api-client";
 import {
   replaceAdminBookCharacters,
   searchAdminCharacters,
+  setBookEditorMode,
   type AdminBookDetail,
   type AdminCharacterSearchItem,
   type BookCharacterInput,
@@ -27,9 +28,16 @@ vi.mock("./api-client", async (importOriginal) => {
 const mockedGet = vi.mocked(apiClient.get);
 const mockedPut = vi.mocked(apiClient.put);
 
+it('передаёт явный режим редактора и возвращает подтверждённое состояние', async () => {
+  mockedPut.mockResolvedValue({ editorialEnabled: false, editorialLocked: false });
+  const result = await setBookEditorMode(false);
+  expect(mockedPut).toHaveBeenCalledWith('/admin/books/editorial-mode', { enabled: false });
+  expect(result).toEqual({ editorialEnabled: false, editorialLocked: false });
+});
+
 describe("adminBooksApi — characters", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
   });
 
   it("searchAdminCharacters — GET /admin/characters с query-параметром q", async () => {

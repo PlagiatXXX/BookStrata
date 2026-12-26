@@ -4,21 +4,36 @@
 // редактор книги (поля, slug с историей, contextChain, публикация через
 // инвариант полноты, обогащение Google Books), ручной merge дублей,
 // модерация комментариев.
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { lazy, Suspense, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Search, MessageSquare, Pencil, Plus } from "lucide-react";
+import { ArrowLeft, EyeOff, Search, MessageSquare, Pencil, Plus } from "lucide-react";
 import { DashboardLayout } from "@/layouts/DashboardLayout/DashboardLayout";
 import { listAdminBooks } from "@/lib/adminBooksApi";
 import { SERIES_ROLE_FILTER_OPTIONS } from "@/lib/seriesRoles";
 import { useAdminBooks } from "./hooks/useAdminBooks";
 import { BookEditModal } from "./components/BookEditModal";
 import { MergeModal } from "./components/MergeModal";
+import {
+  contextReviewBadgeClass,
+  contextReviewLabel,
+} from "./components/contextReviewBadge";
 import { CommentsModal } from "./components/CommentsModal";
+
+const EditorialWorkspace = lazy(() => import("./components/EditorialWorkspace"));
 
 export default function AdminBooksPage() {
   const navigate = useNavigate();
-  const h = useAdminBooks();
+  const [params, setParams] = useSearchParams();
+  const bookId = Number(params.get("editorial"));
+  const workspaceOpen = Number.isSafeInteger(bookId) && bookId > 0;
+  function openWorkspace(id: number) {
+    const next = new URLSearchParams(params);
+    next.set("editorial", String(id));
+    setParams(next);
+  }
+  const h = useAdminBooks(openWorkspace, workspaceOpen);
+  const editBook = h.editorialEnabled ? openWorkspace : h.setEditingId;
 
   const [mergeQuery, setMergeQuery] = useState("");
 
@@ -37,6 +52,18 @@ export default function AdminBooksPage() {
   const editingBook = h.detail;
   const totalPages = Math.max(1, Math.ceil(h.total / h.pageSize));
 
+  if (workspaceOpen) {
+    return (
+      <Suspense fallback={<p className="p-8">Открываем редактор…</p>}>
+        <EditorialWorkspace bookId={bookId} onClose={() => {
+          const next = new URLSearchParams(params);
+          next.delete("editorial");
+          setParams(next, { replace: true });
+        }} />
+      </Suspense>
+    );
+  }
+
   return (
     <DashboardLayout showTemplatesNav={false} showSearch={false} activeItem="Книги">
       <div className="min-h-screen p-6 md:p-8">
@@ -48,11 +75,37 @@ export default function AdminBooksPage() {
           <span className="text-sm">Назад в админку</span>
         </button>
 
-        <div className="mb-4">
-          <h1 className="text-2xl font-extrabold text-[var(--ink-0)]">Каталог книг</h1>
-          <p className="mt-1 text-sm text-[var(--ink-1)]">
-            {h.total} книг · публикация — только при полном наборе обязательных полей
-          </p>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-extrabold text-[var(--ink-0)]">Каталог книг</h1>
+            <p className="mt-1 text-sm text-[var(--ink-1)]">
+              {h.total} книг · публикация — только при полном наборе обязательных полей
+            </p>
+          </div>
+          {h.editorialLocked !== undefined && (
+            <div className="text-sm text-[var(--ink-0)]">
+              <label className="flex cursor-pointer items-center gap-2 py-1 font-medium has-disabled:cursor-default">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-[var(--accent-main)]"
+                  aria-describedby="editor-mode-hint"
+                  checked={h.editorialEnabled}
+                  disabled={h.editorialLocked || h.editorModeMutation.isPending || h.createMutation.isPending || h.unpublishMutation.isPending}
+                  onChange={event => {
+                    const enabled = event.target.checked;
+                    if (!enabled && !window.confirm(
+                      'Отключить новый редактор для всех администраторов? Книги с черновиками и редакциями будут доступны только для чтения. Остальные можно будет публиковать без проверки №7.',
+                    )) return;
+                    h.editorModeMutation.mutate(enabled);
+                  }}
+                />
+                Новый редактор книг
+              </label>
+              <p id="editor-mode-hint" aria-live="polite" className="pl-6 text-xs text-[var(--ink-1)]">
+                {h.editorialLocked ? 'Режим задан на сервере' : h.editorModeMutation.isPending ? 'Сохраняем…' : 'Для всех администраторов'}
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Фильтры */}
@@ -100,6 +153,19 @@ export default function AdminBooksPage() {
             ))}
           </select>
           <select
+            value={h.reviewFilter}
+            onChange={(e) => { h.setReviewFilter(e.target.value as typeof h.reviewFilter); h.setOffset(0); }}
+            aria-label="Фильтр по готовности карточки"
+            className="rounded-lg border border-[var(--ink-3)] bg-[var(--bg-1)] px-3 py-2 text-sm text-[var(--ink-0)] outline-none"
+          >
+            <option value="all">Все проверки</option>
+            <option value="ready">Готово</option>
+            <option value="attention_needed">Требует внимания</option>
+            <option value="fix_required">Требует исправлений</option>
+            <option value="unverified">Не проверено</option>
+            <option value="none">Без ревью</option>
+          </select>
+          <select
             value={h.genre}
             onChange={(e) => { h.setGenre(e.target.value); h.setOffset(0); }}
             aria-label="Фильтр по жанру"
@@ -136,7 +202,7 @@ export default function AdminBooksPage() {
         <div className="mb-4 flex justify-end">
           <button
             onClick={() => h.createMutation.mutate(undefined)}
-            disabled={h.createMutation.isPending}
+            disabled={!h.canCreate || h.createMutation.isPending}
             className="flex items-center gap-1.5 rounded-lg bg-[var(--accent-main)] px-3 py-2 text-sm font-medium text-[var(--bg-0)] hover:opacity-90 disabled:opacity-50 cursor-pointer"
           >
             <Plus size={14} />
@@ -151,6 +217,7 @@ export default function AdminBooksPage() {
               <tr className="border-b border-[var(--ink-3)] text-xs uppercase tracking-wide text-[var(--ink-2)]">
                 <th className="whitespace-nowrap px-1.5 py-1.5 font-medium">Книга</th>
                 <th className="whitespace-nowrap px-1.5 py-1.5 font-medium">Статус</th>
+                <th className="whitespace-nowrap px-1.5 py-1.5 font-medium">Проверка</th>
                 <th className="whitespace-nowrap px-1.5 py-1.5 font-medium">Рейт.</th>
                 <th className="whitespace-nowrap px-1.5 py-1.5 font-medium">Комм.</th>
                 <th className="whitespace-nowrap px-1.5 py-1.5 font-medium">Обновл.</th>
@@ -160,20 +227,33 @@ export default function AdminBooksPage() {
             </thead>
             <tbody>
               {h.loading ? (
-                <tr><td colSpan={7} className="px-3 py-10 text-center text-[var(--ink-2)]">Загрузка…</td></tr>
+                <tr><td colSpan={8} className="px-3 py-10 text-center text-[var(--ink-2)]">Загрузка…</td></tr>
+              ) : h.catalogError ? (
+                <tr><td colSpan={8} className="px-3 py-10 text-center text-sm text-[var(--ink-1)]">
+                  <span role="alert">Не удалось загрузить каталог книг.</span>{' '}
+                  <button type="button" onClick={() => void h.retryCatalog()} className="cursor-pointer text-[var(--accent-main)] underline">
+                    Повторить
+                  </button>
+                </td></tr>
               ) : h.items.length === 0 ? (
-                <tr><td colSpan={7} className="px-3 py-10 text-center text-[var(--ink-2)]">Ничего не найдено</td></tr>
+                <tr><td colSpan={8} className="px-3 py-10 text-center text-[var(--ink-2)]">Ничего не найдено</td></tr>
               ) : (
-                h.items.map((b) => (
+                h.items.map((b) => {
+                  const readOnly = !h.editorialEnabled && (b.editorialProtected || b.mergedIntoId != null);
+                  const editDisabled = readOnly || h.editorModeMutation.isPending;
+                  const open = () => editBook(b.mergedIntoId ?? b.id);
+                  const destination = b.mergedIntoId ? `Открыть основную книгу №${b.mergedIntoId}` : null;
+                  return (
                   <tr key={b.id} className="border-b border-[var(--ink-3)]/50 last:border-0 hover:bg-[var(--ink-3)]/30">
                     <td className="px-1.5 py-1.5">
                       <div className="flex items-center gap-3">
                         <div className="relative shrink-0">
                           <button
                             type="button"
-                            onClick={() => h.setEditingId(b.id)}
-                            title="Редактировать книгу"
-                            aria-label={`Редактировать обложку: ${b.title}`}
+                            disabled={editDisabled}
+                            onClick={open}
+                            title={destination ?? 'Редактировать книгу'}
+                            aria-label={destination ? `${destination} по обложке` : `Редактировать обложку: ${b.title}`}
                             className="block shrink-0 cursor-pointer overflow-hidden rounded transition-opacity hover:opacity-75"
                           >
                             <img
@@ -195,14 +275,17 @@ export default function AdminBooksPage() {
                         <div className="min-w-0">
                           <button
                             type="button"
-                            onClick={() => h.setEditingId(b.id)}
-                            title="Редактировать книгу"
-                            aria-label={`Редактировать название: ${b.title}`}
+                            disabled={editDisabled}
+                            onClick={open}
+                            title={destination ?? 'Редактировать книгу'}
+                            aria-label={destination ? `${destination} по названию` : `Редактировать название: ${b.title}`}
                             className="block w-full cursor-pointer truncate text-left font-medium text-[var(--ink-0)] transition-colors hover:text-white"
                           >
                             {b.mergedIntoId ? <span className="mr-1 text-xs text-red-400">[дубль]</span> : null}
                             {b.title}
                           </button>
+                          {readOnly && <p className="text-xs text-[var(--ink-1)]">Только чтение: редактор временно отключён</p>}
+                          {b.draftTitle && <p className="truncate text-xs text-[var(--ink-1)]">Черновик: {b.draftTitle}</p>}
                           {b._count.placements > 0 && (
                             <span
                               title="Книга добавлена в тир-листы пользователей"
@@ -258,6 +341,18 @@ export default function AdminBooksPage() {
                         {b.status === "published" ? "Опубл." : "Черн."}
                       </span>
                     </td>
+                    <td className="px-1.5 py-1.5">
+                      <span
+                        title={
+                          b.contextReviewedAt
+                            ? `Ревью: ${new Date(b.contextReviewedAt).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "2-digit" })}`
+                            : "Ревью фактов не проводилось"
+                        }
+                        className={`whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium ${contextReviewBadgeClass(b.contextReviewConclusion)}`}
+                      >
+                        {contextReviewLabel(b.contextReviewConclusion)}
+                      </span>
+                    </td>
                     <td className="px-1.5 py-1.5 text-[var(--ink-0)]">{b.rating ?? "—"}</td>
                     <td className="px-1.5 py-1.5 text-[var(--ink-0)]">{b._count.comments}</td>
                     <td className="px-1.5 py-1.5 text-xs text-[var(--ink-2)]">
@@ -267,13 +362,30 @@ export default function AdminBooksPage() {
                     <td className="px-1.5 py-1.5 text-right">
                       <div className="flex justify-end gap-1">
                         <button
-                          onClick={() => h.setEditingId(b.id)}
-                          title="Редактировать"
-                          aria-label="Редактировать"
-                          className="rounded-lg border border-[var(--ink-3)] px-1.5 py-1 text-[var(--ink-0)] hover:bg-[var(--ink-3)] cursor-pointer"
+                          disabled={editDisabled}
+                          onClick={open}
+                          title={destination ?? 'Редактировать'}
+                          aria-label={destination ?? 'Редактировать'}
+                          className="rounded-lg border border-[var(--ink-3)] px-1.5 py-1 text-[var(--ink-0)] hover:bg-[var(--ink-3)] cursor-pointer disabled:cursor-default disabled:opacity-50"
                         >
                           <Pencil size={12} />
                         </button>
+                        {h.editorialEnabled && !b.mergedIntoId && b.status === 'published' && (
+                          <button
+                            type="button"
+                            aria-label={`Снять с публикации: ${b.title}`}
+                            title="Снять с публикации"
+                            disabled={h.unpublishMutation.isPending || h.editorModeMutation.isPending}
+                            onClick={() => {
+                              if (window.confirm(`Снять «${b.title}» с публикации? Страница станет недоступна читателям.`)) {
+                                h.unpublishMutation.mutate(b.id);
+                              }
+                            }}
+                            className="cursor-pointer rounded-lg border border-[var(--ink-3)] px-1.5 py-1 text-[var(--ink-0)] hover:bg-[var(--ink-3)] disabled:opacity-50"
+                          >
+                            <EyeOff size={12} />
+                          </button>
+                        )}
                         <button
                           onClick={() => h.setCommentsBook({ id: b.id, title: b.title })}
                           className="flex items-center gap-1 rounded-lg border border-[var(--ink-3)] px-1.5 py-1 text-[var(--ink-0)] hover:bg-[var(--ink-3)] cursor-pointer"
@@ -283,7 +395,8 @@ export default function AdminBooksPage() {
                       </div>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>
