@@ -10,7 +10,7 @@ import { config } from "../../config/env.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-export const SAFE_SLUG_RE = /^[a-z0-9-]+$/;
+export const SAFE_SLUG_RE = /^[a-z0-9_-]+$/;
 
 export interface PublishedBookMeta {
   slug: string;
@@ -22,7 +22,8 @@ export interface PublishedBookMeta {
 }
 
 /**
- * Slug'и — только [a-z0-9-] (slugify из lib/slug.ts транслитерирует кириллицу).
+ * Slug'и — только [a-z0-9_-] (slugify из lib/slug.ts транслитерирует кириллицу,
+ * но оставляет `_` из username).
  * Защита от path traversal при чтении файлов пререндера.
  */
 export function isSafeSlug(slug: string): boolean {

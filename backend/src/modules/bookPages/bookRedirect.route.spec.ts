@@ -166,6 +166,26 @@ describe("GET /books/:slug (публичный роут)", () => {
     expect(res.body).toContain('content="noindex"');
   });
 
+  it("slug с подчёркиванием не отдаёт 404: книга находится по slug", async () => {
+    mocks.prisma.bookSlugHistory.findUnique.mockResolvedValue(null);
+    mocks.prisma.book.findUnique.mockResolvedValue({
+      ...publishedBook,
+      slug: "kniga_s_podcherkivaniem",
+    });
+    mocks.fs.existsSync.mockImplementation((p: string) =>
+      String(p).endsWith("spa-index.html"),
+    );
+    mocks.fs.readFileSync.mockReturnValue(SPA_SHELL);
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/books/kniga_s_podcherkivaniem",
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(mocks.prisma.book.findUnique).toHaveBeenCalled();
+  });
+
   it("draft-книга → 404 (не публикуется через URL)", async () => {
     mocks.prisma.bookSlugHistory.findUnique.mockResolvedValue(null);
     mocks.prisma.book.findUnique.mockResolvedValue({ ...publishedBook, status: "draft" });

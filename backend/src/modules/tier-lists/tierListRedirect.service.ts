@@ -14,7 +14,7 @@ import {
   sanitizePublicAuthorName,
 } from "./tierListSeoFilter.js";
 
-export const SAFE_SLUG_RE = /^[a-z0-9-]+$/;
+export const SAFE_SLUG_RE = /^[a-z0-9_-]+$/;
 export const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -35,7 +35,8 @@ export interface TierListMeta {
 }
 
 /**
- * Проверка slug на безопасность (только [a-z0-9-]).
+ * Проверка slug на безопасность (только [a-z0-9_-]; `_` оставляет slugify
+ * в username, например moi-lyubimye-knigi-eirena_chitaet).
  * Защита от path traversal при чтении файлов пререндера.
  */
 export function isSafeSlug(slug: string): boolean {

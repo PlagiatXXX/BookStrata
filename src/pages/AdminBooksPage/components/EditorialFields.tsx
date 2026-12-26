@@ -173,6 +173,17 @@ export function EditorialFields({ data, section, edit, upload }: Props) {
                 </label>
               </div>
               <Field label="Описание персонажа" rows={4} path={`characters[${i}].description`} value={hero.description} onChange={description => update({ description })} />
+              <More title="Источники персонажа">
+                {(hero.sources ?? []).map((source, j) => <div key={j} className={pair}>
+                  <Field label="Источник" path={`characters[${i}].sources[${j}].title`} value={source.title} onChange={title => update({ sources: replaceAt(hero.sources ?? [], j, { title }) })} />
+                  <Field label="Ссылка" type="url" path={`characters[${i}].sources[${j}].url`} value={source.url} onChange={url => update({ sources: replaceAt(hero.sources ?? [], j, { url: url || undefined }) })} />
+                  <Field label="Что изучено" path={`characters[${i}].sources[${j}].scope`} value={source.scope} onChange={scope => update({ sources: replaceAt(hero.sources ?? [], j, { scope }) })} />
+                  <button type="button" className={secondary} onClick={() => remove(`characters[${i}].sources`, j, {
+                    characters: replaceAt(characters, i, { sources: (hero.sources ?? []).filter((_, index) => index !== j) }),
+                  })}>Удалить источник персонажа</button>
+                </div>)}
+                <button type="button" className={secondary} onClick={() => update({ sources: [...hero.sources ?? [], {}] })}>Добавить источник персонажа</button>
+              </More>
               <CharacterRelations name={hero.name ?? "Без имени"} relations={(hero.relations ?? []).map(link => ({
                 label: link.label ?? "Связь", targetName: characters.find(target => target.key === link.to)?.name ?? "Неизвестный персонаж",
               }))} />

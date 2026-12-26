@@ -80,6 +80,32 @@ describe("GET /tier-lists/:slug (публичный серверный роут)
     expect(res.body).toContain('name="robots" content="noindex"');
   });
 
+  it("slug с подчёркиванием (username eirena_chitaet) не отдаёт 404: тир-лист находится по slug", async () => {
+    mocks.fs.existsSync.mockImplementation((file: string) => file.endsWith("spa-index.html"));
+    mocks.fs.readFileSync.mockReturnValue(SPA_SHELL);
+
+    mocks.prisma.tierList.findFirst.mockResolvedValue({
+      id: "a34959d7-0918-491e-8fa4-41324f340a3b",
+      slug: "moi-lyubimye-knigi-eirena_chitaet",
+      title: "Мои любимые книги из всех тир-листов",
+      description: null,
+      isPublic: true,
+      _count: { placements: 7 },
+      user: { username: "eirena_chitaet" },
+    });
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/tier-lists/moi-lyubimye-knigi-eirena_chitaet",
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(mocks.prisma.tierList.findFirst).toHaveBeenCalled();
+    expect(res.body).toContain(
+      '<link rel="canonical" href="https://bookstrata.ru/tier-lists/moi-lyubimye-knigi-eirena_chitaet" />',
+    );
+  });
+
   it("запрос по UUID перенаправляет на актуальный slug с 301 Permanent Redirect", async () => {
     const uuid = "65004661-8412-49f8-bc36-8fdaaf47b33f";
     mocks.prisma.tierList.findFirst.mockResolvedValue({
