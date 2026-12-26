@@ -1,8 +1,9 @@
 import { lazy } from "@/lib/lazy";
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, type RouteObject } from "react-router-dom";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { GuestRoute } from "@/components/GuestRoute";
 import { AdminGuard } from "@/components/AdminGuard";
+import { RouteErrorBoundary } from "@/components/ErrorBoundary/RouteErrorBoundary";
 import AppShell from "./App";
 
 const LandingPage = lazy(() => import("@/pages/LandingPage/LandingPage"));
@@ -67,7 +68,7 @@ const ReadingDnaPage = lazy(() => import("@/pages/ReadingDnaPage"));
 // Lazy loading for the DnD-heavy editor page
 const TierListEditorPage = lazy(() => import("@/pages/TierListEditorPage/TierEditorPage"));
 const ShelfPage = lazy(() => import("@/pages/ShelfPage/ShelfPage"));
-export const router = createBrowserRouter([
+const appRoutes: RouteObject[] = [
   {
     element: <AppShell />,
     children: [
@@ -253,4 +254,10 @@ export const router = createBrowserRouter([
     ],
   },
   { path: "*", element: <NotFoundPage /> },
+];
+
+// errorElement на корне: ошибки рендера любого маршрута (включая AppShell)
+// попадают в RouteErrorBoundary — Sentry + понятная страница вместо сырого стека.
+export const router = createBrowserRouter([
+  { errorElement: <RouteErrorBoundary />, children: appRoutes },
 ]);
