@@ -16,6 +16,22 @@ const message = (response: object) => JSON.stringify({ id: "10", sources: [], al
 const options = (step: ImportStep, response: object) => compareResponse(data, step, step === 1 ? passport : base, message(response));
 
 describe("Сравнение ответов №1–6", () => {
+  it('готовит для читателей только выбранный анализ, отмена восстанавливает приватность старого', () => {
+    const form = { ...data, dna: { analysis: 'Внутренняя заметка' } };
+    const axis = { value: 30, level: 'preliminary', reason: 'По рецензии',
+      sources: [{ type: 'рецензия', title: 'Отзыв', url, date: '2026-12-26', scope: 'Наблюдение' }] };
+    const dna = { analysis: 'Текст для страницы цикла.', storyFocus: axis, pace: axis, darkness: axis,
+      scope: axis, complexity: axis, emotionalWeight: axis };
+    const result = compareResponse(form, 3, { ...base, guide }, JSON.stringify({ id: '10', dna, alerts: [] }));
+    expect(result.errors).toEqual([]);
+    expect(applyImport(form, result, ['dna.pace']).dna?.analysisPublic).toBeUndefined();
+    const imported = applyImport(form, result, ['dna.analysis']);
+    expect(imported.dna).toMatchObject({ analysis: dna.analysis, analysisPublic: true });
+    expect(undoImport(form, imported, imported).dna).toEqual(form.dna);
+    const edited = { ...imported, dna: { ...imported.dna, analysis: 'Позднейшая правка редактора.' } };
+    expect(undoImport(form, imported, edited).dna).toEqual(edited.dna);
+  });
+
   it("не переносит закреплённое имя по индексу на другого героя после смены порядка", () => {
     const hero = { originalName: null, aliases: [], privateAliases: [], role: "main", description: "Герой", traits: [], relations: [], quote: null, sources: [{ title: "Текст", url, scope: "Книга" }] };
     const characters = [{ ...hero, key: "a", name: "Иван" }, { ...hero, key: "b", name: "Лев" }];

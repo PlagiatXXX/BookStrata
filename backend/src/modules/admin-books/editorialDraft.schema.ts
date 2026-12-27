@@ -52,7 +52,9 @@ const guide = z.strictObject({
 }).partial();
 const axis = z.strictObject({ value: z.number().nullable(), level: text, reason: text, sources }).partial();
 const dna = z.strictObject({
-  analysis: text.nullable(), storyFocus: axis, emotionalWeight: axis, pace: axis, darkness: axis, scope: axis, complexity: axis,
+  // Старые черновики могли унаследовать служебный analysis из каталога.
+  analysis: text.nullable(), analysisPublic: z.boolean(),
+  storyFocus: axis, emotionalWeight: axis, pace: axis, darkness: axis, scope: axis, complexity: axis,
   confidence: z.partialRecord(z.enum(["storyFocus", "emotionalWeight", "pace", "darkness", "scope", "complexity"]), z.number()),
   genreConfidence: z.number(), source: text, knowledgeSource: text,
 }).partial();

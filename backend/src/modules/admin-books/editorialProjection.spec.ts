@@ -38,6 +38,21 @@ describe('Публичные поля редакции', () => {
     expect(result.characters[0]).toMatchObject({ aliases: ['Герой', 'Name'], relations: [{ to: 'b', label: 'Друг' }] });
     expect(JSON.stringify(result)).not.toMatch(/закрыто|service|privateAliases|genreReason|analysis/i);
   });
+  it('публикует analysis полного ДНК и не публикует обоснования осей', () => {
+    const axis = (value: number) => ({ value, level: 'preliminary', reason: 'служебное обоснование' });
+    const full = structuredClone(form);
+    full.dna = { analysis: ' Открытый анализ книги. ', storyFocus: axis(40), emotionalWeight: axis(80),
+      pace: axis(35), darkness: axis(85), scope: axis(45), complexity: axis(30) };
+    const oldDraft = editorialPayloadSchema.parse(full);
+    expect(projectEditorial(oldDraft).book.readingProfile).not.toHaveProperty('analysis');
+    full.dna.analysisPublic = true;
+    const { book } = projectEditorial(editorialPayloadSchema.parse(full));
+    expect(book.readingProfile).toMatchObject({ analysis: 'Открытый анализ книги.', analysisPublic: true,
+      storyFocus: 40, confidence: { storyFocus: 0.3 } });
+    expect(JSON.stringify(book.readingProfile)).not.toContain('служебное обоснование');
+    full.dna.analysis = '  ';
+    expect(projectEditorial(full).book.readingProfile).not.toHaveProperty('analysis');
+  });
   it('учитывает только подтверждённые площадки, сохраняет прошлую оценку при неудачной проверке', () => {
     const old = { platform: 'LiveLib', votes: 20, score: 3, scale: 5 };
     expect(projectEditorial(form, { externalRatings: [old] }).book.externalRatings).toMatchObject([old]);

@@ -106,7 +106,11 @@ export function EditorialFields({ data, section, edit, upload }: Props) {
               <Field label={`Обоснование: ${axes[key].toLowerCase()}`} path={`dna.${key}.reason`} value={axis.reason} onChange={reason => update({ reason })} />
             </div>;
           })}
-          <Field label="Анализ" path="dna.analysis" rows={5} value={dna.analysis} onChange={analysis => change({ dna: { ...dna, analysis } })} />
+          <Field label="Анализ" path="dna.analysis" rows={5} value={dna.analysis}
+            hint={dna.analysis && !dna.analysisPublic
+              ? "Старый текст не публикуется. Отредактируйте его, чтобы показать на странице цикла."
+              : "Этот текст читатели увидят на странице цикла."}
+            onChange={analysis => change({ dna: { ...dna, analysis, analysisPublic: !!analysis.trim() } })} />
         </>
       )}
       {section === "chain" && (

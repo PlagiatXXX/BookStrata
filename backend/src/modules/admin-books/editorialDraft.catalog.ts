@@ -10,7 +10,13 @@ type CatalogBook = NonNullable<Awaited<ReturnType<typeof getBookAdmin>>>;
 function catalogDna(profile: Prisma.JsonValue) {
   if (!profile || typeof profile !== "object" || Array.isArray(profile)) return undefined;
   const axes = ["storyFocus", "emotionalWeight", "pace", "darkness", "scope", "complexity"];
-  return Object.fromEntries(Object.entries(profile).map(([key, value]) =>
+  // Не переносим старый внутренний анализ в поле, которое станет публичным при переиздании.
+  const { analysisPublic, analysis, ...data } = profile;
+  if (analysisPublic === true && typeof analysis === "string") {
+    data.analysis = analysis;
+    data.analysisPublic = true;
+  }
+  return Object.fromEntries(Object.entries(data).map(([key, value]) =>
     [key, axes.includes(key) && typeof value === "number" ? { value } : value]));
 }
 

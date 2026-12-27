@@ -111,6 +111,8 @@ export interface ReadingProfile {
   complexity: number;
   /** Точность жанра от ИИ (0–1); у старых профилей отсутствует → 0.5. */
   genreConfidence?: number;
+  /** Редакционный анализ книги (страница цикла использует его как summary). */
+  analysis?: string;
   confidence: {
     storyFocus: number;
     emotionalWeight: number;

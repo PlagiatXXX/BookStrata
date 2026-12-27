@@ -130,6 +130,21 @@ describe("getBookPageData", () => {
     expect(JSON.stringify(page)).not.toContain('секрет');
   });
 
+  it.each([false, true])('отдаёт анализ только с отметкой редакционной публикации: %s', async published => {
+    const readingProfile = { storyFocus: 40, emotionalWeight: 80, pace: 35, darkness: 85, scope: 45, complexity: 30,
+      source: 'manual', analysis: 'Текст анализа', knowledgeSource: 'annotation_only',
+      ...(published ? { analysisPublic: true } : {}) };
+    vi.mocked(prisma.book.findUnique).mockResolvedValue({ ...publishedBook, readingProfile } as never);
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([]);
+    for (const d of [prisma.collection, prisma.celebrity, prisma.book, prisma.bookComment]) vi.mocked(d.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.bookComment.count).mockResolvedValue(0);
+    const { book } = asBookPage(await getBookPageData('voyna-i-mir'));
+    expect(book.readingProfile).toMatchObject({ storyFocus: 40 });
+    expect(book.readingProfile?.analysis).toBe(published ? 'Текст анализа' : undefined);
+    expect(book.readingProfile).not.toHaveProperty('analysisPublic');
+    expect(book.readingProfile).not.toHaveProperty('knowledgeSource');
+  });
+
   it("возвращает null, если книга не найдена", async () => {
     (prisma.book.findUnique as any).mockResolvedValue(null);
     expect(await getBookPageData("net-takoy", 1)).toBeNull();

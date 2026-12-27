@@ -149,6 +149,7 @@ export function applyCorrections(data: EditorialPayload, bookId: number, changes
     }
     next = recordDecision(next, row, manual ? "edited" : "accepted");
   }
+  if (next.dna && next.dna.analysis !== data.dna?.analysis) next.dna.analysisPublic = !!next.dna.analysis?.trim();
   if (!equal(next.book.authors, data.book.authors)) {
     const ids = next.book.authors?.map((name, i) => name === data.book.authors?.[i]
       ? data.book.authorIds?.[i] ?? (i === 0 ? data.book.authorId : null) ?? null : null) ?? [];

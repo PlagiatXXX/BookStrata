@@ -428,6 +428,8 @@ export async function getBookPageData(
     });
   }
   const myTierListMemberships = Array.from(membershipByList.values());
+  const profile = book.readingProfile;
+  const analysisPublic = profile && typeof profile === 'object' && 'analysisPublic' in profile && profile.analysisPublic === true;
 
   return {
     book: {
@@ -456,8 +458,9 @@ export async function getBookPageData(
       contextChain: book.contextChain,
       readingGuide: book.readingGuide as ReadingGuide | null,
       bookInsights: book.bookInsights as BookInsights | null,
-      readingProfile: book.readingProfile && typeof book.readingProfile === 'object'
-        ? Object.fromEntries(Object.entries(book.readingProfile).filter(([key]) =>
+      readingProfile: profile && typeof profile === 'object'
+        ? Object.fromEntries(Object.entries(profile).filter(([key, value]) =>
+          (key === 'analysis' && analysisPublic && typeof value === 'string') ||
           ['storyFocus', 'emotionalWeight', 'pace', 'darkness', 'scope', 'complexity', 'confidence', 'genreConfidence', 'source'].includes(key))) as ReadingProfile
         : null,
       readingStatusCounts,

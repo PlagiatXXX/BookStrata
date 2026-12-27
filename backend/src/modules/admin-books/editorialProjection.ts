@@ -14,11 +14,14 @@ function publicProfile(dna: EditorialPayload['dna']) {
   const keys = ['storyFocus', 'emotionalWeight', 'pace', 'darkness', 'scope', 'complexity'] as const;
   if (!dna || keys.some(key => dna[key]?.value == null)) return null;
   const confidence: Record<string, number> = { high: 1, good: 0.8, medium: 0.6, preliminary: 0.3 };
-  return readingProfileSchema.parse({
+  const profile = readingProfileSchema.parse({
     ...Object.fromEntries(keys.map(key => [key, dna[key]?.value])),
     confidence: Object.fromEntries(keys.map(key => [key, confidence[dna[key]?.level ?? ''] ?? 0])),
+    ...(dna.analysisPublic && dna.analysis?.trim() ? { analysis: dna.analysis.trim() } : {}),
     genreConfidence: dna.genreConfidence, source: 'manual',
   });
+  // В публичный профиль попадает только текст, подготовленный для читателей.
+  return profile.analysis ? { ...profile, analysisPublic: true } : profile;
 }
 
 function ratings(data: EditorialPayload, previous: unknown) {

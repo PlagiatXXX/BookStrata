@@ -38,6 +38,20 @@ beforeEach(() => {
 afterEach(() => clearEditorCopies(1));
 
 describe("Рабочее место редактора", () => {
+  it('поясняет статус старого анализа и отмечает отредактированный текст для страницы цикла', async () => {
+    const draft = draftFixture();
+    draft.payload.dna = { analysis: 'Внутренняя заметка' };
+    vi.mocked(getEditorialDraft).mockResolvedValue(draft);
+    const { user } = setup();
+    await user.click(await screen.findByRole('button', { name: /Книжный ДНК/ }));
+    expect(screen.getByText(/старый текст не публикуется/i)).toBeVisible();
+    fireEvent.change(screen.getByDisplayValue('Внутренняя заметка'), { target: { value: 'Текст для страницы цикла.' } });
+    await user.click(screen.getByText('Сохранить черновик'));
+    await waitFor(() => expect(saveEditorialDraft).toHaveBeenCalled());
+    expect(vi.mocked(saveEditorialDraft).mock.calls[0][1].payload.dna)
+      .toMatchObject({ analysis: 'Текст для страницы цикла.', analysisPublic: true });
+  });
+
   it('после конфликта публикации без правок загружает свежую карточку без выбора пустой локальной версии', async () => {
     vi.mocked(publishEditorialBook).mockRejectedValueOnce(new ApiRequestError('conflict', 'Изменено', 409));
     const { user } = setup();

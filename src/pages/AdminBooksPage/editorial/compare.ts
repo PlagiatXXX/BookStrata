@@ -81,6 +81,10 @@ export function undoImport(before: EditorialPayload, after: EditorialPayload, cu
     return now;
   }
   const restored = restore(before, after, current) as EditorialPayload;
+  // Отметка публичности относится к конкретному тексту, а не к версии импорта.
+  if (current.dna?.analysis !== after.dna?.analysis && restored.dna) {
+    restored.dna = { ...restored.dna, analysisPublic: current.dna?.analysisPublic };
+  }
   // Привязки относятся к определённым позициям списка авторов.
   const authors = ({ book }: EditorialPayload) => [book.authors, book.authorId, book.authorIds];
   if (!equal(authors(after), authors(current))) {
@@ -258,6 +262,7 @@ export function applyImport(data: EditorialPayload, result: Comparison, selected
       if (root !== sectionPath(section)) continue;
       if (key) Object.assign(next, { [root]: { ...fieldAt(next, root) as Dict, [key]: value } });
       else Object.assign(next, { [root]: value });
+      if (path === "dna.analysis" && next.dna) next.dna.analysisPublic = !!next.dna.analysis?.trim();
       if (path === "book.authors") {
         const ids = next.book.authors?.map((name, i) => name === data.book.authors?.[i]
           ? data.book.authorIds?.[i] ?? (i === 0 ? data.book.authorId : null) ?? null : null) ?? [];

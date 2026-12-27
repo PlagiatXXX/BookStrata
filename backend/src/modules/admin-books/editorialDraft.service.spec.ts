@@ -102,6 +102,16 @@ describe("Серверный черновик", () => {
     expect(db.$transaction).not.toHaveBeenCalled();
   });
 
+  it.each([false, true])('не переносит внутренний анализ каталога в публичное поле черновика: опубликован = %s', async published => {
+    db.book.findUnique.mockResolvedValueOnce(empty).mockResolvedValueOnce({ ...legacy,
+      readingProfile: { ...legacy.readingProfile, analysis: 'Текст анализа', ...(published ? { analysisPublic: true } : {}) },
+    });
+    const { payload } = await getEditorialDraft(10);
+    expect(payload.dna?.pace?.value).toBe(0);
+    expect(payload.dna?.analysis).toBe(published ? 'Текст анализа' : undefined);
+    expect(payload.dna?.analysisPublic).toBe(published ? true : undefined);
+  });
+
   it("отклоняет первое сохранение после правки карточки через прежнюю админку", async () => {
     const opened = await openCatalog();
     transaction.book.findUnique.mockResolvedValueOnce(empty).mockResolvedValueOnce({ ...legacy, title: "Другая редакция" });

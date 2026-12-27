@@ -11,6 +11,15 @@ function setup(rows: ReturnType<typeof issue>[], data = reviewForm()) {
 }
 
 describe("Решения проверяющего", () => {
+  it('готовит замену анализа для читателей только после принятия правки', () => {
+    const data = reviewForm();
+    data.dna = { analysis: 'Внутренняя заметка' };
+    const { form, items } = setup([issue('dna.analysis', data.dna.analysis, 'Текст для страницы цикла.')], data);
+    expect(form.dna?.analysisPublic).toBeUndefined();
+    expect(applyCorrections(form, 10, [{ row: items[0] }]).dna)
+      .toMatchObject({ analysis: 'Текст для страницы цикла.', analysisPublic: true });
+  });
+
   it("перестановка терминов сохраняет контекст каждого термина", () => {
     const form = reviewForm();
     const terms = [{ term: "Сосна", definition: "Хвойное дерево" }, { term: "Роза", definition: "Садовый цветок" }];
