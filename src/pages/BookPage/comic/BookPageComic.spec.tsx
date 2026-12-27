@@ -71,6 +71,7 @@ const fullData: BookPageData = {
         icon: "history_edu",
         title: "Контекст",
         text: "Роман стал хитом испанского BookTok.",
+        sources: [{ title: "История романа", url: "https://example.com/history" }],
       },
       {
         icon: "menu_book",
@@ -563,6 +564,14 @@ describe("BookPageComic (Вариант B)", () => {
     renderComic(makeProps({ data: { ...fullData, book: { ...fullData.book, readingGuide } } }));
     expect(screen.queryByText("Ключевые акценты")).toBeNull();
     expect(screen.getAllByText("Начните с первой части.")).toHaveLength(1);
+  });
+
+  it("в «За страницами книги» оставляет возможность поделиться фактом и скрывает его источники", () => {
+    renderComic(makeProps());
+    const facts = within(screen.getByRole("region", { name: "За страницами книги" }));
+    expect(facts.getByRole("button", { name: /Поделиться фактом/ })).toBeVisible();
+    expect(facts.queryByRole("button", { name: /Источник/ })).toBeNull();
+    expect(facts.queryByText(/История романа/)).toBeNull();
   });
 
   it("блок «Книга» в hero, остальные — в рубрике, цитата под рубрикой", () => {

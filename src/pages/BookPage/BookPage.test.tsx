@@ -690,8 +690,7 @@ describe("BookPage", () => {
     expect(screen.getAllByText("И вот я снова в том лете")).toHaveLength(1);
   });
 
-  it("источник факта раскрывается из рубрики (§2.1)", async () => {
-    const user = userEvent.setup();
+  it("в рубрике «За страницами книги» можно поделиться фактом, источники скрыты", async () => {
     mockedUseBook.mockReturnValue({
       data: bookPageData,
       isLoading: false,
@@ -700,13 +699,10 @@ describe("BookPage", () => {
     } as never);
     renderPage();
 
-    const source = await screen.findByRole("button", { name: "Источник" });
-    await user.click(source);
-
-    expect(screen.getByRole("link", { name: /Письма редактора/ })).toHaveAttribute(
-      "href",
-      "https://example.com/letters",
-    );
+    const facts = within(await screen.findByRole("region", { name: "За страницами книги" }));
+    expect(facts.getByRole("button", { name: /Поделиться фактом/ })).toBeVisible();
+    expect(facts.queryByRole("button", { name: /Источник/ })).toBeNull();
+    expect(facts.queryByText(/Письма редактора/)).toBeNull();
   });
 
   it("всплывающего опроса о цели визита больше нет (§9.4)", async () => {

@@ -1,11 +1,10 @@
 // src/pages/BookPage/BookContextChain.tsx
 // «За страницами книги» (§1.4): узлы в одну строку с бегущей пунктирной линией,
-// выбор узла и панель деталей с источниками под ними. Первый факт рубрики
+// выбор узла и панель деталей под ними. Первый факт рубрики
 // живёт в hero (§9.2), поэтому сюда приходит уже без него.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import type { BookContextChainItem } from "@/lib/bookApi";
-import { ContextSources } from "./ContextSources";
 import { FactShareButton } from "./FactShareButton";
 import { factAnchor } from "./factLinks";
 
@@ -210,13 +209,11 @@ export function BookContextChain({
             <p className="bp-font-body text-[15px] leading-[22px] text-(--bp-on-surface-variant)">
               {item.text}
             </p>
-            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-              <ContextSources sources={item.sources} />
-              <FactShareButton
-                factNumber={firstFactNumber + idx}
-                anchorId={factAnchor(firstFactNumber + idx)}
-              />
-            </div>
+            <FactShareButton
+              className="mt-1.5 self-end"
+              factNumber={firstFactNumber + idx}
+              anchorId={factAnchor(firstFactNumber + idx)}
+            />
           </div>
         ))}
       </div>
