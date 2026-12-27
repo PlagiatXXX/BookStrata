@@ -68,7 +68,7 @@ export function validateResponse(step: Step, input: unknown, raw: string): Valid
   if (!Object.prototype.hasOwnProperty.call(doc, section) || otherStep) {
     return reject({ path: section, message: 'Ответ не соответствует шагу' });
   }
-  const { errors, groups } = collectGroups(step - 1, doc);
+  const { errors, groups } = collectGroups(step - 1, doc, 'response');
   if (step === 1) {
     const mismatch = passportIdentity(input as { title: string; authors: string[] }, groups);
     if (mismatch) return reject(mismatch, ...errors);

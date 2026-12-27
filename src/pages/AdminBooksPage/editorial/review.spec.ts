@@ -86,6 +86,8 @@ describe("Независимая проверка", () => {
     expect(rules).toMatch(/веб-поиск/);
     expect(rules).toContain("guide.before");
     expect(rules).toContain("только в alerts");
+    expect(rules).not.toContain("Предложи замену всей оси с value=null");
+    expect(rules).toContain("Preliminary — допустимая редакционная оценка");
     expect(JSON.parse(json)).toEqual(snapshot);
   });
 

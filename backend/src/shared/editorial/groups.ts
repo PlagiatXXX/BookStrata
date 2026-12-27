@@ -63,9 +63,10 @@ function checkSources(doc: Document, book: Document, errors: ValidationError[]) 
   }
 }
 
-export function collectGroups(index: number, doc: Document) {
+export function collectGroups(index: number, doc: Document, source: 'snapshot' | 'response' = 'snapshot') {
   const section = sections[index]!;
-  const errors = check(steps[index] + 'Out', doc);
+  const schema = source === 'snapshot' && section === 'dna' ? 'dnaCard' : steps[index] + 'Out';
+  const errors = check(schema, doc);
   const groups: Document = {};
   const invalid = (path: string) => errors.some(e => overlaps(e.path, path) || overlaps(path, e.path));
   const root = doc[section];

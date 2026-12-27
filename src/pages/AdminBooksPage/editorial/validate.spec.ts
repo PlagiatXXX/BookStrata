@@ -13,7 +13,8 @@ const book = { ...work, edition, firstYear: null, serialYears: null, firstVolume
     representation: check, restrictionsRU: { ...check, status: 'unverified' },
   } };
 const guide = { short_hook: 'Вопрос?', howToRead: null, likes: [], friction: [], before: [] };
-const axis = { value: null, level: 'insufficient', reason: 'Мало данных', sources: [] };
+const axis = { value: 50, level: 'preliminary', reason: 'Примерно по косвенным признакам',
+  sources: [{ type: 'рецензия', title: 'Отзыв', url, date: '2026-12-26', scope: 'Наблюдение' }] };
 const dna = { analysis: null, storyFocus: axis, pace: axis, darkness: axis,
   emotionalWeight: axis, complexity: axis, scope: axis };
 const insights = { terms: [], frameworks: [], practices: [], evidence: null, questions: [] };
@@ -144,6 +145,25 @@ describe('Формат редакторского обмена', () => {
       expect(result.status).not.toBe('valid');
       expect(result.groups).not.toHaveProperty(['characters']);
     }
+  });
+
+  it('шаг 3: ось обязана иметь числовое значение, insufficient не принимается', () => {
+    const run = (d: object) => validateResponse(3, inputs[2], JSON.stringify({ ...base, dna: d }));
+    expect(run({ ...dna, pace: { ...axis, value: 0 } }).status).toBe('valid');
+    expect(run({ ...dna, pace: { ...axis, value: null, level: 'insufficient', sources: [] } }).status).not.toBe('valid');
+    expect(run({ ...dna, pace: { ...axis, sources: [] } }).status).not.toBe('valid');
+  });
+
+  it('находит пустую ось при ошибке соседней оси, но принимает старый снимок с пропуском', () => {
+    const legacy = { ...dna, pace: { ...axis, value: null, level: 'insufficient', sources: [] } };
+    const snapshot = { ...review, card: card.map((item, i) => i === 2 ? { ...base, dna: legacy } : item) };
+    expect(validateInput(7, snapshot)).toEqual([]);
+
+    const result = validateResponse(3, inputs[2], JSON.stringify({ ...base,
+      dna: { ...legacy, scope: { ...axis, sources: [] } },
+    }));
+    expect(result.errors.map(error => error.path)).toEqual(expect.arrayContaining(['dna.pace.value', 'dna.scope.sources']));
+    expect(Object.keys(result.groups)).not.toContain('dna.pace');
   });
 });
 

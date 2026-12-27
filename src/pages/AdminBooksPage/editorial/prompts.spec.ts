@@ -19,14 +19,14 @@ describe("buildPrompt", () => {
     expect(JSON.parse(json)).toEqual(input);
   });
 
-  it("№3: ограничивает оценку сборника и различает основания для complexity по §5.18", () => {
+  it("№3: каждая ось обязательна, слабая уверенность — preliminary, а не null", () => {
     const prompt = buildPrompt(3, { id: "42" });
-    expect(prompt).toContain("Если охват неполный, даже предварительный балл недопустим");
+    expect(prompt).toContain('"value":50,"level":"preliminary"');
+    expect(prompt).not.toContain("даже предварительный балл недопустим");
+    expect(prompt).not.toContain("Без них оставь null");
+    expect(prompt).not.toContain("level=insufficient");
+    expect(prompt).toContain("примерная оценка по косвенным признакам");
     expect(prompt).toContain("подробная аннотация с явным описанием языка или структуры — preliminary");
-    expect(prompt).toContain("фрагмент — preliminary по языку, выводы о структуре ограничены");
-    expect(prompt).toContain("содержательная рецензия о языке или структуре — medium");
-    expect(prompt).toContain("анализ полного текста выбранного издания — high");
     expect(prompt).toContain("По оригиналу нельзя оценивать язык перевода");
-    expect(prompt).toContain("value=null, level=insufficient");
   });
 });

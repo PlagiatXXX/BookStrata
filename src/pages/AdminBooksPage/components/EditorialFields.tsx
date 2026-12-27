@@ -97,7 +97,7 @@ export function EditorialFields({ data, section, edit, upload }: Props) {
       )}
       {section === "dna" && (
         <>
-          <p className="text-sm text-[var(--ink-1)]">Оценка от 0 до 100. Если данных мало, оставьте оценку пустой и укажите причину.</p>
+          <p className="text-sm text-[var(--ink-1)]">Оценка от 0 до 100 обязательна. При слабых данных укажите примерную оценку и честно опишите ограничение в обосновании.</p>
           {axisKeys.map(key => {
             const axis = dna[key] ?? {};
             const update = (patch: Partial<typeof axis>) => change({ dna: { ...dna, [key]: { ...axis, ...patch } } });
