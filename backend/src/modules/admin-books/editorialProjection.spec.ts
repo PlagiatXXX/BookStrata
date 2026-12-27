@@ -53,6 +53,20 @@ describe('Публичные поля редакции', () => {
     full.dna.analysis = '  ';
     expect(projectEditorial(full).book.readingProfile).not.toHaveProperty('analysis');
   });
+  it('не подменяет ключевые акценты советами и сохраняет настоящие акценты', () => {
+    expect(projectEditorial(form).book.readingGuide?.key_takeaways).toEqual([]);
+    const guide = { ...form.guide, howToRead: 'Не спешите', key_takeaways: ['Тема рассказа'] };
+    expect(projectEditorial({ ...form, guide }).book.readingGuide).toMatchObject({
+      key_takeaways: ['Тема рассказа'], howToRead: 'Не спешите', before: ['Совет'],
+    });
+  });
+  it.each([
+    { key_takeaways: ['Тема рассказа'] },
+    { friction_points: 'Много исторических отступлений' },
+    { not_recommended_for: 'Медленное начало' },
+  ])('не теряет неполный гид из старой карточки: %o', guide => {
+    expect(projectEditorial({ ...form, guide }).book.readingGuide).toMatchObject(guide);
+  });
   it('учитывает только подтверждённые площадки, сохраняет прошлую оценку при неудачной проверке', () => {
     const old = { platform: 'LiveLib', votes: 20, score: 3, scale: 5 };
     expect(projectEditorial(form, { externalRatings: [old] }).book.externalRatings).toMatchObject([old]);

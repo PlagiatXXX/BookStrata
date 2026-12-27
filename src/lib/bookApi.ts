@@ -34,6 +34,10 @@ export interface BookContextChainItem {
  *  на бэке; тут только транспортный тип (значения enum — строки). */
 export interface ReadingGuide {
   short_hook: string;
+  likes?: ReadingPreference[];
+  friction?: ReadingPreference[];
+  howToRead?: string | null;
+  before?: string[];
   target_audience: string;
   friction_points: string;
   /** @deprecated Старое поле (до rename). Встречается в старых записях — отображаем через fallback. */
@@ -42,6 +46,27 @@ export interface ReadingGuide {
   difficulty: string;
   vibe: string;
   key_takeaways: string[];
+}
+
+export interface ReadingPreference {
+  preference: string;
+  reason: string;
+}
+
+/** У старых книг и частично обновлённых гидов текст может быть только у одной из групп. */
+export function getReadingGuideAudience(guide: ReadingGuide) {
+  const likes = guide.likes?.length ? guide.likes : guide.target_audience;
+  const friction = guide.friction?.length ? guide.friction : guide.friction_points || guide.not_recommended_for;
+  return { likes, friction, hasBoth: Boolean(likes && friction) };
+}
+
+/** Старая публикация копировала советы в акценты. Скрываем только точную копию всего списка. */
+export function getReadingGuideTakeaways(guide: ReadingGuide) {
+  const takeaways = (guide.key_takeaways ?? []).filter(Boolean);
+  if (!takeaways.length) return [];
+  const tips = [...new Set([guide.howToRead, ...(guide.before ?? [])].map(text => text?.trim()).filter(Boolean))];
+  const duplicate = takeaways.length === tips.length && takeaways.every((item, i) => item === tips[i]);
+  return duplicate ? [] : takeaways;
 }
 
 /** Смысловые блоки книги (Book.bookInsights) — структура см. backend bookInsights.schema */

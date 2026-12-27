@@ -512,6 +512,59 @@ describe("BookPageComic (Вариант B)", () => {
     expect(following(match, context)).toBe(true);
   });
 
+  it("показывает пункты гида без склеенного текста, даже когда старые поля пусты", () => {
+    const readingGuide = {
+      ...fullData.book.readingGuide!, target_audience: "", friction_points: "",
+      likes: [
+        { preference: "Любите мистику", reason: "На герое лежит заклятие." },
+        { preference: "Любите фольклор", reason: "В основе сюжета народные сказки." },
+      ],
+      friction: [
+        { preference: "Ждёте детектив", reason: "Интрига раскрыта в прологе." },
+        { preference: "Не любите серии", reason: "История продолжится во второй книге." },
+      ],
+    };
+    renderComic(makeProps({ data: { ...fullData, book: { ...fullData.book, readingGuide } } }));
+    for (const points of [readingGuide.likes, readingGuide.friction]) {
+      const list = screen.getByText(points[0].preference).closest("ul")!;
+      const items = within(list).getAllByRole("listitem");
+      expect(items).toHaveLength(2);
+      points.forEach(({ preference, reason }, index) => {
+        expect(items[index]).toHaveTextContent(preference);
+        expect(items[index]).toHaveTextContent(reason);
+      });
+    }
+  });
+
+  it("показывает «Как читать» и скрывает панель темпа при пустых шкалах", () => {
+    const readingGuide = {
+      ...fullData.book.readingGuide!, howToRead: "Следите за рассказчиком.", before: ["Сначала прочитайте первую книгу"],
+      reading_pace: "", difficulty: "", vibe: "",
+    };
+    renderComic(makeProps({ data: { ...fullData, book: { ...fullData.book, readingGuide } } }));
+    expect(screen.getByText("Как читать")).toBeVisible();
+    expect(screen.getByText("Следите за рассказчиком.")).toBeVisible();
+    expect(screen.queryByText("Темп и сложность")).toBeNull();
+    expect(screen.queryByText("Вайб")).toBeNull();
+    expect(screen.getByText(readingGuide.short_hook)).toBeVisible();
+  });
+
+  it("не выводит ноль вместо пустых советов по чтению", () => {
+    const readingGuide = { ...fullData.book.readingGuide!, howToRead: null, before: [] };
+    renderComic(makeProps({ data: { ...fullData, book: { ...fullData.book, readingGuide } } }));
+    const guide = within(screen.getByRole("region", { name: "Стоит ли читать?" }));
+    expect(guide.queryByText("Как читать")).toBeNull();
+    expect(guide.queryByText("0")).toBeNull();
+  });
+
+  it("не выдаёт список советов из старой публикации за ключевые акценты", () => {
+    const readingGuide = { ...fullData.book.readingGuide!, howToRead: null,
+      before: ["Начните с первой части."], key_takeaways: ["Начните с первой части."] };
+    renderComic(makeProps({ data: { ...fullData, book: { ...fullData.book, readingGuide } } }));
+    expect(screen.queryByText("Ключевые акценты")).toBeNull();
+    expect(screen.getAllByText("Начните с первой части.")).toHaveLength(1);
+  });
+
   it("блок «Книга» в hero, остальные — в рубрике, цитата под рубрикой", () => {
     renderComic(makeProps());
 

@@ -65,6 +65,9 @@ export function projectEditorial(data: EditorialPayload, previous: Previous = {}
   const claims = evidence?.claims ?? [];
   const statement = (c: typeof claims[number]) => [c.claim, c.basis].filter(Boolean).join(' — ');
   const format = (items: NonNullable<typeof guide>['likes']) => items?.map(i => [i.preference, i.reason].filter(Boolean).join(' — ')).join('; ');
+  const takeaways = clean(guide?.key_takeaways ?? []);
+  const hasGuide = guide && (guide.short_hook || guide.howToRead || guide.before?.length || guide.likes?.length || guide.friction?.length
+    || guide.target_audience || guide.friction_points || guide.not_recommended_for || takeaways.length);
   const book = {
     title, author: b.anonymous ? null : clean(b.authors ?? []).join(', '), authorId: authors.find(a => !a.position)?.authorId ?? null,
     searchTitles: clean([...(previous.searchTitles ?? []), previous.title, b.originalTitle, ...editorialInfo.alternateTitles]).filter(t => t !== title),
@@ -75,11 +78,11 @@ export function projectEditorial(data: EditorialPayload, previous: Previous = {}
     seriesId: series?.id ?? null, seriesOrder: series?.number ?? null,
     seriesRole: Object.values(SeriesRole).find(role => role === series?.role) ?? SeriesRole.main,
     editorialInfo, externalRatings: ratings(data, previous.externalRatings), readingProfile: publicProfile(data.dna),
-    readingGuide: guide && (guide.short_hook || guide.howToRead || guide.before?.length || guide.likes?.length || guide.friction?.length || guide.target_audience) ? {
+    readingGuide: hasGuide ? {
       short_hook: guide.short_hook || '', howToRead: guide.howToRead, likes: guide.likes, friction: guide.friction, before: guide.before,
       target_audience: format(guide.likes) || guide.target_audience || '', friction_points: format(guide.friction) || guide.friction_points || '',
       not_recommended_for: guide.not_recommended_for || '', reading_pace: guide.reading_pace || '', difficulty: guide.difficulty || '',
-      vibe: guide.vibe || '', key_takeaways: clean([guide.howToRead, ...(guide.before ?? guide.key_takeaways ?? [])]),
+      vibe: guide.vibe || '', key_takeaways: takeaways,
     } : null,
     contextChain: (data.contextChain ?? []).map(({ title, text, icon, quoteKind, sources }) => ({ title, text, icon, quoteKind, sources: links(sources) })),
     bookInsights: insights ? {

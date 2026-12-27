@@ -1,6 +1,6 @@
 // src/pages/BookPage/BookReadingGuide.test.tsx
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { BookReadingGuide } from "./BookReadingGuide";
 import type { ReadingGuide } from "@/lib/bookApi";
 
@@ -21,6 +21,74 @@ const guide: ReadingGuide = {
 };
 
 describe("BookReadingGuide", () => {
+  it("не повторяет старые советы в акцентах и сохраняет отличающийся список", () => {
+    const howToRead = "Не спешите.";
+    const before = ["Начните с первой части."];
+    const legacy = { ...guide, howToRead, before, key_takeaways: [howToRead, ...before] };
+    const { rerender } = render(<BookReadingGuide guide={legacy} />);
+    expect(screen.queryByText("Ключевые акценты")).toBeNull();
+    expect(screen.getAllByText(howToRead)).toHaveLength(1);
+    expect(screen.getAllByText(before[0])).toHaveLength(1);
+
+    rerender(<BookReadingGuide guide={{ ...legacy, key_takeaways: ["Конфликт поколений", "Роль памяти"] }} />);
+    expect(screen.getByText("Ключевые акценты")).toBeVisible();
+    expect(screen.getByText("Роль памяти")).toBeVisible();
+  });
+
+  it("разделяет рекомендации и предостережения на пункты с пояснениями без дублирования старого текста", () => {
+    const likes = [
+      { preference: "Если важны обе точки зрения", reason: "Кейд и Стейси рассказывают по очереди." },
+      { preference: "Если нравятся флешбэки", reason: "Прошлое контрастирует с настоящим." },
+      { preference: "Если ищете тёмный роман", reason: "Тон мрачнее, чем в первой книге." },
+      { preference: "Если интересен второй шанс", reason: "Героям мешают обиды." },
+    ];
+    const friction = [
+      { preference: "Если любите линейный сюжет", reason: "Действие перемещается во времени." },
+      { preference: "Если предпочитаете спокойную прозу", reason: "Герои часто ссорятся." },
+    ];
+    render(<BookReadingGuide guide={{ ...guide, likes, friction }} />);
+
+    for (const [title, points] of [["Кому понравится", likes], ["Кому пропустить", friction]] as const) {
+      const card = screen.getByRole("heading", { name: title }).parentElement!;
+      const items = within(card).getAllByRole("listitem");
+      expect(items).toHaveLength(points.length);
+      points.forEach(({ preference, reason }, i) => {
+        expect(within(items[i]).getByText(preference, { selector: "strong" })).toBeVisible();
+        expect(within(items[i]).getByText(reason, { selector: "p" })).toBeVisible();
+      });
+    }
+    expect(screen.queryByText(guide.target_audience)).toBeNull();
+    expect(screen.queryByText(guide.friction_points)).toBeNull();
+  });
+
+  it("рендерит «Как читать» и «Что знать до чтения», скрывает пустые параметры чтения", () => {
+    render(<BookReadingGuide guide={{ ...guide, howToRead: "Следите за рассказчиком.", before: ["Сначала прочитайте первую книгу"], reading_pace: "", difficulty: "" }} />);
+    expect(screen.getByText("Как читать")).toBeVisible();
+    expect(screen.getByText("Следите за рассказчиком.")).toBeVisible();
+    expect(screen.getByText("Что знать до чтения")).toBeVisible();
+    expect(screen.getByText("Сначала прочитайте первую книгу")).toBeVisible();
+    expect(screen.queryByText("Параметры чтения")).toBeNull();
+  });
+
+  it("показывает предостережения без старого текста и сохраняет старое описание для пустого likes", () => {
+    const { container } = render(<BookReadingGuide guide={{
+      ...guide, likes: [], friction_points: "",
+      friction: [{ preference: "Если важна хронология", reason: "Главы идут вразнобой." }],
+    }} />);
+    expect(screen.getByText(guide.target_audience)).toBeVisible();
+    expect(screen.getByText("Главы идут вразнобой.")).toBeVisible();
+    expect(container.querySelector('[data-mascot="reading-guide"]')).toBeInTheDocument();
+  });
+
+  it("оставляет одну карточку без маскота, если есть только предостережения", () => {
+    const { container } = render(<BookReadingGuide guide={{
+      ...guide, target_audience: "", friction_points: "", friction: [], not_recommended_for: "Тем, кто ждёт экшена.",
+    }} />);
+    expect(screen.getByText("Тем, кто ждёт экшена.")).toBeVisible();
+    expect(screen.queryByText("Кому понравится")).toBeNull();
+    expect(container.querySelector('[data-mascot="reading-guide"]')).toBeNull();
+  });
+
   it("рендерит все секции паспорта", () => {
     render(<BookReadingGuide guide={guide} />);
     expect(screen.getByText(/стоит ли читать/i)).toBeInTheDocument();

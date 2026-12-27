@@ -4,7 +4,8 @@
 // Рендерится ТОЛЬКО при заполненном паспорте; без него страница не меняется.
 // ВАЖНО для SEO: текст блока попадает в пререндер-HTML.
 import { Clock, Compass, CheckCircle2, XCircle, Brain, BookOpen, Rabbit, Squirrel, Turtle } from "lucide-react";
-import type { ReadingGuide } from "@/lib/bookApi";
+import { getReadingGuideAudience, getReadingGuideTakeaways, type ReadingGuide } from "@/lib/bookApi";
+import { AudienceText } from "./AudienceText";
 
 export type ReadingPace = "быстрый" | "размеренный" | "медленный" | string;
 export type Difficulty = "легко" | "средне" | "сложно" | string;
@@ -239,29 +240,30 @@ function TakeawaysCard({ takeaways }: { takeaways: string[] }) {
 }
 
 function AudienceCard({ guide }: { guide: ReadingGuide }) {
-  const antiAudience = guide.friction_points || guide.not_recommended_for;
-  const hasAnti = Boolean(antiAudience);
+  const { likes, friction, hasBoth } = getReadingGuideAudience(guide);
+  if (!likes && !friction) return null;
+  const textClass = "bp-font-body text-[15px] leading-[22px] text-(--bp-on-surface-variant)";
 
   return (
     <div
-      className={`grid items-center gap-4 md:gap-5 ${
-        hasAnti ? "grid-cols-1 md:grid-cols-[1fr_auto_1fr]" : "grid-cols-1"
+      className={`grid items-start gap-4 md:gap-5 ${
+        hasBoth ? "grid-cols-1 md:grid-cols-[1fr_auto_1fr]" : "grid-cols-1"
       }`}
     >
-      <div className={`${CARD} flex flex-col gap-2 p-4 md:p-5`}>
-        <h3 className="flex items-center gap-2 bp-font-title text-[16px] font-bold leading-6 text-(--bp-on-surface)">
-          <CheckCircle2 className="h-5 w-5 text-emerald-400" />
-          Кому понравится
-        </h3>
-        <p className="bp-font-body text-[15px] leading-[22px] text-(--bp-on-surface-variant)">
-          {guide.target_audience}
-        </p>
-      </div>
+      {likes && (
+        <div className={`${CARD} flex flex-col gap-2 p-4 md:p-5`}>
+          <h3 className="flex items-center gap-2 bp-font-title text-[16px] font-bold leading-6 text-(--bp-on-surface)">
+            <CheckCircle2 className="h-5 w-5 text-emerald-400" />
+            Кому понравится
+          </h3>
+          <AudienceText value={likes} className={textClass} />
+        </div>
+      )}
 
       {/* Маскот «раздвигает» блоки — только desktop, на мобиле скрыт.
           Декоративный background-image (без <img>), чтобы Google не выбирал
           квадратного маскота миниатюрой выдачи вместо обложки книги. */}
-      {hasAnti && (
+      {hasBoth && (
         <div
           data-mascot="reading-guide"
           aria-hidden="true"
@@ -270,16 +272,41 @@ function AudienceCard({ guide }: { guide: ReadingGuide }) {
         />
       )}
 
-      {hasAnti && (
+      {friction && (
         <div className={`${CARD} flex flex-col gap-2 p-4 md:p-5`}>
           <h3 className="flex items-center gap-2 bp-font-title text-[16px] font-bold leading-6 text-(--bp-on-surface)">
             <XCircle className="h-5 w-5 text-rose-400" />
             Кому пропустить
           </h3>
-          <p className="bp-font-body text-[15px] leading-[22px] text-(--bp-on-surface-variant)">
-            {antiAudience}
-          </p>
+          <AudienceText value={friction} className={textClass} />
         </div>
+      )}
+    </div>
+  );
+}
+
+function HowToCard({ guide }: { guide: ReadingGuide }) {
+  const before = (guide.before ?? []).filter(Boolean);
+  if (!guide.howToRead?.trim() && !before.length) return null;
+  return (
+    <div className={`${CARD} flex flex-col gap-3 p-4 md:p-6`}>
+      <span className="bp-font-label text-[12px] font-bold uppercase tracking-[0.04em] text-(--bp-primary)">
+        Как читать
+      </span>
+      {guide.howToRead?.trim() && (
+        <p className="bp-font-body text-[15px] leading-[22px] text-(--bp-on-surface)">{guide.howToRead}</p>
+      )}
+      {!!before.length && (
+        <>
+          <span className="bp-font-label text-[12px] font-bold uppercase tracking-[0.04em] text-(--bp-on-surface-variant)">
+            Что знать до чтения
+          </span>
+          <ul className="list-disc pl-5 bp-font-body text-[14px] leading-[20px] text-(--bp-on-surface-variant)">
+            {before.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );
@@ -288,7 +315,7 @@ function AudienceCard({ guide }: { guide: ReadingGuide }) {
 // ─── Основной компонент ─────────────────────────────────────────────────────
 
 export function BookReadingGuide({ guide, className }: BookReadingGuideProps) {
-  const takeaways = guide.key_takeaways.filter(Boolean);
+  const takeaways = getReadingGuideTakeaways(guide);
 
   return (
     <section
@@ -300,8 +327,9 @@ export function BookReadingGuide({ guide, className }: BookReadingGuideProps) {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:gap-5">
         <VibeCard guide={guide} />
         <TakeawaysCard takeaways={takeaways} />
-        <MetricsCard guide={guide} />
+        {(guide.reading_pace.trim() || guide.difficulty.trim()) && <MetricsCard guide={guide} />}
       </div>
+      <HowToCard guide={guide} />
       <AudienceCard guide={guide} />
     </section>
   );
