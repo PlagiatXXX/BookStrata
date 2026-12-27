@@ -19,6 +19,13 @@ describe("buildPrompt", () => {
     expect(JSON.parse(json)).toEqual(input);
   });
 
+  it("№6: не требует источники персонажей в промпте", () => {
+    const prompt = buildPrompt(6, { id: "42" });
+    expect(prompt).not.toContain('"sources":[{"title":"…","url":"прямая ссылка","scope":"материал и что он подтверждает"}]');
+    expect(prompt).not.toContain("Обоснуй черты и связи в scope соответствующего источника");
+    expect(prompt).toContain('"quote":null}');
+  });
+
   it("№3: каждая ось обязательна, слабая уверенность — preliminary, а не null", () => {
     const prompt = buildPrompt(3, { id: "42" });
     expect(prompt).toContain('"value":50,"level":"preliminary"');

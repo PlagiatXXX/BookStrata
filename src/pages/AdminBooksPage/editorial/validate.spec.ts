@@ -147,6 +147,16 @@ describe('Формат редакторского обмена', () => {
     }
   });
 
+  it('не требует источники персонажа, но проверяет их при наличии', () => {
+    const hero = { key: 'a', name: 'А', originalName: null, aliases: [], privateAliases: [], role: 'main',
+      description: 'Герой', traits: [], quote: null, relations: [] };
+    const run = (character: object) => validateResponse(6, withFacts, JSON.stringify({ ...base,
+      characters: [character] }));
+    expect(run(hero).status).toBe('valid');
+    expect(run({ ...hero, sources: [] }).status).toBe('valid');
+    expect(run({ ...hero, sources: [{ title: 'Текст' }] }).status).not.toBe('valid');
+  });
+
   it('шаг 3: ось обязана иметь числовое значение, insufficient не принимается', () => {
     const run = (d: object) => validateResponse(3, inputs[2], JSON.stringify({ ...base, dna: d }));
     expect(run({ ...dna, pace: { ...axis, value: 0 } }).status).toBe('valid');

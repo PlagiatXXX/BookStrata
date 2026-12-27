@@ -111,19 +111,17 @@ describe("Рабочее место редактора", () => {
     expect(unloadBlocked()).toBe(true);
   });
 
-  it("позволяет вручную заполнить источники персонажа", async () => {
+  it("не показывает и не требует источники персонажа", async () => {
     const { user } = setup();
     await user.click(await screen.findByRole("button", { name: /Персонажи/ }));
-    await user.click(screen.getByText("Источники персонажа"));
-    await user.click(screen.getByText("Добавить источник персонажа"));
-    fireEvent.change(screen.getByLabelText("Источник"), { target: { value: "Goodreads" } });
-    fireEvent.change(screen.getByLabelText("Ссылка"), { target: { value: "https://example.org/character" } });
-    fireEvent.change(screen.getByLabelText("Что изучено"), { target: { value: "Описание героя" } });
+    expect(screen.queryByText("Источники персонажа")).toBeNull();
+    await user.click(screen.getByText("Добавить персонажа"));
+    fireEvent.change(screen.getAllByLabelText("Имя").at(-1)!, { target: { value: "Новый герой" } });
     await user.click(screen.getByText("Сохранить черновик"));
     await waitFor(() => expect(saveEditorialDraft).toHaveBeenCalled());
-    expect(vi.mocked(saveEditorialDraft).mock.calls[0][1].payload.characters?.[0].sources).toMatchObject([
-      { title: "Goodreads", url: "https://example.org/character", scope: "Описание героя" },
-    ]);
+    const added = vi.mocked(saveEditorialDraft).mock.calls[0][1].payload.characters?.at(-1);
+    expect(added).toMatchObject({ name: "Новый герой" });
+    expect(added).not.toHaveProperty("sources");
   });
   it("позволяет вручную отметить изученный источник для проверки паспорта", async () => {
     const { user } = setup();
