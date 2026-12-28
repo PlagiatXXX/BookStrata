@@ -24,6 +24,7 @@ const { mockTx, mockPrisma } = vi.hoisted(() => {
   };
 
   const prisma = {
+    $queryRaw: vi.fn().mockResolvedValue([]),
     character: {
       findMany: vi.fn(),
     },
@@ -261,7 +262,17 @@ describe("characters.service", () => {
       expect(mockPrisma.character.findMany).not.toHaveBeenCalled();
     });
 
+    it('отбирает точное имя и псевдонимы до лимита: частичные совпадения не вытесняют Май', async () => {
+      const people = ['Майкл', 'Майя', 'Май', 'Мария'].map((name, id) => ({ id, name,
+        aliases: name === 'Мария' ? ['Май'] : [], slug: String(id), traits: [], universeSlug: null, books: [], _count: { books: 1 } }));
+      mockPrisma.$queryRaw.mockResolvedValueOnce([{ id: 2 }, { id: 3 }]);
+      mockPrisma.character.findMany.mockImplementationOnce(({ where, take }) =>
+        people.filter(p => !where.id || where.id.in.includes(p.id)).slice(0, take));
+      expect((await searchCharacters('май', 2)).map(p => p.name)).toEqual(['Май', 'Мария']);
+    });
+
     it("возвращает найденных героев с bookCount и учитывает limit", async () => {
+      mockPrisma.$queryRaw.mockResolvedValueOnce([{ id: 1 }]);
       mockPrisma.character.findMany.mockResolvedValue([
         {
           id: 1,
@@ -271,6 +282,7 @@ describe("characters.service", () => {
           universeSlug: "the-witcher",
           traits: ["стоический"],
           _count: { books: 7 },
+          books: [{ book: { authorId: 7, author: 'Автор', seriesId: 8 } }],
         },
       ]);
 
@@ -279,12 +291,7 @@ describe("characters.service", () => {
       expect(mockPrisma.character.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           take: 5,
-          where: {
-            OR: [
-              { name: { contains: "Геральт", mode: "insensitive" } },
-              { aliases: { has: "Геральт" } },
-            ],
-          },
+          where: { id: { in: [1] } },
         }),
       );
 
@@ -297,11 +304,13 @@ describe("characters.service", () => {
           universeSlug: "the-witcher",
           traits: ["стоический"],
           bookCount: 7,
+          contexts: [{ authorId: 7, author: 'Автор', seriesId: 8 }],
         },
       ]);
     });
 
     it("клампит limit в диапазон [1, 50]", async () => {
+      mockPrisma.$queryRaw.mockResolvedValue([{ id: 1 }]);
       mockPrisma.character.findMany.mockResolvedValue([]);
 
       await searchCharacters("Геральт", 0);
@@ -496,6 +505,19 @@ describe("characters.service", () => {
         ],
         skipDuplicates: true,
       });
+    });
+
+    it.each([{ aliases: ['Май'] }, { aliases: [] }])('сохраняет выбранный псевдоним только в этой книге, не меняя каталог ($aliases)', async ({ aliases }) => {
+      const person = { id: 42, slug: 'michael', name: 'Майкл', aliases, traits: [], universeSlug: 'night' };
+      mockTx.character.findUnique.mockResolvedValue(person);
+      mockTx.character.update.mockResolvedValue(person);
+      mockTx.bookCharacter.create.mockResolvedValue({ id: 51, characterId: 42 });
+      mockPrisma.bookCharacter.findMany.mockResolvedValue([]);
+      await replaceBookCharacters(10, [makeInput({ characterId: 42, name: 'Май', aliases: ['М.'], universeSlug: 'other' })]);
+      expect(mockTx.bookCharacter.create).toHaveBeenCalledWith({ data: expect.objectContaining({
+        bookId: 10, characterId: 42, displayName: 'Май', publicAliases: ['М.'],
+      }) });
+      expect(mockTx.character.update).not.toHaveBeenCalled();
     });
 
     it("без characterId не привязывает по имени — создаёт нового героя", async () => {
@@ -779,6 +801,27 @@ describe("characters.service", () => {
           universeSlug: "the-witcher",
           traits: [...existingTraits, "Trait 20"],
         },
+      });
+    });
+
+    it('для связи предпочитает имя в этом томе каталожному имени другого героя', async () => {
+      const people = [
+        { id: 42, name: 'Майкл', aliases: ['Май'] },
+        { id: 43, name: 'Майкл', aliases: [] },
+        { id: 44, name: 'Иван', aliases: [] },
+      ];
+      for (const person of people) {
+        mockTx.character.findUnique.mockResolvedValueOnce({ ...person, traits: [], universeSlug: null });
+        mockTx.bookCharacter.create.mockResolvedValueOnce({ id: 100 + person.id, characterId: person.id });
+      }
+      mockPrisma.bookCharacter.findMany.mockResolvedValue([]);
+      await replaceBookCharacters(10, people.map(({ id, name }) => makeInput({
+        characterId: id, name: id === 42 ? 'Май' : name, aliases: [], traits: [], universeSlug: null,
+        relations: id === 44 ? [{ targetName: 'Майкл', label: 'брат' }, { targetName: 'Май', label: 'друг' }] : [],
+      })));
+      expect(mockTx.bookCharacterRelation.createMany).toHaveBeenCalledWith({
+        data: [{ fromId: 144, toId: 143, label: 'брат' }, { fromId: 144, toId: 142, label: 'друг' }],
+        skipDuplicates: true,
       });
     });
 

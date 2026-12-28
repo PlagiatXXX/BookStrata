@@ -97,7 +97,10 @@ export const bookCharacterInputSchema = z.preprocess(
 
 export type BookCharacterInput = z.infer<typeof bookCharacterInputSchema>;
 
-export const bookCharactersListSchema = z.array(bookCharacterInputSchema).max(20);
+export const bookCharactersListSchema = z.array(bookCharacterInputSchema).max(20).refine(items => {
+  const ids = items.flatMap(item => item.characterId ? [item.characterId] : []);
+  return new Set(ids).size === ids.length;
+}, 'Персонаж каталога выбран несколько раз');
 
 /** Парсит и валидирует JSON-массив персонажей из ответа ИИ. */
 export function sanitizeAndParseAiCharacters(raw: string): BookCharacterInput[] {

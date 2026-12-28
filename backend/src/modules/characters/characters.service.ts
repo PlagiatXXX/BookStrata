@@ -3,6 +3,8 @@ import type { Character, Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { slugify } from "../../lib/slug.js";
 import { lockLegacyBook } from '../books/legacyWrite.js';
+import { exactCharacterIds } from './characterLookup.js';
+import { characterName, type CharacterBookContext } from '../../shared/editorial/characterMatch.js';
 import type { BookCharacterInput, CharacterRoleValue } from "./characters.schema.js";
 
 export interface BookCharacterRelationView {
@@ -33,6 +35,7 @@ export interface BookCharacterView {
 }
 
 export interface AdminCharacterSearchItem {
+  contexts?: CharacterBookContext[];
   id: number;
   slug: string;
   name: string;
@@ -307,13 +310,10 @@ export async function searchCharacters(
 
   const safeLimit = Math.min(Math.max(1, limit), 50);
 
+  const ids = await exactCharacterIds(prisma, [trimmed]);
+  if (!ids.length) return [];
   const characters = await prisma.character.findMany({
-    where: {
-      OR: [
-        { name: { contains: trimmed, mode: "insensitive" } },
-        { aliases: { has: trimmed } },
-      ],
-    },
+    where: { id: { in: ids } },
     take: safeLimit,
     orderBy: [{ books: { _count: "desc" } }, { name: "asc" }],
     select: {
@@ -323,6 +323,9 @@ export async function searchCharacters(
       aliases: true,
       universeSlug: true,
       traits: true,
+      books: { where: { book: { mergedIntoId: null } }, select: {
+        book: { select: { authorId: true, author: true, seriesId: true } },
+      } },
       _count: {
         select: { books: true },
       },
@@ -337,6 +340,7 @@ export async function searchCharacters(
     universeSlug: ch.universeSlug,
     traits: ch.traits,
     bookCount: ch._count.books,
+    contexts: ch.books.map(link => link.book),
   }));
 }
 
@@ -379,6 +383,7 @@ export async function replaceBookCharacters(
 
     const seenCharacterIds = new Set<number>();
     const nameToBookCharId = new Map<string, number>();
+    const catalogNameToBookCharId = new Map<string, number>();
     const aliasToBookCharId = new Map<string, number>();
     const pendingRelations: PendingCharacterRelations[] = [];
     let createdOrder = 0;
@@ -393,9 +398,15 @@ export async function replaceBookCharacters(
         continue;
       }
 
-      const character = existing
-        ? await updateCharacterIfNeeded(tx, existing, item)
-        : await createNewCharacter(tx, item);
+      // Имя из конкретной книги не должно менять общую карточку, даже если
+      // выбранный ранее псевдоним уже исчез из каталога.
+      const localName = existing && characterName(item.name) !== characterName(existing.name);
+      let character = existing;
+      if (!character) {
+        character = await createNewCharacter(tx, item);
+      } else if (!localName) {
+        character = await updateCharacterIfNeeded(tx, character, item);
+      }
 
       seenCharacterIds.add(character.id);
 
@@ -403,6 +414,7 @@ export async function replaceBookCharacters(
         data: {
           bookId,
           characterId: character.id,
+          ...(localName && { displayName: item.name, publicAliases: mergeUniqueStrings([], item.aliases) }),
           role: item.role,
           summary: item.summary,
           quote: item.quote ?? null,
@@ -418,8 +430,8 @@ export async function replaceBookCharacters(
       }
 
       const charNameKey = character.name.trim().toLowerCase();
-      if (charNameKey && !nameToBookCharId.has(charNameKey)) {
-        nameToBookCharId.set(charNameKey, created.id);
+      if (localName && charNameKey && !catalogNameToBookCharId.has(charNameKey)) {
+        catalogNameToBookCharId.set(charNameKey, created.id);
       }
 
       for (const alias of [...item.aliases, ...character.aliases]) {
@@ -434,9 +446,10 @@ export async function replaceBookCharacters(
       }
     }
 
+    // В связях имя из этого тома важнее каталожного имени и любого псевдонима.
     const relationData = buildBookCharacterRelations(
       pendingRelations,
-      nameToBookCharId,
+      new Map([...catalogNameToBookCharId, ...nameToBookCharId]),
       aliasToBookCharId,
     );
 

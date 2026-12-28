@@ -95,6 +95,37 @@ describe("Ручное сопоставление с каталогом", () => 
     expect(change).toHaveBeenCalledExactlyOnceWith({ book: { ...book, authorIds: [14], authorId: 14 } });
   });
 
+  it.each([['Май', 'Майкл'], ['Майкл', 'Майкл Крист'], ['Марк', 'Ремарк']])(
+    'не предлагает связывать «%s» и «%s» по фрагменту имени даже в одной вселенной', async (name, longer) => {
+      const change = setup('characters', { characters: [{ key: 'a', name, universeSlug: 'night' }] });
+      vi.mocked(apiClient.get).mockResolvedValue({ items: [
+        { id: 3, name: longer, universeSlug: 'night', aliases: [], traits: [], bookCount: 2 },
+        { id: 4, name: 'Другой', universeSlug: 'night', aliases: [longer], traits: [], bookCount: 1 },
+      ] });
+      fireEvent.click(screen.getByText('Сопоставление с каталогом'));
+      click('Найти: персонаж 1');
+      expect(await screen.findByText(/Ничего не найдено/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Связать:/ })).not.toBeInTheDocument();
+      expect(change).not.toHaveBeenCalled();
+    },
+  );
+
+  it('отмечает точный псевдоним и ждёт явного выбора, не меняя имя в книге', async () => {
+    const hero = { key: 'a', name: 'Май', universeSlug: 'night' };
+    const change = setup('characters', { characters: [hero] });
+    vi.mocked(apiClient.get).mockResolvedValue({ items: [
+      { id: 3, name: 'Майкл', universeSlug: 'night', aliases: [' МАЙ '], traits: [], bookCount: 2 },
+      { id: 4, name: 'Майя', universeSlug: 'night', aliases: [], traits: [], bookCount: 1 },
+    ] });
+    fireEvent.click(screen.getByText('Сопоставление с каталогом'));
+    click('Найти: персонаж 1');
+    expect(await screen.findByText(/совпал псевдоним/i)).toBeInTheDocument();
+    expect(screen.queryByText('Майя')).not.toBeInTheDocument();
+    expect(change).not.toHaveBeenCalled();
+    click('Связать: Майкл (№3)');
+    expect(change).toHaveBeenCalledWith({ characters: [{ ...hero, characterId: 3 }] });
+  });
+
   it("сохраняет карточку тома, связи и словарь; не привязывает двух героев к одной записи", async () => {
     const hero = { key: "a", name: "Лиса", originalName: "Fox", aliases: ["Лисичка"],
       privateAliases: ["Княжна"], relations: [{ to: "b", label: "сосед" }], description: "В лесу", universeSlug: "forest" };
@@ -123,7 +154,7 @@ describe("Ручное сопоставление с каталогом", () => 
   it("оставляет ошибку поиска в блоке, скрывает прежний результат при правке запроса и не повторяет запрос сам", async () => {
     const change = setup("characters");
     vi.mocked(apiClient.get).mockRejectedValueOnce(new Error("Нет сети"))
-      .mockResolvedValueOnce({ items: [{ id: 2, name: "Собака", aliases: [], traits: [], bookCount: 1 }] })
+      .mockResolvedValueOnce({ items: [{ id: 2, name: "Собака", aliases: ['Каштанка'], traits: [], bookCount: 1 }] })
       .mockResolvedValueOnce({ items: [] });
     fireEvent.click(screen.getByText("Сопоставление с каталогом"));
     click("Найти: персонаж 1");

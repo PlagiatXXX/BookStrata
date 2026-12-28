@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listAdminAuthors } from "@/lib/adminAuthorsApi";
 import { searchAdminCharacters } from "@/lib/adminBooksApi";
 import { createAdminSeries, listAdminSeries } from "@/lib/seriesApi";
+import { characterMatch } from '../../../../backend/src/shared/editorial/characterMatch';
 
 export type CatalogKind = "author" | "series" | "character";
 
@@ -37,9 +38,13 @@ async function search(kind: CatalogKind, q: string, page: number): Promise<{ ite
   }
   const { items } = await searchAdminCharacters(q);
   return {
-    items: items.map(({ id, name, aliases, traits, universeSlug, bookCount }) => ({ id, name,
-      details: [universeSlug, aliases.join(", "), traits.join(", "), `Книг: ${bookCount}`].filter(Boolean).join(" · "),
-    })),
+    items: items.flatMap(item => {
+      const match = characterMatch(q, item);
+      if (!match) return [];
+      const { id, name, aliases, traits, universeSlug, bookCount } = item;
+      return [{ id, name, details: [match === 'alias' && `Совпал псевдоним «${q}»`, universeSlug,
+        aliases.join(', '), traits.join(', '), `Книг: ${bookCount}`].filter(Boolean).join(' · ') }];
+    }),
     more: false,
   };
 }

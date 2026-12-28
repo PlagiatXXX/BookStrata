@@ -19,6 +19,14 @@ function makeCharacter(overrides: Record<string, unknown> = {}) {
 }
 
 describe("characters.schema", () => {
+  it('отклоняет повторную привязку одного ID до замены персонажей, но разрешает двух новых тёзок', () => {
+    expect(bookCharactersListSchema.safeParse([
+      makeCharacter({ characterId: 42, name: 'Майкл' }), makeCharacter({ characterId: 42, name: 'Май' }),
+    ]).success).toBe(false);
+    expect(bookCharactersListSchema.safeParse([
+      makeCharacter({ characterId: null, name: 'Майкл' }), makeCharacter({ characterId: null, name: 'Майкл' }),
+    ]).success).toBe(true);
+  });
   it("валидирует quote: тримит, пустую строку превращает в null, длинную отклоняет", () => {
     expect(
       bookCharacterInputSchema.parse(makeCharacter({ quote: "  «В этом клубе правда дороже жизни.»  " }))
