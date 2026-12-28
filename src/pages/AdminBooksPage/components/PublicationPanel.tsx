@@ -33,13 +33,14 @@ export function PublicationPanel({ data, review, main, change, recheck }: Props)
   const { book, dna } = data;
   const view = reviewOverview(data, current.id);
   const changes = publicationChanges(data, view);
-  const pending = view.facts.filter(f => !f.verified).map(f => f.path);
+  const pending = view.facts.filter(f => !f.verified && !f.item.hidden).map(f => f.path);
+  const chain = data.contextChain ?? [];
   const focus = [...new Set([...changes.map(item => item.path), ...pending])];
   const notices = preview?.notices.map(({ path, message }) => path ? `${reviewLabel(path, data)}: ${message}` : message) ?? review.warnings;
   const warnings = [...new Set([...notices, ...view.alerts.map(decision)].filter(Boolean).map(line => publicationText(line, data)))];
   const axes = dnaCount(data);
   const excluded = preview ? [
-    ...preview.excludedFacts.map(title => `Факт «${title}» — нет подтверждения №7`),
+    ...preview.excludedFacts.map(title => `«${title}» — останется в редакторе`),
     !preview.dna && axes && `Неполный профиль ДНК: ${axes} из 6`,
     dna?.analysis?.trim() && (!dna.analysisPublic || !preview.dna) && 'Внутренний анализ ДНК',
     !book.series?.id && book.series?.name && `Ссылка на цикл «${book.series.name}»`,
@@ -53,6 +54,7 @@ export function PublicationPanel({ data, review, main, change, recheck }: Props)
     </div>
     {!!warnings.length && <section className="space-y-2 border-l-2 border-[var(--collection-primary)] pl-4">
       <h3 className="font-semibold">Требует внимания · {warnings.length}</h3>
+      <p className="text-sm text-[var(--ink-1)]">Можно оставить всё как есть. Ваше подтверждение действует только для этой публикации.</p>
       <NoticeList messages={warnings} />
     </section>}
     {!!(book.series?.name || book.series?.originalName) && !book.series.id && <div className="space-y-2">
@@ -77,6 +79,20 @@ export function PublicationPanel({ data, review, main, change, recheck }: Props)
         <li>Смысловые блоки: {preview.insights}</li>
         <li>Персонажи: {preview.characters} · Связи: {preview.relations}</li>
       </ul>
+      {chain.some(item => item.title?.trim() || item.text?.trim()) && <fieldset className="min-w-0 text-sm">
+        <legend className="font-medium">Факты и цитаты на странице книги</legend>
+        <p className="my-1 text-[var(--ink-1)]">Снимите отметку, чтобы оставить материал только в редакторе.</p>
+        {chain.map((item, index) => {
+          if (!item.title?.trim() && !item.text?.trim()) return null;
+          const title = item.title?.trim() || item.text?.trim();
+          return <label key={index} className="flex min-h-10 items-center gap-2">
+            <input type="checkbox" aria-label={`Публиковать: ${title}`} className="accent-[var(--collection-primary)]"
+              checked={!item.hidden} onChange={event => change({ contextChain: chain.map((entry, i) => i === index
+                ? { ...entry, hidden: !event.target.checked } : entry) })} />
+            <span>{title}</span>
+          </label>;
+        })}
+      </fieldset>}
       {preview.series && <p className="text-sm">Цикл: <a className="underline" target="_blank" rel="noopener noreferrer"
         href={`/series/${encodeURIComponent(preview.series.slug)}`}>{preview.series.name}</a>
         {book.series?.number != null && ` · №${book.series.number}`}{preview.series.author && ` · ${preview.series.author.name}`}

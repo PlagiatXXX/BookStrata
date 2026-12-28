@@ -1,9 +1,8 @@
 import type { EditorialPayload } from "@/lib/adminBooksApi";
-import { sourcePolicyIssue } from "@/lib/sourcePolicy";
 import { parseResponseJson, validateResponse, type ValidationError, type ValidationResult } from "../../../../shared/editorial/validate";
-import { factLimitErrors } from "../../../../backend/src/shared/editorial/factLimits";
+import { privateNameConflicts } from "../../../../backend/src/shared/editorial/characterRules";
 import { sectionPath, sections, suggestedStatus, type Section } from "./progress";
-import { characterPath, characterSelection, replaceCharacters, selectedCharacters } from "./characterSelection";
+import { characterPath, characterSelection, reconcileCharacterKeys, replaceCharacters, selectedCharacters } from "./characterSelection";
 
 export type ImportStep = 1 | 2 | 3 | 4 | 5 | 6;
 export type ImportSection = Exclude<Section, "review">;
@@ -191,13 +190,6 @@ function proposal(path: string, current: unknown, value: unknown) {
   return protectEmpty(current, value);
 }
 
-function checkFactSources(items: FactSelection["items"], errors: ValidationError[]) {
-  items.forEach(({ path, value }) => value.sources?.forEach((source, j) => {
-    const issue = source.url && sourcePolicyIssue(source.url);
-    if (issue) errors.push({ path: `${path}.sources[${j}].url`, message: issue });
-  }));
-}
-
 function validateFacts(input: Dict, raw: string): ValidationResult & { facts?: FactSelection } {
   const checked = validateResponse(4, input, raw);
   const { errors } = checked;
@@ -211,35 +203,36 @@ function validateFacts(input: Dict, raw: string): ValidationResult & { facts?: F
 
   // Индексы для сверки и исправлений всегда относятся к исходному ответу.
   const valid = ({ path }: { path: string }) => !errors.some(error => within(error.path, path));
-  const candidates = chain.map((value, i) => ({ path: `contextChain[${i}]`, value })).filter(valid);
-  const clean = errors.length ? validateResponse(4, input, JSON.stringify({ ...doc, contextChain: candidates.map(item => item.value) })) : checked;
+  const items = chain.map((value, i) => ({ path: `contextChain[${i}]`, value })).filter(valid);
+  const clean = errors.length ? validateResponse(4, input, JSON.stringify({ ...doc, contextChain: items.map(item => item.value) })) : checked;
   if (clean.status !== "valid") return rejected;
-  checkFactSources(candidates, errors);
-  const items = candidates.filter(valid);
   if (!items.length && errors.length) return rejected;
   return { ...clean, status: errors.length ? "partial" : "valid", errors,
     groups: { ...clean.groups, contextChain: items.map(item => item.value) }, facts: { input, doc, items } };
 }
 
-function checkPublicData(groups: Dict, errors: ValidationError[], data: EditorialPayload) {
-  const heroes = groups.characters as EditorialPayload["characters"];
-  if (!heroes?.length) return;
+function prepareCharacters(groups: Dict, errors: ValidationError[], data: EditorialPayload) {
+  const incoming = groups.characters as EditorialPayload["characters"];
+  if (!incoming?.length) return;
+  const heroes = reconcileCharacterKeys(data.characters ?? [], incoming);
+  if (typeof heroes === "string") {
+    errors.push({ path: "characters", message: heroes });
+    return;
+  }
+  groups.characters = heroes;
   for (const lock of data.locks ?? []) {
     const match = /^characters\[(\d+)\]/.exec(lock);
     if (!match) continue;
     const index = Number(match[1]);
-    if (data.characters?.[index]?.key !== heroes[index]?.key) {
-      errors.push({ path: "characters", message: `Сверьте ключи и порядок персонажей: закреплённое поле ${lock} относится к другой строке.` });
-      break;
-    }
+    const prior = data.characters?.[index];
+    if (prior?.key && prior.key === heroes[index]?.key) continue;
+    // При правке одного только закреплённого имени редактор может оставить его из черновика.
+    if (prior && lock === `characters[${index}].name` && equal(prior, { ...incoming[index], name: prior.name })
+      && !heroes.some(item => item.key === prior.key)) continue;
+    errors.push({ path: "characters", message: `Сверьте ключи и порядок персонажей: закреплённое поле персонажа «${prior?.name ?? index + 1}» относится к другой строке. Верните персонажа на прежнее место в ответе.` });
+    break;
   }
-  const normalize = (name: string) => name.trim().toLowerCase();
-  const hidden = new Set([...data.characters ?? [], ...heroes].flatMap(item => item.privateAliases ?? []).map(normalize));
-  heroes.forEach((hero, i) => {
-    if ([hero.name, hero.originalName, ...hero.aliases ?? []].some(name => name && hidden.has(normalize(name)))) {
-      errors.push({ path: `characters[${i}].aliases`, message: "Служебное имя совпадает с публичным. Проверьте спойлеры." });
-    }
-  });
+  errors.push(...privateNameConflicts(heroes, data.characters));
   for (const prior of data.characters ?? []) {
     if (!prior.characterId && !prior.privateAliases?.length && !prior.universeSlug) continue;
     if (!heroes.some(item => item.key === prior.key && item.name === prior.name)) {
@@ -295,7 +288,7 @@ export function compareResponse(data: EditorialPayload, step: ImportStep, input:
   const rows: ImportRow[] = [];
   const rejected = status === "rejected";
   if (rejected) return { rows, errors, rejected, selected: [], section };
-  checkPublicData(groups, errors, data);
+  prepareCharacters(groups, errors, data);
   const sources = groups.sources as EditorialPayload["sources"];
   if (section === "passport" && sources?.some(source => data.sources?.some(old =>
     (old.step ?? "passport") === "passport" && old.id === source.id && !equal({ ...old, step: section }, { ...source, step: section })))) {
@@ -318,6 +311,10 @@ export function compareResponse(data: EditorialPayload, step: ImportStep, input:
     const protectedPaths = chain || path.startsWith("insights.") ? protectedListPaths(data, path) : (characters?.bindings ?? data.locks)?.filter(lock => {
       if (within(path, lock)) return true;
       if (!within(lock, path)) return false;
+      // Метка закреплена у конкретной пары героев, а не у строки с тем же номером.
+      if (characters && /\.relations\[\d+\]/.test(lock)) {
+        return !characterPath(lock, data.characters ?? [], characters.items.map(item => item.value));
+      }
       const previous = fieldAt(data, lock);
       const incoming = fieldAt(value, lock.slice(path.length));
       return !(empty(previous) && empty(incoming)) && !equal(previous, incoming);
@@ -459,13 +456,13 @@ export function applyImport(data: EditorialPayload, result: Comparison, selected
       if (facts) {
         const items = facts.items.filter(isSelected);
         const contextChain = items.map(item => item.value);
-        if (factLimitErrors(contextChain).length) return data;
         const raw = JSON.stringify({ ...facts.doc, contextChain });
         const checked = validateResponse(4, facts.input, raw);
         if (checked.status !== "valid") return data;
-        checkFactSources(items, checked.errors);
-        if (checked.errors.length) return data;
-        const valid = checked.groups.contextChain as Fact[];
+        // Модель не получает редакторскую отметку видимости. Не раскрываем прежний текст при повторном импорте.
+        const valid = (checked.groups.contextChain as Fact[]).map(fact => data.contextChain?.some(old =>
+          old.hidden && old.title === fact.title && old.text === fact.text && old.quoteKind === fact.quoteKind)
+          ? { ...fact, hidden: true } : fact);
         remapListBindings(next, path, valid);
         next.contextChain = valid;
         continue;

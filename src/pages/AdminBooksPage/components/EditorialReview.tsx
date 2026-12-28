@@ -110,7 +110,7 @@ export function EditorialReview({ bookId, data, edit, savedVersion, active = tru
   const verified = view.sections.filter(item => item.status === "verified" || item.status === "na").length;
   return <section className="min-w-0 space-y-5 [overflow-wrap:anywhere]" aria-label="Проверка №7">
     <p className="text-sm leading-relaxed text-[var(--ink-1)]">Передайте запрос в новый диалог с веб-поиском. В него войдут шесть разделов, источники и заметки редактора. Ответ вставьте сюда целиком.</p>
-    {full && <p role="note">Изменилось произведение или автор. Нужна полная проверка всех разделов.</p>}
+    {full && <p role="note">Изменилось произведение или автор. Рекомендуем сверить все разделы, но карточку можно опубликовать без повторной проверки.</p>}
     {!full && <details open={!!view.changes.paths.length || !!focus.length}>
       <summary className="cursor-pointer font-medium">{paths.length ? `Перепроверка: ${paths.length}` : "Объём проверки: вся карточка"}</summary>
       <p className="my-2 text-sm text-[var(--ink-1)]">Для выборочной проверки отметьте разделы или отдельные поля. Без отметок проверяются все шесть разделов.</p>
@@ -156,7 +156,7 @@ export function EditorialReview({ bookId, data, edit, savedVersion, active = tru
       {filter !== "all" && !rows.some(visible) && <p className="text-sm text-[var(--ink-1)]">Нет замечаний по этому фильтру.</p>}
       {!!view.facts.length && (filter === "all" || !!shownFacts.length) && <div className="space-y-2">
         <h2 className="text-lg font-semibold tabular-nums">Подтверждено фактов: {view.facts.length - pendingFacts.length} из {view.facts.length}</h2>
-        {!!pendingFacts.length && <p className="text-sm text-[var(--ink-1)]">Неподтверждённые факты не попадут на страницу книги. Отложенные останутся в редакторе.</p>}
+        {!!pendingFacts.length && <p className="text-sm text-[var(--ink-1)]">Факты можно опубликовать без подтверждения №7. Выберите их на экране перед публикацией.</p>}
         {shownFacts.map(fact => <FactIssue key={`${fact.path}:${fact.issues[0]?.key ?? fact.item.title}`} fact={fact} shownIssues={fact.issues.filter(visible)}
           protectedItem={!!data.locks?.some(key => intersects(key, fact.path)) || !!data.omissions?.some(o => o.manual && intersects(o.path, fact.path))}
           focused={focus.includes(fact.path)} focus={() => setFocus(toggle(focus, fact.path))}

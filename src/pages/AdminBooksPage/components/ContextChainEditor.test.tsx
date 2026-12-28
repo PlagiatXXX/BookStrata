@@ -122,7 +122,7 @@ describe("ContextChainEditor", () => {
     expect(screen.getByRole("button", { name: /Цитата/ })).toBeDisabled();
   });
 
-  it("подсвечивает площадку, которую нельзя публиковать (§2.3)", () => {
+  it("рекомендует первоисточник вместо Wikipedia", () => {
     renderEditor([
       {
         ...fact("Первый"),
@@ -130,7 +130,7 @@ describe("ContextChainEditor", () => {
       },
     ]);
 
-    expect(screen.getByText(/Wikipedia нельзя публиковать/)).toBeInTheDocument();
+    expect(screen.getByText(/Wikipedia: .*первоисточник/)).toBeInTheDocument();
   });
 
   it("официальную ссылку не подсвечивает", () => {
@@ -141,7 +141,7 @@ describe("ContextChainEditor", () => {
       },
     ]);
 
-    expect(screen.queryByText(/нельзя публиковать/)).toBeNull();
+    expect(screen.queryByText(/официальную ссылку на первоисточник/)).toBeNull();
   });
 
   it("показывает ошибку клиентской проверки", () => {

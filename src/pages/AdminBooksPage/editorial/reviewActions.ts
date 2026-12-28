@@ -1,9 +1,9 @@
 import type { EditorialPayload } from "@/lib/adminBooksApi";
-import { sourcePolicyIssue } from "@/lib/sourcePolicy";
+import { characterRoleErrors, privateNameConflicts } from "../../../../backend/src/shared/editorial/characterRules";
 import { locate, overlaps, reviewSections, validateInput, type Section } from "../../../../shared/editorial/validate";
 import { equal, fieldAt, undoImport } from "./compare";
 import { currentOmission } from "./omissions";
-import { explainError } from "./repairPrompt";
+import { reviewErrorMessages } from "../../../../backend/src/shared/editorial/fields";
 import { intersects, reviewGroup, reviewOverview, withReviewProgress, type ReviewRow, type Decision, type FactReview } from "./review";
 import { shiftPaths } from "./fields";
 import { suggestedStatus } from "./progress";
@@ -109,20 +109,13 @@ function mergeValue(local: unknown, projected: unknown, replacement: unknown, pa
 }
 
 function validateLinks(data: EditorialPayload, before: EditorialPayload) {
-  const hidden = new Set([...before.characters ?? [], ...data.characters ?? []]
-    .flatMap(hero => hero.privateAliases ?? []).map(name => name.trim().toLowerCase()));
+  const [roleError] = characterRoleErrors(data.characters, before.characters);
+  if (roleError) throw new Error(roleError.message);
+  const [conflict] = privateNameConflicts(data.characters, before.characters);
+  if (conflict) throw new Error(conflict.message);
   for (const [index, hero] of (data.characters ?? []).entries()) {
     const old = before.characters?.[index];
     if (old && old.key !== hero.key) throw new Error("Измените состав и ключи персонажей вручную, затем перепроверьте связи.");
-    if ([hero.name, hero.originalName, ...hero.aliases ?? []].some(name => name && hidden.has(name.trim().toLowerCase()))) {
-      throw new Error("Служебное имя нельзя перенести в публичные поля.");
-    }
-  }
-  for (const fact of data.contextChain ?? []) {
-    for (const source of fact.sources ?? []) {
-      const error = source.url && sourcePolicyIssue(source.url);
-      if (error) throw new Error(error);
-    }
   }
 }
 
@@ -152,7 +145,7 @@ export function applyCorrections(data: EditorialPayload, bookId: number, changes
     return { row, value, manual: change.value !== undefined };
   });
   const errors = validateInput(7, projected);
-  if (errors.length) throw new Error(errors.map(e => `${e.path}: ${explainError(e.message)}`).join("; "));
+  if (errors.length) throw new Error(reviewErrorMessages(errors).join("; "));
   let next = structuredClone(data);
   for (const { row, value, manual } of replacements) {
     const root = row.section;
@@ -187,6 +180,6 @@ export function applyCorrections(data: EditorialPayload, bookId: number, changes
   validateLinks(next, data);
   const final = buildReviewSnapshot(bookId, next, [], "check");
   const invalid = validateInput(7, final);
-  if (invalid.length) throw new Error(invalid.map(e => `${e.path}: ${explainError(e.message)}`).join("; "));
+  if (invalid.length) throw new Error(reviewErrorMessages(invalid).join("; "));
   return withReviewProgress(next, bookId);
 }

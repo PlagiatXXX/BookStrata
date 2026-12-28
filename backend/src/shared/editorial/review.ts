@@ -1,4 +1,5 @@
 import { collectGroups, locate, overlaps } from './groups.js';
+import { characterRoleErrors } from './characterRules.js';
 import { sections, type Proposal, type ReviewSection, type Snapshot, type ValidationError } from './types.js';
 
 export function equal(a: unknown, b: unknown): boolean {
@@ -92,6 +93,9 @@ export function checkProposals(snapshot: Snapshot, review: ReviewSection[]): Pro
         copy.omissions = copy.omissions.filter(item => !overlaps(item.path, path));
       }
       const { errors } = collectGroups(index, copy);
+      if (!errors.length && section === 'characters' && Array.isArray(copy.characters) && Array.isArray(doc.characters)) {
+        errors.push(...characterRoleErrors(copy.characters, doc.characters));
+      }
       return { path, state: errors.length ? 'invalid' : 'valid', errors };
     });
   });

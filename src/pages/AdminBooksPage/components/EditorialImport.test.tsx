@@ -132,11 +132,19 @@ describe("Сверка фактов №4", () => {
     return { user, change: (next: typeof data) => view.rerender(<EditorialImport {...props} data={next} />) };
   }
 
-  it("показывает значки, не даёт перенести две экранизации и сохраняет исходник после правки значка", async () => {
+  it("сохраняет выбранные экранизации и ссылку с Goodreads несмотря на рекомендации", async () => {
+    const movies = facts.slice(0, 2).map(item => ({ ...item, icon: 'movie', sources: [{ title: 'Издание', url: 'https://www.goodreads.com/book/show/1' }] }));
+    const { user } = await paste(response(movies));
+    expect(screen.getByText(/Goodreads: по возможности/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Применить выбранное (2)' }));
+    expect(save.mock.calls[0][0].contextChain).toEqual(movies);
+  });
+
+  it("рекомендует выбрать одну экранизацию и сохраняет исходник после правки значка", async () => {
     const movies = facts.slice(0, 2).map(item => ({ ...item, icon: "movie" }));
     const raw = response([...movies, facts[2], quote]);
     const { user } = await paste(raw);
-    expect(screen.getByRole("button", { name: /Применить выбранное/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Применить выбранное/ })).toBeEnabled();
     expect(screen.getByRole("alert")).toHaveTextContent(/одну экранизацию/);
     expect(screen.getAllByText("Для страницы автора")).toHaveLength(2);
     expect(screen.getAllByRole("combobox")).toHaveLength(3);
@@ -556,6 +564,106 @@ describe("Сверка персонажей №6", () => {
     fireEvent.paste(screen.getByLabelText("Ответ модели"), { clipboardData: { getData: () => text } });
     return user;
   }
+
+  it.each(["relations", "relations[0].label", "relations[0].to"])("сохраняет закрепление %s при смене адресата с той же подписью и новыми кодами", async field => {
+    const data = { ...draftFixture().payload, locks: [`characters[0].${field}`], characters: [
+      { key: "a", name: "Эрика Фэйн", relations: [{ to: "b", label: "школьный друг" }] },
+      { key: "b", name: "Майкл Крист" }, { key: "c", name: "Ной" },
+    ] };
+    const incoming = [{ ...characters[0], relations: [characters[0].relations[0]] }, ...characters.slice(1)];
+    const text = JSON.stringify({ id: "10", characters: incoming, alerts: [] });
+    const user = await pasteHeroes(text, data);
+    expect(screen.queryByRole("checkbox", { name: "Заменить защищённый список персонажей" })).not.toBeNull();
+    await user.click(screen.getByText("Оставить закреплённые значения"));
+    expect(screen.queryByRole("checkbox", { name: "Заменить список персонажей" })).not.toBeNull();
+    expect(screen.getByLabelText("Исходный ответ")).toHaveValue(text);
+    expect(save).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("checkbox", { name: "Заменить список персонажей" }));
+    await user.click(screen.getByRole("button", { name: "Применить выбранное (3)" }));
+    expect(save.mock.calls[0][0].characters[0].relations).toEqual([{ to: "b", label: "школьный друг" }]);
+    expect(save.mock.calls[0][0].locks).toEqual(data.locks);
+  });
+
+  it("при отсутствии адресата не подставляет его старый код другому персонажу", async () => {
+    const data = { ...draftFixture().payload, locks: ["characters[0].relations"], characters: [
+      { key: "a", name: "Эрика Фэйн", relations: [{ to: "c7", label: "друг" }] },
+      { key: "c7", name: "Алексей" },
+    ] };
+    const user = await pasteHeroes(JSON.stringify({ id: "10", characters, alerts: [] }), data);
+    await user.click(screen.getByText("Оставить закреплённые значения"));
+    expect(screen.queryByText(/Алексей.*ответ/i)).not.toBeNull();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("восстанавливает пропавшую связь, не затирая другую закреплённую связь после перестановки", async () => {
+    const data = { ...draftFixture().payload, locks: ["characters[0].relations[0].label", "characters[0].relations[1].label"], characters: [
+      { key: "a", name: "Эрика Фэйн", relations: [{ to: "b", label: "друг" }, { to: "c", label: "одноклассник" }] },
+      { key: "b", name: "Майкл Крист" }, { key: "c", name: "Ной" },
+    ] };
+    const incoming = [{ ...characters[0], relations: [{ to: "c7", label: "одноклассник" }] }, ...characters.slice(1)];
+    const user = await pasteHeroes(JSON.stringify({ id: "10", characters: incoming, alerts: [] }), data);
+    await user.click(screen.getByText("Оставить закреплённые значения"));
+    expect(screen.queryByRole("checkbox", { name: "Заменить список персонажей" })).not.toBeNull();
+    await user.click(screen.getByRole("checkbox", { name: "Заменить список персонажей" }));
+    await user.click(screen.getByRole("button", { name: "Применить выбранное (3)" }));
+    const after = save.mock.calls[0][0];
+    expect(after.characters[0].relations).toEqual(expect.arrayContaining(data.characters[0].relations!));
+    expect(after.locks).toHaveLength(2);
+  });
+
+  it("при перестановке адресатов сохраняет исходные связи, не дублируя их", async () => {
+    const data = { ...draftFixture().payload, locks: ["characters[0].relations[0].label"], characters: [
+      { key: "a", name: "Эрика Фэйн", relations: [{ to: "b", label: "друг" }] },
+      { key: "b", name: "Майкл Крист" }, { key: "c", name: "Ной" },
+    ] };
+    const user = await pasteHeroes(JSON.stringify({ id: "10", characters, alerts: [] }), data);
+    await user.click(screen.getByText("Оставить закреплённые значения"));
+    await user.click(screen.getByRole("checkbox", { name: "Заменить список персонажей" }));
+    await user.click(screen.getByRole("button", { name: "Применить выбранное (3)" }));
+    const after = save.mock.calls[0][0];
+    expect(after.characters[0].relations).toEqual([{ to: "c", label: "школьный друг" }, { to: "b", label: "друг" }]);
+    expect(after.locks).toEqual(["characters[0].relations[1].label"]);
+  });
+
+  it("показывает сопоставленных и новых героев, пересчитывает именные связи и ждёт подтверждения замены", async () => {
+    const data = { ...draftFixture().payload, characters: [
+      { key: "75", characterId: 75, name: "Майкл Крист" }, { key: "81", characterId: 81, name: "Эрика Фэйн" },
+    ] };
+    const text = JSON.stringify({ id: "10", characters, alerts: [] });
+    const user = await pasteHeroes(text, data);
+    expect(screen.getByText("Совпало: 2 · Новых: 1 · Связей: 2")).toBeVisible();
+    expect(screen.getAllByText("Есть в черновике")).toHaveLength(2);
+    expect(screen.getByText("Новый").closest("summary")).toHaveTextContent("Ной");
+    expect(screen.getByText("Майкл Крист — знаком с детства")).toBeVisible();
+    const replace = screen.getByRole("checkbox", { name: "Заменить список персонажей" });
+    expect(replace).not.toBeChecked();
+    expect(save).not.toHaveBeenCalled();
+
+    await user.click(replace);
+    expect(screen.getByRole("checkbox", { name: "Майкл Крист" })).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: "Ной" }));
+    expect(screen.getByText("Совпало: 2 · Новых: 0 · Связей: 1")).toBeVisible();
+    expect(screen.getByLabelText("Исходный ответ")).toHaveValue(text);
+    await user.click(screen.getByRole("button", { name: "Применить выбранное (2)" }));
+    expect(save.mock.calls[0][0].characters).toMatchObject([
+      { key: "81", characterId: 81, relations: [{ to: "75", label: "знаком с детства" }] },
+      { key: "75", characterId: 75 },
+    ]);
+  });
+
+  it("при неоднозначном совпадении показывает имена связей каждой стороны, но не разрешает замену", async () => {
+    const data = { ...draftFixture().payload, characters: [
+      { key: "75", characterId: 75, name: "Эрика Фэйн", relations: [{ to: "76", label: "брат" }] },
+      { key: "76", characterId: 76, name: "Джон" }, { key: "77", characterId: 77, name: "Эрика Фэйн" },
+    ] };
+    await pasteHeroes(raw, data);
+    expect(screen.getByText(/Неоднозначное совпадение/, { selector: "p" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Заменить список персонажей" })).toBeNull();
+    const targets = screen.getAllByText("К кому:").map(label => label.nextElementSibling?.textContent);
+    expect(targets).toEqual(["Джон", "Ной", "Майкл Крист"]);
+    expect(screen.getByRole("button", { name: "Исправить characters" })).toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
+  });
 
   it("раскрывает главных, сворачивает второстепенных и служебные данные, не показывает пустые строки и коды", async () => {
     await pasteHeroes();

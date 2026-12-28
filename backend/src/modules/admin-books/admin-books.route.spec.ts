@@ -66,22 +66,7 @@ vi.mock("../../lib/storage/file-cleanup.js", async importOriginal => ({
 }));
 vi.mock("../books/bookPublish.service.js", async original => ({
   ...await original<object>(),
-  publishBookTx: (_tx: unknown, id: number) => mocks.publishBook(id),
-  PUBLISH_REQUIRED_FIELDS: [
-    "title",
-    "author",
-    "genre",
-    "tags",
-    "description",
-    "coverImageUrl",
-    "publishedYear",
-  ],
-  IncompleteBookError: class IncompleteBookError extends Error {
-    constructor(public missingFields: string[]) {
-      super(`Книга неполная для публикации: ${missingFields.join(", ")}`);
-      this.name = "IncompleteBookError";
-    }
-  },
+  publishBookTx: (_tx: unknown, id: number, mode: string) => mocks.publishBook(id, mode),
 }));
 vi.mock("../books/books.service.js", () => ({ searchBooks: mocks.searchBooks }));
 vi.mock("../books/trending.service.js", () => ({
@@ -378,11 +363,19 @@ describe("Admin Books Routes", () => {
       });
     });
 
-    it('публикация незаполненной формы возвращает ошибки до обращения к базе', async () => {
+    it('ошибка адреса возвращается до обращения к базе, без требований проверки №7', async () => {
       const res = await app.inject({ method: 'POST', url: '/api/admin/books/10/publish', headers,
         payload: { expectedVersion: 1, payload } });
       expect(res.statusCode).toBe(422);
-      expect(res.json().error.message).toMatch(/независимая проверка/i);
+      expect(res.json().error.message).toMatch(/адрес/i);
+      expect(res.json().error.message).not.toMatch(/проверка|№7/i);
+      expect(mocks.prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('не разрешает модератору публиковать книгу с подтверждением администратора', async () => {
+      const res = await app.inject({ method: 'POST', url: '/api/admin/books/10/publish', headers: { authorization: 'Bearer moderator-token' },
+        payload: { expectedVersion: 1, payload, confirmation: { token: 'a'.repeat(64), duplicates: [] } } });
+      expect(res.statusCode).toBe(403);
       expect(mocks.prisma.$transaction).not.toHaveBeenCalled();
     });
 
@@ -1706,8 +1699,7 @@ describe("Admin Books Routes", () => {
   });
 
   describe("публикация", () => {
-    // Канон для publishBookById (единый каталог, 19.08): полный срез —
-    // dry-run полноты полей выполняется ДО мутаций (фикс 19.08)
+    // Канон для ручной публикации в прежнем редакторе.
     const canonForPublish = {
       id: 10,
       title: "Анна Каренина",
@@ -1763,7 +1755,7 @@ describe("Admin Books Routes", () => {
       });
       expect(res.statusCode).toBe(200);
       expect(mocks.mergeGroup).not.toHaveBeenCalled();
-      expect(mocks.publishBook).toHaveBeenCalledWith(10);
+      expect(mocks.publishBook).toHaveBeenCalledWith(10, 'editor');
       const calls = [...mocks.prisma.book.findFirst.mock.calls, ...mocks.prisma.book.findMany.mock.calls];
       for (const [query] of calls) expect(query.where.mergedIntoId).toBeNull();
     });
@@ -1793,7 +1785,7 @@ describe("Admin Books Routes", () => {
         headers: { authorization: "Bearer admin-token" },
       });
 
-      expect(mocks.publishBook).toHaveBeenCalledWith(10);
+      expect(mocks.publishBook).toHaveBeenCalledWith(10, 'editor');
       expect(res.statusCode).toBe(200);
     });
 
@@ -1841,12 +1833,11 @@ describe("Admin Books Routes", () => {
       const res = await app.inject({ method: 'POST', url: '/api/admin/books/10/publish', headers: { authorization: 'Bearer admin-token' } });
       expect(mocks.mergeGroup).not.toHaveBeenCalled();
       expect(res.statusCode).toBe(200);
-      expect(mocks.publishBook).toHaveBeenCalledWith(10);
+      expect(mocks.publishBook).toHaveBeenCalledWith(10, 'editor');
     });
 
-    it("неполная книга → 422 ДО мутаций: владелец и дубли не тронуты", async () => {
-      // Личная книга без publishedYear/description — самый частый сценарий:
-      // админ жмёт «Опубликовать», получает 422. Книга должна остаться у владельца.
+    it("ручная публикация без года и описания сохраняет проверку дублей", async () => {
+      mocks.prisma.book.findMany.mockResolvedValue([]);
       mocks.prisma.book.findUnique.mockResolvedValueOnce({
         ...canonForPublish,
         publishedYear: null,
@@ -1860,14 +1851,11 @@ describe("Admin Books Routes", () => {
         headers: { authorization: "Bearer admin-token" },
       });
 
-      expect(res.statusCode).toBe(422);
-      expect(res.json().error.message).toContain("publishedYear");
-      // Никаких мутаций: дубли не искались, userId не снимался, publishBook не вызван
-      expect(mocks.prisma.book.findMany).not.toHaveBeenCalled();
-      expect(mocks.prisma.book.updateMany).not.toHaveBeenCalled();
-      expect(mocks.prisma.book.update).not.toHaveBeenCalled();
+      expect(res.statusCode).toBe(200);
+      expect(mocks.prisma.book.findMany).toHaveBeenCalled();
+      expect(mocks.prisma.book.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ userId: null }) }));
       expect(mocks.mergeGroup).not.toHaveBeenCalled();
-      expect(mocks.publishBook).not.toHaveBeenCalled();
+      expect(mocks.publishBook).toHaveBeenCalledWith(10, 'editor');
     });
 
     it("личная книга из тир-листа (userId) → публикуется: userId снимается, publishBook вызван", async () => {
@@ -1889,7 +1877,7 @@ describe("Admin Books Routes", () => {
       expect(mocks.prisma.book.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({ data: expect.objectContaining({ userId: null }) }),
       );
-      expect(mocks.publishBook).toHaveBeenCalledWith(10);
+      expect(mocks.publishBook).toHaveBeenCalledWith(10, 'editor');
     });
 
     it("каталоговый draft-дубль с тем же externalId требует сравнения до снятия userId", async () => {

@@ -152,6 +152,99 @@ describe("Выбор персонажей №6", () => {
   const compare = (form = emptyForm, text = raw) => compareResponse(form, 6, buildInput(6, 10, form), text);
   const picked = ["characters[2]", "characters[0]", "omissions"];
 
+  it.each(["protagonist", "antagonist", "minor"])("отклоняет устаревшую роль %s в новом ответе №6", role => {
+    const incoming = [{ ...characters[0], role }, ...characters.slice(1)];
+    const result = compare(emptyForm, JSON.stringify({ id: "10", alerts: [], characters: incoming }));
+    expect(result.errors.map(error => error.path)).toContain("characters[0].role");
+    expect(applyImport(emptyForm, result, ["characters", "characters[0]"]).characters).toEqual([]);
+  });
+
+  it("не переносит закрепление на нового героя с кодом отсутствующего персонажа", () => {
+    const form = { ...emptyForm, locks: ["characters[0].description"], characters: [
+      { ...hero, key: "c1", name: "Анна", description: "Знакомая Бориса.", relations: [] },
+      { ...hero, key: "c2", name: "Борис", characterId: 2, relations: [] },
+    ] };
+    const result = compare(form, JSON.stringify({ id: "10", alerts: [], characters: [
+      { ...hero, key: "c1", name: "Вера", relations: [] }, { ...hero, key: "c3", name: "Борис", relations: [] },
+    ] }));
+    expect(result.errors).toContainEqual({ path: "characters", message: expect.stringContaining("Анна") });
+    const after = applyImport(form, result, ["characters", "characters[0]", "characters[1]"]);
+    expect(after.characters).toEqual(form.characters);
+    expect(after.locks).toEqual(form.locks);
+  });
+
+  it("не наследует код и пояснение удалённого героя, но сохраняет связи с новым", () => {
+    const form = { ...emptyForm, characters: [{ key: "c1", name: "Анна" }],
+      omissions: [omission("characters[0].quote")] };
+    const result = compare(form, JSON.stringify({ id: "10", alerts: [], characters }));
+    expect(result.errors).toEqual([]);
+    const after = applyImport(form, result, ["characters", "characters[0]", "characters[1]", "characters[2]"]);
+    const [rika, noah] = after.characters!;
+    expect(rika.key).not.toBe("c1");
+    expect(noah.relations?.[0].to).toBe(rika.key);
+    expect(after.omissions).toEqual([]);
+  });
+
+  it("не пропускает служебное имя с лишними пробелами при восстановлении имени из черновика", () => {
+    const form = { ...emptyForm, characters: [{ key: "75", name: "Иван Петров", characterId: 75 }] };
+    const incoming = [{ ...hero, key: "c1", name: "Иван  Петров", privateAliases: ["Иван  Петров"], relations: [] }];
+    const result = compare(form, JSON.stringify({ id: "10", alerts: [], characters: incoming }));
+    expect(result.errors).toContainEqual({ path: "characters[0].aliases", message: expect.stringMatching(/Служебное имя/) });
+    expect(applyImport(form, result, ["characters", "characters[0]"]).characters).toEqual(form.characters);
+  });
+
+  it("после смены порядка и кодов переносит привязки по полному имени и перенаправляет связи в обе стороны", () => {
+    const form = { ...emptyForm, characters: [
+      { key: "75", name: "Майкл", characterId: 75, universeSlug: "cycle", privateAliases: ["Тайное имя"] },
+      { key: "81", name: "Рика", characterId: 81, universeSlug: "cycle" },
+    ] };
+    const incoming = [characters[0], characters[1], { ...characters[2], name: " МАЙКЛ ", privateAliases: ["Другое имя"] }];
+    const result = compare(form, JSON.stringify({ ...JSON.parse(raw), characters: incoming }));
+    expect(result.errors).toEqual([]);
+    expect(result.rows.find(row => row.path === "characters")?.kind).toBe("conflict");
+    expect(applyImport(form, result, result.selected).characters).toEqual(form.characters);
+    const selected = ["characters", "characters[0]", "characters[1]", "characters[2]", "omissions"];
+    const after = applyImport(form, result, selected);
+    expect(after.characters).toMatchObject([
+      { key: "81", name: "Рика", characterId: 81, universeSlug: "cycle", relations: [{ to: "c7" }, { to: "75" }] },
+      { key: "c7", name: "Ной", relations: [{ to: "81" }] },
+      { key: "75", name: "Майкл", characterId: 75, universeSlug: "cycle", privateAliases: ["Тайное имя", "Другое имя"], relations: [{ to: "81" }] },
+    ]);
+    expect(after.characters?.[1]?.characterId).toBeUndefined();
+    expect(after.omissions).toEqual([omission("characters[1].quote"), omission("characters[2].quote")]);
+    expect(undoImport(form, after, after)).toEqual(form);
+  });
+
+  it("разрешает перестановку кодов и не отдаёт новому герою занятый код", () => {
+    const form = { ...emptyForm, characters: [
+      { key: "c2", name: "Рика", characterId: 75 }, { key: "c7", name: "Майкл", characterId: 76 },
+    ] };
+    const result = compare(form);
+    expect(result.errors).toEqual([]);
+    const after = applyImport(form, result, ["characters", "characters[0]", "characters[1]", "characters[2]"]);
+    const [rika, noah, michael] = after.characters!;
+    expect(new Set(after.characters?.map(item => item.key)).size).toBe(3);
+    expect(noah.key).toBeTruthy();
+    expect(rika).toMatchObject({ key: "c2", characterId: 75, relations: [{ to: noah.key }, { to: "c7" }] });
+    expect(michael).toMatchObject({ key: "c7", characterId: 76, relations: [{ to: "c2" }] });
+    expect(noah.relations?.[0].to).toBe("c2");
+    expect(noah.characterId).toBeUndefined();
+  });
+
+  it("не угадывает привязки при совпадении имён нескольких героев в черновике или ответе", () => {
+    const saved = { key: "c1", name: "Рика", characterId: 75 };
+    const twin = { ...saved, key: "76", characterId: 76 };
+    const duplicate = { ...characters[1], name: "РИКА" };
+    for (const [current, incoming] of [
+      [[saved, twin], characters], [[saved], [characters[0], duplicate, characters[2]]],
+    ] as const) {
+      const form = { ...emptyForm, characters: [...current] };
+      const result = compare(form, JSON.stringify({ id: "10", alerts: [], characters: incoming }));
+      expect(result.errors).toContainEqual({ path: "characters", message: expect.stringMatching(/неоднозначно|уточните.*имена/i) });
+      expect(applyImport(form, result, ["characters", "characters[0]", "characters[1]"]).characters).toEqual(form.characters);
+    }
+  });
+
   it("оставляет порядок и ключи, убирает связи с исключённым героем, перемещает причины пропусков", () => {
     const result = compare();
     expect(result.errors).toEqual([]);
@@ -215,11 +308,11 @@ describe("Отбор фактов в ответе №4", () => {
   const selected = ["contextChain[0]", "contextChain[2]", "contextChain[4]"];
   const block = (raw: string) => `\`\`\`json\n${raw}\n\`\`\``;
 
-  it.each(["movie", "flag"])("не переносит два факта %s, но позволяет выбрать любой из них со всеми источниками", icon => {
+  it.each(["movie", "flag"])("позволяет перенести два факта %s или выбрать любой из них со всеми источниками", icon => {
     const items = [{ ...facts[0], icon }, facts[1], { ...facts[2], icon }, facts[3], quote];
     const result = compare(response(items));
     expect(result.errors).toEqual([]);
-    expect(applyImport(data, result, result.selected)).toBe(data);
+    expect(applyImport(data, result, result.selected).contextChain).toEqual(items);
     const chosen = result.selected.filter(path => path !== "contextChain[0]");
     expect(applyImport(data, result, chosen).contextChain).toEqual(items.slice(1));
   });
@@ -299,12 +392,19 @@ describe("Отбор фактов в ответе №4", () => {
     const shop = { ...facts[3], sources: [{ title: "Магазин", url: "https://www.litres.ru/book/2" }] };
     const result = compare(response([facts[0], noSource, facts[2], shop, facts[4]]));
     expect(result.rejected).toBe(false);
-    expect(result.errors.map(e => e.path)).toEqual(["contextChain[1].sources", "contextChain[3].sources[0].url"]);
-    expect(result.selected).toEqual(selected);
+    expect(result.errors.map(e => e.path)).toEqual(["contextChain[1].sources"]);
+    expect(result.selected).toEqual(["contextChain[0]", "contextChain[2]", "contextChain[3]", "contextChain[4]"]);
     const after = applyImport(data, result, [...selected, "contextChain[1]", "contextChain[3]"]);
-    expect(after.contextChain).toEqual([facts[0], facts[2], facts[4]]);
+    expect(after.contextChain).toEqual([facts[0], facts[2], shop, facts[4]]);
     expect(after.progress.chain).toBe("attention");
     expect(compare(response([facts[0], noSource], { extra: 1 })).rejected).toBe(true);
+  });
+
+  it('при повторном импорте оставляет скрытый факт в редакторе, даже если он сменил позицию', () => {
+    const form = { ...data, contextChain: [{ ...facts[0], hidden: true }, facts[1]] };
+    const result = compare(response([facts[1], facts[0], facts[2]]), form);
+    const after = applyImport(form, result, ['contextChain', 'contextChain[0]', 'contextChain[1]', 'contextChain[2]']);
+    expect(after.contextChain).toEqual([facts[1], { ...facts[0], hidden: true }, facts[2]]);
   });
 
   it("не применяет сверку, если между выбором и применением изменились закрепления", () => {
@@ -563,10 +663,10 @@ describe("Сравнение ответов №1–6", () => {
   it("смена ключа героя не раскрывает служебный псевдоним и не снимает привязку молча", () => {
     const form = { ...data, characters: [{ key: "old", name: "Иван", privateAliases: ["Барон"], characterId: 42 }] };
     const hero = { key: "new", name: "Иван", originalName: null, aliases: [], privateAliases: [], role: "main", description: "Герой", traits: [], relations: [], quote: null, sources: [{ title: "Текст", url, scope: "Книга" }] };
-    for (const patch of [{ aliases: ["барон"] }, { originalName: "Барон" }, {}]) {
+    for (const patch of [{ aliases: ["барон"] }, { originalName: "Барон" }, { name: "Иван Петров", aliases: ["Иван"] }]) {
       const result = compareResponse(form, 6, { ...base, guide, usedFacts: [] }, JSON.stringify({ id: "10", characters: [{ ...hero, ...patch }], alerts: [] }));
-      expect(result.errors.map(error => error.message).join(" ")).toMatch(Object.keys(patch).length ? /Служебное имя/ : /сопостав/i);
-      expect(applyImport(form, result, ["characters"]).characters).toEqual(form.characters);
+      expect(result.errors.map(error => error.message).join(" ")).toMatch("name" in patch ? /сопостав/i : /Служебное имя/);
+      expect(applyImport(form, result, ["characters", "characters[0]"]).characters).toEqual(form.characters);
     }
   });
 
@@ -647,7 +747,10 @@ describe("Сравнение ответов №1–6", () => {
     expect(applyImport(initial, response([]), []).progress.characters).toBe("attention");
     expect(applyImport(initial, response([skip]), ["omissions"]).progress.characters).toBe("not_applicable");
     const quote = { title: "Цитата", text: "Фрагмент", icon: "format_quote", quoteKind: "work", sources: [{ title: "Сайт", url: "https://www.litres.ru/book/1" }] };
-    const blocked = compareResponse(initial, 4, input, JSON.stringify({ id: "10", contextChain: [quote], alerts: [] }));
+    const accepted = compareResponse(initial, 4, input, JSON.stringify({ id: "10", contextChain: [quote], alerts: [] }));
+    expect(accepted.selected).toEqual(['contextChain[0]']);
+    const invalid = { ...quote, sources: [{ title: 'Сайт', url: 'не ссылка' }] };
+    const blocked = compareResponse(initial, 4, input, JSON.stringify({ id: "10", contextChain: [invalid], alerts: [] }));
     expect(blocked.errors[0].path).toContain("sources[0].url");
     expect(blocked.selected).toEqual([]);
     const hero = { key: "a", name: "Пётр", originalName: null, aliases: ["Тайна"], privateAliases: ["Тайна"], role: "main", description: "Герой", traits: [], relations: [], quote: null, sources: [{ title: "Текст", url, scope: "Книга" }] };

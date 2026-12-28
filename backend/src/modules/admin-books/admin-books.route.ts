@@ -398,11 +398,11 @@ export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  // POST /api/admin/books/:id/publish — через publishBook() (инвариант полноты)
+  // POST /api/admin/books/:id/publish — ручная публикация в активном режиме редактора.
   fastify.post<{ Params: { id: string } }>("/:id/publish", {
     bodyLimit: 1024 * 1024,
     schema: { ...draftDocs, summary: 'Опубликовать книгу или её новую редакцию',
-      description: 'expectedVersion и payload как в PUT. preview: true — только проверка, без записи. Ответ review требует подтверждения с token и решением по каждой паре. published содержит bookId, slug и version. 409 — конфликт версий или устаревшая форма, 422 — неполные данные, 503 — редактор временно отключён.' },
+      description: 'expectedVersion и payload как в PUT. preview: true — только проверка, без записи. Ответ review требует подтверждения с token и решением по каждой паре. published содержит bookId, slug и version. 409 — конфликт версий или устаревшая форма, 422 — ошибка целостности данных, 503 — редактор временно отключён.' },
   }, async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store');
     try {
@@ -419,11 +419,6 @@ export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
       const result = await publishBookById(id);
       return reply.send(createSuccessResponse(result));
     } catch (error) {
-      if (error instanceof Error && error.name === "IncompleteBookError") {
-        return reply.code(422).send(
-          createApiError(ErrorCodes.VALIDATION_ERROR, error.message),
-        );
-      }
       return handleDraftError(error, reply);
     }
   });

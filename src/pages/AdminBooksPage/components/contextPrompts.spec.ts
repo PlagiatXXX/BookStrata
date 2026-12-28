@@ -177,13 +177,13 @@ describe("parseFactsJson", () => {
     expect("error" in result && result.error).toMatch(/JSON/);
   });
 
-  it("ругается на источник без ссылки и на запрещённую площадку", () => {
+  it("требует корректные данные ссылки, но не отклоняет её по домену", () => {
     const noUrl = parseFactsJson(
       JSON.stringify([{ icon: "movie", title: "Ф", text: "…", sources: [{ title: "Т" }] }]),
     );
     expect("error" in noUrl && noUrl.error).toMatch(/название, и ссылка/);
 
-    const banned = parseFactsJson(
+    const parsed = parseFactsJson(
       JSON.stringify([
         {
           icon: "movie",
@@ -193,7 +193,7 @@ describe("parseFactsJson", () => {
         },
       ]),
     );
-    expect("error" in banned && banned.error).toMatch(/§2\.3/);
+    expect(parsed).toMatchObject({ items: [{ sources: [{ title: 'Вики' }] }] });
   });
 
   it("проверяет лимиты: шесть фактов и одна цитата", () => {

@@ -3,7 +3,8 @@ import { steps, type Snapshot } from "../../shared/editorial/types.js";
 import { validateInput, validateResponse } from "../../shared/editorial/validate.js";
 
 export const draftSchemaVersion = 1;
-const text = z.string().max(32_768);
+export const editorialTextLimit = 32_768;
+const text = z.string().max(editorialTextLimit);
 const strings = z.array(text);
 const id = z.int().positive();
 const url = z.url({ protocol: /^https?$/ }).max(4096).refine(value => {
@@ -92,7 +93,7 @@ export const editorialPayloadSchema = z.strictObject({
   schemaVersion: z.literal(draftSchemaVersion), book, progress,
   cover: z.strictObject({ coverImageUrl: file, ogImageUrl: file, animatedCoverUrl: file, coverPage: url.nullable() }).partial(),
   guide: guide.optional(), dna: dna.optional(), insights: insights.optional(), characters: z.array(character).optional(),
-  contextChain: z.array(z.strictObject({ icon: text, title: text, text, quoteKind: text, sources }).partial()).optional(),
+  contextChain: z.array(z.strictObject({ icon: text, title: text, text, quoteKind: text, sources, hidden: z.boolean() }).partial()).optional(),
   sources: sources.optional(), notes: strings.optional(), alerts: z.partialRecord(step, strings).optional(),
   dictionary: z.array(z.strictObject({ name: text, originalName: text.nullable().optional(), aliases: strings.optional(),
     characterId: id.nullable().optional(), note: text.optional() })).optional(),

@@ -52,6 +52,36 @@ const preview = {
 };
 
 describe('Финальная проверка', () => {
+  it('без проверки №7 разрешает подтвердить выбранные факты и исключить остальные без удаления', async () => {
+    const payload = reviewForm();
+    payload.sources = [];
+    payload.contextChain = [{ title: 'Сюжет', text: 'Версия автора', icon: 'menu_book' },
+      { title: 'Архив', text: 'Выдержка', icon: 'history_edu' }];
+    vi.mocked(getEditorialDraft).mockResolvedValue({ ...draftFixture(), payload });
+    const notices = [{ message: 'Goodreads: лучше указать первоисточник' }, { message: 'Нет проверки №7' }];
+    const publish = vi.mocked(publishEditorialBook)
+      .mockResolvedValueOnce({ ...preview, preview: { ...preview.preview, notices, quotes: 0 } })
+      .mockResolvedValueOnce({ ...preview, token: 'revised', preview: { ...preview.preview, notices, quotes: 0, facts: 1, excludedFacts: ['Архив'] } })
+      .mockResolvedValueOnce({ status: 'published', slug: 'rasskaz', bookId: 10, version: 3, warnings: [], affectedTierListIds: [] });
+    const { user } = setup();
+    await user.click(await screen.findByText('Опубликовать'));
+    expect(await screen.findByText(/Goodreads:/)).toBeVisible();
+    expect(screen.getByText(/только для этой публикации/i)).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Проверка перед публикацией' }).querySelectorAll('input[type="checkbox"]')).toHaveLength(2);
+    expect(screen.getByText('Подтвердить публикацию')).toBeEnabled();
+    expect(screen.getByRole('checkbox', { name: 'Публиковать: Сюжет' })).toBeChecked();
+    await user.click(screen.getByRole('checkbox', { name: 'Публиковать: Архив' }));
+    expect(await screen.findByText(/Факты: 1 · Цитаты: 0/)).toBeVisible();
+    expect(screen.getByRole('checkbox', { name: 'Публиковать: Архив' })).not.toBeChecked();
+    expect(screen.queryByText(/нет подтверждения №7/i)).toBeNull();
+    const edited = publish.mock.calls[1][1];
+    expect(edited.preview).toBe(true);
+    expect(edited.payload.contextChain).toEqual([payload.contextChain[0], { ...payload.contextChain[1], hidden: true }]);
+    expect(edited.payload.progress).toEqual(payload.progress);
+    await user.click(screen.getByText('Подтвердить публикацию'));
+    expect(await screen.findByText('Книга опубликована')).toBeVisible();
+    expect(publish.mock.calls[2][1]).toMatchObject({ payload: edited.payload, confirmation: { token: 'revised' } });
+  });
   it('не публикует по псевдониму без выбора и сбрасывает решение при изменении списка кандидатов', async () => {
     const payload = reviewForm();
     payload.characters = [{ key: 'hero', name: 'Май', role: 'main', description: 'В этом томе' }];
@@ -233,7 +263,7 @@ describe('Финальная проверка', () => {
   });
 
   it('показывает блокирующие ошибки отдельно от предупреждений и переводит пути', async () => {
-    vi.mocked(publishEditorialBook).mockRejectedValueOnce(new ApiRequestError('VALIDATION_ERROR', 'Нужна проверка №7; card[0].book.title: Поле не заполнено', 422));
+    vi.mocked(publishEditorialBook).mockRejectedValueOnce(new ApiRequestError('VALIDATION_ERROR', 'Адрес книги уже занят; card[0].book.title: Поле не заполнено', 422));
     const { user } = setup();
     await user.click(await screen.findByText('Опубликовать'));
     const error = within(await screen.findByRole('alert'));
@@ -747,9 +777,10 @@ describe("Рабочее место редактора", () => {
     expect(screen.getByText("Сверить имя")).toBeVisible();
     await user.selectOptions(screen.getByLabelText(`Значок: ${title}`), "movie");
     expect(screen.getByText("Для страницы автора")).toBeVisible();
-    expect(screen.getByLabelText("Значок: Об авторе").querySelector('option[value="movie"]')).toBeDisabled();
+    expect(screen.getByLabelText("Значок: Об авторе").querySelector('option[value="movie"]')).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Предпросмотр фактов" }));
     expect(screen.getByRole("heading", { name: title })).toBeVisible();
+    expect(screen.queryByText(/только факты, подтверждённые/i)).toBeNull();
     await user.click(screen.getByText("Сохранить черновик"));
     await waitFor(() => expect(saveEditorialDraft).toHaveBeenCalledTimes(1));
     expect(vi.mocked(saveEditorialDraft).mock.calls[0][1].payload.contextChain).toEqual([{ ...first, icon: "movie" }, second]);

@@ -1,7 +1,7 @@
 // backend/src/modules/admin-books/admin-books.service.ts
 // Админка каталога книг (Фаза 7, seobook.md): листинг с фильтрами,
 // правка полей + slug с историей (BookSlugHistory → 301), публикация
-// только через publishBook() (инвариант полноты), ручной merge дублей,
+// по решению редактора, ручной merge дублей,
 // обогащение из Google Books, топ по просмотрам, модерация комментариев.
 import { Prisma } from "@prisma/client";
 import type { PrismaClient } from "@prisma/client";
@@ -11,13 +11,7 @@ import {
   type ExternalRatingSource,
 } from "../books/externalRating.js";
 import { excludedUserFilter } from "../analytics/analytics.service.js";
-import {
-  publishBookTx,
-  unpublishBook,
-  PUBLISH_REQUIRED_FIELDS,
-  IncompleteBookError,
-  type PublishRequiredField,
-} from "../books/bookPublish.service.js";
+import { publishBookTx, unpublishBook } from "../books/bookPublish.service.js";
 import { searchBooks } from "../books/books.service.js";
 import { invalidateTrendingCache } from "../books/trending.service.js";
 import {
@@ -1159,21 +1153,11 @@ export async function publishBookById(id: number): Promise<PublishResult> {
   }
 
   requireLegacyBook(book);
-  // 0. Инвариант полноты полей — сухой прогон ДО мутаций. Провал не трогает
-  //    ни дубли, ни владельца: книга остаётся у пользователя.
-  const missing = PUBLISH_REQUIRED_FIELDS.filter((field) => {
-    const value = book[field];
-    if (Array.isArray(value)) return value.length === 0;
-    return !value;
-  });
-  if (missing.length > 0) {
-    throw new IncompleteBookError(missing as PublishRequiredField[]);
-  }
 
   const match = await findCatalogPublished(prisma, book) ?? (await findDraftDuplicates(prisma, book))[0];
   if (match) throw new AdminBookError(`Возможный дубль №${match.id}. Сравните книги в редакторе перед публикацией.`, 'editorial_conflict');
 
-  // 3. Книга становится общей (каталоговой) + best-effort OG при отсутствии
+  // Книга становится общей (каталоговой) + best-effort OG при отсутствии
   const generatedOg =
     !book.ogImageUrl && book.coverImageUrl
       ? await generateBookOgFromUrl(book.coverImageUrl)
@@ -1192,7 +1176,7 @@ export async function publishBookById(id: number): Promise<PublishResult> {
     if (!updated.count) {
       throw new AdminBookError("Нельзя опубликовать поглощённую книгу", "already_merged");
     }
-    return publishBookTx(tx, id);
+    return publishBookTx(tx, id, 'editor');
   });
   return { book: publishedBook, affectedTierListIds: allAffectedTierListIds };
 }

@@ -1,4 +1,10 @@
 import type { ExternalRatingSummary } from '../../modules/books/externalRating.js';
+import type { EditorialPayload } from '../../modules/admin-books/editorialDraft.schema.js';
+
+/** Видимость задаёт редактор, а не заключение проверки №7. */
+export function publicationFacts(data: EditorialPayload) {
+  return (data.contextChain ?? []).filter(item => !item.hidden && (item.title?.trim() || item.text?.trim()));
+}
 
 export interface PublicationNotice { message: string; path?: string }
 export interface PublicationCharacterMatch {

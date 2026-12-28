@@ -1,3 +1,5 @@
+import type { ValidationError } from './types.js';
+
 export function fieldAt(root: unknown, path: string): unknown {
   let value = root;
   for (const key of path.replace(/\[(\d+)\]/g, '.$1').replace(/^\./, '').split('.')) {
@@ -5,6 +7,20 @@ export function fieldAt(root: unknown, path: string): unknown {
     value = Reflect.get(value, key);
   }
   return value;
+}
+
+export function reviewErrorMessages(errors: ValidationError[]) {
+  const messages = errors.map(({ path, message }) => {
+    const refs = /^(?:card\[0\]\.)?book\.service\.(?:representation|restrictionsRU)\.refs(?:\[\d+\])?$/.test(path);
+    // Не скрываем ошибки области проверки или несовпадения со снимком на том же пути.
+    if (refs && (message.startsWith('must ') || message === 'Нет изученного источника')) {
+      const required = message.startsWith('must NOT have fewer than') ? 'Для этого статуса нужен хотя бы один источник. ' : '';
+      return required + 'В поле «Источники» (refs) укажите коды изученных источников из паспорта книги, а не названия или ссылки. '
+        + 'Даже один код запишите списком: например, ["s1"] для кода s1. Если источника нет в паспорте, добавьте его и повторите проверку.';
+    }
+    return `${path}: ${explainError(message)}`;
+  });
+  return [...new Set(messages)];
 }
 
 export function explainError(message: string) {

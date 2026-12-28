@@ -83,8 +83,8 @@ describe("contextChainSchema", () => {
     ).toThrow();
   });
 
-  it("площадку из §2.3 нельзя поставить источником", () => {
-    expect(() =>
+  it("не блокирует выбор источника Wikipedia редактором", () => {
+    expect(
       contextChainSchema.parse([
         {
           ...fact("Деталь"),
@@ -93,7 +93,7 @@ describe("contextChainSchema", () => {
           ],
         },
       ]),
-    ).toThrow(/нельзя публиковать/);
+    ).toMatchObject([{ sources: [{ url: 'https://ru.wikipedia.org/wiki/X' }] }]);
 
     // Официальная ссылка издательства проходит
     expect(

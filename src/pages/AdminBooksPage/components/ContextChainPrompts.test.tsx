@@ -167,7 +167,7 @@ describe("ContextChainPrompts", () => {
     expect(onError).toHaveBeenCalledWith(expect.stringContaining("JSON"));
   });
 
-  it("ловит запрещённую площадку в источнике", () => {
+  it("переносит источник из Wikipedia в редактор", () => {
     const { onApply, onError } = renderUi();
     expand();
     fireEvent.change(screen.getByLabelText("JSON фактов от модели"), {
@@ -184,8 +184,8 @@ describe("ContextChainPrompts", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /Применить к рубрике/i }));
 
-    expect(onApply).not.toHaveBeenCalled();
-    expect(onError).toHaveBeenCalledWith(expect.stringContaining("§2.3"));
+    expect(onApply.mock.calls[0]?.[0]).toMatchObject([{ sources: [{ title: 'Вики' }] }]);
+    expect(onError).toHaveBeenCalledWith(null);
   });
 
   it("подставляет текущую рубрику в поле JSON", () => {

@@ -1,12 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { validateInput } from "../../../../shared/editorial/validate";
 import { editorialDraftBodySchema } from "../../../../backend/src/modules/admin-books/editorialDraft.schema";
+import { reviewSaveError } from "../../../../backend/src/shared/editorial/overview";
 import { fact, factReport, issue, reportFor, reviewForm } from "./review.test-utils";
 import { applyCorrections } from "./reviewActions";
 import { buildReviewSnapshot, reviewPrompt } from "./reviewSnapshot";
 import { importReview, reviewChanges, reviewOverview } from "./review";
 
 describe("Независимая проверка", () => {
+  it("сохраняет снимок с исходной ролью, но при принятии исправления не разрешает вводить другую старую роль", () => {
+    const form = reviewForm();
+    form.characters = [{ key: "75", characterId: 75, name: "Кейд", role: "protagonist", description: "Герой" }];
+    const snapshot = buildReviewSnapshot(10, form);
+    const saved = { ...form, reviews: [{ snapshot }] };
+    expect(editorialDraftBodySchema.safeParse({ expectedVersion: 4, payload: saved }).success).toBe(true);
+    expect(reviewPrompt(snapshot)).toMatch(/characters\[i\]\.role.*main.*supporting/);
+    const checked = importReview(saved, reportFor(snapshot, [issue("book.firstYear", 1910, 1900)]));
+    const next = applyCorrections(checked, 10, [{ row: reviewOverview(checked, 10).issues[0] }]);
+    expect(reviewSaveError(next, saved, 10)).toBeUndefined();
+    next.characters![0].role = "minor";
+    expect(reviewSaveError(next, saved, 10)).toMatchObject({ section: "characters", message: expect.stringMatching(/Кейд.*роль/i) });
+  });
+
   it("возвращает для истории решений исправленный факт отдельно от активных замечаний до его перепроверки", () => {
     const form = { ...reviewForm(), contextChain: [fact(1)] };
     const snapshot = buildReviewSnapshot(10, form);
@@ -26,6 +41,12 @@ describe("Независимая проверка", () => {
   it("№7 отличает важные предупреждения от справочных сообщений в alerts", () => {
     const [rules] = reviewPrompt(buildReviewSnapshot(10, reviewForm())).split("\nВход:\n");
     expect(rules).toMatch(/alerts[^\n]*Важно:[^\n]*Справка:/);
+  });
+
+  it("№7 отделяет коды источников паспорта от ссылок в обосновании проверяющего", () => {
+    const [rules] = reviewPrompt(buildReviewSnapshot(10, reviewForm())).split("\nВход:\n");
+    expect(rules).toMatch(/book\.service\.representation\.refs.*book\.service\.restrictionsRU\.refs.*строковые id.*card\[0\]\.sources.*status="read"/);
+    expect(rules).toMatch(/issues\[\]\.sources.*proposed=null/);
   });
 
   it("№7 разделяет допустимые замены служебных статусов и явно запрещает unverified для репрезентации", () => {

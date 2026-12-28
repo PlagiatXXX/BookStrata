@@ -1,8 +1,8 @@
 // src/pages/AdminBooksPage/AdminBooksPage.tsx
 // Админка каталога книг (Фаза 7, seobook.md): таблица с поиском и
 // фильтрами (status/genre/дубли) и аналитикой (просмотры из AnalyticsEvent),
-// редактор книги (поля, slug с историей, contextChain, публикация через
-// инвариант полноты, обогащение Google Books), ручной merge дублей,
+// редактор книги (поля, slug с историей, contextChain, ручная публикация,
+// обогащение Google Books), ручной merge дублей,
 // модерация комментариев.
 import { lazy, Suspense, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -79,7 +79,7 @@ export default function AdminBooksPage() {
           <div>
             <h1 className="text-2xl font-extrabold text-[var(--ink-0)]">Каталог книг</h1>
             <p className="mt-1 text-sm text-[var(--ink-1)]">
-              {h.total} книг · публикация — только при полном наборе обязательных полей
+              {h.total} книг · решение о публикации принимает редактор
             </p>
           </div>
           {h.editorialLocked !== undefined && (
@@ -94,7 +94,7 @@ export default function AdminBooksPage() {
                   onChange={event => {
                     const enabled = event.target.checked;
                     if (!enabled && !window.confirm(
-                      'Отключить новый редактор для всех администраторов? Книги с черновиками и редакциями будут доступны только для чтения. Остальные можно будет публиковать без проверки №7.',
+                      'Отключить новый редактор для всех администраторов? Книги с черновиками и редакциями будут доступны только для чтения. В прежнем редакторе проверка №7 недоступна.',
                     )) return;
                     h.editorModeMutation.mutate(enabled);
                   }}

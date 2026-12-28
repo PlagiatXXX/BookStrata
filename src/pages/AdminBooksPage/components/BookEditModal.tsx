@@ -1,6 +1,6 @@
 // src/pages/AdminBooksPage/components/BookEditModal.tsx
 // Редактор книги (Фаза 7): поля SEO-карточки, slug с историей, статус
-// (publish через инвариант полноты), обогащение из Google Books, merge,
+// по решению редактора, обогащение из Google Books, merge,
 // редактор contextChain ({ icon, title, text, sources }) — см. ContextChainEditor.
 import { useEffect, useRef, useState } from "react";
 import {
@@ -57,7 +57,6 @@ import {
   contextReviewBadgeClass,
   contextReviewLabel,
 } from "./contextReviewBadge";
-import { sourcePolicyIssue } from "@/lib/sourcePolicy";
 import { PasteFromClipboardButton } from "./PasteFromClipboardButton";
 import { validateBookInsights } from "./bookInsightsUtils";
 import { hasBookInsights, type BookInsights } from "@/lib/bookApi";
@@ -184,10 +183,6 @@ function normalizeChainForSave(
       }
       if (!/^https?:\/\//i.test(source.url)) {
         return { error: "Ссылка источника должна начинаться с http(s)://" };
-      }
-      const policyIssue = sourcePolicyIssue(source.url);
-      if (policyIssue) {
-        return { error: policyIssue };
       }
     }
 
@@ -543,6 +538,9 @@ export function BookEditModal({
   };
 
   const isPublished = book.status === "published";
+  const missing = [!book.title?.trim() && 'название', !book.author?.trim() && 'автор', !book.genre?.trim() && 'жанр',
+    !book.tags?.length && 'теги', !book.description?.trim() && 'описание', !book.coverImageUrl && 'обложка',
+    !book.publishedYear && 'год'].filter(Boolean);
 
   return (
     <div
@@ -565,6 +563,9 @@ export function BookEditModal({
                 {isPublished ? "опубликована" : "черновик"}
               </span>
             </p>
+            {!isPublished && missing.length > 0 && <p className="mt-1 text-sm text-(--ink-1)">
+              В сохранённой карточке не заполнены: {missing.join(', ')}. Можно опубликовать и без этих данных.
+            </p>}
             {book.slugHistory.length > 0 && (
               <p className="mt-1 text-xs text-(--ink-2)">
                 История slug (301):{" "}

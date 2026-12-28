@@ -6,7 +6,7 @@ import { buildInput } from "../editorial/buildInput";
 import { buildPrompt } from "../editorial/prompts";
 import { applyImport, compareResponse, equal, fieldAt, sectionServiceFields, listItems, missingSource, parseDocument, passportServiceFields, recheckedSelection, undoImport,
   type Comparison, type ImportSection, type ImportStep } from "../editorial/compare";
-import { visibleOmissions } from "../editorial/characterSelection";
+import { restoreCharacterRelations, visibleOmissions } from "../editorial/characterSelection";
 import { changeAnswer, explainError, repairPrompt, responseProblem } from "../editorial/repairPrompt";
 import { sections, type Section } from "../editorial/progress";
 import { control, primary, secondary } from "./EditorialControls";
@@ -16,6 +16,7 @@ import { PassportSummary } from "./PassportSummary";
 import { EditorialNotes } from "./EditorialNotes";
 import { FactPreview } from "./EditorialFacts";
 import { factLimitErrors } from "../../../../backend/src/shared/editorial/factLimits";
+import { sourcePolicyIssue } from '@/lib/sourcePolicy';
 
 interface Props {
   bookId: number;
@@ -86,7 +87,10 @@ export function EditorialImport({ bookId, active, data, savedVersion, edit }: Pr
     return section === "passport" && passportServiceFields.has(path);
   });
   const chosenFacts = factRow?.facts?.items.filter(item => selected.includes(item.path)).map(item => item.value) ?? [];
-  const limitErrors = factLimitErrors(chosenFacts);
+  const factNotices = new Set([
+    ...factLimitErrors(chosenFacts),
+    ...chosenFacts.flatMap(item => item.sources?.map(source => sourcePolicyIssue(source.url ?? '')) ?? []),
+  ]);
   const selectedCount = selected.length - serviceFields.length - replacements.filter(row => selected.includes(row.path)).length;
   const applyLabel = selectedCount
     ? `Применить выбранное (${selectedCount})${serviceFields.length ? " и служебные данные" : ""}`
@@ -170,7 +174,18 @@ export function EditorialImport({ bookId, active, data, savedVersion, edit }: Pr
   function keepProtected(paths: string[]) {
     try {
       let text = raw;
-      for (const path of paths) text = changeAnswer(text, path, JSON.stringify(fieldAt(data, path) ?? null));
+      const characters = result?.rows.find(row => row.characters)?.characters;
+      if (characters && paths.some(path => path.includes(".relations"))) {
+        const doc = parseDocument(raw);
+        if (!Array.isArray(doc?.characters)) return;
+        const feedback = restoreCharacterRelations(paths, data.characters ?? [], characters.items, doc.characters);
+        if (feedback) return update({ feedback });
+        text = JSON.stringify(doc, null, 2);
+      }
+      for (const path of paths) {
+        if (characters && path.includes(".relations")) continue;
+        text = changeAnswer(text, path, JSON.stringify(fieldAt(data, path) ?? null));
+      }
       compare(text);
     } catch {
       update({ feedback: "Структура ответа изменилась. Сверьте закреплённые поля вручную." });
@@ -199,7 +214,7 @@ export function EditorialImport({ bookId, active, data, savedVersion, edit }: Pr
   const actions = <div className="flex flex-wrap gap-2">
     {result && (correction || (stale && !problem)) && <button type="button" className={primary} disabled={!!invalid.length} onClick={recheck}>Проверить повторно</button>}
     {offerAll && <button type="button" className={`${primary} whitespace-normal!`} onClick={() => apply(allGuideChanges)}>Принять все изменения</button>}
-    {ready && <button type="button" disabled={!!limitErrors.length} className={`${offerAll ? secondary : primary} whitespace-normal!`} onClick={() => apply(selected)}>
+    {ready && <button type="button" className={`${offerAll ? secondary : primary} whitespace-normal!`} onClick={() => apply(selected)}>
       {applyLabel}
     </button>}
     <button type="button" className={secondary} onClick={() => update({ ...blank, checked: undefined, open: false, feedback: undefined, correction: undefined })}>Отменить</button>
@@ -270,7 +285,7 @@ export function EditorialImport({ bookId, active, data, savedVersion, edit }: Pr
           changeIcon={ready && section === "chain" ? changeIcon : undefined}
           correct={path => update({ correction: { path, text: JSON.stringify(fieldAt(parseDocument(raw), path), null, 2) } })} />}
         {ready && section === "chain" && <>
-          {limitErrors.map(message => <p role="alert" key={message} className="text-sm font-medium">{message}</p>)}
+          {[...factNotices].map(message => message && <p role="alert" key={message} className="text-sm font-medium">{message}</p>)}
           <FactPreview items={chosenFacts} selected />
         </>}
         {stale && !problem && <p>Данные формы изменились. Обновите сравнение перед применением.</p>}

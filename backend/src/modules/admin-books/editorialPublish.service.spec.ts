@@ -251,14 +251,114 @@ describe('Редакционная публикация', () => {
     expect(result.warnings.join(' ')).toMatch(/год/i);
     expect(result.warnings.join(' ')).not.toMatch(/ISBN|рейтинг/i);
   });
-  it('отклоняет подмену произведения, неполный отчёт, чужой снимок и выход за лимиты полей', () => {
+  it('рекомендует перепроверить изменённое произведение, неполный отчёт и превышение редакционных лимитов', () => {
     for (const mutation of [ (d: EditorialPayload) => { d.book.authors = ['Другой']; },
       (d: EditorialPayload) => { d.reviews![0]!.snapshot.focus = ['guide']; },
-      (d: EditorialPayload) => { d.reviews![0]!.snapshot.id = '42'; },
       (d: EditorialPayload) => { d.guide = { before: ['1', '2', '3', '4'] }; } ]) {
       const data = reviewed(); mutation(data);
-      expect(checkEditorialPublication(10, data).errors.length).toBeGreaterThan(0);
+      expect(checkEditorialPublication(10, data)).toMatchObject({ errors: [], needsConfirmation: true });
     }
+  });
+  it('после одного подтверждения публикует без проверки №7 и паспорта источников, сохраняя Goodreads и Wikipedia', async () => {
+    const payload = reviewed();
+    payload.reviews = []; payload.sources = []; payload.cover = {};
+    payload.book = { title: 'Только название', slug: 'tolko-nazvanie', unofficialTitle: true };
+    const source = { title: 'Рецензия', url: 'https://www.goodreads.com/book/show/123' };
+    const wiki = { title: 'Статья', url: 'https://ru.wikipedia.org/wiki/1' };
+    payload.contextChain = [{ title: 'История', icon: 'menu_book', text: 'Текст', sources: [source] }];
+    payload.insights = { evidence: { claims: [{ claim: 'Тезис', sources: [wiki] }] } };
+    const input = editorialPublishSchema.parse({ expectedVersion: 2, payload });
+    const first = await publishEditorial(10, 4, input);
+    expect(first.status).toBe('review');
+    if (first.status !== 'review') throw Error('Нет предпросмотра');
+    const notices = first.preview!.notices.map(n => n.message).join(' ');
+    for (const pattern of [/№7/, /источник основных/i, /Goodreads/, /Wikipedia/, /автор/i, /жанр/i, /описани/i, /обложк/i, /оригинальн/i]) expect(notices).toMatch(pattern);
+    expect(notices).not.toMatch(/нельзя публиковать/i);
+    expect(first.preview).toMatchObject({ facts: 1, excludedFacts: [] });
+    expect(tx.book.update).not.toHaveBeenCalled();
+    const confirmation = { token: first.token, duplicates: [] };
+    expect(await publishEditorial(10, 4, { ...input, confirmation })).toMatchObject({ status: 'published' });
+    expect(tx.book.update.mock.calls[0]![0].data).toMatchObject({ contextChain: payload.contextChain,
+      coverImageUrl: '/images/books/default-cover.jpg', bookInsights: { evidence: { claims: [{ sources: [wiki] }] } } });
+    expect(tx.bookEditorialPublication.create.mock.calls[0]![0].data.snapshot.decisions.at(-1).comment).toContain('Goodreads');
+  });
+  it('после смены автора предупреждает об устаревшем отчёте, но сохраняет решение редактора', async () => {
+    const payload = reviewed(); payload.book.authors = ['Новый автор'];
+    const input = { expectedVersion: 2, payload };
+    const preview = await publishEditorial(10, 4, { ...input, preview: true });
+    if (preview.status !== 'review') throw Error('Нет предпросмотра');
+    expect(preview.preview?.notices.some(n => n.message.includes('№7'))).toBe(true);
+    const confirmation = { token: preview.token, duplicates: [] };
+    expect((await publishEditorial(10, 4, { ...input, confirmation })).status).toBe('published');
+    expect(tx.book.update.mock.calls[0]![0].data.author).toBe('Новый автор');
+  });
+  it('после подтверждения длинного журнала редакцию можно снова открыть и сохранить', async () => {
+    const payload = reviewed();
+    payload.alerts = { guide: ['А'.repeat(16_384), 'Б'.repeat(16_384)] };
+    const input = editorialPublishSchema.parse({ expectedVersion: 2, payload });
+    const first = await publishEditorial(10, 4, input);
+    if (first.status !== 'review') throw Error('Нет предпросмотра');
+    const confirmation = { token: first.token, duplicates: [] };
+    expect(await publishEditorial(10, 4, { ...input, confirmation })).toMatchObject({ status: 'published', warnings: first.warnings });
+    const snapshot = editorialPayloadSchema.parse(tx.bookEditorialPublication.create.mock.calls[0]![0].data.snapshot);
+    expect(snapshot.alerts).toEqual(payload.alerts);
+    expect(JSON.parse(snapshot.decisions!.at(-1)!.comment!)).toMatchObject({ sourceId: 10, warningCount: first.warnings.length });
+  });
+  it('решение оставить Goodreads действует только для этой публикации, ссылку без подписи называет по домену', async () => {
+    const payload = reviewed();
+    payload.sources = [];
+    const url = 'https://www.goodreads.com/book/show/123';
+    payload.contextChain = [{ title: 'История', text: 'Факт', icon: 'menu_book', sources: [{ url, note: 'Личное' }] }];
+    const input = editorialPublishSchema.parse({ expectedVersion: 2, payload });
+    const first = await publishEditorial(10, 4, { ...input, preview: true });
+    if (first.status !== 'review') throw Error('Нет предпросмотра');
+    expect(first.warnings.join(' ')).toMatch(/источник основных.*Goodreads/);
+    const confirmation = { token: first.token, duplicates: [] };
+    expect(await publishEditorial(10, 4, { ...input, confirmation })).toMatchObject({ status: 'published' });
+    expect(tx.book.update.mock.calls[0]![0].data.contextChain[0].sources).toEqual([{ title: 'goodreads.com', url }]);
+    const saved = editorialPayloadSchema.parse(tx.bookEditorialPublication.create.mock.calls[0]![0].data.snapshot);
+    tx.book.findUnique.mockImplementation(({ where }) => where.id ? { ...existing, editorialDraft: null, editorialPublications: [{ version: 3, schemaVersion: 1 }] } : null);
+    const next = await publishEditorial(10, 4, { expectedVersion: 3, payload: saved, confirmation });
+    expect(next).toMatchObject({ status: 'review', warnings: expect.arrayContaining([expect.stringContaining('Goodreads')]) });
+    expect(tx.book.update).toHaveBeenCalledOnce();
+  });
+  it('не подменяет старую роль каталога при публикации без нового импорта персонажей', async () => {
+    const data = reviewed();
+    data.characters = [{ key: 'a', name: 'Крис', characterId: 44, role: 'antagonist' }];
+    tx.character.findUniqueOrThrow.mockResolvedValue({ id: 44 });
+    tx.bookCharacter.create.mockResolvedValue({ id: 12 });
+    const input = { expectedVersion: 2, payload: data };
+    const first = await publishEditorial(10, 4, { ...input, preview: true });
+    if (first.status !== 'review') throw Error('Нет предпросмотра');
+    const confirmation = { token: first.token, duplicates: [] };
+    expect((await publishEditorial(10, 4, { ...input, confirmation })).status).toBe('published');
+    expect(tx.bookCharacter.create.mock.calls[0]![0].data.role).toBe('antagonist');
+  });
+  it('проверяет целостность персонажей даже без полного снимка №7', async () => {
+    const hero = { key: 'a', name: 'Иван', role: 'main' };
+    for (const characters of [[{ ...hero, name: '' }], [{ ...hero, key: '' }], [hero, hero],
+      [{ ...hero, role: 'unknown' }], [{ ...hero, relations: [{ to: 'b', label: 'Друг' }] }],
+      [{ ...hero, relations: [{ to: 'a', label: 'Друг' }] }],
+      [hero, { ...hero, key: 'b', relations: [{ to: 'a' }] }],
+      [{ ...hero, privateAliases: ['Иван'] }]]) {
+      const payload = { ...reviewed(), characters, reviews: [] };
+      expect((await publishEditorial(10, 4, { expectedVersion: 2, payload })).status).toBe('invalid');
+    }
+    expect(run).not.toHaveBeenCalled();
+  });
+  it('выявляет неверный диапазон ДНК до преобразования данных для БД', async () => {
+    const axis = { value: 80 };
+    const payload = { ...reviewed(), reviews: [], dna: { storyFocus: axis, emotionalWeight: axis, darkness: axis, scope: axis, complexity: axis, pace: { value: 101 } } };
+    expect(await publishEditorial(10, 4, { expectedVersion: 2, payload })).toMatchObject({ status: 'invalid', errors: [expect.stringMatching(/ДНК/)] });
+  });
+  it('не записывает повторно первого автора через запасную привязку и не принимает чужие отчёты', async () => {
+    const payload = reviewed();
+    payload.book.authors = ['Автор', 'Второй автор'];
+    payload.book.authorIds = [null, 33]; payload.book.authorId = 33;
+    expect(checkEditorialPublication(10, payload).errors.join(' ')).toMatch(/автор.*несколько раз/i);
+    const other = reviewed(); other.reviews![0]!.snapshot.id = '42';
+    await expect(publishEditorial(10, 4, { expectedVersion: 2, payload: other })).rejects.toThrow(/другой книге/);
+    expect(tx.book.update).not.toHaveBeenCalled();
   });
   it('по запросу предпросмотра всегда возвращает финальный экран без записи даже для чистой карточки и с валидным подтверждением', async () => {
     const input = { expectedVersion: 2, payload: reviewed(), preview: true };
@@ -293,7 +393,7 @@ describe('Редакционная публикация', () => {
     payload.book.series = { name: 'Цикл', number: 1 };
     const result = await publishEditorial(10, 4, { expectedVersion: 2, payload });
     expect(result).toMatchObject({ status: 'review', preview: {
-      facts: 1, quotes: 1, excludedFacts: ['История 2', 'История 3', 'История 4', 'История 5'],
+      facts: 5, quotes: 1, excludedFacts: [],
       guide: false, dna: false, insights: 0, characters: 0, relations: 0,
       notices: expect.arrayContaining([{ message: 'Цикл не привязан к каталогу' }]),
     } });
@@ -336,12 +436,14 @@ describe('Редакционная публикация', () => {
     data.book.ratings = [{ site: 'LiveLib', score: 4, scale: 5, count: 15 }];
     expect(checkEditorialPublication(10, data).errors).toEqual([]);
   });
-  it('не публикует запрещённую ссылку или факт, оставшийся без публичного источника', () => {
+  it('предупреждает о Wikipedia, не запрещая публикацию', () => {
     const data = reviewed();
     data.contextChain = [{ title: 'Сведения', text: 'Текст', icon: 'person', sources: [{ title: 'Статья', url: 'https://ru.wikipedia.org/wiki/1' }] }];
-    expect(checkEditorialPublication(10, data).errors.join(' ')).toContain('Wikipedia');
+    const result = checkEditorialPublication(10, data);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings.join(' ')).toContain('Wikipedia');
   });
-  it.each([['movie', /экранизаци/i], ['flag', /достижени/i]] as const)('проверяет лимит %s только среди подтверждённых фактов', (icon, warning) => {
+  it.each([['movie', /экранизаци/i], ['flag', /достижени/i]] as const)('даёт рекомендацию о повторе %s независимо от проверки', (icon, warning) => {
     const data = reviewed();
     data.contextChain = reviewedFacts().contextChain!.slice(0, 2).map(item => ({ ...item, icon }));
     const snapshot = buildReviewSnapshot(10, data, [], 'v1');
@@ -351,25 +453,33 @@ describe('Редакционная публикация', () => {
     };
     const one = check(['contextChain[1]']);
     expect(one.errors).toEqual([]);
-    expect(one.publicChain).toEqual([data.contextChain[1]]);
+    expect(one.publicChain).toEqual(data.contextChain);
+    expect(one.warnings.join(' ')).toMatch(warning);
     const both = check(['contextChain[0]', 'contextChain[1]']);
     expect(both.publicChain).toHaveLength(2);
-    expect(both.errors.join(' ')).toMatch(warning);
+    expect(both.errors).toEqual([]);
+    expect(both.warnings.join(' ')).toMatch(warning);
   });
-  it('даже после подтверждения предупреждений публикует только проверенный факт и отдельную цитату, сохраняя все данные редактору', async () => {
+  it('публикует выбранные факты и цитату, в том числе спорные, сохраняя скрытый факт в редакторе', async () => {
     const payload = reviewedFacts();
+    payload.contextChain![1]!.hidden = true;
     const all = structuredClone(payload.contextChain!);
-    const first = await publishEditorial(10, 4, { expectedVersion: 2, payload });
+    const input = editorialPublishSchema.parse({ expectedVersion: 2, payload });
+    const first = await publishEditorial(10, 4, input);
     if (first.status !== 'review') throw Error('Нужно предупредить редактора до записи');
-    expect(first.warnings.join(' ')).toMatch(/не будут опубликованы.*История 2.*История 3.*История 4.*История 5/i);
+    expect(first.preview).toMatchObject({ excludedFacts: ['История 2'], facts: 4, quotes: 1 });
+    expect(first.warnings.join(' ')).toMatch(/История 3.*История 4.*История 5/i);
+    const confirmation = { token: first.token, duplicates: [] };
+    const changed = structuredClone(input); changed.payload.contextChain![1]!.hidden = false;
+    expect(await publishEditorial(10, 4, { ...changed, confirmation })).toMatchObject({ status: 'review', preview: { facts: 5 } });
     expect(tx.book.update).not.toHaveBeenCalled();
-    const result = await publishEditorial(10, 4, { expectedVersion: 2, payload, confirmation: { token: first.token, duplicates: [] } });
+    const result = await publishEditorial(10, 4, { ...input, confirmation });
     expect(result.status).toBe('published');
-    expect(tx.book.update.mock.calls[0]?.[0].data.contextChain).toMatchObject([all[0], all[5]]);
+    expect(tx.book.update.mock.calls[0]?.[0].data.contextChain).toMatchObject([all[0], ...all.slice(2)]);
     expect(tx.bookEditorialPublication.create.mock.calls[0]?.[0].data.snapshot.contextChain).toEqual(all);
     expect(payload.contextChain).toEqual(all);
   });
-  it('не выпускает новый факт под старой общей отметкой раздела, разрешает публикацию пустой рубрики', async () => {
+  it('выпускает новый факт после решения редактора, но не считает его проверенным по общей отметке', async () => {
     const payload = reviewed();
     payload.contextChain = [reviewedFacts().contextChain![0]!];
     payload.reviews![0]!.snapshot = buildReviewSnapshot(10, payload, [], 'v1');
@@ -378,11 +488,11 @@ describe('Редакционная публикация', () => {
     if (first.status !== 'review') throw Error('Отметка всего раздела не подтверждает отдельный факт');
     const result = await publishEditorial(10, 4, { expectedVersion: 2, payload, confirmation: { token: first.token, duplicates: [] } });
     expect(result.status).toBe('published');
-    expect(tx.book.update.mock.calls[0]?.[0].data.contextChain).toEqual([]);
+    expect(tx.book.update.mock.calls[0]?.[0].data.contextChain).toMatchObject(payload.contextChain!);
     payload.contextChain = [];
     expect(checkEditorialPublication(10, payload)).toMatchObject({ errors: [], needsConfirmation: false });
   });
-  it('сверяет точную принятую замену и источники: ручная правка после неё в каталог не попадёт', () => {
+  it('ручная правка после точной замены возвращает предупреждение, но не скрывает факт', () => {
     const payload = reviewedFacts();
     const entry = payload.reviews![0]!;
     const report = JSON.parse(JSON.stringify(entry.report));
@@ -392,21 +502,25 @@ describe('Редакционная публикация', () => {
     entry.report = report;
     entry.decisions![1]!.action = 'accepted';
     payload.contextChain![2] = structuredClone(correction);
-    expect(checkEditorialPublication(10, editorialPayloadSchema.parse(payload)).publicChain).toEqual([payload.contextChain![0], correction, payload.contextChain![5]]);
+    expect(checkEditorialPublication(10, editorialPayloadSchema.parse(payload)).warnings.join(' ')).not.toContain('История 3');
     payload.contextChain![2]!.sources![0]!.url = 'https://example.org/another';
-    expect(checkEditorialPublication(10, payload).publicChain).toEqual([payload.contextChain![0], payload.contextChain![5]]);
+    const result = checkEditorialPublication(10, payload);
+    expect(result.publicChain).toEqual(payload.contextChain);
+    expect(result.warnings.join(' ')).toContain('История 3');
   });
-  it('не публикует отложенный факт даже при отметке checked и статусе suggestion', () => {
+  it('учитывает решение по рекомендации в предупреждениях, не удаляя отложенный факт', () => {
     const payload = reviewedFacts();
     const entry = payload.reviews![0]!;
     const report = JSON.parse(JSON.stringify(entry.report));
     report.review[3].issues[0].status = 'suggestion';
     entry.report = report;
     const pending = checkEditorialPublication(10, editorialPayloadSchema.parse(payload));
-    expect(pending.publicChain).toEqual([payload.contextChain![0], payload.contextChain![5]]);
+    expect(pending.publicChain).toEqual(payload.contextChain);
+    expect(pending.warnings.join(' ')).toContain('История 2');
     entry.decisions![0]!.action = 'confirmed';
     const accepted = checkEditorialPublication(10, editorialPayloadSchema.parse(payload));
-    expect(accepted.publicChain).toEqual([payload.contextChain![0], payload.contextChain![1], payload.contextChain![5]]);
+    expect(accepted.publicChain).toEqual(payload.contextChain);
+    expect(accepted.warnings.join(' ')).not.toContain('История 2');
   });
   it('обнаруживает чужой адрес из истории в предпросмотре, не дожидаясь подтверждения', async () => {
     tx.bookSlugHistory.findUnique.mockResolvedValue({ bookId: 99 });
@@ -456,11 +570,12 @@ describe('Редакционная публикация', () => {
     expect(await publishEditorial(10, 4, { expectedVersion: 2, payload })).toMatchObject({ status: 'published', slug: 'rasskaz-pisatel' });
     expect(tx.bookEditorialPublication.create.mock.calls[0]?.[0].data.snapshot.book.slug).toBe('rasskaz-pisatel');
   });
-  it('не принимает заглушки пустой карточки за название и обложку', () => {
+  it('предупреждает о заглушках названия и обложки', () => {
     const payload = reviewed(); payload.book.title = 'Новая книга'; payload.cover.coverImageUrl = '/images/books/default-cover.jpg';
-    const errors = checkEditorialPublication(10, payload).errors.join(' ');
-    expect(errors).toMatch(/название/);
-    expect(errors).toMatch(/обложку/);
+    const result = checkEditorialPublication(10, payload);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings.join(' ')).toMatch(/названи/i);
+    expect(result.warnings.join(' ')).toMatch(/обложк/i);
   });
   it('объединяет только после выбора, сохраняет комментарии и действующий адрес', async () => {
     const other = { ...existing, id: 20, status: 'draft', title: 'Рассказ', author: 'Писатель', slug: 'other', editorialDraft: null };

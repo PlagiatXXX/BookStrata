@@ -120,8 +120,9 @@ export function EditorialFields({ data, section, edit, upload }: Props) {
                 onChange={e => change({ contextChain: replaceAt(contextChain, i, { quoteKind: e.target.value }) })}>
                 <QuoteKindOptions />
               </select>
-            </label> : <FactIconPicker item={item} index={i} draft={contextChain}
+            </label> : <FactIconPicker item={item} index={i}
               onChange={icon => change({ contextChain: replaceAt(contextChain, i, { icon }) })} />}
+            {item.hidden && <p className="text-sm text-[var(--ink-1)]">Останется в редакторе. Вы можете вернуть этот материал перед публикацией.</p>}
             <Field label={item.quoteKind ? "Заголовок цитаты" : "Заголовок факта"} path={`contextChain[${i}].title`} value={item.title} onChange={title => change({ contextChain: replaceAt(contextChain, i, { title }) })} />
             <Field label={item.quoteKind ? "Цитата" : "Текст факта"} path={`contextChain[${i}].text`} value={item.text} rows={4} onChange={text => change({ contextChain: replaceAt(contextChain, i, { text }) })} />
             {item.sources?.map((source, j) => {

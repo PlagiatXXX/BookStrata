@@ -248,7 +248,7 @@ function Workspace({ adminId, bookId, onClose }: Props & { adminId: number }) {
               {result?.status === 'review' && <PublicationComparison key={result.token} review={result} busy={busy || conflict}
                 confirm={value => void publish(value)} postpone={() => publication.reset()}>
                 {main => <PublicationPanel data={payload} review={result} main={main} recheck={paths => void recheckChanges(paths)}
-                  change={patch => void publish(undefined, editSection(payload, 'passport', patch))} />}
+                  change={patch => void publish(undefined, patch.contextChain ? { ...payload, ...patch } : editSection(payload, 'passport', patch))} />}
               </PublicationComparison>}
               {recovery.unavailable && <p role="alert">Хранилище браузера недоступно. Сохраняйте черновик на сервере перед перерывом.</p>}
               {upload.error && <p role="alert">Не удалось загрузить обложку. {upload.error.message}</p>}

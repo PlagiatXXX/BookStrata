@@ -26,20 +26,32 @@ const mockBookTx = {
   update: vi.fn(),
 };
 
-import { publishBook, unpublishBook, IncompleteBookError } from "./bookPublish.service.js";
+import { publishBook, publishBookTx, unpublishBook, IncompleteBookError } from "./bookPublish.service.js";
+import { prisma } from '../../lib/prisma.js';
 
 describe("publishBook", () => {
-  it('для редакции требует обязательные сведения и полный отчёт независимо от отметки готовности', async () => {
+  it('защищает служебное имя, но не блокирует поддерживаемую каталогом старую роль', async () => {
+    const { checkEditorialPublication } = await import('./bookPublish.service.js');
+    const { editorialPayloadSchema } = await import('../admin-books/editorialDraft.schema.js');
+    const data = editorialPayloadSchema.parse({ schemaVersion: 1, book: { title: 'Книга' }, cover: {}, progress: {
+      passport: 'processed', guide: 'processed', dna: 'processed', chain: 'processed', insights: 'processed', characters: 'processed', review: 'processed' },
+      characters: [{ key: '77', name: 'Крис', role: 'antagonist', description: 'Герой', privateAliases: ['Тайное  имя'], aliases: ['Тайное имя'] }] });
+    const errors = checkEditorialPublication(1, data).errors.join(' ');
+    expect(errors).not.toMatch(/Крис.*роль.*Персонажи/i);
+    expect(errors).toMatch(/служебное имя/i);
+  });
+
+  it('разделяет технические ошибки и редакционные замечания независимо от отметки готовности', async () => {
     const { checkEditorialPublication } = await import('./bookPublish.service.js');
     const { editorialPayloadSchema } = await import('../admin-books/editorialDraft.schema.js');
     const data = editorialPayloadSchema.parse({ schemaVersion: 1, book: { title: '  ' }, cover: {}, progress: {
       passport: 'processed', guide: 'processed', dna: 'processed', chain: 'processed', insights: 'processed', characters: 'processed', review: 'processed' } });
     const result = checkEditorialPublication(1, data);
-    expect(result.errors.join(' ')).toMatch(/название/i);
-    expect(result.errors.join(' ')).toMatch(/автор/i);
-    expect(result.errors.join(' ')).toMatch(/источник/i);
-    expect(result.errors.join(' ')).toMatch(/полная независимая проверка/i);
-    expect(result.errors.join(' ')).not.toMatch(/год|теги|ISBN|рейтинг/i);
+    expect(result.errors.join(' ')).toMatch(/адрес/i);
+    expect(result.errors.join(' ')).not.toMatch(/автор|источник|независимая проверка|год|теги|ISBN|рейтинг/i);
+    expect(result.warnings.join(' ')).toMatch(/автор/i);
+    expect(result.warnings.join(' ')).toMatch(/источник/i);
+    expect(result.warnings.join(' ')).toMatch(/№7/);
   });
   beforeEach(() => vi.clearAllMocks());
 
@@ -68,7 +80,13 @@ describe("publishBook", () => {
     expect(data.publishedAt).toBe(firstPublishedAt);
   });
 
-  it("бросает IncompleteBookError с недостающими полями для неполной книги", async () => {
+  it('публикует неполную карточку при явном решении редактора', async () => {
+    mockBookTx.findUnique.mockResolvedValue({ ...completeBook, publishedYear: null, description: null, tags: [] });
+    await prisma.$transaction(tx => publishBookTx(tx, 1, 'editor'));
+    expect(mockBookTx.update).toHaveBeenCalledWith({ where: { id: 1 }, data: { status: 'published', publishedAt: expect.any(Date) } });
+  });
+
+  it("сохраняет строгую проверку полноты при автоматической публикации", async () => {
     mockBookTx.findUnique.mockResolvedValue({
       ...completeBook,
       description: null,

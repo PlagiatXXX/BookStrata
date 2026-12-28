@@ -12,6 +12,62 @@ function setup(rows: ReturnType<typeof issue>[], data = reviewForm()) {
 }
 
 describe("Решения проверяющего", () => {
+  it('не запрещает правку описания из-за источника Goodreads у факта', () => {
+    const data = reviewForm();
+    data.contextChain = [{ title: 'Факт', icon: 'menu_book', text: 'История', sources: [{ title: 'Издание', url: 'https://goodreads.com/book/show/1' }] }];
+    const { form, items } = setup([issue('book.description', 'Описание', 'Исправлено')], data);
+    const result = applyCorrections(form, 10, [{ row: items[0] }]);
+    expect(result.book.description).toBe('Исправлено');
+    expect(result.contextChain).toEqual(data.contextChain);
+  });
+  it("отличает изученные источники паспорта от найденных и не дублирует подсказку при нескольких ссылках", () => {
+    const data = reviewForm();
+    data.sources!.push({ ...data.sources![0], id: "s2", status: "found", fields: [], scope: null });
+    const path = "book.service.representation.refs";
+    for (const refs of [["s2"], ["неизвестный"], [{ title: "Первый" }, { title: "Второй" }]]) {
+      const { items } = setup([issue(path, [], refs)], data);
+      expect(items[0].errors).toEqual([expect.stringMatching(/коды изученных источников из паспорта/i)]);
+    }
+    expect(setup([issue(path, [], ["s1"])], data).items[0].errors).toEqual([]);
+  });
+
+  it("объясняет, почему смена статуса на подтверждённый требует источника", () => {
+    const { items } = setup([issue("book.service.restrictionsRU.status", "unverified", "confirmed")]);
+    expect(items[0].errors).toEqual([expect.stringMatching(/для этого статуса.*источник/i)]);
+  });
+
+  it("показывает формат списка, даже если передан один правильный код строкой", () => {
+    const { items } = setup([issue("book.service.restrictionsRU.refs", [], "s1")]);
+    expect(items[0].errors).toEqual([expect.stringMatching(/спис(?:ок|ком).*\["s1"\]/i)]);
+  });
+
+  it("принимает исправление роли без изменения других старых ролей и привязок", () => {
+    const data = reviewForm();
+    data.characters = [
+      { key: "75", characterId: 75, name: "Кейд", role: "protagonist", description: "Герой" },
+      { key: "77", characterId: 77, name: "Крис", role: "antagonist", description: "Герой" },
+    ];
+    const { form, items } = setup([issue("characters[1].role", "antagonist", "main")], data);
+    expect(items[0].errors).toEqual([]);
+    const next = applyCorrections(form, 10, [{ row: items[0] }]);
+    expect(next.characters).toEqual([data.characters[0], { ...data.characters[1], role: "main" }]);
+  });
+
+  it("не предлагает принять старую роль в качестве новой и не пропускает её через ручное решение", () => {
+    const data = reviewForm();
+    data.characters = [{ key: "75", name: "Кейд", role: "main", description: "Герой" }];
+    const { form, items } = setup([issue("characters[0].role", "main", "protagonist")], data);
+    expect(items[0].errors.join(" ")).toMatch(/Кейд.*роль/i);
+    expect(() => applyCorrections(form, 10, [{ row: items[0], value: "minor" }])).toThrow(/Кейд.*роль/i);
+  });
+
+  it("не позволяет раскрыть служебный псевдоним с другим интервалом в исправлении №7", () => {
+    const data = reviewForm();
+    data.characters = [{ key: "75", name: "Иван", role: "main", description: "Герой", privateAliases: ["Зелёный  рыцарь"] }];
+    const { form, items } = setup([issue("characters[0].aliases", [], ["Зелёный рыцарь"])], data);
+    expect(() => applyCorrections(form, 10, [{ row: items[0] }])).toThrow(/Служебное имя/);
+  });
+
   it('различает принятое предложение, собственную замену и последующую ручную правку по текущему значению', () => {
     const data = reviewForm();
     data.insights = { terms: [{ term: 'Сосна', definition: 'Лесное дерево' }] };

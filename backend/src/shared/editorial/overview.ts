@@ -4,8 +4,9 @@ import { sections as reviewSections, type Section as Root } from './types.js';
 import { validateInput, validateResponse } from './validate.js';
 import { sections } from "./progress.js";
 import { equal } from './review.js';
+import { characterRoleErrors } from './characterRules.js';
 import { buildReviewSnapshot, type ReviewRecord } from "./reviewSnapshot.js";
-import { fieldAt, explainError } from './fields.js';
+import { fieldAt, explainError, reviewErrorMessages } from './fields.js';
 import { matchContextChain, type FactReview } from './factReview.js';
 export { isFactCorrection, type FactReview } from './factReview.js';
 
@@ -52,6 +53,8 @@ export function reviewSaveError(data: EditorialPayload, saved: EditorialPayload,
     (decision.action === "accepted" || decision.action === "edited") && !saved.reviews?.some(old =>
       old.snapshot.revision === entry.snapshot.revision && old.decisions?.some(item => equal(item, decision)))));
   if (!changed) return;
+  const [roleError] = characterRoleErrors(data.characters, saved.characters);
+  if (roleError) return { section: 'characters' as const, message: roleError.message };
   const [error] = validateInput(7, buildReviewSnapshot(bookId, data, [], "save"));
   if (!error) return;
   const index = /^card\[(\d+)\]/.exec(error.path)?.[1];
@@ -196,7 +199,7 @@ export function reviewOverview(data: EditorialPayload, bookId: number): {
         const key = `${revision}:${sectionIndex}:${issueIndex}`;
         const live = fieldAt(now.card[reviewSections.indexOf(root)], path);
         const stale = delta.full || delta.paths.some(change => intersects(change, path));
-        const errors = proposal.errors.map(error => `${error.path}: ${explainError(error.message)}`);
+        const errors = reviewErrorMessages(proposal.errors);
         if (!scoped(path)) errors.push("Вне выбранной области проверки");
         const rows = corrected ? correctedFacts : issues;
         rows.push({ ...item, path, key, decisionPath, revision, section: root, live, stale, errors,

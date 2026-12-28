@@ -12,7 +12,6 @@
 // старые блоки без источников остаются валидными (sources необязателен).
 
 import { z } from "zod";
-import { sourcePolicyIssue } from "../../lib/sourcePolicy.js";
 
 /** Максимум фактов в рубрике (цитата считается отдельно) */
 export const CONTEXT_FACTS_MAX = 6;
@@ -54,11 +53,6 @@ export const contextSourceSchema = z.object({
     .refine(
       (v) => HTTP_URL.test(v),
       "Ссылка источника должна начинаться с http(s)://",
-    )
-    // §2.3: агрегаторы, магазины и пиратские библиотеки не публикуем
-    .refine(
-      (v) => sourcePolicyIssue(v) === null,
-      "Эту площадку нельзя публиковать как источник (§2.3)",
     ),
   place: z
     .string()

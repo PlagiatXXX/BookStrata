@@ -1326,7 +1326,13 @@ describe("BookEditModal — источники рубрики", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it("источник с Wikipedia не сохраняется (§2.3)", async () => {
+  it('предупреждает о неполных сведениях в сохранённой книге, оставляя публикацию доступной', () => {
+    renderBookModal({ ...baseBook, status: 'draft' });
+    expect(screen.getByText(/В сохранённой карточке не заполнены/)).toHaveTextContent(/жанр.*теги.*описание/);
+    expect(screen.getByRole('button', { name: 'Опубликовать' })).toBeEnabled();
+  });
+
+  it("сохраняет источник Wikipedia несмотря на рекомендацию", async () => {
     const onSave = vi.fn();
     renderModal(
       {
@@ -1346,10 +1352,8 @@ describe("BookEditModal — источники рубрики", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^Сохранить$/ }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Wikipedia нельзя публиковать",
-    );
-    expect(onSave).not.toHaveBeenCalled();
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0].contextChain).toMatchObject([{ sources: [{ url: 'https://ru.wikipedia.org/wiki/X' }] }]);
   });
 
   it("ссылка источника не http(s) не сохраняется", async () => {

@@ -49,6 +49,41 @@ function withCharacters() {
 }
 
 describe("Разбор отчёта №7", () => {
+  it('после смены автора поясняет, что повторная проверка не обязательна для публикации', () => {
+    const data = reviewForm();
+    const snapshot = buildReviewSnapshot(10, data);
+    data.book.authors = ['Другой автор'];
+    setup({ ...data, reviews: [{ snapshot, report: JSON.parse(reportFor(snapshot)) }] });
+    expect(screen.getByText(/Изменилось произведение или автор/)).toHaveTextContent(/можно опубликовать без повторной проверки/i);
+  });
+
+  it("копирует проверку старой карточки без подмены ролей и принимает отчёт по исходным данным", async () => {
+    const form = characterForm();
+    const characters = ["protagonist", "protagonist", "antagonist", "antagonist", "minor"].map((role, i) => ({
+      characterId: 75 + i, key: String(75 + i), name: ["Кейд", "Стейси", "Крис", "Бернадетт", "Бейс"][i],
+      description: "Герой книги.", role,
+    }));
+    const { user, data } = setup({ ...form, characters });
+    await user.click(screen.getByText("Скопировать промпт проверки"));
+    const snapshot = data().reviews?.at(-1)?.snapshot;
+    expect(snapshot?.card[5].characters).toMatchObject([
+      { role: "protagonist" }, { role: "protagonist" }, { role: "antagonist" }, { role: "antagonist" }, { role: "minor" },
+    ]);
+    paste(reportFor(snapshot!, [issue("characters[2].role", "antagonist", "main")]));
+    expect(data().reviews?.at(-1)?.report).toBeDefined();
+    expect(data().characters).toEqual(characters);
+  });
+
+  it("при неизвестной роли называет героя и предлагает исправить раздел вместо вывода пути JSON", async () => {
+    const form = characterForm();
+    form.characters![0].role = "mystery";
+    const { user, data } = setup(form);
+    await user.click(screen.getByText("Скопировать промпт проверки"));
+    expect(screen.getByRole("alert")).toHaveTextContent(/Эрика Фэйн.*роль.*Персонажи/i);
+    expect(screen.getByRole("alert")).not.toHaveTextContent("characters[0].role");
+    expect(data().reviews?.length ?? 0).toBe(0);
+  });
+
   it("оставляет обе прежние связи в группе после точечной перепроверки описания Ноа", async () => {
     const { user, data } = withCharacters();
     const description = within(screen.getByRole("article", { name: "Ноа · Описание" }));
@@ -218,6 +253,38 @@ describe("Разбор отчёта №7", () => {
     await user.click(screen.getByText("Отменить исправления"));
     expect(screen.getByText("Рассмотрено 0 из 2")).toBeVisible();
     expect(data().contextChain).toEqual(form.contextChain);
+  });
+
+  it("объясняет, как исправить источник ограничений в РФ из отчёта, не блокируя другие предложения", async () => {
+    const form = reviewForm();
+    const source = { title: "Федеральный список экстремистских материалов", url: "https://minjust.gov.ru/ru/extremist-materials/" };
+    form.sources = [{ ...form.sources![0], ...source, id: "minjust", fields: ["book.service.restrictionsRU"] }];
+    const current = { status: "unverified", note: "Проверка не внесена", refs: [] };
+    const proposed = { status: "unverified", note: "Иные основания не проверены.", refs: [source] };
+    const snapshot = buildReviewSnapshot(10, form);
+    const { user, data } = setup({ ...form, reviews: [{ snapshot }] });
+    paste(reportFor(snapshot, [issue("book.service.restrictionsRU", current, proposed, "suggestion"),
+      issue("book.edition.isbn", null, "9781638935469", "suggestion")]));
+
+    const article = screen.getByRole("article", { name: "Ограничения в РФ" });
+    const row = within(article);
+    expect(article).toHaveTextContent(/коды изученных источников из паспорта/i);
+    expect(article).not.toHaveTextContent(/refs\[0\]|нужна строка/);
+    expect(row.queryByText("Принять исправление")).toBeNull();
+    expect(screen.getByRole("button", { name: "Принять исправление" })).toBeVisible();
+    expect(data().book.service).toBeUndefined();
+
+    await user.click(row.getByText("Изменить вручную"));
+    const input = row.getByLabelText("Новое значение JSON");
+    fireEvent.change(input, { target: { value: JSON.stringify({ ...proposed, refs: [source.url] }) } });
+    await user.click(row.getByText("Проверить и применить"));
+    expect(row.getByRole("alert")).toHaveTextContent(/коды изученных источников из паспорта/i);
+    expect(data().book.service).toBeUndefined();
+
+    const corrected = { ...proposed, refs: ["minjust"] };
+    fireEvent.change(input, { target: { value: JSON.stringify(corrected) } });
+    await user.click(row.getByText("Проверить и применить"));
+    expect(data().book.service?.restrictionsRU).toEqual(corrected);
   });
 
   it("не подставляет ошибочный unverified и при ручном выборе сохраняет только код репрезентации", async () => {
@@ -459,7 +526,7 @@ describe("Разбор отчёта №7", () => {
     const { user, data } = setup({ ...form, reviews: [{ snapshot }] });
     paste(reportFor(snapshot));
     expect(screen.getByText("Подтверждено фактов: 0 из 1")).toBeVisible();
-    expect(screen.getByText(/не попадут на страницу/i)).toBeVisible();
+    expect(screen.getByText(/можно опубликовать без подтверждения №7/i)).toBeVisible();
     const entry = within(screen.getByRole("article", { name: "История 1" }));
     await user.click(entry.getByText("Перепроверить"));
     await user.click(screen.getByText("Скопировать промпт проверки"));

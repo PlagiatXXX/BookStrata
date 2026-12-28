@@ -8,11 +8,10 @@ import { factIcons as icons } from "../editorial/fieldLabels";
 
 type Fact = NonNullable<EditorialPayload["contextChain"]>[number];
 
-export function FactIconPicker({ item, index, onChange, draft }: {
+export function FactIconPicker({ item, index, onChange }: {
   item: Fact;
   index: number;
   onChange?: (icon: string) => void;
-  draft?: Fact[];
 }) {
   const icon = item.icon ?? "";
   const known = Object.hasOwn(icons, icon);
@@ -24,14 +23,14 @@ export function FactIconPicker({ item, index, onChange, draft }: {
         disabled={!onChange} value={icon} onChange={event => onChange?.(event.target.value)}>
         {!known && <option value={icon} disabled>Выберите значок</option>}
         {Object.entries(icons).map(([value, label]) => (
-          <option key={value} value={value} disabled={value !== icon && (value === "movie" || value === "flag") && draft?.some(other => other.icon === value)}>
+          <option key={value} value={value}>
             {label}
           </option>
         ))}
       </select>
     </label>
     {(icon === "movie" || icon === "theater_comedy") && <span className="text-xs font-medium text-[var(--collection-primary)]"
-      title="После проверки и публикации этот факт участвует в подборке адаптаций автора">Для страницы автора</span>}
+      title="После публикации этот факт участвует в подборке адаптаций автора">Для страницы автора</span>}
     {length > 35 && <span className="text-sm text-[var(--ink-1)]">Заголовок: {length} {pluralize(length, ["знак", "знака", "знаков"])}. Лучше сократить до 35.</span>}
   </div>;
 }
@@ -40,7 +39,7 @@ export function FactIconPicker({ item, index, onChange, draft }: {
 export function FactPreview({ items, selected = false }: { items: Fact[]; selected?: boolean }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const { facts, quote } = splitContextChain(items.map(({ icon, title, text }) => ({
+  const { facts, quote } = splitContextChain(items.filter(item => !item.hidden).map(({ icon, title, text }) => ({
     icon: icon ?? "fact_check", title: title ?? "", text: text ?? "",
   })));
   const { heroFact, restFacts } = splitHeroFact(facts);
@@ -52,7 +51,7 @@ export function FactPreview({ items, selected = false }: { items: Fact[]; select
       {label}
     </button>
     {open && <section aria-label={label} className="space-y-4 rounded-xl border border-[var(--ink-1)]/25 p-4 text-sm leading-relaxed [overflow-wrap:anywhere]">
-      <p className="text-[var(--ink-1)]">Это черновик. На страницу попадут только факты, подтверждённые на шаге №7.</p>
+      <p className="text-[var(--ink-1)]">Это черновик. Перед публикацией вы сможете выбрать, какие факты и цитаты показать читателям.</p>
       {heroFact && <div className="space-y-1 rounded-lg bg-[var(--bg-1)] p-3">
         <p className="text-xs text-[var(--ink-1)]">В начале страницы</p>
         <h3 className="text-base font-semibold">{heroFact.title}</h3>

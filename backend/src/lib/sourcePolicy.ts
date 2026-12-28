@@ -1,8 +1,5 @@
 // backend/src/lib/sourcePolicy.ts
-// Политика источников (§2.3): Wikipedia, Goodreads, LiveLib, ЛитРес, Яндекс
-// Книги, MyBook и магазины допустимы для исследования, но публиковать ссылки
-// на них нельзя; пиратские библиотеки исключены полностью. Список совпадает
-// с клиентским (src/lib/sourcePolicy.ts), чтобы админка и API не расходились.
+// Рекомендации об источниках (§2.3). Решение о публикации принимает редактор.
 
 interface BannedHost {
   match: string;
@@ -42,7 +39,7 @@ export function sourceHost(url: string): string | null {
   }
 }
 
-/** Площадку нельзя публиковать как источник — текст ошибки, иначе null */
+/** Рекомендация о площадке, если предпочтительнее первоисточник. */
 export function sourcePolicyIssue(url: string): string | null {
   const host = sourceHost(url);
   if (!host) return null;
@@ -50,5 +47,5 @@ export function sourcePolicyIssue(url: string): string | null {
   const banned = BANNED_HOSTS.find((item) => host.includes(item.match));
   if (!banned) return null;
 
-  return `${banned.label} нельзя публиковать как источник (§2.3) — используйте площадку для поиска, а в источник добавьте официальную ссылку`;
+  return `${banned.label}: по возможности укажите официальную ссылку на первоисточник (§2.3).`;
 }

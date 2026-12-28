@@ -10,14 +10,27 @@ function blank(value: unknown) {
   return value == null || value === "" || (Array.isArray(value) && !value.length);
 }
 
-export function Value({ value, field, compact }: { value: unknown; field?: string; compact?: boolean }) {
+export function Value({ value, field, compact, names }: {
+  value: unknown; field?: string; compact?: boolean; names?: Map<string, string>;
+}) {
   if (blank(value)) return compact ? null : <span className="text-[var(--ink-1)]">Пусто</span>;
-  if (Array.isArray(value)) return <ol className="list-decimal space-y-2 pl-5">{value.map((item, i) => <li key={i}><Value value={item} field={field} compact={compact} /></li>)}</ol>;
+  if (Array.isArray(value)) {
+    // При ошибке сопоставления обе стороны показываются как исходные списки, у каждой свои ключи.
+    if (field === "characters") {
+      names = new Map();
+      for (const hero of value) {
+        if (typeof hero?.key === "string" && typeof hero.name === "string") {
+          names.set(hero.key, names.has(hero.key) ? hero.key : hero.name);
+        }
+      }
+    }
+    return <ol className="list-decimal space-y-2 pl-5">{value.map((item, i) => <li key={i}><Value value={item} names={names} field={field} compact={compact} /></li>)}</ol>;
+  }
   if (value && typeof value === "object") return <dl className="space-y-1">{Object.entries(value).filter(([, val]) => !compact || !blank(val)).map(([key, val]) => (
-    <div key={key}><dt className="inline text-[var(--ink-1)]">{labels[key] ?? key}: </dt><dd className="inline"><Value value={val} field={key} compact={compact} /></dd></div>
+    <div key={key}><dt className="inline text-[var(--ink-1)]">{labels[key] ?? key}: </dt><dd className="inline"><Value value={val} names={names} field={key} compact={compact} /></dd></div>
   ))}</dl>;
   if (typeof value === "boolean") return <span>{value ? "Да" : "Нет"}</span>;
-  const text = String(value);
+  const text = field === "to" ? names?.get(String(value)) ?? String(value) : String(value);
   const translated = field === "fields" ? labels[text.split(".").at(-1)!] : field && readable[field]?.[text];
   return <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{typeof translated === "string" ? translated : text}</span>;
 }
@@ -188,11 +201,12 @@ export function ImportRows({ result, selected, shownOmissions, toggle, correct, 
           const extra = serviceExtra(result, row);
           const fresh = ((result.section === "passport" || result.section === "guide" || result.section === "insights") && kind === "new") || extra;
           const compact = result.section === "insights" || result.section === "characters";
+          const field = path === "characters" ? path : undefined;
           const values = fresh || (compact && (kind === "same" || blank(current)))
-            ? <div className="text-sm leading-relaxed"><Value value={value} compact={compact} /></div> : (
+            ? <div className="text-sm leading-relaxed"><Value value={value} field={field} compact={compact} /></div> : (
             <div className="grid min-w-0 gap-4 text-sm leading-relaxed sm:grid-cols-2">
-              <div className="min-w-0"><div className="mb-1 text-[var(--ink-1)]">В черновике</div><Value value={current} compact={compact} /></div>
-              {kind !== "same" && <div className="min-w-0"><div className="mb-1 text-[var(--ink-1)]">В ответе</div><Value value={value} compact={compact} /></div>}
+              <div className="min-w-0"><div className="mb-1 text-[var(--ink-1)]">В черновике</div><Value value={current} field={field} compact={compact} /></div>
+              {kind !== "same" && <div className="min-w-0"><div className="mb-1 text-[var(--ink-1)]">В ответе</div><Value value={value} field={field} compact={compact} /></div>}
             </div>
           );
           return <div key={path} className="mb-3 space-y-3 rounded-lg bg-[var(--bg-1)] p-3 sm:p-4">

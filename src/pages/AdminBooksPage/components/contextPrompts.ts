@@ -5,7 +5,7 @@
 //   3) итоговое ревью после исправлений — вердикты + исправленный массив.
 // Промпты для описания книги и лонгрида живут отдельно и здесь не дублируются.
 import { parseAiJson } from "@/utils/aiJson";
-import { BANNED_SOURCE_LABELS, sourcePolicyIssue } from "@/lib/sourcePolicy";
+import { BANNED_SOURCE_LABELS } from "@/lib/sourcePolicy";
 import type { ContextChainItem } from "@/lib/adminBooksApi";
 import {
   CONTEXT_FACTS_MAX,
@@ -270,7 +270,7 @@ const asString = (value: unknown): string =>
 
 /**
  * Разбирает ответ модели в массив блоков рубрики: снимает markdown-обёртку,
- * чистит пустые источники, проверяет лимиты §1.1 и площадки §2.3.
+ * чистит пустые источники, проверяет лимиты §1.1 и формат ссылок.
  * Понимает и массив, и объект с полем facts / contextChain / items.
  */
 export function parseFactsJson(raw: string): ParsedFacts {
@@ -317,10 +317,6 @@ export function parseFactsJson(raw: string): ParsedFacts {
       }
       if (!/^https?:\/\//i.test(url)) {
         return { error: `Блок ${index + 1}: ссылка источника должна начинаться с http(s)://` };
-      }
-      const policyIssue = sourcePolicyIssue(url);
-      if (policyIssue) {
-        return { error: `Блок ${index + 1}: ${policyIssue}` };
       }
       sources.push(place ? { title: sourceTitle, url, place } : { title: sourceTitle, url });
     }

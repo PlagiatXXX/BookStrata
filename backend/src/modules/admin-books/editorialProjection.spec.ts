@@ -76,13 +76,21 @@ describe('Публичные поля редакции', () => {
     changed.book.ratings![0].score = 1;
     expect(projectEditorial(changed, { externalRatings: [old] }).book.externalRatings).toMatchObject([old]);
   });
-  it('не публикует исследовательские ссылки и сохраняет автора при добавлении соавтора без привязки', () => {
+  it('сохраняет выбранную редактором ссылку и автора при добавлении соавтора без привязки', () => {
     const data = structuredClone(form);
     data.book.authorIds = [null, null]; data.book.authorId = 9;
     data.contextChain![0].sources![0].url = 'https://ru.wikipedia.org/wiki/Тест';
     const result = projectEditorial(data);
-    expect(result.book.contextChain[0].sources).toEqual([]);
+    expect(result.book.contextChain[0].sources).toMatchObject([{ url: 'https://ru.wikipedia.org/wiki/Тест' }]);
     expect(result.book.authorId).toBe(9);
+  });
+  it('не раскрывает скрытые факты и служебные признаки, даёт пустым строкам публичные значения по умолчанию', () => {
+    const data = structuredClone(form);
+    data.book.title = '  '; data.cover = {};
+    data.contextChain = [{ title: 'Личное', hidden: true }, { text: 'Без заголовка', hidden: false }];
+    const { book } = projectEditorial(data);
+    expect(book.title).toBe('Новая книга');
+    expect(book.contextChain).toEqual([{ icon: 'menu_book', title: '', text: 'Без заголовка', sources: [] }]);
   });
   it('не подставляет середину шкалы вместо нуля и не сохраняет анализ', () => {
     const axis = { value: 0, level: 'high', reason: 'закрыто' };

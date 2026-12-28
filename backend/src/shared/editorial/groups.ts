@@ -21,15 +21,16 @@ export function overlaps(path: string, other: string) {
   return path === other || path.startsWith(other + '.') || path.startsWith(other + '[');
 }
 
-function characterErrors(characters: { key: string; relations: { to: string }[] }[]) {
+export function characterErrors(characters: { key?: string; relations?: { to?: string }[] }[]) {
   const keys = new Set<string>();
   const errors: ValidationError[] = [];
   characters.forEach(({ key }, i) => {
+    if (!key?.trim()) { errors.push({ path: `characters[${i}].key`, message: 'Не указан ключ персонажа' }); return; }
     if (keys.has(key)) errors.push({ path: `characters[${i}].key`, message: 'Повтор ключа персонажа' });
     keys.add(key);
   });
-  characters.forEach(({ key, relations }, i) => relations.forEach(({ to }, j) => {
-    if (to === key || !keys.has(to)) errors.push({ path: `characters[${i}].relations[${j}].to`, message: 'Нужен другой персонаж этой книги' });
+  characters.forEach(({ key, relations }, i) => relations?.forEach(({ to }, j) => {
+    if (!to || to === key || !keys.has(to)) errors.push({ path: `characters[${i}].relations[${j}].to`, message: 'Нужен другой персонаж этой книги' });
   }));
   return errors;
 }
@@ -65,7 +66,8 @@ function checkSources(doc: Document, book: Document, errors: ValidationError[]) 
 
 export function collectGroups(index: number, doc: Document, source: 'snapshot' | 'response' = 'snapshot') {
   const section = sections[index]!;
-  const schema = source === 'snapshot' && section === 'dna' ? 'dnaCard' : steps[index] + 'Out';
+  const schema = source === 'snapshot' && (section === 'dna' || section === 'characters')
+    ? `${section}Card` : steps[index] + 'Out';
   const errors = check(schema, doc);
   const groups: Document = {};
   const invalid = (path: string) => errors.some(e => overlaps(e.path, path) || overlaps(path, e.path));

@@ -4,11 +4,11 @@ import { slugify } from '../../lib/slug.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../lib/errors.js';
 import type { PublicationCandidate, PublicationResult, PublicationPreview } from '../../shared/editorial/publication.js';
 import { equal } from '../../shared/editorial/review.js';
-import { checkEditorialPublication } from '../books/bookPublish.service.js';
+import { checkEditorialPublication, publicationIntegrityErrors } from '../books/bookPublish.service.js';
 import { mergeGroupTx, normalizeTitle, type DedupeBook } from '../books/bookDedupe.service.js';
 import { generateUniqueCharacterSlug } from '../characters/characters.service.js';
 import { catalogView, editorialTransaction, prepareWrite, recordEditorialPublication } from './editorialDraft.service.js';
-import { editorialPayloadSchema, type EditorialPayload, type EditorialPublishInput } from './editorialDraft.schema.js';
+import { editorialPayloadSchema, editorialTextLimit, type EditorialPayload, type EditorialPublishInput } from './editorialDraft.schema.js';
 import { projectEditorial, projectRatings } from './editorialProjection.js';
 import { characterChoices, publicationCharacters } from './editorialCharacters.js';
 import { summarizeExternalRatings } from '../books/externalRating.js';
@@ -155,9 +155,9 @@ async function publishTx(tx: Tx, id: number, editor: number, input: EditorialPub
     }
   }
   const check = checkEditorialPublication(id, payload);
-  const { errors, warnings, needsConfirmation, publicChain } = check;
+  const { errors, warnings, needsConfirmation } = check;
   if (errors.length) return { status: 'invalid', errors };
-  const projected = projectEditorial({ ...payload, contextChain: publicChain }, row);
+  const projected = projectEditorial(payload, row);
   const series = projected.book.seriesId ? await tx.series.findUnique({ where: { id: projected.book.seriesId },
     select: { name: true, slug: true, author: { select: { id: true, name: true } } } }) : null;
   if (projected.book.seriesId && !series) return { status: 'invalid', errors: ['Выбранный цикл удалён. Проверьте привязку в паспорте.'] };
@@ -199,10 +199,10 @@ async function publishTx(tx: Tx, id: number, editor: number, input: EditorialPub
   const others = [row, ...merging].filter(m => m.id !== main.id);
   const data = id === main.id ? payload : forCanonicalBook(payload, main.id);
   if (id !== main.id && main.slug) data.book.slug = main.slug;
-  const finalCheck = checkEditorialPublication(main.id, data);
-  if (finalCheck.errors.length) return { status: 'invalid', errors: finalCheck.errors };
+  const finalErrors = publicationIntegrityErrors(data);
+  if (finalErrors.length) return { status: 'invalid', errors: finalErrors };
   const version = main.id === id ? input.expectedVersion : main.editorialDraft?.version ?? main.editorialPublications[0]?.version ?? (await catalogView(main.id, tx)).version;
-  const { book, authors, characters } = projectEditorial({ ...data, contextChain: finalCheck.publicChain }, { ...main,
+  const { book, authors, characters } = projectEditorial(data, { ...main,
     searchTitles: [...main.searchTitles, ...others.flatMap(o => [o.title, ...o.searchTitles])] });
   const owner = await tx.book.findUnique({ where: { slug: book.slug }, select: { id: true } });
   const history = await tx.bookSlugHistory.findUnique({ where: { oldSlug: book.slug } });
@@ -210,8 +210,15 @@ async function publishTx(tx: Tx, id: number, editor: number, input: EditorialPub
     return { status: 'invalid', errors: ['Адрес книги уже занят. Укажите другой slug.'] };
   }
   if (confirmation) {
-    data.decisions = [...(data.decisions ?? []), { path: 'publication', action: 'confirmed',
-      comment: JSON.stringify({ warnings, duplicates: confirmation.duplicates, sourceId: id }) }];
+    // Исходные замечания уже есть в снимке. Длинный журнал не должен мешать его повторному открытию.
+    const { duplicates } = confirmation;
+    let comment = JSON.stringify({ warnings, duplicates, sourceId: id });
+    if (comment.length > editorialTextLimit) {
+      const summary = { sourceId: id, warningCount: warnings.length, duplicateCount: duplicates.length };
+      comment = JSON.stringify({ ...summary, duplicates });
+      if (comment.length > editorialTextLimit) comment = JSON.stringify(summary);
+    }
+    data.decisions = [...(data.decisions ?? []), { path: 'publication', action: 'confirmed', comment }];
   }
   const replaced = main.id !== id ? { draft: main.editorialDraft, catalog: originals.get(main.id) } : undefined;
   const publication = await recordEditorialPublication(tx, main.id, editor, { payload: data, expectedVersion: version }, replaced);
@@ -236,7 +243,7 @@ async function publishTx(tx: Tx, id: number, editor: number, input: EditorialPub
 }
 
 export async function publishEditorial(id: number, editor: number, input: EditorialPublishInput): Promise<PublicationResult | Invalid> {
-  const { errors } = checkEditorialPublication(id, input.payload);
+  const errors = publicationIntegrityErrors(input.payload);
   if (errors.length) return { status: 'invalid', errors };
   try {
     return await editorialTransaction(id, tx => publishTx(tx, id, editor, input));

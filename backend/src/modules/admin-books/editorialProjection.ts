@@ -1,14 +1,15 @@
-import { SeriesRole } from '@prisma/client';
+import { CharacterRole, SeriesRole } from '@prisma/client';
 import type { EditorialPayload } from './editorialDraft.schema.js';
 import { sanitizeExternalRatingSources } from '../books/externalRating.js';
 import { readingProfileSchema } from '../books/readingProfile.schema.js';
-import { sourcePolicyIssue } from '../../lib/sourcePolicy.js';
+import { publicationFacts } from '../../shared/editorial/publication.js';
+import { sourceHost } from '../../lib/sourcePolicy.js';
 import { ratingIdentity } from '../../shared/editorial/ratings.js';
 
 type Previous = { title?: string; searchTitles?: string[]; externalRatings?: unknown };
 const clean = (values: (string | null | undefined)[]) => [...new Set(values.flatMap(v => v?.trim() ? [v.trim()] : []))];
 const links = (sources: EditorialPayload['sources'] = []) => sources.flatMap(({ title, url, place }) =>
-  title && url && !sourcePolicyIssue(url) ? [{ title, url, ...(place && { place }) }] : []);
+  url ? [{ title: title?.trim() || sourceHost(url) || url, url, ...(place && { place }) }] : []);
 
 function publicProfile(dna: EditorialPayload['dna']) {
   const keys = ['storyFocus', 'emotionalWeight', 'pace', 'darkness', 'scope', 'complexity'] as const;
@@ -48,7 +49,7 @@ export function projectRatings(data: EditorialPayload, previous: unknown) {
 export function projectEditorial(data: EditorialPayload, previous: Previous = {}) {
   const { book: b, cover, guide, insights } = data;
   const { edition: ed = {}, series } = b;
-  const title = b.title?.trim() ?? '';
+  const title = b.title?.trim() || 'Новая книга';
   const authors = b.anonymous ? [] : (b.authors ?? []).flatMap((_, position) => {
     const authorId = b.authorIds?.[position] ?? (position === 0 ? b.authorId : null);
     return authorId ? [{ position, authorId }] : [];
@@ -72,7 +73,7 @@ export function projectEditorial(data: EditorialPayload, previous: Previous = {}
     title, author: b.anonymous ? null : clean(b.authors ?? []).join(', '), authorId: authors.find(a => !a.position)?.authorId ?? null,
     searchTitles: clean([...(previous.searchTitles ?? []), previous.title, b.originalTitle, ...editorialInfo.alternateTitles]).filter(t => t !== title),
     slug: b.slug?.trim() ?? '', genre: b.genre?.trim() ?? '', tags: clean(b.tags ?? []), description: b.description?.trim() ?? '',
-    coverImageUrl: cover.coverImageUrl?.trim() ?? '', ogImageUrl: cover.ogImageUrl || null, animatedCoverUrl: cover.animatedCoverUrl || null,
+    coverImageUrl: cover.coverImageUrl?.trim() || '/images/books/default-cover.jpg', ogImageUrl: cover.ogImageUrl || null, animatedCoverUrl: cover.animatedCoverUrl || null,
     publishedYear: b.firstYear ?? null, isbn: ed.isbn || null, pageCount: ed.pages ?? null,
     ageRating: ed.age && /^(0|6|12|16|18)\+$/.test(ed.age) ? ed.age : null,
     seriesId: series?.id ?? null, seriesOrder: series?.number ?? null,
@@ -84,7 +85,9 @@ export function projectEditorial(data: EditorialPayload, previous: Previous = {}
       not_recommended_for: guide.not_recommended_for || '', reading_pace: guide.reading_pace || '', difficulty: guide.difficulty || '',
       vibe: guide.vibe || '', key_takeaways: takeaways,
     } : null,
-    contextChain: (data.contextChain ?? []).map(({ title, text, icon, quoteKind, sources }) => ({ title, text, icon, quoteKind, sources: links(sources) })),
+    contextChain: publicationFacts(data).map(({ title = '', text = '', icon, quoteKind, sources }) => ({
+      title, text, icon: quoteKind ? 'format_quote' : icon || 'menu_book', quoteKind, sources: links(sources),
+    })),
     bookInsights: insights ? {
       terms: insights.terms, frameworks: insights.frameworks, practices: insights.practices, questions: insights.questions,
       evidence: evidence ? { summary: evidence.summary, checkedAt: evidence.checkedAt, strength: evidence.strength,
@@ -99,7 +102,7 @@ export function projectEditorial(data: EditorialPayload, previous: Previous = {}
   const characters = (data.characters ?? []).map(c => ({
     key: c.key!, characterId: c.characterId, name: c.name!.trim(), universeSlug: c.universeSlug ?? null,
     aliases: clean([...(c.aliases ?? []), c.originalName]).filter(a => !hidden.has(a.toLowerCase()) && a !== c.name),
-    role: c.role === 'main' ? 'protagonist' as const : 'supporting' as const,
+    role: c.role === 'main' ? CharacterRole.protagonist : Object.values(CharacterRole).find(role => role === c.role) ?? CharacterRole.supporting,
     summary: c.description ?? '', traits: c.traits ?? [], quote: c.quote?.text ?? null,
     relations: (c.relations ?? []).map(r => ({ to: r.to!, label: r.label! })),
   }));
