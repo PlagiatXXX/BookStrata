@@ -804,7 +804,7 @@ export async function updateBookAdmin(id: number, data: BookUpdateInput) {
       const clean = sanitizeExternalRatingSources(data.externalRatings);
       if (clean.length === 0) {
         throw new ValidationError(
-          "Внешние оценки: нужна известная площадка (ЛитРес, LiveLib, MyBook, Goodreads, The StoryGraph), балл в пределах шкалы и число оценок больше нуля",
+          "Внешние оценки: нужна известная площадка (ЛитРес, LiveLib, MyBook, Читай-город, Goodreads, The StoryGraph), балл в пределах шкалы и число оценок больше нуля",
         );
       }
       // Поле Json?: Prisma ждёт InputJsonValue, а не доменный тип площадки.

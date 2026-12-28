@@ -1,5 +1,5 @@
 // backend/src/modules/books/externalRating.ts
-// Внешний средневзвешенный рейтинг (§3.3): сначала площадки ЛитРес / LiveLib /
+// Внешний средневзвешенный рейтинг (§3.3): сначала ЛитРес / LiveLib / Читай-город /
 // MyBook, только если ни у одной из них нет пригодной оценки — Goodreads и
 // The StoryGraph. Группы не смешиваются. Баллы приводятся к шкале 0–10,
 // взвешиваются по числу оценок, округляется только итог (до одного знака).
@@ -19,7 +19,7 @@ export interface ExternalRatingSource {
 }
 
 export interface ExternalRatingPlatform {
-  /** Канонический ключ площадки: litres | livelib | mybook | goodreads | storygraph */
+  /** Канонический ключ площадки: litres | livelib | mybook | chitai-gorod | goodreads | storygraph */
   key: string;
   /** Человеческое название для подсказки «какие площадки учтены» */
   label: string;
@@ -61,6 +61,11 @@ const PRIMARY_GROUP: PlatformMeta[] = [
     key: "mybook",
     label: "MyBook",
     aliases: ["mybook", "майбук", "май бук", "my book"],
+  },
+  {
+    key: "chitai-gorod",
+    label: "Читай-город",
+    aliases: ["читай-город", "читай город", "читай‑город", "читайгород", "chitai-gorod.ru"],
   },
 ];
 

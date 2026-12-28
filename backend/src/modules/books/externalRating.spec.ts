@@ -7,6 +7,17 @@ import {
 } from "./externalRating.js";
 
 describe("summarizeExternalRatings", () => {
+  it("учитывает Читай-город вместе с российскими площадками, без дублей и резервных оценок", () => {
+    const summary = summarizeExternalRatings([
+      { platform: "Читай-город", score: 4.3, scale: 5, votes: 1630 },
+      { platform: "chitai-gorod.ru", score: 1, scale: 5, votes: 30 },
+      { platform: "ЛитРес", score: 4.5, scale: 5, votes: 1630 },
+      { platform: "Goodreads", score: 3, scale: 5, votes: 5000 },
+    ]);
+    expect(summary).toMatchObject({ value: 8.8, votes: 3260 });
+    expect(summary?.platforms.map(p => p.label)).toEqual(["ЛитРес", "Читай-город"]);
+  });
+
   it("взвешивает ЛитРес и LiveLib по числу оценок и не смешивает с Goodreads", () => {
     const summary = summarizeExternalRatings([
       { platform: "ЛитРес", score: 4.8, scale: 5, votes: 787 },
