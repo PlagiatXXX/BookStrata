@@ -208,6 +208,37 @@ describe('Формат редакторского обмена', () => {
     }
   });
 
+  it('принимает старые записи на входе №4, но требует источники и вид цитаты в ответе и снимке №7', () => {
+    const fact = { icon: 'menu_book', title: 'Рукопись', text: 'История публикации' };
+    const quote = { icon: 'format_quote', title: 'Из предисловия', text: 'Фраза', sources: [] };
+    const input = { ...withFacts, usedFacts: [fact, quote] };
+    const sources = [{ title: 'Издание', url }];
+    const updated = { ...base, contextChain: [{ ...fact, sources }, { ...quote, quoteKind: 'work', sources }] };
+    expect(validateResponse(4, input, JSON.stringify(updated)).groups.contextChain).toEqual(updated.contextChain);
+
+    const incomplete = { ...base, contextChain: input.usedFacts };
+    const errors = ['contextChain[0].sources', 'contextChain[1].sources', 'contextChain[1].quoteKind'];
+    const result = validateResponse(4, input, JSON.stringify(incomplete));
+    expect(result.groups).not.toHaveProperty('contextChain');
+    expect(result.errors.map(e => e.path)).toEqual(expect.arrayContaining(errors));
+    const snapshot = { ...review, card: card.map((doc, i) => i === 3 ? incomplete : doc) };
+    expect(validateInput(7, snapshot).map(e => e.path)).toEqual(expect.arrayContaining(errors.map(path => `card[3].${path}`)));
+  });
+
+  it('считает старую цитату по значку и по-прежнему проверяет указанные данные', () => {
+    const fact = { icon: 'menu_book', title: 'Рукопись', text: 'История публикации', sources: [] };
+    const quote = { ...fact, icon: 'format_quote' };
+    const checkFacts = (...usedFacts: unknown[]) => validateInput(4, { ...withFacts, usedFacts });
+    expect(checkFacts(quote, ...Array(6).fill(fact))).toEqual([]);
+    expect(checkFacts(...Array(7).fill(fact))).not.toEqual([]);
+    expect(checkFacts(...Array(7).fill(fact), quote)).not.toEqual([]);
+    expect(checkFacts(quote, { ...quote, quoteKind: 'work' })).not.toEqual([]);
+    expect(checkFacts(...Array(5).fill(fact), quote, quote)).not.toEqual([]);
+    expect(checkFacts({ ...fact, quoteKind: 'work' })).not.toEqual([]);
+    expect(checkFacts({ ...quote, quoteKind: 'unknown' })).not.toEqual([]);
+    expect(checkFacts({ ...fact, sources: [{ title: 'Книга', url: 'не ссылка' }] })).not.toEqual([]);
+  });
+
   it('не принимает две цитаты', () => {
     const quote = { icon: 'format_quote', title: 'Цитата', text: 'Фраза', quoteKind: 'work', sources: [{ title: 'Текст', url }] };
     const run = (count: number) => validateResponse(4, withFacts, JSON.stringify({ ...base, contextChain: Array(count).fill(quote) }));

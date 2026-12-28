@@ -97,6 +97,27 @@ describe("Сводка паспорта №1", () => {
   });
 });
 
+it.each([
+  [4, "chain"], [5, "insights"], [6, "characters"],
+] as const)("копирует запрос №%i со старыми фактами без источников и цитатой без вида", async (step, active) => {
+  const user = userEvent.setup();
+  const data = draftFixture().payload;
+  const facts = [1, 2, 3].map(n => ({ icon: "menu_book", title: `История ${n}`, text: `Подробности ${n}` }));
+  const quote = { icon: "format_quote", title: "Из предисловия", text: "Цитата" };
+  data.contextChain = [...facts, quote];
+  const original = structuredClone(data);
+  render(<EditorialImport active={active} data={data} bookId={10} edit={save} savedVersion={2} />);
+
+  const copy = screen.getByRole("button", { name: `Скопировать запрос №${step}` });
+  expect(copy).toBeEnabled();
+  await user.click(copy);
+  const prompt = await navigator.clipboard.readText();
+  expect(JSON.parse(prompt.slice(prompt.lastIndexOf("\n") + 1)).usedFacts).toEqual([
+    ...facts.map(fact => ({ ...fact, sources: [] })), { ...quote, sources: [] },
+  ]);
+  expect(save).toHaveBeenCalledWith({ ...original, progress: { ...original.progress, [active]: "in_progress" } });
+});
+
 describe("Сверка фактов №4", () => {
   const facts = [1, 2, 3, 4, 5].map(n => ({ icon: "menu_book", title: `История ${n}`, text: `Подробности ${n}`,
     sources: [{ title: `Письмо ${n}`, url: `https://example.org/letter/${n}`, place: `Страница ${n}` }] }));

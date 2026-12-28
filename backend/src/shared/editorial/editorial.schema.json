@@ -40,7 +40,7 @@
       "title":{"$ref":"#/definitions/str"},"authors":{"$ref":"#/definitions/list"},"originalTitle":{"$ref":"#/definitions/maybe"},"series":{"$ref":"#/definitions/series"},"genre":{"$ref":"#/definitions/maybe"},"tags":{"$ref":"#/definitions/list"},"description":{"$ref":"#/definitions/maybe"}
     }},
     "context":{"type":"object","additionalProperties":false,"required":["id","work","edition","materials","notes"],"properties":{
-      "id":{"$ref":"#/definitions/str"},"work":{"$ref":"#/definitions/work"},"edition":{"$ref":"#/definitions/edition"},"materials":{"$ref":"#/definitions/materials"},"notes":{"$ref":"#/definitions/notes"},"guide":{"$ref":"#/definitions/guide"},"usedFacts":{"$ref":"#/definitions/chain"}
+      "id":{"$ref":"#/definitions/str"},"work":{"$ref":"#/definitions/work"},"edition":{"$ref":"#/definitions/edition"},"materials":{"$ref":"#/definitions/materials"},"notes":{"$ref":"#/definitions/notes"},"guide":{"$ref":"#/definitions/guide"},"usedFacts":{"$ref":"#/definitions/usedFacts"}
     }},
     "guideIn":{"allOf":[{"$ref":"#/definitions/context"},{"not":{"anyOf":[{"required":["guide"]},{"required":["usedFacts"]}]}}]},
     "dnaIn":{"allOf":[{"$ref":"#/definitions/context"},{"required":["guide"],"not":{"required":["usedFacts"]}}]},
@@ -92,22 +92,29 @@
         "properties":{"analysis":{}},"additionalProperties":{"properties":{"value":{"type":"integer"}}}
       }}}
     ]},
-    "chainItem":{"type":"object","additionalProperties":false,"required":["icon","title","text","sources"],"properties":{
+    "quoteIcon":{"required":["icon"],"properties":{"icon":{"const":"format_quote"}}},
+    "chainItem":{"type":"object","additionalProperties":false,"required":["icon","title","text"],"properties":{
       "icon":{"enum":["menu_book","history_edu","person","movie","flag","groups","translate","theater_comedy","music_note","palette","public","fact_check","format_quote"]},
       "title":{"type":"string","pattern":"\\S","maxLength":200},"text":{"type":"string","pattern":"\\S","maxLength":4000},"quoteKind":{"enum":["work","dedication","epigraph","author_words"]},
-      "sources":{"type":"array","minItems":1,"maxItems":6,"items":{"allOf":[{"$ref":"#/definitions/link"},{"properties":{"title":{"maxLength":200}}}]}}
-    },"if":{"properties":{"icon":{"const":"format_quote"}}},"then":{"required":["quoteKind"]},"else":{"not":{"required":["quoteKind"]}}},
-    "chain":{"type":"array","maxItems":7,"items":{"$ref":"#/definitions/chainItem"},"if":{"minItems":7},"then":{"contains":{"required":["quoteKind"]}},
-      "description":"Draft 7: после первой цитаты на любой из семи позиций разрешены только факты.",
+      "sources":{"type":"array","maxItems":6,"items":{"allOf":[{"$ref":"#/definitions/link"},{"properties":{"title":{"maxLength":200}}}]}}
+    },"if":{"$ref":"#/definitions/quoteIcon"},"else":{"not":{"required":["quoteKind"]}}},
+    "usedFacts":{"type":"array","maxItems":7,"items":{"$ref":"#/definitions/chainItem"},"if":{"minItems":7},"then":{"contains":{"$ref":"#/definitions/quoteIcon"}},
+      "$comment":"Во входе №4–6 у старых записей может не быть источников и вида цитаты. Для лимита в одну цитату учитываем значок.",
       "allOf":[
-        {"if":{"minItems":2,"items":[{"required":["quoteKind"]}]},"then":{"items":[true],"additionalItems":{"not":{"required":["quoteKind"]}}}},
-        {"if":{"minItems":3,"items":[true,{"required":["quoteKind"]}]},"then":{"items":[true,true],"additionalItems":{"not":{"required":["quoteKind"]}}}},
-        {"if":{"minItems":4,"items":[true,true,{"required":["quoteKind"]}]},"then":{"items":[true,true,true],"additionalItems":{"not":{"required":["quoteKind"]}}}},
-        {"if":{"minItems":5,"items":[true,true,true,{"required":["quoteKind"]}]},"then":{"items":[true,true,true,true],"additionalItems":{"not":{"required":["quoteKind"]}}}},
-        {"if":{"minItems":6,"items":[true,true,true,true,{"required":["quoteKind"]}]},"then":{"items":[true,true,true,true,true],"additionalItems":{"not":{"required":["quoteKind"]}}}},
-        {"if":{"minItems":7,"items":[true,true,true,true,true,{"required":["quoteKind"]}]},"then":{"items":[true,true,true,true,true,true],"additionalItems":{"not":{"required":["quoteKind"]}}}}
+        {"if":{"minItems":2,"items":[{"$ref":"#/definitions/quoteIcon"}]},"then":{"items":[true],"additionalItems":{"not":{"$ref":"#/definitions/quoteIcon"}}}},
+        {"if":{"minItems":3,"items":[true,{"$ref":"#/definitions/quoteIcon"}]},"then":{"items":[true,true],"additionalItems":{"not":{"$ref":"#/definitions/quoteIcon"}}}},
+        {"if":{"minItems":4,"items":[true,true,{"$ref":"#/definitions/quoteIcon"}]},"then":{"items":[true,true,true],"additionalItems":{"not":{"$ref":"#/definitions/quoteIcon"}}}},
+        {"if":{"minItems":5,"items":[true,true,true,{"$ref":"#/definitions/quoteIcon"}]},"then":{"items":[true,true,true,true],"additionalItems":{"not":{"$ref":"#/definitions/quoteIcon"}}}},
+        {"if":{"minItems":6,"items":[true,true,true,true,{"$ref":"#/definitions/quoteIcon"}]},"then":{"items":[true,true,true,true,true],"additionalItems":{"not":{"$ref":"#/definitions/quoteIcon"}}}},
+        {"if":{"minItems":7,"items":[true,true,true,true,true,{"$ref":"#/definitions/quoteIcon"}]},"then":{"items":[true,true,true,true,true,true],"additionalItems":{"not":{"$ref":"#/definitions/quoteIcon"}}}}
       ]
     },
+    "chain":{"allOf":[
+      {"$ref":"#/definitions/usedFacts"},
+      {"$comment":"В ответе №4 и снимке №7 обязательны источники для каждой записи и вид для цитаты.",
+       "items":{"required":["sources"],"properties":{"sources":{"minItems":1}},
+         "if":{"$ref":"#/definitions/quoteIcon"},"then":{"required":["quoteKind"]}}}
+    ]},
     "chainOut":{"type":"object","additionalProperties":false,"required":["id","contextChain","alerts"],"properties":{"id":{"$ref":"#/definitions/str"},"contextChain":{"$ref":"#/definitions/chain"},"alerts": {"$ref":"#/definitions/list"},
       "omissions":{"allOf":[{"$ref":"#/definitions/omissions"},{"items":{"properties":{"path":{"pattern":"^contextChain($|[.]|\\[)"}}}}]}}},
     "name":{"type":"string","minLength":2,"maxLength":120},"prose":{"type":"string","minLength":10,"maxLength":500},"brief":{"type":["string","null"],"maxLength":300},"step":{"type":"string","minLength":2,"maxLength":300},
