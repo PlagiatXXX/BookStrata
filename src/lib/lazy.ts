@@ -69,10 +69,6 @@ export function incrementReloadCount(): void {
   }
 }
 
-export function hasReloadedThisSession(): boolean {
-  return getReloadCount() > 0;
-}
-
 /**
  * Добавляет или обновляет параметр ?__bust=<timestamp> в URL (без дублирования).
  */

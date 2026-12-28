@@ -17,14 +17,6 @@ export interface TemplateLibrarySidebarProps {
   onCreateClick?: () => void;
 }
 
-// === Toolbar Props ===
-export interface TemplateLibraryToolbarProps {
-  activeSection: SectionKey;
-  viewMode: string;
-  onViewModeChange: (mode: string) => void;
-  onCreateClick: () => void;
-}
-
 // === Header Props ===
 export interface TemplateLibraryHeaderProps {
   title: string;

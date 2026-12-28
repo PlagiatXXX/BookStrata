@@ -100,36 +100,3 @@ export function getTextColorForBackground(backgroundColor: string): string {
   // If luminance is greater than 0.5, the background is light, use dark text
   return luminance > 0.5 ? "black" : "white";
 }
-
-/**
- * Returns Tailwind CSS text color class based on background
- * @param backgroundColor Background color in hex format
- * @returns Tailwind CSS text color class
- */
-export function getTailwindTextColorClass(backgroundColor: string): string {
-  const textColor = getTextColorForBackground(backgroundColor);
-  return textColor === "black" ? "text-black" : "text-white";
-}
-
-/**
- * Calculates contrast ratio between two colors
- * @param bgColor Background color in hex
- * @param textColor Text color in hex
- * @returns Contrast ratio
- */
-export function getContrastRatio(bgColor: string, textColor: string): number {
-  const bgRgb = hexToRgb(bgColor);
-  const fgRgb = hexToRgb(textColor);
-
-  if (!bgRgb || !fgRgb) {
-    return 1; // Return minimum contrast if colors are invalid
-  }
-
-  const bgLum = getLuminance(bgRgb.r, bgRgb.g, bgRgb.b);
-  const fgLum = getLuminance(fgRgb.r, fgRgb.g, fgRgb.b);
-
-  const brightest = Math.max(bgLum, fgLum);
-  const darkest = Math.min(bgLum, fgLum);
-
-  return (brightest + 0.05) / (darkest + 0.05);
-}

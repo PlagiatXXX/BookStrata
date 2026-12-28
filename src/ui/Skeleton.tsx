@@ -59,22 +59,6 @@ export function SkeletonGrid({ count = 6 }: { count?: number }) {
   );
 }
 
-export function SkeletonList() {
-  return (
-    <div className="space-y-3">
-      {Array.from({ length: 3 }).map((_, i) => (
-        <div key={i} className="flex items-center gap-3">
-          <Skeleton width="40px" height="40px" variant="circular" />
-          <div className="flex-1">
-            <Skeleton width="40%" height="16px" className="mb-1" />
-            <Skeleton width="25%" height="12px" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export function SkeletonTierGrid() {
   return (
     <div className="flex flex-col rounded-xl overflow-hidden ring-1 ring-surface-border bg-[#1a0d1d] shadow-2xl">

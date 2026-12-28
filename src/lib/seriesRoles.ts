@@ -51,13 +51,6 @@ export const SERIES_ROLE_META: Record<SeriesRole, SeriesRoleMeta> = {
   },
 };
 
-export function isSeriesRole(value: unknown): value is SeriesRole {
-  return (
-    typeof value === "string" &&
-    (SERIES_ROLE_VALUES as readonly string[]).includes(value)
-  );
-}
-
 export const SERIES_ROLE_OPTIONS = SERIES_ROLE_VALUES.map((value) => ({
   value,
   label: SERIES_ROLE_META[value].label,

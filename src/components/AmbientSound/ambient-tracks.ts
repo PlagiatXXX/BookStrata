@@ -8,8 +8,6 @@ import {
   Bird,
   Turtle,
   CircleDot,
-  Ear,
-  Music,
   Moon as DarkAmbientIcon,
   Heart,
   Flower2,
@@ -216,17 +214,7 @@ const MUSIC: AmbientTrack[] = [
 
 /* ─── Экспорт ──────────────────────────────── */
 
-export const AMBIENT_TRACKS: AmbientTrack[] = [...NOISE, ...MUSIC];
-
 export const TRACKS_BY_CATEGORY: Record<AmbientCategory, AmbientTrack[]> = {
   noise: NOISE,
   music: MUSIC,
-};
-
-export const CATEGORY_META: Record<
-  AmbientCategory,
-  { label: string; icon: LucideIcon }
-> = {
-  noise: { label: "Природа", icon: Ear },
-  music: { label: "Музыка", icon: Music },
 };

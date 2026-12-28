@@ -106,21 +106,11 @@ export async function apiGetMe(): Promise<User> {
   return apiClient.get<User>("/users/me");
 }
 
-export async function apiUpdateAvatar(avatarUrl: string): Promise<User> {
-  userLogger.info("Обновление аватара пользователя");
-  return apiClient.put<User>("/users/me/avatar", { avatarUrl });
-}
-
 export async function apiUpdateProfile(
   input: UpdateProfileInput,
 ): Promise<User> {
   userLogger.info("Обновление профиля пользователя");
   return apiClient.put<User>("/users/me", input);
-}
-
-export async function apiDeleteAvatar(): Promise<User> {
-  userLogger.info("Удаление аватара пользователя");
-  return apiClient.delete<User>("/users/me/avatar");
 }
 
 /** Выбранные жанры профиля (7-я ось Book Match). */
@@ -140,11 +130,6 @@ export async function apiSetGenrePreferences(
     { genres },
   );
   return saved;
-}
-
-export async function apiGetUserById(id: string): Promise<User> {
-  userLogger.info("Получение пользователя по ID", { userId: id });
-  return apiClient.get<User>(`/users/${id}`);
 }
 
 export async function apiGetPublicUser(id: string): Promise<PublicUser> {
@@ -258,12 +243,6 @@ export async function apiSearchUsers(q: string): Promise<UserSearchResult[]> {
 }
 
 // ===== Кастомные бейджи =====
-
-// GET /api/users/:id/badges — получить бейджи пользователя
-export async function apiGetUserBadges(userId: string): Promise<UserBadge[]> {
-  userLogger.info("Получение бейджей пользователя", { userId });
-  return apiClient.get<UserBadge[]>(`/users/${userId}/badges`);
-}
 
 // POST /api/users/:id/badges — добавить бейдж (admin only)
 export async function apiAddUserBadge(

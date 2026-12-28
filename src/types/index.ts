@@ -55,14 +55,12 @@ export interface TierListData {
 import type {
   Template,
   CreateTemplateData,
-  UpdateTemplateData,
   TierTemplate,
   BookTemplate,
 } from "./templates";
 export type {
   Template,
   CreateTemplateData,
-  UpdateTemplateData,
   TierTemplate,
   BookTemplate,
 };

@@ -6,13 +6,6 @@ export interface AuthResponse {
   role?: string;
 }
 
-export interface ValidateTokenResponse {
-  valid: boolean;
-  userId?: number;
-  username?: string;
-  role?: string;
-}
-
 export interface User {
   userId: number;
   username: string;

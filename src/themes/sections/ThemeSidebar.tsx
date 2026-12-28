@@ -29,7 +29,7 @@ export function ThemeSidebar({ collectionSlug, currentUserId }: ThemeSidebarProp
       });
       return;
     }
-    window.location.href = `/tier-lists/new?fork=${collectionSlug}`;
+    navigate(`/tier-lists/new?fork=${collectionSlug}`);
   }, [currentUserId, navigate, collectionSlug]);
 
   if (!theme?.sidebar) return null;

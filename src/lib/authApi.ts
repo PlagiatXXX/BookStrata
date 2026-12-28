@@ -1,4 +1,4 @@
-import type { AuthResponse, ValidateTokenResponse } from "@/types/auth";
+import type { AuthResponse } from "@/types/auth";
 import { API_BASE_URL } from "./config";
 import { createLogger } from "./logger";
 import { getAnonymousId } from "./analyticsIdentity";
@@ -164,93 +164,10 @@ export async function apiLogin(payload: LoginPayload): Promise<AuthResponse> {
 }
 
 /**
- * Проверка, является ли ошибка сетевой (можно retry)
- */
-function isNetworkError(error: unknown): boolean {
-  if (error instanceof TypeError) {
-    // ERR_CONNECTION_REFUSED, ERR_TIMED_OUT, network unreachable
-    return error.message.includes("fetch") || error.message.includes("network");
-  }
-  return false;
-}
-
-/**
  * Sleep utility для задержек
  */
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/**
- * Валидация токена с retry-логикой
- *
- * Стратегия:
- * - 3 попытки с экспоненциальной задержкой (500ms → 1000ms → 2000ms)
- * - Retry только при сетевых ошибках (бэкенд недоступен)
- * - При 401/403 — сразу ошибка (не retry)
- */
-export async function apiValidateToken(
-  token: string,
-): Promise<ValidateTokenResponse> {
-  authLogger.info("Валидация токена аутентификации");
-
-  const maxRetries = 3;
-  const baseDelay = 500; // 500ms
-
-  for (let attempt = 1; attempt <= maxRetries; attempt++) {
-    try {
-      const response = await fetch(`${API_BASE_URL}/auth/validate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token }),
-      });
-
-      // При 401/403 не делаем retry — сразу возвращаем ошибку
-      if (response.status === 401 || response.status === 403) {
-        authLogger.warn("Валидация токена не удалась", {
-          status: response.status,
-        });
-        return { valid: false, userId: undefined, username: undefined };
-      }
-
-      const result = unwrapData<ValidateTokenResponse>(await response.json());
-
-      if (!result.valid) {
-        authLogger.warn("Валидация токена не удалась");
-      } else {
-        authLogger.info("Валидация токена успешна", { userId: result.userId });
-      }
-
-      return result;
-    } catch (error) {
-      // Если это сетевая ошибка — пробуем снова
-      if (isNetworkError(error) && attempt < maxRetries) {
-        const delay = baseDelay * Math.pow(2, attempt - 1); // 500, 1000, 2000
-        authLogger.debug(
-          `Попытка ${attempt} не удалась, следующая через ${delay}ms`,
-          {
-            error: error instanceof Error ? error.message : String(error),
-          },
-        );
-        await sleep(delay);
-        continue;
-      }
-
-      // Последняя попытка или не сетевая ошибка — пробрасываем дальше
-      authLogger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        {
-          action: "token validation",
-          attempt,
-          maxRetries,
-        },
-      );
-      throw error;
-    }
-  }
-
-  // Должны были выйти выше, но на всякий случай
-  throw new Error("Валидация токена не удалась после всех попыток");
 }
 
 /**
@@ -495,55 +412,6 @@ export async function refreshAccessToken(): Promise<string> {
 }
 
 /**
- * Обработка ответа API с авто-обновлением токена
- */
-export async function handleResponse<T>(response: Response): Promise<T> {
-  if (response.status === 401) {
-    authLogger.warn("API вернул 401 Unauthorized, пытаемся refresh");
-
-    // Пытаемся refresh-нуть токен
-    try {
-      await refreshAccessToken();
-
-      // Повторяем оригинальный запрос с новым токеном
-      // Для этого нужно сохранить информацию о запросе
-      // Это будет обработано в api-client.ts
-      throw new Error("TOKEN_REFRESHED"); // Специальная ошибка для retry
-    } catch (refreshError) {
-      if (
-        refreshError instanceof Error &&
-        refreshError.message === "TOKEN_REFRESHED"
-      ) {
-        // Токен обновлён, фронтенд должен повторить запрос
-        throw refreshError;
-      }
-      // Refresh не удался — разлогиниваем
-      handleUnauthorized();
-      throw new Error("Требуется авторизация. Пожалуйста, войдите в систему.");
-    }
-  }
-
-  if (response.status === 204) {
-    return null as T;
-  }
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const errorMessage = errorData?.error?.message 
-      || errorData?.message 
-      || (typeof errorData?.error === 'string' ? errorData.error : `Ошибка: ${response.statusText}`);
-    authLogger.error(new Error(errorMessage), {
-      status: response.status,
-      statusText: response.statusText,
-      url: response.url,
-    });
-    throw new Error(errorMessage);
-  }
-
-  return response.json();
-}
-
-/**
  * Выход из системы — очищает refresh-токен на сервере
  */
 export async function apiLogout(): Promise<void> {
@@ -558,27 +426,6 @@ export async function apiLogout(): Promise<void> {
   } catch {
     // Ошибка не критична — токен всё равно удалим локально
   }
-}
-
-export async function apiForgotPassword(email: string): Promise<{ message: string }> {
-  authLogger.info("Запрос на сброс пароля", { email });
-
-  const response = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email }),
-  });
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const errorMessage = errorData?.error?.message 
-      || errorData?.message 
-      || (typeof errorData?.error === 'string' ? errorData.error : `Ошибка: ${response.statusText}`);
-    authLogger.error(new Error(errorMessage), { email });
-    throw new Error(errorMessage);
-  }
-
-  return unwrapData<{ message: string }>(await response.json());
 }
 
 /**

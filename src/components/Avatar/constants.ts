@@ -11,7 +11,6 @@ export const TABS: TabConfig[] = [
   { id: "upload", label: "Загрузить", icon: UploadIcon },
 ];
 
-export const GENERATION_TIMEOUT_MS = 120000;
 export const PREVIEW_POLLING_MAX_ATTEMPTS = 25;
 export const PREVIEW_POLLING_DELAY_MS = 2000;
 export const QUERY_STALE_TIME_MS = 5 * 60 * 1000;

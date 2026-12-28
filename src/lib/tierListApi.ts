@@ -27,9 +27,6 @@ export type TierListTheme =
   | 'winter-aurora'
   | 'winter-newyear'
 
-// Устаревшие темы, удалённые из списка (маппинг на default при чтении из БД)
-export const LEGACY_THEMES: string[] = ['midnight', 'candlelight', 'frost', 'lunar', 'sapphire', 'moss']
-
 export const SEASONAL_THEMES = [
   'autumn-leaves',
   'autumn-rain',
@@ -62,14 +59,6 @@ export function resolveDisplayTheme(
 ): TierListTheme {
   return normalizeTheme(theme);
 }
-
-// Все темы бесплатны
-export const PRO_THEMES: TierListTheme[] = []
-export const FREE_THEMES: TierListTheme[] = [
-  'default', 'sunset', 'forest', 'ocean', 'cyberpunk', 'burgundy',
-  'dark-academia', 'pixel', 'vintage', 'y2k', 'clay', 'soft',
-  'autumn-leaves', 'autumn-rain', 'winter-frost', 'winter-aurora', 'winter-newyear',
-]
 
 export const THEME_LABELS: Record<TierListTheme, string> = {
   default: 'Классическая',
@@ -296,37 +285,6 @@ export async function getPublicTierLists(
   return result;
 }
 
-export async function saveTierListPlacements(
-  id: string,
-  placements: { bookId: string | number; tierId: string | number | null; rank: number }[]
-) {
-  tierListLogger.info('Сохранение позиций', { tierListId: id, count: placements.length });
-  const result = await apiClient.put(`/tier-lists/${id}/placements`, { placements });
-  tierListLogger.info('Позиции сохранены', { tierListId: id, count: placements.length });
-  return result;
-}
-
-export async function saveTierListTiers(
-  id: string,
-  tiers: NonNullable<SaveTierListPayload['tiers']>,
-) {
-  const isDiff = 'added' in tiers;
-
-  if (isDiff) {
-    tierListLogger.info('Сохранение тиров (diff)', {
-      tierListId: id,
-      added: tiers.added?.length,
-      updated: tiers.updated?.length,
-    });
-  } else {
-    tierListLogger.info('Сохранение тиров (полный массив)', { tierListId: id, count: tiers.length });
-  }
-
-  const result = await apiClient.put(`/tier-lists/${id}/tiers`, tiers);
-  tierListLogger.info('Тиры сохранены', { tierListId: id });
-  return result;
-}
-
 export async function addBooksToTierList(
   id: string,
   books: {
@@ -512,45 +470,6 @@ export function transformApiToState(apiData: ApiTierListResponse): TierListData 
     tierIdToTempIdMap: {},
     deletedTierIds: [],
   };
-}
-
-export function transformStateToApi(listData: TierListData) {
-  const placements: { bookId: number; tierId: number | null; rank: number }[] = [];
-
-  const toNumericId = (id: string): number | null => {
-    if (!/^\d+$/.test(id)) return null;
-    const parsed = Number.parseInt(id, 10);
-    return Number.isNaN(parsed) ? null : parsed;
-  };
-
-  listData.tierOrder.forEach(tierId => {
-    const numericTierId = toNumericId(tierId);
-    if (numericTierId === null) return;
-
-    listData.tiers[tierId].bookIds.forEach((bookId, index) => {
-      const numericBookId = toNumericId(bookId);
-      if (numericBookId === null) return;
-
-      placements.push({
-        bookId: numericBookId,
-        tierId: numericTierId,
-        rank: index,
-      });
-    });
-  });
-
-  listData.unrankedBookIds.forEach((bookId, index) => {
-    const numericBookId = toNumericId(bookId);
-    if (numericBookId === null) return;
-
-    placements.push({
-      bookId: numericBookId,
-      tierId: null,
-      rank: index,
-    });
-  });
-
-  return placements;
 }
 
 export async function forkTierList(id: string): Promise<ApiTierListResponse> {

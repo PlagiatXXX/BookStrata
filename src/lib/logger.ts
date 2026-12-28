@@ -242,13 +242,6 @@ export function setGlobalSendToServer(enabled: boolean): void {
   globalSendToServer = enabled;
 }
 
-/**
- * Глобальная настройка URL для логов
- */
-export function setGlobalLogEndpoint(endpoint: string): void {
-  globalLogEndpoint = endpoint;
-}
-
 // Экспортируем createLogger как фабрику
 export { createLogger as createLoggerFactory };
 

@@ -54,13 +54,3 @@ export interface CreateTemplateData {
   defaultBooks?: BookTemplate[];
   isPublic?: boolean;
 }
-
-export interface UpdateTemplateData {
-  title?: string;
-  description?: string;
-  coverImageUrl?: string;
-  type?: TemplateType;
-  tiers?: TierTemplate[];
-  defaultBooks?: BookTemplate[];
-  isPublic?: boolean;
-}

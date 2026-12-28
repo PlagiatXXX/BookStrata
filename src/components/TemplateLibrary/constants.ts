@@ -15,17 +15,3 @@ export const SECTION_LABELS: Record<string, string> = {
   favorites: 'Избранное',
   new: 'Новинки',
 };
-
-// === Section descriptions ===
-export const SECTION_DESCRIPTIONS: Record<string, string> = {
-  private: 'Ваши персональные тир-листы с книгами.',
-  public: 'Рейтинги сообщества, отсортированные по популярности.',
-  favorites: 'Тир-листы, которые вы лайкнули.',
-  new: 'Тир-листы, созданные за последнюю неделю.',
-};
-
-// === View mode labels ===
-export const VIEW_MODE_LABELS = {
-  masonry: 'Плиточный вид',
-  compact: 'Компактный вид',
-};

@@ -173,14 +173,3 @@ export function proxyImageUrl(
 
   return url;
 }
-
-/**
- * Проксирует URL или возвращает null.
- */
-export function proxyImageUrlOrNull(
-  url: string | null | undefined,
-  width?: number,
-): string | null {
-  if (!url) return null;
-  return proxyImageUrl(url, width) || null;
-}

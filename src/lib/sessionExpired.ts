@@ -37,11 +37,3 @@ export function onSessionExpired(callback: () => void): () => void {
     _listener = null;
   };
 }
-
-/**
- * Сбросить состояние (для тестов).
- */
-export function __resetSessionExpired(): void {
-  _shown = false;
-  _listener = null;
-}

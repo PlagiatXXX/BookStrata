@@ -28,21 +28,6 @@ export type PreviewAction =
   | { type: "SET_PREVIEW"; url: string | null; loadState?: PreviewLoadState }
   | { type: "SET_LOAD_STATE"; loadState: PreviewLoadState };
 
-export interface GenerationState {
-  isGenerating: boolean;
-  isWaitingForResult: boolean;
-  generationBaseAvatar: string | null;
-  error: string | null;
-}
-
-export type GenerationAction =
-  | { type: "START_GENERATION"; baseAvatar: string | null }
-  | { type: "GENERATION_SUCCESS"; imageUrl: string; remaining?: number }
-  | { type: "GENERATION_ERROR"; error: string }
-  | { type: "GENERATION_COMPLETE" }
-  | { type: "TIMEOUT"; error: string }
-  | { type: "CLEAR_ERROR" };
-
 export type LimitInfo = AvatarLimitInfo;
 
 export interface AvatarSelectorProps {

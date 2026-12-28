@@ -1,21 +1,7 @@
-/* eslint-disable react-refresh/only-export-components */
-
-import {
-  createContext,
-  useContext,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { useState, type ReactNode } from "react";
 import { motion, AnimatePresence } from "motion/react";
 
 const DISMISS_KEY = "bookstrata-cookie-notice";
-
-interface AnalyticsContextValue {
-  isConsented: boolean;
-}
-
-const AnalyticsContext = createContext<AnalyticsContextValue | null>(null);
 
 export function AnalyticsProvider({ children }: { children: ReactNode }) {
   const [dismissed, setDismissed] = useState(() => {
@@ -38,10 +24,8 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
     setDismissed(true);
   };
 
-  const value = useMemo(() => ({ isConsented: true }), []);
-
   return (
-    <AnalyticsContext.Provider value={value}>
+    <>
       {children}
 
       <AnimatePresence>
@@ -73,14 +57,6 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
           </motion.div>
         )}
       </AnimatePresence>
-    </AnalyticsContext.Provider>
+    </>
   );
-}
-
-export function useAnalytics() {
-  const ctx = useContext(AnalyticsContext);
-  if (!ctx) {
-    throw new Error("useAnalytics must be used within an AnalyticsProvider");
-  }
-  return ctx;
 }

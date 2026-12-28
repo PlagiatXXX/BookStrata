@@ -168,29 +168,6 @@ export async function batchAddBooksFromSearch(
   return addedBooks;
 }
 
-export async function searchOpenLibraryBooks(
-  query: string,
-): Promise<OpenLibraryBook[]> {
-  if (!query || query.length < 2) return [];
-
-  try {
-    bookSearchLogger.info("Поиск книг в Open Library", { query });
-    const result = await apiClient.get<{ books: OpenLibraryBook[] }>(
-      "/books/search",
-      { q: query },
-    );
-    bookSearchLogger.info("Поиск в Open Library завершён", {
-      count: result.books.length,
-    });
-    return result.books;
-  } catch (err) {
-    if (err instanceof Error) {
-      bookSearchLogger.error(err, { action: "searchOpenLibraryBooks", query });
-    }
-    throw err;
-  }
-}
-
 export interface LiveLibBook {
   openLibraryKey: string;
   title: string;
@@ -229,43 +206,6 @@ export async function importFromLiveLib(
   } catch (err) {
     if (err instanceof Error) {
       bookSearchLogger.error(err, { action: "importFromLiveLib", username });
-    }
-    throw err;
-  }
-}
-
-export async function addBookFromOpenLibrary(
-  tierListId: string,
-  book: OpenLibraryBook,
-): Promise<SearchBookResult | null> {
-  try {
-    bookSearchLogger.info("Добавление книги из Open Library", {
-      tierListId,
-      title: book.title,
-    });
-    const result = await apiClient.post<{ book: SearchBookResult | null }>(
-      `/tier-lists/${tierListId}/books/search`,
-      {
-        externalId: book.openLibraryKey,
-        source: "open_library",
-        title: book.title,
-        author: book.author,
-        coverUrl: book.coverUrlLarge || book.coverUrl,
-      },
-    );
-    if (result.book === null) return null;
-    bookSearchLogger.info("Книга добавлена из Open Library", {
-      tierListId,
-      bookId: result.book.id,
-    });
-    return result.book;
-  } catch (err) {
-    if (err instanceof Error) {
-      bookSearchLogger.error(err, {
-        action: "addBookFromOpenLibrary",
-        tierListId,
-        title: book.title,
-      });
     }
     throw err;
   }

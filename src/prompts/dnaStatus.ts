@@ -3,7 +3,6 @@ import {
   LEGACY_DNA_TICKET_KEY,
 } from "@/pages/ReadingDnaPage/utils/dnaStorage";
 
-export const DNA_WELCOME_DISMISSED_KEY = "bs_dna_welcome_dismissed_until";
 export const DNA_WELCOME_COMPLETED_KEY = "bs_dna_welcome_completed";
 
 export function hasUserCompletedDna(userId?: number | null): boolean {
