@@ -157,8 +157,6 @@ const TemplateLibrary: React.FC = () => {
   }, [tierListToDelete, removeTierList]);
 
   // ===== Navigation =====
-  const handleGoBack = useCallback(() => navigate("/"), [navigate]);
-
   const handleSectionChange = useCallback(
     (section: SectionKey) => {
       dispatch({ type: "SET_ACTIVE_SECTION", payload: section });
@@ -491,11 +489,7 @@ const TemplateLibrary: React.FC = () => {
           { name: "Тир-листы", url: "/templates" },
         ]}
       />
-      <Header
-        onMyRatingsClick={handleGoBack}
-        showTemplatesNav
-        activeItem="Тир-листы"
-      />
+      <Header showTemplatesNav activeItem="Тир-листы" />
       <main className="tpl-main">
         <TemplateLibraryHeader
           title="Тир-листы"

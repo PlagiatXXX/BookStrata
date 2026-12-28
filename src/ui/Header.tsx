@@ -320,7 +320,7 @@ export const Header = ({
 
   return (
     <>
-      <header className={`fixed top-2 xs:top-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-1.5rem)] xs:w-[calc(100%-2rem)] max-w-6xl backdrop-blur-xl rounded-xl xs:rounded-2xl shadow-2xl border ${
+      <header data-book-nav className={`fixed top-2 xs:top-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-1.5rem)] xs:w-[calc(100%-2rem)] max-w-6xl backdrop-blur-xl rounded-xl xs:rounded-2xl shadow-2xl border ${
         isLightTheme
           ? "bg-white/30 border-slate-200/50 shadow-black/5"
           : "bg-[#0b0f1f]/40 border-slate-700/30 shadow-black/25"

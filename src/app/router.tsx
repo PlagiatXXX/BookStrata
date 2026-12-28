@@ -1,5 +1,6 @@
 import { lazy } from "@/lib/lazy";
 import { createBrowserRouter, type RouteObject } from "react-router-dom";
+import { installNavigationWave } from "@/ui/navigationWave/routerWave";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { GuestRoute } from "@/components/GuestRoute";
 import { AdminGuard } from "@/components/AdminGuard";
@@ -261,3 +262,8 @@ const appRoutes: RouteObject[] = [
 export const router = createBrowserRouter([
   { errorElement: <RouteErrorBoundary />, children: appRoutes },
 ]);
+
+if (import.meta.env.DEV && import.meta.env.VITE_NAV_WAVE !== "0") {
+  const dispose = installNavigationWave(router);
+  import.meta.hot?.dispose(dispose);
+}

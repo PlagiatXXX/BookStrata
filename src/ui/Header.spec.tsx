@@ -1,9 +1,11 @@
 // src/ui/Header.spec.tsx
 // Дропдаун «Рейтинги»: пункт «Все авторы» ведёт на /authors (перелинковка)
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import * as wave from "./navigationWave/wave";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+import { WaveTestRouter } from "@/test/WaveTestRouter";
 import { Header } from "./Header";
 
 vi.mock("@/hooks/useAuthContext", () => ({ useAuth: vi.fn() }));
@@ -16,7 +18,6 @@ vi.mock("@/hooks/useAmbientSound", () => ({
   })),
 }));
 vi.mock("@/components/SearchBar/SearchBar", () => ({ SearchBar: () => null }));
-vi.mock("./Logo", () => ({ Logo: () => null }));
 vi.mock("./CoffeeCup", () => ({ CoffeeCup: () => null }));
 vi.mock("@/components/Avatar", () => ({ Avatar: () => null }));
 vi.mock("./ConfirmModal", () => ({
@@ -33,10 +34,10 @@ function LocationSpy() {
 
 function renderHeader(initialEntry = "/") {
   return render(
-    <MemoryRouter initialEntries={[initialEntry]}>
+    <WaveTestRouter initialEntry={initialEntry}>
       <LocationSpy />
       <Header />
-    </MemoryRouter>,
+    </WaveTestRouter>,
   );
 }
 
@@ -51,6 +52,44 @@ describe("Header — дропдаун «Рейтинги»", () => {
     vi.mocked(useBookshelf).mockReturnValue({
       totalCount: 0,
     } as unknown as ReturnType<typeof useBookshelf>);
+  });
+
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it.each([
+    ["home", "/"], ["tier_lists", "/templates"], ["reading_dna", "/reading-dna"],
+    ["news", "/community"], ["shelf", "/shelf"], ["donate", "/pricing"],
+  ])("вкладка %s передаёт точку клика волне и не дублирует переход", (tab, path) => {
+    const start = vi.spyOn(wave, "startWave").mockReturnValue(true);
+    const { container } = renderHeader("/authors");
+    fireEvent.click(container.querySelector(`[data-analytics="nav.main.${tab}"]`)!, { clientX: 203, clientY: 16, detail: 1 });
+    expect(start.mock.calls[0][0]).toMatchObject({ clientX: 203, clientY: 16 });
+    expect(screen.getByTestId("location-path").textContent).toBe("/authors");
+    act(() => start.mock.calls[0][1]());
+    expect(start).toHaveBeenCalledOnce();
+    expect(screen.getByTestId("location-path").textContent).toBe(path);
+  });
+
+  it("возвращает с тир-листов на главную через волну при клике по логотипу", () => {
+    const start = vi.spyOn(wave, "startWave").mockReturnValue(true);
+    renderHeader("/templates");
+
+    fireEvent.click(screen.getByRole("button", { name: "BookStrata - Книжное пространство" }), { detail: 1 });
+
+    expect(screen.getByTestId("location-path")).toHaveTextContent("/templates");
+    act(() => start.mock.calls[0][1]());
+    expect(screen.getByTestId("location-path").textContent).toBe("/");
+  });
+
+  it("не запускает волну по текущему пути и при раскрытии меню, запускает для подпункта", () => {
+    const start = vi.spyOn(wave, "startWave").mockReturnValue(false);
+    renderHeader("/templates");
+    fireEvent.click(screen.getByRole("button", { name: "Тир-листы" }), { detail: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Рейтинги" }), { detail: 1 });
+    expect(start).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Все авторы" }), { detail: 1 });
+    expect(start).toHaveBeenCalledOnce();
+    expect(screen.getByTestId("location-path").textContent).toBe("/authors");
   });
 
   it("пункт «Все авторы» ведёт на /authors", async () => {

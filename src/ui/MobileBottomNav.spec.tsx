@@ -1,9 +1,11 @@
 // src/ui/MobileBottomNav.spec.tsx
 // Drop-up «Рейтинги»: пункт «Все авторы» ведёт на /authors (перелинковка)
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import * as wave from "./navigationWave/wave";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+import { WaveTestRouter } from "@/test/WaveTestRouter";
 import { MobileBottomNav } from "./MobileBottomNav";
 
 vi.mock("@/hooks/useAuthContext", () => ({ useAuth: vi.fn() }));
@@ -21,10 +23,10 @@ function LocationSpy() {
 
 function renderNav() {
   return render(
-    <MemoryRouter initialEntries={["/"]}>
+    <WaveTestRouter>
       <LocationSpy />
       <MobileBottomNav />
-    </MemoryRouter>,
+    </WaveTestRouter>,
   );
 }
 
@@ -39,6 +41,22 @@ describe("MobileBottomNav — drop-up «Рейтинги»", () => {
     vi.mocked(useBookshelf).mockReturnValue({
       totalCount: 0,
     } as unknown as ReturnType<typeof useBookshelf>);
+  });
+
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it("передаёт волне точку касания нижнего меню, исключая текущую вкладку и раскрытие", () => {
+    const start = vi.spyOn(wave, "startWave").mockReturnValue(false);
+    renderNav();
+    fireEvent.click(screen.getByRole("button", { name: "Главная" }), { detail: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Рейтинги" }), { detail: 1 });
+    expect(start).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Все авторы" }), { detail: 1 });
+    expect(start).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Полка" }), { detail: 1, clientX: 250, clientY: 707 });
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(start.mock.calls[1][0]).toMatchObject({ clientX: 250, clientY: 707 });
+    expect(screen.getByTestId("location-path").textContent).toBe("/shelf");
   });
 
   it("пункт «Все авторы» ведёт на /authors", async () => {

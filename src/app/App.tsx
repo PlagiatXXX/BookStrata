@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, use, useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { Outlet, ScrollRestoration, useLocation } from "react-router-dom";
 import { Toaster } from "sileo";
 import { RouteLoadingFallback } from "./RouteLoadingFallback";
@@ -14,7 +14,16 @@ import { PromptSurface } from "@/prompts/PromptSurface";
 import { usePromptOrchestrator } from "@/prompts/PromptProvider";
 import { restoreBookReturnScroll } from "@/utils/bookNavigation";
 import { AppProviders } from "./AppProviders";
+import { getWaveLoadingHold, subscribeToWaveLoading, wavePageReady } from "@/ui/navigationWave/wave";
 import "../styles/sileo-custom.css";
+
+function WaveCommit({ pathname, loading = false }: { pathname: string; loading?: boolean }) {
+  const hold = useSyncExternalStore(subscribeToWaveLoading, getWaveLoadingHold);
+  useLayoutEffect(() => wavePageReady(pathname, loading), [pathname, loading]);
+  // Если волна уже открыла индикатор, Suspense сохраняет его до конца эффекта.
+  if (!loading && hold?.path === pathname) use(hold.until);
+  return null;
+}
 
 /** Внутренний контент, рендерится внутри AppProviders — хуки зависящие от AuthProvider безопасны */
 function AppShellInner() {
@@ -30,11 +39,12 @@ function AppShellInner() {
   useAnalyticsTracker();
   usePresence({ pathname, userId: user?.userId, isAuthLoading });
 
-  const page = <main><Outlet /></main>;
+  const page = <main><Outlet />{import.meta.env.DEV && <WaveCommit pathname={pathname} />}</main>;
+  const loading = <><RouteLoadingFallback />{import.meta.env.DEV && <WaveCommit pathname={pathname} loading />}</>;
   return (
     <>
       {hasLandingSnapshot && pathname === "/" ? page : (
-        <Suspense fallback={<RouteLoadingFallback />}>{page}</Suspense>
+        <Suspense fallback={loading}>{page}</Suspense>
       )}
       <ScrollRestoration />
       <Toaster position="top-center" theme="system" />

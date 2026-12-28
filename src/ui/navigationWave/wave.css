@@ -1,0 +1,47 @@
+/* Подключается только на время локального эксперимента. */
+@property --book-wave-radius {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: -18%;
+}
+
+@keyframes book-wave {
+  from { --book-wave-radius: -18%; }
+  to { --book-wave-radius: 144%; }
+}
+
+header[data-book-nav], header.lp-nav { view-transition-name: book-header; }
+[data-mobile-bottom-bar] { view-transition-name: book-bottom; }
+canvas[data-nav-wave] {
+  view-transition-name: book-dust;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 49;
+  pointer-events: none;
+}
+
+::view-transition,
+::view-transition-group(*),
+::view-transition-image-pair(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  pointer-events: none;
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-group(book-header), ::view-transition-group(book-bottom) { z-index: 3; }
+::view-transition-group(book-dust) { z-index: 2; }
+::view-transition-old(book-header), ::view-transition-old(book-bottom) { display: none; }
+
+/* Два радиальных края и зерно между ними. Снимок делает браузер, без html-to-image. */
+::view-transition-old(root) {
+  z-index: 1;
+  animation: book-wave var(--wave-duration) linear both;
+  mask-image:
+    radial-gradient(circle farthest-corner at var(--wave-origin), transparent calc(var(--book-wave-radius) + 1%), black calc(var(--book-wave-radius) + 11%)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='192' height='192'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.18'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 9 0 0 0 -4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(circle farthest-corner at var(--wave-origin), transparent calc(var(--book-wave-radius) - 11%), black calc(var(--book-wave-radius) - 1%));
+  mask-composite: add, intersect;
+}

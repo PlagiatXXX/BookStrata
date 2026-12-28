@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { WaveTestRouter } from "@/test/WaveTestRouter";
 import { HelmetProvider } from "react-helmet-async";
 import LandingPage from "./LandingPage";
+import * as wave from "@/ui/navigationWave/wave";
 import { BookCover } from "./BookCover";
 import { getFeaturedCollections } from "@/lib/collectionsApi";
 
@@ -73,9 +74,9 @@ function renderLanding() {
   return render(
     <HelmetProvider>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter>
+        <WaveTestRouter>
           <LandingPage />
-        </MemoryRouter>
+        </WaveTestRouter>
       </QueryClientProvider>
     </HelmetProvider>,
   );
@@ -278,6 +279,21 @@ describe("LandingPage Hero", () => {
     renderLanding();
 
     expect(await screen.findByText(/Редакционные подборки — от детективов до нон-фикшна/)).toBeInTheDocument();
+  });
+
+  it("передаёт переход из гостевой шапки волне, сохраняя адрес ссылки", () => {
+    const start = vi.spyOn(wave, "startWave").mockReturnValue(true);
+    try {
+      renderLanding();
+      const link = document.querySelector<HTMLAnchorElement>('header a[data-analytics="nav.landing.featured"]')!;
+      expect(link.getAttribute("href")).toBe("/templates?section=public");
+      fireEvent.click(link, { detail: 1, clientX: 100, clientY: 15 });
+      expect(start.mock.calls[0][0]).toMatchObject({ clientX: 100, clientY: 15 });
+      act(() => start.mock.calls[0][1]());
+      expect(start).toHaveBeenCalledOnce();
+    } finally {
+      start.mockRestore();
+    }
   });
 
   it("стена показывает реальные тир-листы и читательские билеты из API", async () => {

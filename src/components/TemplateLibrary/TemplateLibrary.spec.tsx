@@ -1,12 +1,14 @@
 /// <reference types="vitest/globals" />
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router-dom";
 import TemplateLibrary from "./TemplateLibrary";
 import * as tierListApiModule from "@/lib/tierListApi";
 import * as authContextModule from "../../hooks/useAuthContext";
+import * as wave from "@/ui/navigationWave/wave";
+import { installNavigationWave } from "@/ui/navigationWave/routerWave";
 import type { PaginatedTierListsResponse } from "@/lib/tierListApi";
 
 vi.mock("@/lib/tierListApi", () => ({
@@ -21,6 +23,8 @@ vi.mock("@/lib/tierListApi", () => ({
 vi.mock("../../hooks/useAuthContext", () => ({
   useAuth: vi.fn(),
 }));
+
+vi.mock("@/lib/donorsApi", () => ({ getDonors: async () => [] }));
 
 vi.mock("@/hooks/useBookshelf", () => ({
   useBookshelf: vi.fn(() => ({
@@ -144,6 +148,50 @@ describe("TemplateLibrary", () => {
 
     const heading = screen.getByRole("heading", { name: "Тир-листы" });
     expect(heading).toBeInTheDocument();
+  });
+
+  it.each([
+    { button: "Главная", signedIn: true, target: "/dashboard" },
+    { button: "BookStrata - Книжное пространство", signedIn: true, target: "/dashboard" },
+    { button: "Главная", signedIn: false, target: "/" },
+    { button: "BookStrata - Книжное пространство", signedIn: false, target: "/" },
+  ])("$button открывает $target за один переход волны (вход: $signedIn)", async ({ button, signedIn, target }) => {
+    if (!signedIn) {
+      vi.mocked(authContextModule.useAuth).mockReturnValue({
+        user: null, isLoading: false, isAuthenticated: false,
+        logout: vi.fn(), refreshUser: vi.fn(), loginWithData: vi.fn(),
+      });
+    }
+    const router = createMemoryRouter([
+      { path: "/templates", element: <TemplateLibrary /> },
+      { path: "/", element: <h1>Лендинг</h1> },
+      { path: "/dashboard", element: <h1>Панель управления</h1> },
+    ], { initialEntries: ["/templates"] });
+    const uninstall = installNavigationWave(router);
+    const startWave = vi.spyOn(wave, "startWave").mockReturnValue(true);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const transitions: { path: string; flushSync: boolean }[] = [];
+    const unsubscribe = router.subscribe((state, { flushSync }) => {
+      transitions.push({ path: state.location.pathname, flushSync });
+    });
+
+    try {
+      render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>);
+      const header = within(screen.getByRole("banner"));
+      fireEvent.click(header.getByRole("button", { name: button }), { detail: 1 });
+
+      expect(startWave).toHaveBeenCalledOnce();
+      await act(async () => startWave.mock.calls[0][1]());
+
+      expect(startWave).toHaveBeenCalledOnce();
+      expect(transitions).toEqual([{ path: target, flushSync: true }]);
+      expect(screen.getByRole("heading", { name: signedIn ? "Панель управления" : "Лендинг" })).toBeVisible();
+    } finally {
+      unsubscribe();
+      uninstall();
+      router.dispose();
+      startWave.mockRestore();
+    }
   });
 
   it("должен показывать навигацию по секциям", () => {
