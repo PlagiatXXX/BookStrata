@@ -53,6 +53,8 @@ export function suggestedStatus(data: EditorialPayload, section: Section): Statu
   const omissions = data.omissions?.filter(o => o.path === key || o.path.startsWith(`${key}.`) || o.path.startsWith(`${key}[`));
   const whole = omissions?.find(o => o.path === key);
   if (whole?.reason === "not_applicable") return "not_applicable";
+  if (section === "chain" && !data.contextChain?.length && (!omissions?.length || whole) &&
+    !omissions?.some(o => o.reason === "conflicting_data")) return "processed";
   if (whole || omissions?.some(o => o.reason === "conflicting_data")) return "attention";
   if (section === "dna") return dnaCount(data) === 6 ? "processed" : "attention";
   if (section === "chain") return data.contextChain?.some(item => item.text?.trim()) ? "processed" : "attention";

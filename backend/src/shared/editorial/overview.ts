@@ -1,11 +1,13 @@
 import type { EditorialPayload } from "../../modules/admin-books/editorialDraft.schema.js";
 import { overlaps } from './groups.js';
 import { sections as reviewSections, type Section as Root } from './types.js';
-import { parse as parseDocument, validateInput, validateResponse } from './validate.js';
+import { validateInput, validateResponse } from './validate.js';
 import { sections } from "./progress.js";
 import { equal } from './review.js';
 import { buildReviewSnapshot, type ReviewRecord } from "./reviewSnapshot.js";
 import { fieldAt, explainError } from './fields.js';
+import { matchContextChain, type FactReview } from './factReview.js';
+export { isFactCorrection, type FactReview } from './factReview.js';
 
 type Snapshot = ReviewRecord["snapshot"];
 export type Decision = NonNullable<ReviewRecord["decisions"]>[number];
@@ -16,7 +18,7 @@ interface Issue {
   status: Exclude<keyof typeof statuses, "verified" | "na">;
   sources: { title: string; url: string; place?: string }[];
 }
-interface Report {
+export interface Report {
   review: { section: Root; checked: string[]; status: keyof typeof statuses; issues: Issue[] }[];
   alerts: string[];
 }
@@ -39,8 +41,8 @@ export function importReview(data: EditorialPayload, raw: string): EditorialPayl
   if (!entry) throw new Error("Сначала сформируйте запрос №7.");
   if (entry.report) throw new Error("Отчёт по этому снимку уже добавлен.");
   const result = validateResponse(7, entry.snapshot, raw);
-  if (result.status === "rejected") throw new Error(result.errors.map(e => `${e.path}: ${explainError(e.message)}`).join("; "));
-  const report = parseDocument(raw) as ReviewRecord["report"];
+  if (result.status === "rejected") throw new Error(result.errors.map(e => e.path ? `${e.path}: ${explainError(e.message)}` : e.message).join("; "));
+  const report = { id: entry.snapshot.id, revision: entry.snapshot.revision, ...result.groups } as ReviewRecord["report"];
   const next = { ...data, reviews: [...reviews.slice(0, -1), { ...entry, report, decisions: [] }] };
   return withReviewProgress(next, Number(entry.snapshot.id));
 }
@@ -58,8 +60,8 @@ export function reviewSaveError(data: EditorialPayload, saved: EditorialPayload,
 }
 
 // Сравнение по полям оставляет действующими остальные результаты того же раздела.
-export function reviewChanges(previous: Snapshot, now: Snapshot) {
-  const paths = new Set<string>();
+export function reviewChanges(previous: Snapshot, now: Snapshot, chain = matchContextChain(previous, now)) {
+  const paths = new Set<string>(chain.changed);
   function diff(path: string, a: unknown, b: unknown) {
     if (equal(a, b)) return;
     if (a && b && typeof a === "object" && typeof b === "object" && Array.isArray(a) === Array.isArray(b)) {
@@ -70,6 +72,7 @@ export function reviewChanges(previous: Snapshot, now: Snapshot) {
     } else paths.add(path);
   }
   reviewSections.forEach((root, i) => {
+    if (root === "contextChain") return;
     const before = previous.card[i]!, after = now.card[i]!;
     diff(root, before[root], after[root]);
     if (equal(before.sources, after.sources)) return;
@@ -124,7 +127,10 @@ export function reviewChanges(previous: Snapshot, now: Snapshot) {
 }
 
 export function reviewOverview(data: EditorialPayload, bookId: number): {
-  issues: ReviewRow[]; sections: { root: Root; checked: string[]; issues: ReviewRow[]; status: keyof typeof statuses }[];
+  facts: FactReview[];
+  correctedFacts: ReviewRow[];
+  issues: ReviewRow[];
+  sections: { root: Root; checked: string[]; checkedRevisions: Record<string, string>; issues: ReviewRow[]; status: keyof typeof statuses }[];
   changes: { full: boolean; paths: string[] }; alerts: string[]; hasFull: boolean; last?: ReviewRecord;
 } {
   const now = buildReviewSnapshot(bookId, data, [], "current");
@@ -132,56 +138,98 @@ export function reviewOverview(data: EditorialPayload, bookId: number): {
   const lastFull = completed.map(item => !item.snapshot.focus.length).lastIndexOf(true);
   const records = completed.slice(Math.max(lastFull, 0));
   const changes = { full: false, paths: [] as string[] };
-  const checked = new Map<Root, Set<string>>();
+  // Точечная проверка не меняет снимок, по которому были проверены остальные поля.
+  const checked = new Map<Root, Map<string, string>>();
   const results = new Map<Root, keyof typeof statuses>();
   const alerts = new Set<string>();
   let issues: ReviewRow[] = [];
+  let correctedFacts: ReviewRow[] = [];
   for (const { snapshot, report, decisions } of records) {
     const { focus, revision } = snapshot;
-    const delta = reviewChanges(snapshot, now);
     const validation = validateResponse(7, snapshot, JSON.stringify(report));
     if (validation.status === "rejected") continue;
-    const content = report as unknown as Report;
-    const scoped = (path: string) => !focus.length || focus.some(key => overlaps(path, key));
-    const reported = content.review.flatMap(section => [...section.checked, ...section.issues.map(issue => issue.path)]);
-    const covered = (path: string) => scoped(path) && reported.some(key => overlaps(path, key));
+    const content = validation.groups as unknown as Report;
+    const chainResult = content.review.find(section => section.section === "contextChain");
+    const chain = matchContextChain(snapshot, now, chainResult, decisions);
+    const delta = reviewChanges(snapshot, now, chain);
+    const currentPaths = (paths: string[]) => paths.flatMap(path => chain.remap(path) ?? []);
+    const scope = currentPaths(focus);
+    const scoped = (path: string) => !focus.length || scope.some(key => overlaps(path, key));
+    const reported = currentPaths(content.review.flatMap(section => [...section.checked, ...section.issues.map(issue => issue.path)]));
+    // Неоднозначная точечная проверка заменяет старый результат для всех её
+    // возможных адресатов, но не подтверждает ни одного из них.
+    const covered = (path: string) => chain.ambiguous.has(reviewGroup(path))
+      || (scoped(path) && reported.some(key => overlaps(path, key)));
+    const reviewedChain = chainResult && (data.contextChain ?? []).every((_, i) => {
+      const path = `contextChain[${i}]`;
+      return scoped(path) && reported.includes(path);
+    });
+    // Новый снимок раздела фиксирует отсутствие цитаты. Сам по себе запрос
+    // раздела не снимает замечание ко всему списку при неполном ответе.
+    const reviewedChange = (path: string) => covered(path) || (path === "contextChain" && scope.includes(path));
     if (!focus.length) changes.full = delta.full;
-    changes.paths = [...new Set([...changes.paths.filter(path => !covered(path)), ...delta.paths.filter(path => !focus.length || covered(path))])];
-    issues = issues.filter(row => !covered(row.path));
+    changes.paths = [...new Set([...changes.paths.filter(path => !reviewedChange(path)), ...delta.paths.filter(path => !focus.length || reviewedChange(path))])];
+    const retained = (row: ReviewRow) => !covered(row.path) && !(row.path === "contextChain" && reviewedChain);
+    issues = issues.filter(retained);
+    correctedFacts = correctedFacts.filter(retained);
     content.alerts.forEach(message => alerts.add(message));
     let index = 0;
     for (const [sectionIndex, section] of content.review.entries()) {
       const root = section.section;
-      const fields = new Set([...(checked.get(root) ?? [])].filter(path => !covered(path)));
-      section.checked.filter(scoped).forEach(path => fields.add(path));
+      const fields = new Map([...(checked.get(root) ?? [])].filter(([path]) => !covered(path)));
+      if (section.status !== "na") currentPaths(section.checked).filter(scoped).forEach(path => fields.set(path, revision));
       checked.set(root, fields);
       results.set(root, section.status);
       for (const [issueIndex, item] of section.issues.entries()) {
         const proposal = validation.proposals[index++]!;
+        const path = chain.remap(item.path);
+        if (!path) continue;
+        // Принятые исправления нужны для счётчика решений, но не для проверки и публикации.
+        const corrected = chain.corrected.has(item.path);
+        if (corrected) fields.set(path, revision);
+        // Спорное утверждение отменяет отметку всего пункта. Перепроверка одного
+        // поля впоследствии не должна возвращать старое подтверждение истории.
+        else if (root === "contextChain" && item.status !== "suggestion") fields.delete(reviewGroup(path));
         // Для нескольких замечаний к одному полю адрес решения указывает на строку исходного отчёта.
         const duplicate = section.issues.some(other => other !== item && other.path === item.path);
         const decisionPath = duplicate ? `review[${sectionIndex}].issues[${issueIndex}]` : item.path;
         const key = `${revision}:${sectionIndex}:${issueIndex}`;
-        const live = fieldAt(now.card[reviewSections.indexOf(root)], item.path);
-        const stale = delta.full || delta.paths.some(path => intersects(path, item.path));
+        const live = fieldAt(now.card[reviewSections.indexOf(root)], path);
+        const stale = delta.full || delta.paths.some(change => intersects(change, path));
         const errors = proposal.errors.map(error => `${error.path}: ${explainError(error.message)}`);
-        if (!scoped(item.path)) errors.push("Вне выбранной области проверки");
-        issues.push({ ...item, key, decisionPath, revision, section: root, live, stale, errors,
-          locked: !!data.locks?.some(lock => intersects(lock, item.path)), decision: decisions?.find(d => d.path === decisionPath) });
+        if (!scoped(path)) errors.push("Вне выбранной области проверки");
+        const rows = corrected ? correctedFacts : issues;
+        rows.push({ ...item, path, key, decisionPath, revision, section: root, live, stale, errors,
+          locked: !!data.locks?.some(lock => intersects(lock, path)), decision: decisions?.find(d => d.path === decisionPath) });
       }
     }
   }
   issues.sort((a, b) => reviewSections.indexOf(a.section) - reviewSections.indexOf(b.section));
+  const facts = (data.contextChain ?? []).flatMap((item, index) => {
+    if (item.quoteKind) return [];
+    const path = `contextChain[${index}]`;
+    const rows = issues.filter(row => row.section === "contextChain" && intersects(row.path, path));
+    const verified = !changes.full && !!checked.get("contextChain")?.has(path)
+      && !rows.some(row => row.status !== "suggestion" || row.decision?.action === "deferred");
+    return [{ index, path, item, issues: rows, verified }];
+  });
   const sections = reviewSections.filter(root => results.has(root)).map(root => {
     const items = issues.filter(row => row.section === root);
-    const status = items.some(item => item.status === results.get(root)) || !items.length ? results.get(root)! : items[0]!.status;
-    return { root, checked: [...checked.get(root) ?? []], issues: items, status };
+    let status = items.some(item => item.status === results.get(root)) || !items.length ? results.get(root)! : items[0]!.status;
+    if (root === "contextChain" && !items.length) {
+      if (facts.some(fact => !fact.verified)) status = "unchecked";
+      else if (!data.contextChain?.length && status !== "verified") status = "na";
+      else if (facts.length) status = "verified";
+    }
+    const fields = checked.get(root)!;
+    return { root, checked: [...fields.keys()], checkedRevisions: Object.fromEntries(fields), issues: items, status };
   });
-  return { issues, sections, changes, alerts: [...alerts], hasFull: lastFull >= 0, last: records.at(-1) };
+  return { facts, correctedFacts, issues, sections, changes, alerts: [...alerts], hasFull: lastFull >= 0, last: records.at(-1) };
 }
 
 export function withReviewProgress(data: EditorialPayload, bookId: number): EditorialPayload {
   const view = reviewOverview(data, bookId);
-  const open = !view.hasFull || view.changes.full || view.changes.paths.length || view.issues.some(item => !item.decision || item.decision.action === "deferred");
+  const open = !view.hasFull || view.changes.full || view.changes.paths.length || view.facts.some(fact => !fact.verified)
+    || view.issues.some(item => !item.decision || item.decision.action === "deferred");
   return { ...data, progress: { ...data.progress, review: open ? "attention" : "processed" } };
 }

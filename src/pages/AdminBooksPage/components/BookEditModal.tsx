@@ -19,6 +19,7 @@ import {
   QUOTE_ICON,
   countContextFacts,
 } from "../../BookPage/contextChain";
+import { characterContext, characterMatch } from '../../../../backend/src/shared/editorial/characterMatch';
 import type {
   AdminBookDetail,
   AdminCharacterSearchItem,
@@ -61,6 +62,8 @@ import { PasteFromClipboardButton } from "./PasteFromClipboardButton";
 import { validateBookInsights } from "./bookInsightsUtils";
 import { hasBookInsights, type BookInsights } from "@/lib/bookApi";
 import {
+  characterLink,
+  characterSourceLabel,
   filterExactCharacterMatches,
   normalizeCharactersForSave,
   resolveExpectedUniverseSlug,
@@ -102,6 +105,7 @@ const EXTERNAL_RATING_PLATFORMS = [
   "ЛитРес",
   "LiveLib",
   "MyBook",
+  "Читай-город",
   "Goodreads",
   "The StoryGraph",
 ] as const;
@@ -521,9 +525,13 @@ export function BookEditModal({
 
   // Решение админа по конкретному совпадению: связать с каноническим героем
   // (число) или создать нового (null).
-  const resolveCharacterMatch = (index: number, characterId: number | null) => {
+  const resolveCharacterMatch = (index: number, candidate: AdminCharacterSearchItem | null) => {
     setCharacters((prev) =>
-      prev.map((item, i) => (i === index ? { ...item, characterId } : item)),
+      prev.map((item, i) => {
+        if (i !== index) return item;
+        const link = candidate ? characterLink(item, candidate) : { characterId: null };
+        return { ...item, ...link };
+      }),
     );
     setCharacterMatches((prev) => {
       const next = prev.filter((group) => group.index !== index);
@@ -712,7 +720,7 @@ export function BookEditModal({
                   Внешний рейтинг (§3.3)
                 </span>
                 <span className="block text-xs text-(--ink-2)">
-                  ЛитРес / LiveLib / MyBook приоритетнее Goodreads и The
+                  ЛитРес / LiveLib / MyBook / Читай-город приоритетнее Goodreads и The
                   StoryGraph; группы не смешиваются. Балл приводится к шкале
                   0–10 и взвешивается по числу оценок — на странице книги
                   показывается итог и число учтённых оценок.
@@ -1480,6 +1488,7 @@ export function BookEditModal({
           bookTitle={currentBookTitle}
           bookAuthor={currentBookAuthor}
           seriesName={(selectedSeries?.name ?? seriesQuery.trim()) || null}
+          seriesId={selectedSeries?.id ?? null}
           expectedUniverseSlug={resolveExpectedUniverseSlug({
             selectedSeriesSlug: selectedSeries?.slug ?? null,
             seriesQuery,
@@ -1525,8 +1534,7 @@ export function BookEditModal({
         {characterMatches.length > 0 && (
           <div className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
             <p className="text-xs font-medium text-amber-200">
-              Похожие герои с тем же именем, но другой вселенной — свяжите или
-              создайте нового
+              Сверьте персонажей с каталогом: выберите запись или создайте нового героя.
             </p>
             <div className="mt-2 space-y-3">
               {characterMatches.map((group) => (
@@ -1535,17 +1543,18 @@ export function BookEditModal({
                     {group.name}
                   </p>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    {group.items.slice(0, 3).map((item) => (
+                    {group.items.filter(item => !characters.some(c => c.characterId === item.id)).map((item) => (
                       <button
                         key={item.id}
                         type="button"
-                        aria-label={`Связать с #${item.id}`}
-                        onClick={() => resolveCharacterMatch(group.index, item.id)}
+                        onClick={() => resolveCharacterMatch(group.index, item)}
                         className="rounded border border-emerald-500/40 px-2 py-0.5 text-[11px] text-emerald-300 hover:bg-emerald-500/10 cursor-pointer"
                       >
-                        #{item.id} · {item.name}
+                        <span className="sr-only">Связать с </span>#{item.id} · {item.name}
+                        {characterMatch(group.name, item) === 'alias' && ' · Совпал псевдоним'}
                         {item.universeSlug ? ` · ${item.universeSlug}` : ""} ·
                         книг: {item.bookCount}
+                        <span className="block [overflow-wrap:anywhere]">{characterSourceLabel(item, selectedSeries?.id ?? null)}</span>
                       </button>
                     ))}
                     <button
@@ -1590,10 +1599,11 @@ export function BookEditModal({
               }
               setCharactersError(null);
 
-              // Совпадение по имени внутри одной вселенной — заведомо тот же
-              // герой: связываем автоматически. Если вселенные разные или не
-              // заполнены, решение остаётся за админом.
-              let charactersToSave = characters;
+              // Автопривязка — только для единственного совпадения основного
+              // имени в известной вселенной. Тёзки и псевдонимы требуют выбора.
+              // Автоматический выбор действует только для этой попытки сохранения:
+              // пока решаются другие совпадения, автор или цикл могут измениться.
+              const charactersToSave = [...characters];
 
               if (charactersDirty) {
                 const unresolved = characters
@@ -1606,57 +1616,38 @@ export function BookEditModal({
 
                 if (unresolved.length > 0) {
                   try {
+                    const taken = new Set(characters.map(c => c.characterId));
                     const groups = await Promise.all(
                       unresolved.map(async ({ character, index }) => ({
                         index,
                         name: character.name.trim(),
                         universeSlug:
                           character.universeSlug?.trim().toLowerCase() ?? "",
-                        // Бэк ищет подстрокой: «Марк» находит «Ремарка».
-                        // Спрашиваем/автолинковываем только при точном имени.
                         items: filterExactCharacterMatches(
                           character.name,
                           (await searchAdminCharacters(character.name.trim()))
                             .items,
-                        ),
+                        ).filter(item => !taken.has(item.id)),
                       })),
                     );
 
-                    const autoLinked = new Map<number, number>();
                     const pending: typeof groups = [];
 
                     for (const group of groups) {
                       if (group.items.length === 0) continue;
 
-                      const sameUniverse = group.universeSlug
-                        ? group.items.filter(
-                            (item) =>
-                              (item.universeSlug ?? "").trim().toLowerCase() ===
-                              group.universeSlug,
-                          )
-                        : [];
-
-                      if (sameUniverse.length === 0) {
+                      const [only] = group.items;
+                      const context = characterContext({ author: currentBookAuthor ?? null,
+                        authorId: currentBookAuthor === book.author ? book.authorId ?? null : null,
+                        seriesId: selectedSeries?.id ?? null }, only.contexts ?? [], group.universeSlug, only.universeSlug);
+                      const shared = groups.some(other => other !== group && other.items.some(item => item.id === only.id));
+                      if (shared || group.items.length !== 1 || !context.compatible || (seriesQuery.trim() && !selectedSeries) ||
+                          characterMatch(group.name, only) !== 'name') {
                         pending.push(group);
                         continue;
                       }
-
-                      // Одинаковых имён в одной вселенной может быть несколько:
-                      // берём самого используемого, при равенстве — младшего.
-                      const best = [...sameUniverse].sort(
-                        (a, b) => b.bookCount - a.bookCount || a.id - b.id,
-                      )[0];
-                      autoLinked.set(group.index, best.id);
-                    }
-
-                    if (autoLinked.size > 0) {
-                      charactersToSave = characters.map((item, index) => {
-                        const linkedId = autoLinked.get(index);
-                        return linkedId === undefined
-                          ? item
-                          : { ...item, characterId: linkedId };
-                      });
-                      setCharacters(charactersToSave);
+                      const character = characters[group.index];
+                      charactersToSave[group.index] = { ...character, ...characterLink(character, only) };
                     }
 
                     if (pending.length > 0) {
@@ -1815,7 +1806,8 @@ export function BookEditModal({
           ) : (
             <button
               onClick={onPublish}
-              disabled={publishing}
+              disabled={publishing || saving || charactersDirty || characterMatches.length > 0}
+              title={charactersDirty ? 'Сначала сохраните изменения персонажей' : undefined}
               className="rounded-lg border border-emerald-500/40 px-4 py-2 text-sm text-emerald-300 hover:bg-emerald-500/10 disabled:opacity-50 cursor-pointer"
             >
               {publishing ? "…" : "Опубликовать"}

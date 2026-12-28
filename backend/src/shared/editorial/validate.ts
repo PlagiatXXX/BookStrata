@@ -1,5 +1,6 @@
 import { collectGroups } from './groups.js';
-import { checkProposals, reviewCoverage, snapshotErrors } from './review.js';
+import { parseResponseJson } from './responseJson.js';
+import { checkProposals, normalizeCheckedTerms, reviewCoverage, snapshotErrors } from './review.js';
 import { check } from './schema.js';
 import { sections, steps, type ReviewSection, type Snapshot, type Step, type ValidationError, type ValidationResult } from './types.js';
 
@@ -13,17 +14,6 @@ export function validateInput(step: Step, input: unknown): ValidationError[] {
 
 function reject(...errors: ValidationError[]): ValidationResult {
   return { status: 'rejected', groups: {}, errors, proposals: [] };
-}
-
-export function parse(raw: string): Record<string, unknown> | null {
-  const text = raw.trim();
-  const block = /^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/i.exec(text);
-  try {
-    const value = JSON.parse(block?.[1] ?? text);
-    return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
-  } catch {
-    return null;
-  }
 }
 
 function normalize(text: string) {
@@ -45,8 +35,9 @@ function passportIdentity(input: { title: string; authors: string[] }, groups: R
 export function validateResponse(step: Step, input: unknown, raw: string): ValidationResult {
   const inputErrors = validateInput(step, input);
   if (inputErrors.length) return reject(...inputErrors);
-  const doc = parse(raw);
-  if (!doc) return reject({ path: '', message: 'Ожидается ровно один полный объект JSON' });
+  const parsed = parseResponseJson(raw);
+  if (!parsed.doc) return reject({ path: '', message: parsed.message });
+  const doc = parsed.doc;
   const request = input as { id: string; isbn?: string | null };
   if (doc.id !== request.id) return reject({ path: 'id', message: 'Ответ относится к другой книге' });
 
@@ -55,7 +46,7 @@ export function validateResponse(step: Step, input: unknown, raw: string): Valid
     if (doc.revision !== snapshot.revision) return reject({ path: 'revision', message: 'Другая версия снимка' });
     const format = check('reviewOut', doc);
     if (format.length) return reject(...format);
-    const review = doc.review as ReviewSection[];
+    const review = normalizeCheckedTerms(snapshot, doc.review as ReviewSection[]);
     const coverage = reviewCoverage(snapshot, review);
     if (coverage.length) return reject(...coverage);
     const proposals = checkProposals(snapshot, review);
@@ -68,7 +59,23 @@ export function validateResponse(step: Step, input: unknown, raw: string): Valid
   if (!Object.prototype.hasOwnProperty.call(doc, section) || otherStep) {
     return reject({ path: section, message: 'Ответ не соответствует шагу' });
   }
+  // Модели иногда пишут book.ratings.1.count или characters.0.quote. Меняем только индекс в пути,
+  // существование и пустоту поля по-прежнему проверяет collectGroups.
+  if ((step === 1 || step === 6) && Array.isArray(doc.omissions)) {
+    for (const item of doc.omissions) {
+      if (typeof item?.path === 'string') {
+        item.path = item.path.replace(/\.(0|[1-9]\d*)(?=\.|\[|$)/g, '[$1]');
+      }
+    }
+  }
   const { errors, groups } = collectGroups(step - 1, doc, 'response');
+  if (step === 6) {
+    for (const error of errors) {
+      if (/^omissions\[\d+\]\.path$/.test(error.path)) {
+        error.message = 'Укажите существующее пустое поле, например characters[0].quote для реплики первого персонажа. Нумерация с нуля.';
+      }
+    }
+  }
   if (step === 1) {
     const mismatch = passportIdentity(input as { title: string; authors: string[] }, groups);
     if (mismatch) return reject(mismatch, ...errors);

@@ -8,7 +8,8 @@ import type { SeriesRole } from "./seriesRoles";
 import type { BookSource, ContextQuoteKind } from "./bookApi";
 import type { EditorialDraftBody, EditorialPublishInput } from "../../backend/src/modules/admin-books/editorialDraft.schema";
 import type { PublicationResult } from '../../backend/src/shared/editorial/publication';
-export type { PublicationCandidate, PublicationResult } from '../../backend/src/shared/editorial/publication';
+import type { CharacterBookContext } from '../../backend/src/shared/editorial/characterMatch';
+export type { PublicationCandidate, PublicationCharacterMatch, PublicationResult } from '../../backend/src/shared/editorial/publication';
 export type PublicationConfirmation = NonNullable<EditorialPublishInput['confirmation']>;
 
 // Только типы. Серверная схема и её валидаторы в браузер не попадают.
@@ -174,6 +175,7 @@ export interface AdminBookDetail extends AdminBookListItem {
 }
 
 export interface AdminCharacterSearchItem {
+  contexts?: CharacterBookContext[];
   id: number;
   slug: string;
   name: string;

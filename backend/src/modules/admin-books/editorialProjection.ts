@@ -24,7 +24,7 @@ function publicProfile(dna: EditorialPayload['dna']) {
   return profile.analysis ? { ...profile, analysisPublic: true } : profile;
 }
 
-function ratings(data: EditorialPayload, previous: unknown) {
+export function projectRatings(data: EditorialPayload, previous: unknown) {
   const sources = new Map<string, { platform: string; score: number; scale: number; votes: number; url?: string }>();
   if (typeof previous === 'string') {
     try { previous = JSON.parse(previous); } catch { previous = []; }
@@ -77,7 +77,7 @@ export function projectEditorial(data: EditorialPayload, previous: Previous = {}
     ageRating: ed.age && /^(0|6|12|16|18)\+$/.test(ed.age) ? ed.age : null,
     seriesId: series?.id ?? null, seriesOrder: series?.number ?? null,
     seriesRole: Object.values(SeriesRole).find(role => role === series?.role) ?? SeriesRole.main,
-    editorialInfo, externalRatings: ratings(data, previous.externalRatings), readingProfile: publicProfile(data.dna),
+    editorialInfo, externalRatings: projectRatings(data, previous.externalRatings), readingProfile: publicProfile(data.dna),
     readingGuide: hasGuide ? {
       short_hook: guide.short_hook || '', howToRead: guide.howToRead, likes: guide.likes, friction: guide.friction, before: guide.before,
       target_audience: format(guide.likes) || guide.target_audience || '', friction_points: format(guide.friction) || guide.friction_points || '',

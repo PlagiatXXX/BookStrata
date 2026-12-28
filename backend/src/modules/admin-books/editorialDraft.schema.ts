@@ -84,7 +84,7 @@ const json = z.json();
 // отчёт с некорректными предложениями: решение по каждому остаётся за редактором.
 const review = z.strictObject({
   snapshot: z.custom<Snapshot & z.infer<typeof json>>(value => validateInput(7, value).length === 0, "Некорректный снимок №7"),
-  report: json.optional(), decisions: z.array(decision).optional(),
+  report: json.optional(), decisions: z.array(decision.extend({ applied: json.optional() })).optional(),
 }).refine(({ snapshot, report }) => report === undefined ||
   validateResponse(7, snapshot, JSON.stringify(report)).status !== "rejected", "Отчёт не соответствует снимку");
 
@@ -113,9 +113,12 @@ export type EditorialDraftBody = z.infer<typeof editorialDraftBodySchema>;
 export type EditorialPayload = z.infer<typeof editorialPayloadSchema>;
 
 export const editorialPublishSchema = editorialDraftBodySchema.extend({
+  preview: z.boolean().optional(),
   confirmation: z.strictObject({
     token: z.string().regex(/^[a-f0-9]{64}$/),
     duplicates: z.array(z.strictObject({ id, action: z.enum(['different', 'merge']) })),
+    // null — осознанное решение создать отдельного героя, а не отсутствие ответа.
+    characters: z.array(z.strictObject({ key: text, characterId: id.nullable() })).max(20).optional(),
   }).optional(),
 });
 export type EditorialPublishInput = z.infer<typeof editorialPublishSchema>;

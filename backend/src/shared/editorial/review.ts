@@ -22,6 +22,24 @@ export function snapshotErrors({ id, card, focus }: Snapshot): ValidationError[]
   return errors;
 }
 
+function termTitlePath(doc: Record<string, unknown>, path: string) {
+  const title = /^(insights\.terms\[(?:0|[1-9]\d*)\])\.title$/.exec(path);
+  if (!title) return;
+  const term = `${title[1]}.term`;
+  return locate(doc, 'insights', term) ? term : undefined;
+}
+
+// Модель иногда называет поле термина title. Исправляем только отметки
+// проверки: перенаправлять замечание или предложенную замену нельзя.
+export function normalizeCheckedTerms(snapshot: Snapshot, review: ReviewSection[]): ReviewSection[] {
+  const doc = snapshot.card[sections.indexOf('insights')]!;
+  return review.map(row => {
+    if (row.section !== 'insights') return row;
+    const paths = row.checked.map(path => termTitlePath(doc, path) ?? path);
+    return { ...row, checked: [...new Set(paths)] };
+  });
+}
+
 export function reviewCoverage(snapshot: Snapshot, review: ReviewSection[]): ValidationError[] {
   const expected = sections.filter(key => !snapshot.focus.length || snapshot.focus.some(path => overlaps(path, key)));
   if (review.length !== expected.length || expected.some(key => !review.some(s => s.section === key))) {
@@ -31,7 +49,16 @@ export function reviewCoverage(snapshot: Snapshot, review: ReviewSection[]): Val
   for (const { section, checked, issues } of review) {
     const doc = snapshot.card[sections.indexOf(section)]!;
     for (const path of checked) {
-      if (!locate(doc, section, path)) errors.push({ path, message: 'Проверенное поле отсутствует в разделе' });
+      if (locate(doc, section, path)) continue;
+      const term = section === 'insights' && /^insights\.terms\[(0|[1-9]\d*)\]\.[a-zA-Z_]+$/.exec(path);
+      let message = 'Проверенное поле отсутствует в разделе';
+      if (term) {
+        const prefix = `insights.terms[${term[1]}]`;
+        message = locate(doc, section, prefix)
+          ? `У термина есть два поля: ${prefix}.term (название) и ${prefix}.definition (определение)`
+          : `В снимке нет термина с индексом ${term[1]}. Нумерация начинается с нуля`;
+      }
+      errors.push({ path, message });
     }
     const covered = [...checked, ...issues.map(issue => issue.path)];
     for (const path of snapshot.focus.filter(p => overlaps(p, section))) {
@@ -51,7 +78,10 @@ export function checkProposals(snapshot: Snapshot, review: ReviewSection[]): Pro
       }
       const target = locate(doc, section, path);
       if (!target || !equal(target.parent[target.key], current)) {
-        return { path, state: 'invalid', errors: [{ path, message: 'Путь или исходное значение не совпадает со снимком' }] };
+        const term = section === 'insights' && termTitlePath(doc, path);
+        const message = term ? `Название термина в снимке — ${term}. Исправьте путь замечания вручную`
+          : 'Путь или исходное значение не совпадает со снимком';
+        return { path, state: 'invalid', errors: [{ path, message }] };
       }
       if (proposed === null) return { path, state: 'none', errors: [] };
       const copy = structuredClone(doc);

@@ -726,6 +726,7 @@ describe("BookEditModal — подтверждение объединения п
     universeSlug: "the-witcher",
     traits: ["ведьмак"],
     bookCount: 3,
+    contexts: [{ authorId: null, author: 'Герберт', seriesId: null }],
   };
 
   const renderModal = (
@@ -733,10 +734,11 @@ describe("BookEditModal — подтверждение объединения п
       patch: BookUpdateInput,
       characters?: BookCharacterInput[],
     ) => void | Promise<unknown>,
+    book = baseBook,
   ) =>
     render(
       <BookEditModal
-        book={baseBook}
+        book={book}
         saving={false}
         publishing={false}
         unpublishing={false}
@@ -751,7 +753,7 @@ describe("BookEditModal — подтверждение объединения п
       />,
     );
 
-  const importGeralt = (universeSlug?: string, name = "Геральт") => {
+  const importGeralt = (universeSlug?: string, name = "Геральт", secondName?: string) => {
     const charactersHeading = screen.getByRole("heading", {
       name: /персонажи книги/i,
     });
@@ -763,17 +765,15 @@ describe("BookEditModal — подтверждение объединения п
     );
     fireEvent.change(screen.getByLabelText(/json персонажей из ии/i), {
       target: {
-        value: JSON.stringify([
-          {
-            name,
+        value: JSON.stringify([name, ...(secondName ? [secondName] : [])].map(hero => ({
+            name: hero,
             aliases: [],
             universeSlug: universeSlug ?? "",
             role: "protagonist",
             summary: "Ведьмак из Ривии, охотник на чудовищ.",
             traits: [],
             relations: [],
-          },
-        ]),
+        }))),
       },
     });
     fireEvent.click(screen.getByRole("button", { name: /применить json/i }));
@@ -788,6 +788,42 @@ describe("BookEditModal — подтверждение объединения п
     mocks.listAdminUniverseSlugs.mockResolvedValue({ items: [] });
   });
 
+  it('не публикует героев до разрешения совпадений и успешного сохранения', async () => {
+    mocks.searchAdminCharacters.mockResolvedValue({ items: [geraltMatch] });
+    const save = vi.fn().mockRejectedValueOnce(Error('Офлайн')).mockResolvedValueOnce(undefined);
+    renderModal(save, { ...baseBook, status: 'draft' });
+    const publish = screen.getByRole('button', { name: /^опубликовать$/i });
+    expect(publish).toBeEnabled();
+    importGeralt();
+    expect(publish).toBeDisabled();
+    const submit = screen.getByRole('button', { name: /^сохранить$/i });
+    fireEvent.click(submit);
+    fireEvent.click(await screen.findByRole('button', { name: /связать с #42/i }));
+    expect(publish).toBeDisabled();
+    fireEvent.click(submit);
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(publish).toBeDisabled();
+    fireEvent.click(submit);
+    await waitFor(() => expect(publish).toBeEnabled());
+  });
+
+  it('не привязывает двух героев к одной записи через основное имя и псевдоним', async () => {
+    mocks.searchAdminCharacters.mockResolvedValue({ items: [geraltMatch] });
+    const save = vi.fn();
+    renderModal(save);
+    importGeralt('the-witcher', 'Геральт', 'Белый Волк');
+    const submit = screen.getByRole('button', { name: /^сохранить$/i });
+    fireEvent.click(submit);
+    const options = await screen.findAllByRole('button', { name: /связать с #42/i });
+    expect(options).toHaveLength(2);
+    fireEvent.click(options[0]);
+    expect(screen.queryByRole('button', { name: /связать с #42/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /создать нового героя: Белый Волк/i }));
+    fireEvent.click(submit);
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(save.mock.calls[0][1]).toMatchObject([{ characterId: 42 }, { characterId: null }]);
+  });
+
   it("блокирует сохранение, пока для совпавшего имени не выбран вариант", async () => {
     mocks.searchAdminCharacters.mockResolvedValue({ items: [geraltMatch] });
     const onSave = vi.fn();
@@ -800,7 +836,7 @@ describe("BookEditModal — подтверждение объединения п
       expect(mocks.searchAdminCharacters).toHaveBeenCalledWith("Геральт");
     });
     expect(
-      await screen.findByText(/но другой вселенной/i),
+      await screen.findByText(/сверьте персонажей с каталогом/i),
     ).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
 
@@ -813,7 +849,7 @@ describe("BookEditModal — подтверждение объединения п
       expect(onSave).toHaveBeenCalledTimes(1);
     });
     expect(onSave.mock.calls[0]?.[1]).toEqual([
-      expect.objectContaining({ characterId: 42, name: "Геральт" }),
+      expect.objectContaining({ characterId: 42, name: "Геральт", universeSlug: 'the-witcher' }),
     ]);
   });
 
@@ -831,7 +867,54 @@ describe("BookEditModal — подтверждение объединения п
     expect(onSave.mock.calls[0]?.[1]).toEqual([
       expect.objectContaining({ characterId: 42, universeSlug: "the-witcher" }),
     ]);
-    expect(screen.queryByText(/но другой вселенной/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/сверьте персонажей с каталогом/i)).not.toBeInTheDocument();
+  });
+
+  it('связывает героя общего цикла без ручного выбора и не стирает вселенную, если у томов разные авторы', async () => {
+    mocks.searchAdminCharacters.mockResolvedValue({ items: [{ ...geraltMatch,
+      contexts: [{ authorId: 71, author: 'Другой автор', seriesId: 45 }] }] });
+    const onSave = vi.fn();
+    const book = { ...baseBook, series: { id: 45, name: 'Ведьмак', slug: 'the-witcher' } };
+    renderModal(onSave, book);
+    importGeralt();
+    fireEvent.click(screen.getByRole('button', { name: /^сохранить$/i }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(onSave.mock.calls[0][1]).toMatchObject([{ characterId: 42, universeSlug: 'the-witcher' }]);
+  });
+
+  it('перепроверяет автоматический выбор после смены цикла, пока редактор решал другое совпадение', async () => {
+    const geralt = { ...geraltMatch, contexts: [{ authorId: 71, author: 'Другой автор', seriesId: 45 }] };
+    const bard = { ...geraltMatch, name: 'Лютик', id: 77, universeSlug: 'other' };
+    mocks.searchAdminCharacters.mockResolvedValue({ items: [geralt, bard] });
+    const onSave = vi.fn();
+    const book = { ...baseBook, series: { id: 45, name: 'Ведьмак', slug: 'the-witcher' } };
+    renderModal(onSave, book);
+    importGeralt('the-witcher', 'Геральт', 'Лютик');
+    const save = screen.getByRole('button', { name: /^сохранить$/i });
+    fireEvent.click(save);
+    const create = await screen.findByRole('button', { name: /создать нового героя: Лютик/i });
+    expect(screen.queryByRole('button', { name: /связать с #42/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Отвязать цикл' }));
+    fireEvent.click(create);
+    fireEvent.click(save);
+    expect(await screen.findByRole('button', { name: /связать с #42/i })).toBeEnabled();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { authorId: 71, author: 'Другой автор', seriesId: null },
+    { authorId: null, author: 'Герберт', seriesId: 45 },
+  ])('проверяет автора и цикл для полного имени в одной вселенной: $author, $seriesId', async context => {
+    mocks.searchAdminCharacters.mockResolvedValue({ items: [{ ...geraltMatch, contexts: [context] }] });
+    const onSave = vi.fn();
+    renderModal(onSave);
+    importGeralt('the-witcher');
+    fireEvent.click(screen.getByRole('button', { name: /^сохранить$/i }));
+    const link = await screen.findByRole('button', { name: /связать с #42/i });
+    expect(link).toBeEnabled();
+    expect(link).toHaveTextContent(context.author);
+    if (context.seriesId) expect(link).toHaveTextContent('Другой цикл');
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it("спрашивает, если имя совпало, но вселенная другая", async () => {
@@ -843,7 +926,7 @@ describe("BookEditModal — подтверждение объединения п
     fireEvent.click(screen.getByRole("button", { name: /^сохранить$/i }));
 
     expect(
-      await screen.findByText(/но другой вселенной/i),
+      await screen.findByText(/сверьте персонажей с каталогом/i),
     ).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
   });
@@ -871,7 +954,7 @@ describe("BookEditModal — подтверждение объединения п
     await waitFor(() => {
       expect(onSave).toHaveBeenCalledTimes(1);
     });
-    expect(screen.queryByText(/но другой вселенной/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/сверьте персонажей с каталогом/i)).not.toBeInTheDocument();
     expect(onSave.mock.calls[0]?.[1]).toEqual([
       expect.objectContaining({ name: "Марк" }),
     ]);
@@ -881,7 +964,17 @@ describe("BookEditModal — подтверждение объединения п
     ).toBeUndefined();
   });
 
-  it("в одной вселенной выбирает самого используемого героя", async () => {
+  it('не привязывает по псевдониму без решения редактора даже в одной вселенной', async () => {
+    mocks.searchAdminCharacters.mockResolvedValue({ items: [{ ...geraltMatch, name: 'Майкл', aliases: ['Май'] }] });
+    const onSave = vi.fn();
+    renderModal(onSave);
+    importGeralt('the-witcher', 'Май');
+    fireEvent.click(screen.getByRole('button', { name: /^сохранить$/i }));
+    expect(await screen.findByText(/совпал псевдоним/i)).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("не выбирает тёзку по популярности при нескольких совпадениях в одной вселенной", async () => {
     mocks.searchAdminCharacters.mockResolvedValue({
       items: [geraltMatch, { ...geraltMatch, id: 77, bookCount: 9 }],
     });
@@ -891,12 +984,9 @@ describe("BookEditModal — подтверждение объединения п
     importGeralt("the-witcher");
     fireEvent.click(screen.getByRole("button", { name: /^сохранить$/i }));
 
-    await waitFor(() => {
-      expect(onSave).toHaveBeenCalledTimes(1);
-    });
-    expect(onSave.mock.calls[0]?.[1]).toEqual([
-      expect.objectContaining({ characterId: 77 }),
-    ]);
+    expect(await screen.findByRole('button', { name: /связать с #77/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /связать с #42/i })).toBeEnabled();
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it("«Это новый герой» пропускает сохранение с characterId: null", async () => {    mocks.searchAdminCharacters.mockResolvedValue({ items: [geraltMatch] });
@@ -1458,12 +1548,12 @@ describe("BookEditModal — внешний рейтинг (§3.3)", () => {
     return onSave;
   }
 
-  it("отправляет площадку, балл, шкалу и число оценок", () => {
+  it.each(["ЛитРес", "Читай-город"])("отправляет площадку %s, балл, шкалу и число оценок", (platform) => {
     const onSave = renderModal();
 
     fireEvent.click(screen.getByRole("button", { name: "Площадка" }));
     fireEvent.change(screen.getByLabelText("Площадка 1"), {
-      target: { value: "ЛитРес" },
+      target: { value: platform },
     });
     fireEvent.change(screen.getByLabelText("Балл 1"), {
       target: { value: "4.8" },
@@ -1476,7 +1566,7 @@ describe("BookEditModal — внешний рейтинг (§3.3)", () => {
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({
         externalRatings: [
-          { platform: "ЛитРес", score: 4.8, scale: 5, votes: 787 },
+          { platform, score: 4.8, scale: 5, votes: 787 },
         ],
       }),
     );

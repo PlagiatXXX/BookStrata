@@ -10,7 +10,10 @@ import {
   type BookCharacterInput,
 } from "@/lib/adminBooksApi";
 import type { CharacterRole } from "@/lib/bookApi";
+import { characterMatch } from "../../../../backend/src/shared/editorial/characterMatch";
 import {
+  characterLink,
+  characterSourceLabel,
   filterExactCharacterMatches,
   ROLE_OPTIONS,
 } from "./charactersEditorUtils";
@@ -67,6 +70,8 @@ export interface CharacterCardProps {
   index: number;
   total: number;
   otherNames: string[];
+  takenIds: number[];
+  seriesId: number | null;
   onUpdate: (patch: Partial<BookCharacterInput>) => void;
   onMove: (dir: -1 | 1) => void;
   onRemove: () => void;
@@ -77,6 +82,8 @@ export function CharacterCard({
   index,
   total,
   otherNames,
+  takenIds,
+  seriesId,
   onUpdate,
   onMove,
   onRemove,
@@ -134,8 +141,9 @@ export function CharacterCard({
       try {
         const res = await searchAdminCharacters(q);
         if (searchSeqRef.current !== seq) return;
-        setSuggestions(res.items);
-        setDropdownOpen(res.items.length > 0);
+        const matches = filterExactCharacterMatches(q, res.items).filter(item => !takenIds.includes(item.id));
+        setSuggestions(matches);
+        setDropdownOpen(matches.length > 0);
       } catch {
         if (searchSeqRef.current === seq) {
           setSuggestions([]);
@@ -146,6 +154,8 @@ export function CharacterCard({
   };
 
   const handleNameChange = (nextName: string) => {
+    setSuggestions([]);
+    setDropdownOpen(false);
     onUpdate({ name: nextName });
     runSearch(nextName);
   };
@@ -176,6 +186,13 @@ export function CharacterCard({
     setSuggestions([]);
     setDropdownOpen(false);
 
+    const link = characterLink(character, item);
+    if (characterMatch(character.name, item) === 'alias') {
+      // Связываем с каталогом, сохраняя имя и варианты именно этого тома.
+      onUpdate(link);
+      return;
+    }
+
     const mergedAliases = Array.from(
       new Set(
         [...character.aliases, ...item.aliases]
@@ -190,14 +207,8 @@ export function CharacterCard({
         : character.traits;
 
     onUpdate({
-      characterId: item.id,
+      ...link,
       name: item.name,
-      // Не затираем уже введённый админом слаг: если поле заполнено — оставляем,
-      // иначе подставляем слаг найденного канонического персонажа.
-      universeSlug:
-        character.universeSlug?.trim()
-          ? character.universeSlug
-          : (item.universeSlug ?? null),
       aliases: mergedAliases,
       traits: nextTraits,
     });
@@ -214,13 +225,9 @@ export function CharacterCard({
     setRelLabel("");
   };
 
-  // Плашка «Похожие герои уже есть в базе» — только для точных совпадений
-  // имени: подстрочный поиск автокомплита находит «Ремарка» для «Марка»,
-  // но это разные герои.
-  const exactSuggestions = filterExactCharacterMatches(
-    character.name,
-    suggestions,
-  );
+  // При замене карточки через импорт не выводим подсказки от прежнего имени.
+  const exactSuggestions = filterExactCharacterMatches(character.name, suggestions)
+    .filter(item => !takenIds.includes(item.id));
 
   const summaryLen = character.summary.trim().length;
   const summaryCountClass =
@@ -276,13 +283,13 @@ export function CharacterCard({
             placeholder="Например, Пол Атрейдес"
             className="w-full rounded-lg border border-(--ink-3) bg-(--bg-1) px-2.5 py-1.5 text-sm text-(--ink-0) outline-none focus:border-(--accent-main)"
           />
-          {dropdownOpen && suggestions.length > 0 && (
+          {dropdownOpen && exactSuggestions.length > 0 && (
             <div
               id={listboxId}
               role="listbox"
               className="absolute left-0 right-0 top-full z-20 mt-1 max-h-48 overflow-y-auto rounded-lg border border-(--ink-3) bg-(--bg-1) shadow-xl"
             >
-              {suggestions.map((item) => (
+              {exactSuggestions.map((item) => (
                 <button
                   key={item.id}
                   type="button"
@@ -294,6 +301,10 @@ export function CharacterCard({
                 >
                   <div className="min-w-0">
                     <div className="font-medium truncate">{item.name}</div>
+                    <div className="text-xs text-(--ink-1) [overflow-wrap:anywhere]">{characterSourceLabel(item, seriesId)}</div>
+                    {characterMatch(character.name, item) === 'alias' && (
+                      <div className="text-xs">Совпал псевдоним «{character.name}»</div>
+                    )}
                     {item.aliases.length > 0 && (
                       <div className="text-[11px] text-(--ink-2) truncate">
                         {item.aliases.join(", ")}
@@ -321,10 +332,12 @@ export function CharacterCard({
                       key={item.id}
                       className="flex items-center justify-between gap-2"
                     >
-                      <span className="min-w-0 truncate text-[11px] text-(--ink-1)">
+                      <span className="min-w-0 text-[11px] text-(--ink-1) [overflow-wrap:anywhere]">
                         #{item.id} · {item.name}
+                        {characterMatch(character.name, item) === 'alias' && ' · Совпал псевдоним'}
                         {item.universeSlug ? ` · ${item.universeSlug}` : ""} ·
                         книг: {item.bookCount}
+                        <span className="block">{characterSourceLabel(item, seriesId)}</span>
                       </span>
                       <button
                         type="button"

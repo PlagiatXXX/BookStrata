@@ -2,7 +2,9 @@
 import { prisma } from "../../lib/prisma.js";
 import type { Prisma } from "@prisma/client";
 import type { EditorialPayload } from '../admin-books/editorialDraft.schema.js';
+import type { PublicationNotice } from '../../shared/editorial/publication.js';
 import { reviewOverview } from '../../shared/editorial/overview.js';
+import { factLimitErrors } from '../../shared/editorial/factLimits.js';
 import { buildReviewSnapshot } from '../../shared/editorial/reviewSnapshot.js';
 import { validateInput } from '../../shared/editorial/validate.js';
 import { dnaCount } from '../../shared/editorial/progress.js';
@@ -15,6 +17,13 @@ import { ConflictError } from '../../lib/errors.js';
 export function checkEditorialPublication(id: number, data: EditorialPayload) {
   const { book, cover, sources, characters = [] } = data;
   const errors: string[] = [], warnings: string[] = [], attention: string[] = [];
+  // Плоский журнал сохраняется для аудита. В интерфейс отдельно от истории идут только текущие вопросы.
+  const notices: PublicationNotice[] = [];
+  function notice(message: string, path?: string) {
+    notices.push({ message, ...(path && { path }) });
+    attention.push(path ? `${path}: ${message}` : message);
+  }
+  let publicChain: NonNullable<EditorialPayload['contextChain']> = [];
   if (!book.title?.trim() || book.title.trim() === 'Новая книга') errors.push('Заполните название');
   if (!book.anonymous && !book.authors?.some(a => a.trim())) errors.push('Укажите автора или отметьте анонимное произведение');
   if (book.anonymous && book.authors?.some(a => a.trim())) errors.push('У анонимной книги не должно быть авторов');
@@ -48,10 +57,17 @@ export function checkEditorialPublication(id: number, data: EditorialPayload) {
   } else if (!invalid.length) {
     const report = reviewOverview(data, id);
     if (!report.hasFull || report.changes.full) errors.push('Для этого произведения и автора нужна новая полная независимая проверка №7');
-    if (report.changes.paths.length) attention.push(`После проверки изменились: ${report.changes.paths.join(', ')}`);
+    // Подтверждение предупреждений разрешает выпустить книгу, но не неподтверждённые факты.
+    publicChain = (data.contextChain ?? []).filter((item, i) => item.quoteKind || report.facts.some(f => f.index === i && f.verified));
+    errors.push(...factLimitErrors(publicChain));
+    const pending = report.facts.filter(f => !f.verified);
+    if (pending.length) attention.push(`Без подтверждения №7 не будут опубликованы: ${pending.map(f => `«${f.item.title}»`).join(', ')}. Они останутся в редакторе.`);
+    const changed = report.changes.paths.filter(path => !pending.some(f => f.path === path));
+    if (changed.length) attention.push(`После проверки изменились: ${changed.join(', ')}`);
     for (const item of report.issues) {
+      if (pending.some(f => f.issues.includes(item))) continue;
       if (item.decision && item.decision.action !== 'deferred' && (item.decision.action !== 'rejected' || item.decision.comment?.trim())) continue;
-      if (item.status !== 'suggestion') attention.push(`${item.path}: ${item.problem}`);
+      if (item.status !== 'suggestion') notice(item.problem, item.path);
     }
     attention.push(...report.alerts);
   }
@@ -65,10 +81,15 @@ export function checkEditorialPublication(id: number, data: EditorialPayload) {
   if (!data.guide?.short_hook) warnings.push('Нет полного гида по чтению');
   if (dnaCount(data) < 6) warnings.push('ДНК заполнен частично. Прогноз BookMatch недоступен');
   const restrictions = book.service?.restrictionsRU;
-  if (restrictions?.status === 'possible' || restrictions?.status === 'confirmed') attention.push(`Возможны правовые ограничения: ${restrictions.note}`);
-  for (const omission of data.omissions ?? []) if (omission.reason === 'conflicting_data') attention.push(`Противоречивые данные: ${omission.path}`);
+  if (restrictions?.status === 'possible' || restrictions?.status === 'confirmed') notice(`Возможны правовые ограничения: ${restrictions.note}`);
+  if (restrictions?.status === 'unverified') notices.push({ message: 'Правовые ограничения не проверены' });
+  for (const omission of data.omissions ?? []) if (omission.reason === 'conflicting_data') {
+    attention.push(`Противоречивые данные: ${omission.path}`);
+    notices.push({ message: 'Противоречивые данные', path: omission.path });
+  }
   for (const messages of Object.values(data.alerts ?? {})) attention.push(...messages ?? []);
-  return { errors, warnings: [...new Set([...attention, ...warnings])], needsConfirmation: attention.length > 0 };
+  notices.push(...warnings.map(message => ({ message })));
+  return { errors, notices, warnings: [...new Set([...attention, ...warnings])], needsConfirmation: attention.length > 0, publicChain };
 }
 
 /** Поля, обязательные для перехода книги в published */

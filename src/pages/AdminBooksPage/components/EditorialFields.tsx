@@ -1,10 +1,13 @@
 import { useState } from "react";
 import type { EditorialPayload } from "@/lib/adminBooksApi";
-import { omissionOptions } from "../editorial/omissions";
+import { omissionOptions, reasons } from "../editorial/omissions";
 import { axes, axisKeys, editSection, sectionPath, type Section } from "../editorial/progress";
 import { LockContext, lines, numberOrNull, shiftPaths } from "../editorial/fields";
 import { Field, More, control, group, pair, secondary } from "./EditorialControls";
 import { EditorialPassport } from "./EditorialPassport";
+import { EditorialNotes } from "./EditorialNotes";
+import { FactIconPicker, FactPreview } from "./EditorialFacts";
+import { factLimitErrors } from "../../../../backend/src/shared/editorial/factLimits";
 import { EditorialMatching } from "./EditorialMatching";
 import { QuoteKindOptions } from "./ContextChainEditor";
 import { InsightsOverview } from "./BookInsightsEditor";
@@ -20,12 +23,6 @@ interface Props {
 function replaceAt<T>(items: T[], index: number, patch: Partial<T>) {
   return items.map((item, i) => index === i ? { ...item, ...patch } : item);
 }
-
-const reasons = {
-  not_confirmed: "Не подтверждено", source_unavailable: "Источник недоступен", conflicting_data: "Противоречие",
-  insufficient_materials: "Недостаточно материалов", edition_unknown: "Издание не установлено",
-  not_applicable: "Неприменимо", editor_hidden: "Скрыто редактором", other: "Другая причина",
-};
 
 function AddOmission({ data, section, edit }: Pick<Props, "data" | "section" | "edit">) {
   const [field, setField] = useState("");
@@ -115,13 +112,16 @@ export function EditorialFields({ data, section, edit, upload }: Props) {
       )}
       {section === "chain" && (
         <>
+          {factLimitErrors(contextChain).map(message => <p key={message} role="alert" className="text-sm">{message}</p>)}
+          <FactPreview items={contextChain} />
           {contextChain.map((item, i) => <div key={i} className={group}>
-            {item.icon === "format_quote" && <label className="block text-sm">Вид цитаты
+            {item.icon === "format_quote" ? <label className="block text-sm">Вид цитаты
               <select aria-label={`Вид цитаты ${i + 1}`} value={item.quoteKind ?? "work"} className={control}
                 onChange={e => change({ contextChain: replaceAt(contextChain, i, { quoteKind: e.target.value }) })}>
                 <QuoteKindOptions />
               </select>
-            </label>}
+            </label> : <FactIconPicker item={item} index={i} draft={contextChain}
+              onChange={icon => change({ contextChain: replaceAt(contextChain, i, { icon }) })} />}
             <Field label={item.quoteKind ? "Заголовок цитаты" : "Заголовок факта"} path={`contextChain[${i}].title`} value={item.title} onChange={title => change({ contextChain: replaceAt(contextChain, i, { title }) })} />
             <Field label={item.quoteKind ? "Цитата" : "Текст факта"} path={`contextChain[${i}].text`} value={item.text} rows={4} onChange={text => change({ contextChain: replaceAt(contextChain, i, { text }) })} />
             {item.sources?.map((source, j) => {
@@ -229,7 +229,7 @@ export function EditorialFields({ data, section, edit, upload }: Props) {
           return <div key={i} className={pair}>
             <Field label="Источник" value={source.title} onChange={title => change({ sources: replaceAt(sources, i, { title }) })} />
             <Field label="Ссылка" type="url" value={source.url} onChange={url => change({ sources: replaceAt(sources, i, { url: url || undefined }) })} />
-            <Field label="Что изучено" value={source.scope} onChange={scope => change({ sources: replaceAt(sources, i, { scope }) })} />
+            <Field label="Что изучено" rows={section === "guide" ? 3 : undefined} value={source.scope} onChange={scope => change({ sources: replaceAt(sources, i, { scope }) })} />
             {section === 'passport' && <>
               <Field label="Дата проверки (ГГГГ-ММ-ДД)" value={source.date} onChange={date => change({ sources: replaceAt(sources, i, { date }) })} />
               <Field label="Примечание к источнику" value={source.note} onChange={note => change({ sources: replaceAt(sources, i, { note }) })} />
@@ -250,7 +250,9 @@ export function EditorialFields({ data, section, edit, upload }: Props) {
         })}
         <button type="button" className={secondary} onClick={() => change({ sources: [...sources, { step: section }] })}>Добавить источник</button>
       </More>}
-      {data.alerts?.[section]?.map((message, i) => <p role="note" className="text-[var(--collection-primary)]" key={i}>{message}</p>)}
+      {section === "passport" || section === "guide" || section === "chain" || section === "insights" || section === "characters"
+        ? <EditorialNotes section={section} messages={data.alerts?.[section] ?? []} />
+        : data.alerts?.[section]?.map((message, i) => <p role="note" className="text-[var(--collection-primary)]" key={i}>{message}</p>)}
       <AddOmission key={section} data={data} section={section} edit={edit} />
       {omissions.map((o, i) => (o.path === path || o.path.startsWith(`${path}.`) || o.path.startsWith(`${path}[`)) && (
         <div key={i} className={pair}>

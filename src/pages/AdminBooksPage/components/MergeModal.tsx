@@ -2,10 +2,11 @@
 // Ручной merge дубля в канон (Фаза 7): книга, на которой нажали «Склеить»,
 // становится каноном; здесь ищем книгу-дубль, которую канон поглотит
 // (перенос связей + mergedIntoId + история для аудита).
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { X, Search } from "lucide-react";
 import type { AdminBookListItem, PublicationCandidate, PublicationConfirmation, PublicationResult } from "@/lib/adminBooksApi";
 import { primary, secondary } from './EditorialControls';
+import { PublicationCharacters } from './PublicationCharacters';
 
 const sectionNames: Record<string, string> = { book: 'Паспорт', guide: 'Читательский гид', dna: 'ДНК', contextChain: 'Факты',
   insights: 'Смысловые блоки', characters: 'Персонажи', cover: 'Обложка', sources: 'Источники', reviews: 'Проверка' };
@@ -21,19 +22,29 @@ function Candidate({ book }: { book: PublicationCandidate }) {
   </div>;
 }
 
-export function PublicationComparison({ review, confirm, postpone, busy }: {
+export function PublicationComparison({ review, confirm, postpone, busy, children }: {
   review: Extract<PublicationResult, { status: 'review' }>; confirm: (value: PublicationConfirmation) => void;
   postpone: () => void; busy: boolean;
+  children?: (main: PublicationCandidate) => ReactNode;
 }) {
   const { current, duplicates, warnings, token } = review;
+  const groups = review.preview?.characterMatches ?? [];
+  const [heroes, setHeroes] = useState(() => new Map<string, number | null>(
+    groups.flatMap(group => group.automaticId === null ? [] : [[group.key, group.automaticId] as const]),
+  ));
   const [choice, setChoice] = useState<Record<number, 'different' | 'merge'>>({});
   const [accepted, setAccepted] = useState(false);
   const merging = duplicates.filter(b => choice[b.id] === 'merge');
   const main = current.status === 'published' ? current : merging.find(b => b.status === 'published') ?? current;
-  const ready = duplicates.every(b => choice[b.id]) && (!merging.length || accepted);
-  return <fieldset className="min-w-0 space-y-4 border-b border-[var(--ink-1)]/25 pb-6" disabled={busy}>
+  const slugBlocked = (main.id === current.id || !main.slug) && review.preview?.slugOwners?.some(id => choice[id] !== 'merge');
+  const ready = !slugBlocked && duplicates.every(b => choice[b.id]) && (!merging.length || accepted) && groups.every(g => heroes.has(g.key));
+  return <fieldset className="min-w-0 space-y-5 border-b border-[var(--ink-1)]/25 pb-6" disabled={busy}>
     <legend className="mb-3 text-xl font-semibold">Проверка перед публикацией</legend>
-    {!!warnings.length && <ul className="list-disc space-y-1 pl-5 text-sm">{warnings.map(text => <li key={text}>{text}</li>)}</ul>}
+    {children ? children(main) : !!warnings.length && <ul className="list-disc space-y-1 pl-5 text-sm">{warnings.map(text => <li key={text}>{text}</li>)}</ul>}
+    {!!groups.length && <PublicationCharacters groups={groups} choices={heroes} choose={(key, characterId) => {
+      setHeroes(new Map(heroes).set(key, characterId));
+      setAccepted(false);
+    }} />}
     {duplicates.map(b => <fieldset key={b.id} className="min-w-0 space-y-4 border-t border-[var(--ink-1)]/25 pt-4">
       <legend className="pr-3 font-medium">Возможный дубль №{b.id}</legend>
       <div className="grid gap-4 sm:grid-cols-2"><Candidate book={current} /><Candidate book={b} /></div>
@@ -48,6 +59,9 @@ export function PublicationComparison({ review, confirm, postpone, busy }: {
       </div>
       {!b.canSeparate && <p className="text-sm">У книг совпадает адрес или внешний идентификатор. Для двух записей нужны уникальные значения.</p>}
     </fieldset>)}
+    {slugBlocked && <p role="alert" className="border-l-2 border-[var(--collection-primary)] pl-4 text-sm">
+      Адрес книги уже занят. Для разных произведений укажите другой адрес в паспорте. Объединяйте только дубли.
+    </p>}
     {!!merging.length && <div className="space-y-2 text-sm">
       <strong>Основная запись: №{main.id} · {main.slug}</strong>
       <p>Другие записи перейдут в архив. Комментарии, оценки, полки и позиции в тир-листах перенесутся в основную запись. Прежние адреса сохранятся.</p>
@@ -55,7 +69,10 @@ export function PublicationComparison({ review, confirm, postpone, busy }: {
         Использовать материалы текущей формы целиком. Другие редакции останутся в истории или архиве. Чтобы изменить состав материалов, отложите решение и внесите правки.</label>
     </div>}
     <div className="flex flex-wrap gap-3">
-      <button type="button" className={primary} disabled={!ready} onClick={() => confirm({ token, duplicates: duplicates.map(({ id }) => ({ id, action: choice[id] })) })}>Подтвердить публикацию</button>
+      <button type="button" className={primary} disabled={!ready} onClick={() => confirm({
+        token, duplicates: duplicates.map(({ id }) => ({ id, action: choice[id] })),
+        ...(groups.length && { characters: groups.map(({ key }) => ({ key, characterId: heroes.get(key)! })) }),
+      })}>Подтвердить публикацию</button>
       <button type="button" className={secondary} onClick={postpone}>Отложить решение</button>
     </div>
     <p className="text-sm text-[var(--ink-1)]">До подтверждения изменения не опубликованы. Черновик можно сохранить отдельно.</p>

@@ -21,7 +21,7 @@ export function useEditorialDraft(adminId: number, bookId: number) {
   const server = query.data;
   const publication = useMutation({
     mutationKey: [...queryKey, 'publish'], networkMode: 'always', retry: false, gcTime: 0,
-    mutationFn: (input: EditorialChanges & { confirmation?: PublicationConfirmation }) => publishEditorialBook(bookId, input),
+    mutationFn: (input: Parameters<typeof publishEditorialBook>[1]) => publishEditorialBook(bookId, input),
     onMutate: () => client.cancelQueries({ queryKey }),
     onSuccess: (result, input) => {
       if (result.status !== 'published') return;
@@ -79,13 +79,16 @@ export function useEditorialDraft(adminId: number, bookId: number) {
     }
   }
 
-  async function publish(confirmation?: PublicationConfirmation) {
+  async function publish(confirmation?: PublicationConfirmation, revised?: EditorialPayload) {
     if (saving.current || !server || publication.data?.status === 'published') return false;
     saving.current = true;
     try {
-      const input = changes ?? { expectedVersion: server.version, payload: server.payload };
+      const expectedVersion = changes?.expectedVersion ?? server.version;
+      // Решение в финальном экране меняет снимок. Не использовать токен от предыдущей формы.
+      if (revised) edit(revised, expectedVersion);
       const sent = revision.current;
-      const result = await publication.mutateAsync({ ...input, confirmation });
+      const result = await publication.mutateAsync({ expectedVersion, payload: revised ?? changes?.payload ?? server.payload,
+        ...(confirmation && !revised ? { confirmation } : { preview: true }) });
       return result.status === 'published' && sent === revision.current;
     } catch {
       return false;

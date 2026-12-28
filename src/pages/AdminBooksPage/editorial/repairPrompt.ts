@@ -1,12 +1,10 @@
-import type { ValidationError } from "../../../../shared/editorial/validate";
+import { parseResponseJson, type ValidationError } from "../../../../shared/editorial/validate";
 import { fieldAt, parseDocument } from "./compare";
 
 export function responseProblem(raw: string, errors: ValidationError[]) {
   if (errors.some(e => e.path === "id" || e.message === "Ответ не соответствует шагу")) return "foreign";
-  if (parseDocument(raw)) return;
-  if (!/[{[\]}`]/.test(raw)) return "unavailable";
-  if (/}\s*(?:```\s*```(?:json)?\s*)?{/i.test(raw)) return "multiple";
-  return "incomplete";
+  const parsed = parseResponseJson(raw);
+  return parsed.doc ? undefined : parsed.problem;
 }
 
 export function explainError(message: string) {

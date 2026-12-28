@@ -1,13 +1,16 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { EditorialDraft, EditorialPayload } from "@/lib/adminBooksApi";
-import { reviewSections, validateInput, type Section } from "../../../../shared/editorial/validate";
-import { importReview, reviewOverview, statuses, type ReviewRow } from "../editorial/review";
-import { applyCorrections, confirmedRows, decide, linkedRows, undoCorrections, type Correction } from "../editorial/reviewActions";
-import { buildReviewSnapshot, reviewPrompt } from "../editorial/reviewSnapshot";
-import { explainError } from "../editorial/repairPrompt";
+import { reviewSections, type Section } from "../../../../shared/editorial/validate";
+import { importReview, intersects, reviewOverview, type ReviewRow } from "../editorial/review";
+import { applyCorrections, confirmedRows, decide, deferFact, excludeFact, linkedRows, undoCorrections, type Correction } from "../editorial/reviewActions";
+import { prepareReview, reviewPrompt } from "../editorial/reviewSnapshot";
+import { reviewEntities, reviewLabel } from "../editorial/reviewFields";
+import { decisionState, type ReviewFilter } from "../editorial/reviewList";
 import { control, primary, secondary } from "./EditorialControls";
+import { ReviewSummary } from "./ReviewSummary";
+import { ReviewSection } from "./ReviewSection";
 import { PasteFromClipboardButton } from "./PasteFromClipboardButton";
-import { ReviewIssue } from "./ReviewIssue";
+import { FactIssue, ReviewIssue } from "./ReviewIssue";
 
 interface Props {
   bookId: number;
@@ -17,8 +20,6 @@ interface Props {
   active?: boolean;
 }
 
-const titles: Record<Section, string> = { book: "Паспорт и описание", guide: "Гид по чтению", dna: "Книжный ДНК",
-  contextChain: "За страницами книги", insights: "Смысловые блоки", characters: "Персонажи и связи" };
 type Undo = { version: Props["savedVersion"]; before: EditorialPayload; after: EditorialPayload };
 
 function toggle(list: string[], value: string) {
@@ -27,9 +28,11 @@ function toggle(list: string[], value: string) {
 
 export function EditorialReview({ bookId, data, edit, savedVersion, active = true }: Props) {
   const [raw, setRaw] = useState("");
+  const [original, setOriginal] = useState<{ revision: string; text: string }>();
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [focus, setFocus] = useState<string[]>([]);
+  const [selectedFilter, setFilter] = useState<ReviewFilter>("all");
   const [selection, setSelection] = useState<Correction[]>([]);
   const [history, setHistory] = useState<Undo[]>([]);
   const live = useRef<{ data: EditorialPayload; edit: Props["edit"] } | null>(null);
@@ -39,46 +42,54 @@ export function EditorialReview({ bookId, data, edit, savedVersion, active = tru
   }, [active, data, edit]);
   if (!active) return null;
   const view = reviewOverview(data, bookId);
+  const currentFields = { ...data, book: { ...data.book, ratings: data.book.ratings?.filter(r => r.ref || r.date || r.method) } };
+  const labelFor = (row: ReviewRow) => reviewLabel(row.path, reviewEntities(data, row.revision));
   const latest = data.reviews?.at(-1);
   const pending = latest && !latest.report ? latest.snapshot : undefined;
   const full = view.changes.full;
   const paths = full ? [] : focus;
-  const selected = selection.filter(({ row }) => view.issues.some(item => item.key === row.key && !item.stale
+  const pendingFacts = view.facts.filter(fact => !fact.verified);
+  const ordinary = view.issues.filter(row => !pendingFacts.some(fact => fact.issues.includes(row)));
+  const rows = [...view.issues, ...view.correctedFacts];
+  const filter = rows.length ? selectedFilter : "all";
+  const visible = (row: ReviewRow) => filter === "all" || decisionState(row) === filter;
+  const shownFacts = pendingFacts.filter(fact => fact.issues.length ? fact.issues.some(visible) : filter === "all");
+  const selected = selection.filter(({ row }) => ordinary.some(item => item.key === row.key && !item.stale
     && (!item.decision || item.decision.action === "deferred")));
+  const hiddenSelection = selected.some(({ row }) => !visible(row));
   const undo = history.at(-1);
 
   async function copy() {
     setError(""); setFeedback("");
-    const snapshot = buildReviewSnapshot(bookId, data, paths);
-    const invalid = validateInput(7, snapshot);
-    if (invalid.length) {
-      setError(invalid.slice(0, 8).map(item => item.path === "coverPage" ? "В паспорте укажите ссылку на страницу издания с обложкой."
-        : `${item.path.replace(/^card\[\d+\]\./, "")}: ${explainError(item.message)}`).join("\n"));
-      return;
-    }
-    edit({ ...data, reviews: [...data.reviews ?? [], { snapshot }], progress: { ...data.progress, review: "in_progress" } });
-    setRaw(""); setFocus([]); setSelection([]);
+    const request = prepareReview(bookId, data, paths);
+    if (!request.next) { setError(request.error); return; }
+    edit(request.next);
+    setRaw(""); setOriginal(undefined); setFocus([]); setSelection([]);
     try {
-      await navigator.clipboard.writeText(reviewPrompt(snapshot));
+      await navigator.clipboard.writeText(reviewPrompt(request.snapshot));
       setFeedback("Запрос скопирован. Передайте его в новый диалог.");
     } catch { setError("Нет доступа к буферу. Раскройте запрос и скопируйте его вручную."); }
   }
 
-  function receive(text: string) {
+  function receive(text: string, replace = false) {
     const current = live.current;
-    if (!current || current.data.reviews?.at(-1)?.snapshot.revision !== pending?.revision) return;
+    if (!current || !pending || current.data.reviews?.at(-1)?.snapshot.revision !== pending.revision) return;
+    if (replace || original?.revision !== pending.revision) setOriginal({ revision: pending.revision, text });
     setRaw(text); setError(""); setFeedback("");
     try {
       const next = importReview(current.data, text);
-      current.edit(next); setRaw(""); setSelection([]);
+      current.edit(next); setRaw(""); setSelection([]); setFilter("all");
       setFeedback("Отчёт добавлен. Поля книги остались без изменений.");
     } catch (e) { setError((e as Error).message); }
   }
 
-  function apply(changes: Correction[]) {
-    const after = applyCorrections(data, bookId, changes);
+  function remember(after: EditorialPayload, message: string) {
     setHistory(prev => [...prev.filter(item => item.version === savedVersion), { version: savedVersion, before: data, after }]);
-    edit(after); setSelection([]); setError(""); setFeedback("Изменения внесены в черновик. Сверьте связанные источники и замечания.");
+    edit(after); setSelection([]); setError(""); setFeedback(message);
+  }
+
+  function apply(changes: Correction[]) {
+    remember(applyCorrections(data, bookId, changes), "Изменения внесены в черновик. Сверьте связанные источники и замечания.");
   }
 
   function prepare(change: Correction) {
@@ -87,18 +98,16 @@ export function EditorialReview({ bookId, data, edit, savedVersion, active = tru
     const next = [...selected.filter(item => item.row.key !== change.row.key), change];
     setSelection(next);
     setError("");
-    setFeedback(`Правка подготовлена. Примените её вместе со связанными полями: ${linked.map(item => item.path).join(", ")}.`);
+    setFeedback(`Правка подготовлена. Примените её вместе со связанными полями: ${linked.map(labelFor).join(", ")}.`);
   }
 
   function selectConfirmed(root?: Section) {
-    const chosen = confirmedRows(view.issues, root);
+    const chosen = confirmedRows(ordinary, root);
     setSelection(chosen.map(row => ({ row })));
     setFeedback(chosen.length ? "" : "Нет подтверждённых исправлений для массового применения.");
   }
 
-  const counts = new Map<ReviewRow["status"], number>();
-  for (const row of view.issues) counts.set(row.status, (counts.get(row.status) ?? 0) + 1);
-  const verified = view.sections.filter(item => item.status === "verified").length;
+  const verified = view.sections.filter(item => item.status === "verified" || item.status === "na").length;
   return <section className="min-w-0 space-y-5 [overflow-wrap:anywhere]" aria-label="Проверка №7">
     <p className="text-sm leading-relaxed text-[var(--ink-1)]">Передайте запрос в новый диалог с веб-поиском. В него войдут шесть разделов, источники и заметки редактора. Ответ вставьте сюда целиком.</p>
     {full && <p role="note">Изменилось произведение или автор. Нужна полная проверка всех разделов.</p>}
@@ -108,7 +117,7 @@ export function EditorialReview({ bookId, data, edit, savedVersion, active = tru
       <div className="grid gap-2 sm:grid-cols-2">
         {[...new Set([...reviewSections, ...view.changes.paths, ...focus])].map(path => <label key={path} className="flex min-h-9 items-center gap-2 text-sm">
           <input type="checkbox" checked={focus.includes(path)} onChange={() => setFocus(toggle(focus, path))} />
-          {titles[path as Section] ?? path}{view.changes.paths.includes(path) && " · требует внимания"}
+          {reviewLabel(path, currentFields)}{view.changes.paths.includes(path) && " · требует внимания"}
         </label>)}
       </div>
       {focus.length > 0 && <button type="button" className={secondary} onClick={() => setFocus([])}>Проверить всю карточку</button>}
@@ -122,45 +131,78 @@ export function EditorialReview({ bookId, data, edit, savedVersion, active = tru
         <textarea aria-label="Промпт проверки" className={control} rows={7} value={reviewPrompt(pending)} readOnly />
       </details>
       <p className="text-sm text-[var(--ink-1)]">Ожидается отчёт для версии {pending.revision}. Новое копирование создаст другой снимок.</p>
-      <textarea aria-label="Отчёт проверки" rows={5} className={control} placeholder="Вставьте отчёт JSON" value={raw} onChange={e => setRaw(e.target.value)} />
+      <textarea aria-label="Отчёт проверки" rows={5} className={control} placeholder="Вставьте отчёт JSON" value={raw}
+        onChange={e => setRaw(e.target.value)}
+        onPaste={e => {
+          const { selectionEnd, selectionStart } = e.currentTarget;
+          const text = e.clipboardData.getData("text/plain");
+          if (text && selectionEnd - selectionStart === raw.length) setOriginal({ revision: pending.revision, text });
+        }} />
       <div className="flex flex-wrap gap-2">
-        <PasteFromClipboardButton fieldName="Отчёт проверки" className={secondary} onText={receive} />
+        <PasteFromClipboardButton fieldName="Отчёт проверки" className={secondary} onText={text => receive(text, true)} />
         <button type="button" className={secondary} disabled={!raw.trim()} onClick={() => receive(raw)}>Разобрать отчёт</button>
       </div>
     </div>}
+    {original && latest?.snapshot.revision === original.revision && (
+      <details><summary className="cursor-pointer text-sm text-[var(--ink-1)]">Исходный ответ</summary>
+        <textarea aria-label="Исходный ответ" rows={5} className={`${control} mt-2`} value={original.text} readOnly />
+      </details>
+    )}
     {error && <p className="whitespace-pre-line border-l-2 border-[var(--collection-primary)] pl-3 text-sm" role="alert">{error}</p>}
     {feedback && <p role="status" className="text-sm text-[var(--collection-primary)]">{feedback}</p>}
     {!!view.sections.length && <>
-      <div className="space-y-2 border-t border-[var(--ink-1)]/20 pt-5">
-        <h2 className="text-xl font-semibold">Без замечаний: {verified} из {view.sections.length}</h2>
-        <p className="text-sm text-[var(--ink-1)]">{view.hasFull ? "Полный отчёт" : "Выборочный отчёт"} · Замечаний: {view.issues.length} · Рассмотрено: {view.issues.filter(row => row.decision && row.decision.action !== "deferred").length}</p>
-        <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums">
-          {[...counts].map(([key, count]) => <span key={key}>{statuses[key]}: {count}</span>)}
-        </div>
-        {view.alerts.map(message => <p key={message} className="text-sm" role="note">{message}</p>)}
-      </div>
-      {!!view.issues.length && <div className="flex flex-wrap gap-2">
-        <button type="button" className={`${secondary} whitespace-normal!`} onClick={() => selectConfirmed()}>Выбрать подтверждённые исправления</button>
+      <ReviewSummary rows={rows} full={view.hasFull} verified={verified} total={view.sections.length}
+        alerts={view.alerts} filter={filter} change={setFilter} />
+      {filter !== "all" && !rows.some(visible) && <p className="text-sm text-[var(--ink-1)]">Нет замечаний по этому фильтру.</p>}
+      {!!view.facts.length && (filter === "all" || !!shownFacts.length) && <div className="space-y-2">
+        <h2 className="text-lg font-semibold tabular-nums">Подтверждено фактов: {view.facts.length - pendingFacts.length} из {view.facts.length}</h2>
+        {!!pendingFacts.length && <p className="text-sm text-[var(--ink-1)]">Неподтверждённые факты не попадут на страницу книги. Отложенные останутся в редакторе.</p>}
+        {shownFacts.map(fact => <FactIssue key={`${fact.path}:${fact.issues[0]?.key ?? fact.item.title}`} fact={fact} shownIssues={fact.issues.filter(visible)}
+          protectedItem={!!data.locks?.some(key => intersects(key, fact.path)) || !!data.omissions?.some(o => o.manual && intersects(o.path, fact.path))}
+          focused={focus.includes(fact.path)} focus={() => setFocus(toggle(focus, fact.path))}
+          defer={() => { edit(deferFact(data, bookId, fact)); setFeedback(""); setError(""); }}
+          apply={change => {
+            try {
+              remember(applyCorrections(data, bookId, [change]), "Исправление принято вместе с источниками.");
+              setFocus(focus.filter(key => !intersects(key, fact.path)));
+            } catch (e) { setError((e as Error).message); }
+          }}
+          exclude={confirm => {
+            try {
+              remember(excludeFact(data, bookId, fact, confirm), "Факт исключён из черновика.");
+              setFocus(focus.filter(key => !key.startsWith("contextChain[")));
+            } catch (e) { setError((e as Error).message); }
+          }} />)}
+      </div>}
+      {(!!selected.length || ordinary.some(row => visible(row) && decisionState(row) !== "done")) && <div className="flex flex-wrap gap-2">
+        {ordinary.some(row => visible(row) && !row.decision) && <button type="button" className={`${secondary} whitespace-normal!`} onClick={() => selectConfirmed()}>Выбрать подтверждённые исправления</button>}
         {!!selection.length && <button type="button" className={secondary} onClick={() => setSelection([])}>Снять выделение</button>}
-        <button type="button" disabled={!selected.length} className={primary} onClick={() => {
+        <button type="button" disabled={!selected.length || hiddenSelection} className={primary} onClick={() => {
           try { apply(selected); } catch (e) { setError((e as Error).message); }
         }}>Применить выбранное ({selected.length})</button>
-        {undo && undo.version === savedVersion && <button type="button" className={secondary} onClick={() => {
-          edit(undoCorrections(undo.before, undo.after, data, bookId)); setHistory(history.slice(0, -1)); setFeedback("Исправления отменены"); setError("");
-        }}>Отменить исправления</button>}
+        {hiddenSelection && <p className="w-full text-sm text-[var(--ink-1)]">Часть выбранных исправлений скрыта. Перед применением выберите «Все».</p>}
       </div>}
-      {view.sections.map(({ root, checked, issues, status }) => <details key={root} open={issues.length > 0} className="min-w-0 border-t border-[var(--ink-1)]/20">
-        <summary className="cursor-pointer py-4 font-semibold">{titles[root]} <span className="text-sm font-normal text-[var(--ink-1)]">· {statuses[status]} · {issues.length}</span></summary>
-        <p className="mb-3 text-sm text-[var(--ink-1)]">Проверенные поля: {checked.join(", ") || "не указаны"}</p>
-        {!!issues.length && <button type="button" className={`${secondary} mb-3 whitespace-normal!`} onClick={() => selectConfirmed(root)}>Выбрать исправления раздела</button>}
-        {issues.map(row => <ReviewIssue key={row.key} row={row}
+      {undo && undo.version === savedVersion && <button type="button" className={secondary} onClick={() => {
+        edit(undoCorrections(undo.before, undo.after, data, bookId)); setHistory(history.slice(0, -1)); setFeedback("Исправления отменены"); setError("");
+        setFocus(focus.filter(key => !key.startsWith("contextChain[")));
+      }}>Отменить исправления</button>}
+      {view.sections.map(section => {
+        const { root } = section;
+        const issues = ordinary.filter(row => row.section === root);
+        if (root === "contextChain") {
+          issues.push(...view.correctedFacts);
+          if (view.facts.length && !issues.length && !section.checked.length) return null;
+        }
+        return <ReviewSection key={root} data={data} section={section} rows={issues} filter={filter} select={() => selectConfirmed(root)}>
+          {row => <ReviewIssue row={row} label={labelFor(row)}
           prepared={selected.find(item => item.row.key === row.key)} toggle={() => setSelection(selected.some(item => item.row.key === row.key)
             ? selected.filter(item => item.row.key !== row.key) : [...selected, { row }])}
           focused={focus.includes(row.path)} focus={() => setFocus(toggle(focus, row.path))}
           apply={prepare} decide={(action, reason) => {
             edit(decide(data, bookId, row, action, reason)); setSelection(selected.filter(item => item.row.key !== row.key));
-          }} />)}
-      </details>)}
+          }} />}
+        </ReviewSection>;
+      })}
     </>}
   </section>;
 }

@@ -402,7 +402,7 @@ export const adminBooksRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post<{ Params: { id: string } }>("/:id/publish", {
     bodyLimit: 1024 * 1024,
     schema: { ...draftDocs, summary: 'Опубликовать книгу или её новую редакцию',
-      description: 'expectedVersion и payload как в PUT. Ответ review требует подтверждения с token и решением по каждой паре. published содержит bookId, slug и version. 409 — конфликт версий или устаревшая форма, 422 — неполные данные, 503 — редактор временно отключён.' },
+      description: 'expectedVersion и payload как в PUT. preview: true — только проверка, без записи. Ответ review требует подтверждения с token и решением по каждой паре. published содержит bookId, slug и version. 409 — конфликт версий или устаревшая форма, 422 — неполные данные, 503 — редактор временно отключён.' },
   }, async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store');
     try {

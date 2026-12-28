@@ -20,6 +20,17 @@ export function issue(path: string, current: unknown, proposed: unknown, status 
   return { path, current, proposed, status, problem: "Сверить с оригиналом", sources: [{ title: "Текст", url: "https://example.org/work" }] };
 }
 
+export function fact(n: number) {
+  return { icon: "history_edu", title: `История ${n}`, text: `Текст ${n}`,
+    sources: [{ title: `Архив ${n}`, url: `https://example.org/source/${n}` }] };
+}
+
+export function factReport(snapshot: { id: string; revision: string; focus: string[] }, checked: string[], issues: ReturnType<typeof issue>[] = []) {
+  const report = JSON.parse(reportFor(snapshot, issues));
+  report.review.find((entry: { section: string }) => entry.section === "contextChain").checked = checked;
+  return JSON.stringify(report);
+}
+
 export function reportFor(snapshot: {id: string; revision: string; focus: string[]}, issues: ReturnType<typeof issue>[] = []) {
   const review = ["book", "guide", "dna", "contextChain", "insights", "characters"].flatMap(section => {
     const belongs = (path: string) => path.split(/[.[]/)[0] === section;

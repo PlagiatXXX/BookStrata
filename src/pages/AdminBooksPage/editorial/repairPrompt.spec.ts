@@ -25,10 +25,20 @@ describe("Исправление ответа", () => {
       expect(repairPrompt("Задание", raw, [error], true)).toBe("Задание");
     }
     expect(responseProblem("Нет доступа к источникам", [])).toBe("unavailable");
+    expect(responseProblem("Всё готово, вот результат:", [])).toBe("invalid");
     expect(responseProblem("{\"id\":\"10\"", [])).toBe("incomplete");
     expect(responseProblem('```json\n{"a":"}{"}\n```', [])).toBeUndefined();
     expect(responseProblem('{}\n{}', [])).toBe("multiple");
     expect(repairPrompt("Задание", "Не удалось открыть материалы", [], true)).toBe("Задание");
+  });
+
+  it("не путает пояснения с обрывом и позволяет исправить поле в скопированном ответе", () => {
+    const text = `Готово:\n${raw.replace('{', '{\\\n&#x20;')}\nКонец.`;
+    expect(responseProblem(text, errors)).toBeUndefined();
+    expect(repairPrompt("Задание", text, errors, false)).toContain('["1","2","3","4"]');
+    expect(JSON.parse(changeAnswer(text, "guide.before", '["Новый"]')).guide.before).toEqual(["Новый"]);
+    expect(responseProblem(`${raw}\nВторой вариант:\n${raw}`, [])).toBe("multiple");
+    expect(responseProblem('{"id": }', [])).toBe("invalid");
   });
 
   it("меняет только указанный фрагмент, не разрешает менять id или создавать посторонние ключи", () => {

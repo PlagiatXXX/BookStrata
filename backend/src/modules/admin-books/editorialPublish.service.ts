@@ -2,14 +2,16 @@ import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { slugify } from '../../lib/slug.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../lib/errors.js';
-import type { PublicationCandidate, PublicationResult } from '../../shared/editorial/publication.js';
+import type { PublicationCandidate, PublicationResult, PublicationPreview } from '../../shared/editorial/publication.js';
 import { equal } from '../../shared/editorial/review.js';
 import { checkEditorialPublication } from '../books/bookPublish.service.js';
 import { mergeGroupTx, normalizeTitle, type DedupeBook } from '../books/bookDedupe.service.js';
 import { generateUniqueCharacterSlug } from '../characters/characters.service.js';
 import { catalogView, editorialTransaction, prepareWrite, recordEditorialPublication } from './editorialDraft.service.js';
 import { editorialPayloadSchema, type EditorialPayload, type EditorialPublishInput } from './editorialDraft.schema.js';
-import { projectEditorial } from './editorialProjection.js';
+import { projectEditorial, projectRatings } from './editorialProjection.js';
+import { characterChoices, publicationCharacters } from './editorialCharacters.js';
+import { summarizeExternalRatings } from '../books/externalRating.js';
 
 type Tx = Prisma.TransactionClient;
 type Projection = ReturnType<typeof projectEditorial>;
@@ -25,7 +27,22 @@ function candidate(row: Row, data: EditorialPayload | null, canSeparate: boolean
     .filter(key => [draft, original].some(other => other && !equal(other[key], data[key]))) : [];
   return { id, title: draft?.book.title || title, author: draft?.book.authors?.join(', ') ?? author,
     publishedYear: draft?.book.firstYear ?? publishedYear, coverImageUrl: draft?.cover.coverImageUrl || coverImageUrl,
-    status, slug, hasDraft: !!editorialDraft, conflicts, canSeparate };
+    status, slug, hasDraft: !!editorialDraft, conflicts, canSeparate,
+    ...(data && { rating: summarizeExternalRatings(projectRatings(data, row.externalRatings)) }) };
+}
+
+function publicationPreview({ book, characters }: Projection, payload: EditorialPayload,
+  { publicChain, notices }: ReturnType<typeof checkEditorialPublication>): PublicationPreview {
+  const insights = book.bookInsights;
+  const quotes = publicChain.filter(item => item.quoteKind).length;
+  return {
+    notices, guide: !!book.readingGuide, dna: !!book.readingProfile,
+    facts: publicChain.length - quotes, quotes,
+    excludedFacts: (payload.contextChain ?? []).filter(item => !publicChain.includes(item)).map(item => item.title || 'Без названия'),
+    insights: [insights?.terms, insights?.frameworks, insights?.practices, insights?.questions, insights?.evidence?.claims]
+      .filter(items => items?.length).length + (insights?.evidence?.summary && !insights.evidence.claims.length ? 1 : 0),
+    characters: characters.length, relations: characters.reduce((sum, c) => sum + c.relations.length, 0),
+  };
 }
 
 function comparisonState(row: Row) {
@@ -137,10 +154,23 @@ async function publishTx(tx: Tx, id: number, editor: number, input: EditorialPub
       payload.book.slug = await occupied(base) ? `${base}-${id}` : base;
     }
   }
-  const { errors, warnings, needsConfirmation } = checkEditorialPublication(id, payload);
+  const check = checkEditorialPublication(id, payload);
+  const { errors, warnings, needsConfirmation, publicChain } = check;
   if (errors.length) return { status: 'invalid', errors };
-  const projected = projectEditorial(payload, row);
+  const projected = projectEditorial({ ...payload, contextChain: publicChain }, row);
+  const series = projected.book.seriesId ? await tx.series.findUnique({ where: { id: projected.book.seriesId },
+    select: { name: true, slug: true, author: { select: { id: true, name: true } } } }) : null;
+  if (projected.book.seriesId && !series) return { status: 'invalid', errors: ['Выбранный цикл удалён. Проверьте привязку в паспорте.'] };
   const matches = await candidates(tx, row, projected.book);
+  const requestedSlug = projected.book.slug;
+  const direct = await tx.book.findUnique({ where: { slug: requestedSlug }, select: { id: true } });
+  const previous = await tx.bookSlugHistory.findUnique({ where: { oldSlug: requestedSlug } });
+  const slugOwners = [...new Set([direct?.id, previous?.bookId].filter((owner): owner is number => owner != null && owner !== id))];
+  // При объединении адрес может перейти от дубля или сохраниться за уже опубликованной записью.
+  const canKeepPublishedSlug = row.status !== 'published' && matches.some(m => m.status === 'published' && !!m.slug);
+  if (!canKeepPublishedSlug && slugOwners.some(owner => !matches.some(m => m.id === owner))) {
+    return { status: 'invalid', errors: ['Адрес книги уже занят. Укажите другой slug.'] };
+  }
   const originals = new Map<number, EditorialPayload>();
   for (const match of matches) {
     if (!match.editorialPublications.length && match.status === 'published') {
@@ -148,14 +178,21 @@ async function publishTx(tx: Tx, id: number, editor: number, input: EditorialPub
     }
   }
   const duplicates = matches.map(m => candidate(m, payload, !sameExternal(row, m) && m.slug !== projected.book.slug, originals.get(m.id)));
+  const characterMatches = await publicationCharacters(tx, projected);
+  const choices = characterChoices(characterMatches, confirmation?.characters);
   const token = createHash('sha256').update(JSON.stringify([editor, input.expectedVersion, payload,
-    comparisonState(row), matches.map(comparisonState), [...originals]])).digest('hex');
-  const accepted = confirmation?.token === token && confirmation.duplicates.length === duplicates.length &&
+    comparisonState(row), matches.map(comparisonState), [...originals], series, slugOwners, characterMatches])).digest('hex');
+  const accepted = choices && confirmation?.token === token && confirmation.duplicates.length === duplicates.length &&
     duplicates.every(d => confirmation.duplicates.some(item => item.id === d.id && (item.action === 'merge' || d.canSeparate)));
-  if (!accepted && (needsConfirmation || matches.length || confirmation)) {
+  if (input.preview || (!accepted && (needsConfirmation || matches.length || characterMatches.length || confirmation))) {
     const current = { ...candidate(row, null, false), title: projected.book.title, author: projected.book.author,
-      coverImageUrl: projected.book.coverImageUrl, publishedYear: projected.book.publishedYear, slug: projected.book.slug };
-    return { status: 'review', warnings, current, duplicates, token };
+      coverImageUrl: projected.book.coverImageUrl, publishedYear: projected.book.publishedYear, slug: projected.book.slug,
+      rating: summarizeExternalRatings(projected.book.externalRatings) };
+    return { status: 'review', warnings, current, duplicates, token, preview: { ...publicationPreview(projected, payload, check), series, slugOwners, characterMatches } };
+  }
+  for (const hero of payload.characters ?? []) {
+    const selected = choices?.get(hero.key!);
+    if (selected) hero.characterId = selected;
   }
   const merging = matches.filter(m => confirmation?.duplicates.some(d => d.id === m.id && d.action === 'merge'));
   const main = row.status === 'published' ? row : merging.find(m => m.status === 'published') ?? row;
@@ -165,7 +202,7 @@ async function publishTx(tx: Tx, id: number, editor: number, input: EditorialPub
   const finalCheck = checkEditorialPublication(main.id, data);
   if (finalCheck.errors.length) return { status: 'invalid', errors: finalCheck.errors };
   const version = main.id === id ? input.expectedVersion : main.editorialDraft?.version ?? main.editorialPublications[0]?.version ?? (await catalogView(main.id, tx)).version;
-  const { book, authors, characters } = projectEditorial(data, { ...main,
+  const { book, authors, characters } = projectEditorial({ ...data, contextChain: finalCheck.publicChain }, { ...main,
     searchTitles: [...main.searchTitles, ...others.flatMap(o => [o.title, ...o.searchTitles])] });
   const owner = await tx.book.findUnique({ where: { slug: book.slug }, select: { id: true } });
   const history = await tx.bookSlugHistory.findUnique({ where: { oldSlug: book.slug } });
@@ -176,8 +213,8 @@ async function publishTx(tx: Tx, id: number, editor: number, input: EditorialPub
     data.decisions = [...(data.decisions ?? []), { path: 'publication', action: 'confirmed',
       comment: JSON.stringify({ warnings, duplicates: confirmation.duplicates, sourceId: id }) }];
   }
-  const previous = main.id !== id ? { draft: main.editorialDraft, catalog: originals.get(main.id) } : undefined;
-  const publication = await recordEditorialPublication(tx, main.id, editor, { payload: data, expectedVersion: version }, previous);
+  const replaced = main.id !== id ? { draft: main.editorialDraft, catalog: originals.get(main.id) } : undefined;
+  const publication = await recordEditorialPublication(tx, main.id, editor, { payload: data, expectedVersion: version }, replaced);
   const affectedTierListIds = await mergeRecords(tx, main, others);
   if (main.slug && main.slug !== book.slug && main.publishedAt) {
     await tx.bookSlugHistory.upsert({ where: { oldSlug: main.slug }, create: { oldSlug: main.slug, bookId: main.id }, update: { bookId: main.id } });

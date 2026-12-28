@@ -34,6 +34,7 @@ export interface BookCharactersEditorProps {
   expectedUniverseSlug?: string | null;
   /** Название цикла для промпта */
   seriesName?: string | null;
+  seriesId?: number | null;
   /** Существующие в БД slug вселенных для автоподбора в диалоге расхождения */
   universeSlugSuggestions?: string[];
 }
@@ -55,6 +56,7 @@ export function BookCharactersEditor({
   onChange,
   expectedUniverseSlug,
   seriesName,
+  seriesId = null,
   universeSlugSuggestions = [],
 }: BookCharactersEditorProps) {
   const [jsonOpen, setJsonOpen] = useState(false);
@@ -367,6 +369,8 @@ export function BookCharactersEditor({
                   index={idx}
                   total={value.length}
                   otherNames={otherNames}
+                  seriesId={seriesId}
+                  takenIds={value.flatMap((c, i) => i !== idx && c.characterId ? [c.characterId] : [])}
                   onUpdate={(patch) => handleUpdate(idx, patch)}
                   onMove={(dir) => handleMove(idx, dir)}
                   onRemove={() => handleRemove(idx)}

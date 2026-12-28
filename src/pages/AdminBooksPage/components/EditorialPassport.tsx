@@ -3,7 +3,21 @@ import type { EditorialPayload } from "@/lib/adminBooksApi";
 import { lines, numberOrNull } from "../editorial/fields";
 import { control, Field, More, pair, secondary } from "./EditorialControls";
 import { EditorialSeries } from './EditorialMatching';
-import { ratingIdentity } from '../../../../backend/src/shared/editorial/ratings';
+import { EditorialRatings } from './EditorialRatings';
+
+const coverTypes: Record<string, string> = {
+  ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
+  ".avif": "image/avif", ".gif": "image/gif", ".tif": "image/tiff", ".tiff": "image/tiff",
+};
+const coverAccept = [...Object.keys(coverTypes), ...new Set(Object.values(coverTypes))].join(",");
+
+function withCoverType(file: File) {
+  // Для data URL хранилище ожидает стандартный префикс data:image/<тип>;base64.
+  if (file.type && file.type !== "application/octet-stream" && !file.type.startsWith("image/x-")) return file;
+  const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
+  const type = coverTypes[extension];
+  return type ? new File([file], file.name, { type, lastModified: file.lastModified }) : file;
+}
 
 interface Props {
   data: EditorialPayload;
@@ -27,9 +41,9 @@ export function EditorialPassport({ data, change, upload }: Props) {
           </div>
           <label className={`${secondary} px-2! focus-within:outline-2 sm:w-full`}>
             {cover.coverImageUrl ? "Сменить обложку" : "Загрузить обложку"}
-            <input aria-label="Загрузить обложку" className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => {
+            <input aria-label="Загрузить обложку" className="sr-only" type="file" accept={coverAccept} onChange={e => {
               const file = e.target.files?.[0];
-              if (file) upload(file);
+              if (file) upload(withCoverType(file));
               e.target.value = "";
             }} />
           </label>
@@ -79,26 +93,7 @@ export function EditorialPassport({ data, change, upload }: Props) {
           </div>
         </More>
         {!!book.ratings?.length && <More title="Внешние оценки">
-          <p className="text-sm">Сверьте балл, шкалу и число оценок на странице книги. При отложенном решении сохраняется последняя подтверждённая оценка.</p>
-          {book.ratings.map((rating, index) => {
-            const path = `book.ratings[${index}]`;
-            const comment = ratingIdentity(data, index);
-            const source = data.sources?.find(s => rating.ref && s.id === rating.ref && (s.step ?? 'passport') === 'passport');
-            const action = data.decisions?.find(d => d.path === path && d.comment === comment)?.action;
-            const valid = source?.url && source.status === 'read' && rating.score && rating.scale && rating.count;
-            return <div className={pair} key={path}>
-              <div>{source?.url ? <a className="underline" target="_blank" rel="noopener noreferrer" href={source.url}>{rating.site}</a> : rating.site}
-                <p>{rating.score ?? '—'} из {rating.scale ?? '—'} · {rating.count ?? '—'} оценок · {rating.date}</p>
-              </div>
-              <select className={control} aria-label={`Решение по оценке ${rating.site}`} value={action ?? 'deferred'} onChange={event => {
-                const value = event.target.value as 'confirmed' | 'deferred' | 'rejected';
-                change({ decisions: [...(data.decisions ?? []).filter(d => d.path !== path), { path, action: value, comment }] });
-              }}>
-                <option value="deferred">Отложить</option><option disabled={!valid} value="confirmed">Подтверждаю оценку</option>
-                <option value="rejected">Исключить из расчёта</option>
-              </select>
-            </div>;
-          })}
+          <EditorialRatings data={data} change={change} />
         </More>}
         <More title="Другие названия, цикл и теги">
           <label className="flex items-center gap-2 text-sm">

@@ -564,7 +564,37 @@ describe("BookCharactersEditor", () => {
     expect(traitsInput.value).toBe("1, 2, 3, 4, 5");
   });
 
-  it("не показывает плашку похожих героев при частичном совпадении имени (Марк ≠ Ремарк)", async () => {
+  it('исключает из подсказок ID уже занятого героя и не пропускает повторный ID при сохранении', async () => {
+    vi.useFakeTimers();
+    mockedSearch.mockResolvedValue({ items: [{ id: 42, slug: 'michael', name: 'Майкл', aliases: ['Май'],
+      universeSlug: 'night', traits: [], bookCount: 1 }] });
+    const first = makeChar({ name: 'Майкл', characterId: 42 });
+    const next = makeChar({ name: 'Май' });
+    render(<ControlledEditor initial={[first, next]} />);
+    fireEvent.focus(screen.getAllByLabelText(/имя персонажа/i)[1]);
+    await act(async () => { vi.advanceTimersByTime(300); });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(validateBookCharacters([first, { ...next, characterId: 42 }])).toMatch(/выбран несколько раз/);
+  });
+
+  it('подписывает совпадение по псевдониму и при выборе оставляет локальное имя и варианты этого тома', async () => {
+    vi.useFakeTimers();
+    mockedSearch.mockResolvedValue({ items: [{ id: 42, slug: 'michael', name: 'Майкл', aliases: ['Май', 'Другое имя'],
+      contexts: [{ author: 'Другой писатель', authorId: 71, seriesId: 45 }],
+      universeSlug: 'night', traits: [], bookCount: 1 }] });
+    const onChange = vi.fn();
+    render(<ControlledEditor initial={[makeChar({ name: 'Май', aliases: ['М.'] })]} onSpyChange={onChange} />);
+    fireEvent.focus(screen.getByLabelText(/имя персонажа/i));
+    await act(async () => { vi.advanceTimersByTime(300); });
+    const option = screen.getByRole('option', { name: /Майкл/ });
+    expect(option).toHaveTextContent('Совпал псевдоним');
+    expect(option).toHaveTextContent('Другой писатель');
+    expect(option).toHaveTextContent('Другой цикл');
+    fireEvent.click(option);
+    expect(onChange).toHaveBeenLastCalledWith([expect.objectContaining({ characterId: 42, name: 'Май', aliases: ['М.'] })]);
+  });
+
+  it("не предлагает связать героя ни в подсказках, ни в плашке при частичном совпадении (Марк ≠ Ремарк)", async () => {
     vi.useFakeTimers();
     mockedSearch.mockResolvedValue({
       items: [
@@ -587,6 +617,7 @@ describe("BookCharactersEditor", () => {
     await act(async () => {
       vi.advanceTimersByTime(300);
     });
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     fireEvent.blur(nameInput);
 
     expect(
@@ -659,7 +690,7 @@ describe("BookCharactersEditor", () => {
     );
 
     const nameInput = screen.getByLabelText(/имя персонажа/i);
-    fireEvent.change(nameInput, { target: { value: "Геральт" } });
+    fireEvent.change(nameInput, { target: { value: "Белый Волк" } });
 
     expect(mockedSearch).not.toHaveBeenCalled();
 
@@ -667,9 +698,9 @@ describe("BookCharactersEditor", () => {
       vi.advanceTimersByTime(300);
     });
 
-    expect(mockedSearch).toHaveBeenCalledWith("Геральт");
+    expect(mockedSearch).toHaveBeenCalledWith("Белый Волк");
 
-    const updated = { ...initial, name: "Геральт" };
+    const updated = { ...initial, name: "Белый Волк" };
     rerender(
       <BookCharactersEditor
         {...baseProps}
@@ -687,7 +718,8 @@ describe("BookCharactersEditor", () => {
     expect(nameInput).toHaveAttribute("aria-expanded", "false");
 
     // Повторно вводим запрос для выбора из подсказки
-    fireEvent.change(nameInput, { target: { value: "Геральт из" } });
+    fireEvent.change(nameInput, { target: { value: "Геральт из Ривии" } });
+    rerender(<BookCharactersEditor {...baseProps} value={[{ ...updated, name: 'Геральт из Ривии' }]} onChange={onChange} />);
     await act(async () => {
       vi.advanceTimersByTime(300);
     });

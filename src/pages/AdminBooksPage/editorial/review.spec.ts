@@ -1,11 +1,82 @@
 import { describe, expect, it } from "vitest";
 import { validateInput } from "../../../../shared/editorial/validate";
 import { editorialDraftBodySchema } from "../../../../backend/src/modules/admin-books/editorialDraft.schema";
-import { issue, reportFor, reviewForm } from "./review.test-utils";
+import { fact, factReport, issue, reportFor, reviewForm } from "./review.test-utils";
+import { applyCorrections } from "./reviewActions";
 import { buildReviewSnapshot, reviewPrompt } from "./reviewSnapshot";
 import { importReview, reviewChanges, reviewOverview } from "./review";
 
 describe("Независимая проверка", () => {
+  it("возвращает для истории решений исправленный факт отдельно от активных замечаний до его перепроверки", () => {
+    const form = { ...reviewForm(), contextChain: [fact(1)] };
+    const snapshot = buildReviewSnapshot(10, form);
+    const corrected = { ...fact(1), text: "Уточнение", sources: [{ title: "Архив", url: "https://example.org/work" }] };
+    const report = factReport(snapshot, [], [issue("contextChain[0]", fact(1), corrected)]);
+    const saved = importReview({ ...form, reviews: [{ snapshot }] }, report);
+    const applied = applyCorrections(saved, 10, [{ row: reviewOverview(saved, 10).issues[0] }]);
+    const view = reviewOverview(structuredClone(applied), 10);
+    expect(view.issues).toEqual([]);
+    expect(view.facts[0]).toMatchObject({ verified: true, issues: [] });
+    expect(view.correctedFacts).toMatchObject([{ path: "contextChain[0]", decision: { action: "accepted" } }]);
+    const next = buildReviewSnapshot(10, applied, ["contextChain[0]"]);
+    const repeated = importReview({ ...applied, reviews: [...applied.reviews!, { snapshot: next }] }, factReport(next, next.focus));
+    expect(reviewOverview(repeated, 10).correctedFacts).toEqual([]);
+  });
+
+  it("№7 отличает важные предупреждения от справочных сообщений в alerts", () => {
+    const [rules] = reviewPrompt(buildReviewSnapshot(10, reviewForm())).split("\nВход:\n");
+    expect(rules).toMatch(/alerts[^\n]*Важно:[^\n]*Справка:/);
+  });
+
+  it("№7 разделяет допустимые замены служебных статусов и явно запрещает unverified для репрезентации", () => {
+    const [rules] = reviewPrompt(buildReviewSnapshot(10, reviewForm())).split("\nВход:\n");
+    expect(rules).toMatch(/book\.service\.representation\.status[^\n]*unknown[^\n]*confirmed[^\n]*absent/);
+    expect(rules).toMatch(/book\.service\.restrictionsRU\.status[^\n]*unverified[^\n]*not_found[^\n]*possible[^\n]*confirmed/);
+    expect(rules).toMatch(/не (?:ставь|используй) unverified[^\n]*representation/i);
+  });
+
+  it("№7 требует сохранить выразительность заголовка и конкретику при исправлении факта", () => {
+    const [rules] = reviewPrompt(buildReviewSnapshot(10, reviewForm())).split("\nВход:\n");
+    expect(rules).toMatch(/сохрани[^\n]*выразительн[^\n]*заголовк[^\n]*конкретик/i);
+    expect(rules).toMatch(/2–5 слов, до 35 знаков/);
+  });
+
+  it("№7 показывает точные пути к названию и определению термина и отличает их от других заголовков", () => {
+    const [rules] = reviewPrompt(buildReviewSnapshot(10, reviewForm())).split("\nВход:\n");
+    for (const path of ["insights.terms[0].term", "insights.terms[0].definition", "insights.frameworks[0].name",
+      "insights.practices[0].title", "dna.pace.reason"]) {
+      expect(rules).toContain(path);
+    }
+  });
+
+  it("сохраняет три проверенных названия терминов под ключом term, не меняя определения и замечания", () => {
+    const form = reviewForm();
+    form.insights = { terms: ["Ночь дьявола", "Всадники", "Тандер-Бэй"].map(term => ({ term, definition: "Исходное определение" })) };
+    const snapshot = buildReviewSnapshot(10, form);
+    const note = issue("insights.terms[0].definition", "Исходное определение", "Уточнённое определение", "suggestion");
+    const report = JSON.parse(reportFor(snapshot, [note]));
+    report.review[4].checked = ["insights.terms[0].title", "insights.terms[1].title", "insights.terms[1].definition",
+      "insights.terms[2].title", "insights.terms[2].definition"];
+    const checked = ["insights.terms[0].term", "insights.terms[1].term", "insights.terms[1].definition",
+      "insights.terms[2].term", "insights.terms[2].definition"];
+    const saved = importReview({ ...form, reviews: [{ snapshot }] }, JSON.stringify(report));
+    expect(saved.reviews![0].report).toEqual({ ...report, review: report.review.map((row: { section: string }) =>
+      row.section === "insights" ? { ...row, checked } : row) });
+    expect(saved.insights).toEqual(form.insights);
+    expect(editorialDraftBodySchema.safeParse({ expectedVersion: 4, payload: saved }).success).toBe(true);
+    expect(reviewOverview(saved, 10).sections.find(s => s.root === "insights")?.checked).toEqual(checked);
+  });
+
+  it("№7 требует проверку каждой истории по индексу, цельную замену со ссылкой и не требует минимум", () => {
+    const [rules] = reviewPrompt(buildReviewSnapshot(10, reviewForm())).split("\nВход:\n");
+    expect(rules).toMatch(/movie[^\n]*экранизаци[^\n]*theater_comedy[^\n]*постановк/i);
+    expect(rules).toMatch(/flag[^\n]*достижени[^\n]*книги/i);
+    expect(rules).toMatch(/checked[^\n]*contextChain\[0\]/);
+    expect(rules).toMatch(/proposed[^\n]*целиком[^\n]*sources/);
+    expect(rules).toMatch(/unconfirmed[^\n]*proposed=null/);
+    expect(rules).toMatch(/пуст[^\n]*contextChain[^\n]*na/i);
+  });
+
   it('при перепроверке сведений из заметок запрашивает весь паспорт по допустимому пути', () => {
     const data = reviewForm();
     data.book.alternateTitles = ['Другое название'];
@@ -89,6 +160,25 @@ describe("Независимая проверка", () => {
     expect(rules).not.toContain("Предложи замену всей оси с value=null");
     expect(rules).toContain("Preliminary — допустимая редакционная оценка");
     expect(JSON.parse(json)).toEqual(snapshot);
+  });
+
+  it("№7: сохраняет голос редактора, но проверяет фактические детали образных фраз", () => {
+    const snapshot = buildReviewSnapshot(10, reviewForm());
+    const [rules] = reviewPrompt(snapshot).split("\nВход:\n");
+    expect(rules).toMatch(/не меняй авторский стиль/i);
+    expect(rules).toMatch(/образн[^\n]*проверь[^\n]*факт/i);
+    expect(rules).toMatch(/guide\.likes[^\n]*guide\.friction[^\n]*reason[^\n]*читател/i);
+  });
+
+  it("извлекает тот же отчёт №7, что прошёл проверку, и объясняет обрыв без пустого префикса пути", () => {
+    const form = reviewForm();
+    const snapshot = buildReviewSnapshot(10, form);
+    const sent = { ...form, reviews: [{ snapshot }] };
+    const report = reportFor(snapshot);
+    const wrap = (text: string) => `Проверка:\n\`\`\`json\n${text}\n\`\`\`\nГотово.`;
+    expect(importReview(sent, wrap(report)).reviews?.[0].report).toEqual(JSON.parse(report));
+    expect(() => importReview(sent, wrap(reportFor({ ...snapshot, revision: "старая" })))).toThrow(/верси|сним/i);
+    expect(() => importReview(sent, '{"review": [')).toThrow(/^Ответ обрывается.*массив.*review/i);
   });
 
   it("сохраняет отчёт без изменения книги, отклоняет другую версию, неполное покрытие и повтор", () => {

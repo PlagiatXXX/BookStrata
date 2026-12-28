@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateInput, validateResponse } from '../../../../shared/editorial/validate';
+import { parseResponseJson, validateInput, validateResponse } from '../../../../shared/editorial/validate';
 
 const url = 'https://example.org/книга';
 const id = 'demo';
@@ -47,12 +47,92 @@ describe('Формат редакторского обмена', () => {
     expect(validateResponse(step, input, JSON.stringify({ ...output, id: 'другой' })).status).toBe('rejected');
   });
 
+  it.each(steps)('№%i: читает один ответ с пояснениями и следами копирования, но по-прежнему проверяет id', step => {
+    const input = inputs[step - 1];
+    const output = outputs[step - 1];
+    const wrap = (object: unknown) => [
+      'Вот результат:', '```JSON', JSON.stringify(object, null, 2).replace(/^ {2}/gm, '&#x20; ').replaceAll('\n', '\\\r\n'),
+      '```', 'Если нужно, уточню детали.',
+    ].join('\r\n');
+    expect(validateResponse(step, input, wrap(output))).toEqual(validateResponse(step, input, JSON.stringify(output)));
+    expect(validateResponse(step, input, wrap({ ...output, id: 'другой' })).errors[0].path).toBe('id');
+  });
+
+  it('убирает артефакты только за пределами строк, не меняет скобки, кавычки, пробелы и слеши в тексте', () => {
+    const short_hook = '«Текст» }{ [1] "цитата" &#x20; &nbsp; ```json C:\\книги\\';
+    const output = { ...reading, guide: { ...guide, short_hook } };
+    const raw = `Ответ: ${JSON.stringify(output).replace('"guide":', '\\ \n&nbsp;&#32;\u00a0"guide":')}\nКонец.`;
+    const result = validateResponse(2, context, raw);
+    expect(result.status).toBe('valid');
+    expect(result.groups['guide.short_hook']).toBe(short_hook);
+  });
+
   it('принимает ровно один объект, в том числе в Markdown', () => {
     const json = JSON.stringify({ ...reading, alerts: ['Скобки }{ и "кавычки"'] });
     expect(validateResponse(2, context, `\n\x60\x60\x60json\n${json}\n\x60\x60\x60`).status).toBe('valid');
-    for (const raw of [json + json, json.slice(0, -1), `[${json}]`, 'null', 'Нет доступа', `Текст ${json}`]) {
+    expect(validateResponse(2, context, `Текст ${json}`).status).toBe('valid');
+    expect(validateResponse(2, context, `Ответ:\n\`\`\`json\n&#x20; ${json}\\\n\`\`\`\nКонец`).status).toBe('valid');
+    for (const raw of [json + json, json.slice(0, -1), `[${json}]`, 'null', 'Нет доступа', JSON.stringify(json),
+      `Ответ: [${json}]`, `Ответ: {"пример": ${json}`, `Ответ: ${json} }`, `Ответ: ${json} [1]`,
+      `Пример: ${json}\nОтвет: ${json}`, `\`\`\`json\n${json}\n\`\`\`\n${json}`, `${json}\n{"id":`]) {
       expect(validateResponse(2, context, raw).status).toBe('rejected');
     }
+  });
+
+  it('№7: восстанавливает скопированные адреса источников и ссылки в тексте замечаний', () => {
+    const copied = String.raw`{\
+&#x20; "url": "https\://app.thestorygraph.com/book_reviews/9?x=4",\
+&#x20; "nested": [{"url": "http\://www\.goodreads.com/book/show/58124274-corrupt"}],\
+&#x20; "alerts": ["Автор: https\://pendouglas.com/books/. Каталог: https\://www\.chitai-gorod.ru/product/2894226.",\
+&#x20; "Ссылка https://www\.litres.ru/book/ и текст: \\:\\., &#x20;"],\
+&#x20; "literal": "https\\://www\\.example.org"\
+}`;
+    const result = parseResponseJson(copied);
+    expect(result.doc).toEqual({
+      url: 'https://app.thestorygraph.com/book_reviews/9?x=4',
+      nested: [{ url: 'http://www.goodreads.com/book/show/58124274-corrupt' }],
+      alerts: ['Автор: https://pendouglas.com/books/. Каталог: https://www.chitai-gorod.ru/product/2894226.',
+        'Ссылка https://www.litres.ru/book/ и текст: \\:\\., &#x20;'],
+      literal: 'https\\://www\\.example.org',
+    });
+    expect(result.doc && JSON.parse(result.text)).toEqual(result.doc);
+  });
+
+  it('не удаляет произвольные слеши в тексте и пути URL, не смещает последующую ошибку', () => {
+    for (const text of [String.raw`{"note":"строка\: текст"}`, String.raw`{"name":"www\.example.org"}`,
+      String.raw`{"url":"https\://www\.example.org/a\.b"}`]) {
+      expect(parseResponseJson(text).doc).toBeNull();
+    }
+    const text = String.raw`{"url":"https\://www\.example.org","a":\oops}`;
+    const result = parseResponseJson(text);
+    expect(result).toMatchObject({ doc: null, message: expect.stringContaining(`символ ${text.indexOf('\\oops') + 1}:`) });
+  });
+
+  it('не принимает поле с обрезанным родителем, часть списка или второе значение за пояснение', () => {
+    const json = JSON.stringify(reading);
+    for (const raw of [`"item": ${json}`, `${json},`, `${json} null`, `null\n${json}`, `${json}\n"другой ответ"`,
+      `null,\n${json}`, `"фрагмент",\n${json}`, `, ${json}`]) {
+      expect(validateResponse(2, context, raw).status, raw).toBe('rejected');
+    }
+  });
+
+  it.each([
+    ['Ответ:\n[{"id":"10"}]', /Строка 2, символ 1:.*массив/i],
+    ['{"id":"x", "guide": x}', /Строка 1, символ 21:.*x/],
+    ['{"before": {},\n"guide": }', /Строка 2, символ 10:.*значени/i],
+    ['Ответ:\r\n```json\r\n{\r\n&#x20;"id": \\oops\r\n}\r\n```', /Строка 4, символ 13:.*\\/],
+    ['{\n  "id": "demo"\n  "guide": {}}', /Строка 3, символ 3:.*запят/i],
+    ['Ответ:\n{"notes": ["слово"}', /Строка 2, символ 19:.*\]/],
+    ['{"notes": ["слово"', /обрывается.*не закрыт массив.*notes/i],
+    ['Текст\n{"guide": {"before": []', /не закрыт объект.*guide/i],
+    ['{"id":"demo', /не закрыта строка/i],
+    ['{"id":"внутри\\\nстроки"}', /строк[аи].*(перенос|закрыта)/i],
+    ['{}\nИ ещё один ответ:\n{}', /несколько объект/i],
+    ['[{"id": "demo"}]', /массив/i],
+  ])('объясняет причину отказа в координатах исходного текста: %s', (raw, reason) => {
+    const result = validateResponse(2, context, raw);
+    expect(result.status).toBe('rejected');
+    expect(result.errors[0].message).toMatch(reason);
   });
 
   it('отклоняет неподходящий вход, неверный URL и дату', () => {
@@ -135,6 +215,23 @@ describe('Формат редакторского обмена', () => {
     expect(run(2).status).not.toBe('valid');
   });
 
+  it('№6: распознаёт точечные индексы в пропусках, не меняя строки и не ослабляя проверку пустых полей', () => {
+    const hero = { key: 'c1', name: 'Рика', originalName: null, aliases: [], privateAliases: [], role: 'main',
+      description: 'Первый рассказчик.', traits: [], quote: null, relations: [] };
+    const omission = (path: string) => ({ path, reason: 'not_confirmed', comment: 'Проверить characters.0.quote' });
+    const run = (...paths: string[]) => validateResponse(6, withFacts, JSON.stringify({ ...base,
+      characters: [hero, { ...hero, key: 'c2', name: 'Майкл' }], omissions: paths.map(omission) }));
+    const result = run('characters.0.quote', 'characters.1.quote');
+    expect(result.errors).toEqual([]);
+    expect(result.groups.omissions).toEqual([omission('characters[0].quote'), omission('characters[1].quote')]);
+    expect(run('characters[0].quote').status).toBe('valid');
+    for (const path of ['characters.01.quote', 'characters.2.quote', 'characters.0.name', 'characters.0.unknown', 'book.0.quote']) {
+      const invalid = run(path);
+      expect(invalid.groups.omissions).toBeUndefined();
+      expect(invalid.errors).toContainEqual({ path: 'omissions[0].path', message: expect.stringContaining('characters[0].quote') });
+    }
+  });
+
   it('проверяет уникальность героев, адресата и самоссылки', () => {
     const hero = { key: 'a', name: 'А', originalName: null, aliases: [], privateAliases: [], role: 'main',
       description: 'Герой', traits: [], quote: null, relations: [], sources: [{ title: 'Текст', url, scope: 'Герои' }] };
@@ -178,6 +275,43 @@ describe('Формат редакторского обмена', () => {
 });
 
 describe('Независимая проверка', () => {
+  const termPath = 'insights.terms[0].term';
+  const title = 'insights.terms[0].title';
+  const terms = [{ term: 'Всадники', definition: 'Школьное прозвище друзей.' }];
+  const snapshot = { ...review, focus: [termPath], card: card.map(row =>
+    'insights' in row ? { ...row, insights: { ...insights, terms } } : row) };
+  const termSection = { section: 'insights', status: 'verified', issues: [] };
+
+  it('сверяет исправленный путь с focus и не дублирует его при двух написаниях', () => {
+    for (const checked of [[title], [title, termPath], [termPath, title]]) {
+      const raw = JSON.stringify({ ...report, review: [{ ...termSection, checked }] });
+      expect(validateResponse(7, snapshot, raw)).toMatchObject({ status: 'valid', errors: [],
+        groups: { review: [{ ...termSection, checked: [termPath] }] } });
+    }
+  });
+
+  it('для отсутствующего индекса и неизвестного поля даёт подсказку, не засчитывая проверку', () => {
+    const run = (path: string) => validateResponse(7, snapshot, JSON.stringify({ ...report,
+      review: [{ ...termSection, checked: [path] }] }));
+    expect(run('insights.terms[2].title').errors[0].message).toMatch(/нет термина.*2/i);
+    expect(run('insights.terms[0].name').errors[0].message).toMatch(/term.*definition/);
+    for (const path of ['insights.terms[2].title', 'insights.terms[0].name', 'insights.terms[00].title',
+      'insights.terms[0].title.extra', 'insights.practices[0].title', 'terms[0].title']) {
+      expect(run(path).status, path).toBe('rejected');
+    }
+    expect(validateResponse(7, { ...snapshot, focus: ['guide'] }, JSON.stringify({ ...report,
+      review: [{ ...termSection, section: 'guide', checked: ['guide', title] }] })).status).toBe('rejected');
+  });
+
+  it('подсказывает верный путь в замечании, но не перенаправляет замену на другое поле', () => {
+    const change = { ...issue, path: title, current: 'Всадники', proposed: 'Четыре Всадника' };
+    const raw = JSON.stringify({ ...report, review: [{ ...termSection, status: 'suggestion', checked: [termPath], issues: [change] }] });
+    const result = validateResponse(7, { ...snapshot, focus: ['insights'] }, raw);
+    expect(result).toMatchObject({ status: 'partial', groups: { review: [{ issues: [change] }] },
+      proposals: [{ state: 'invalid', path: title }] });
+    expect(result.errors[0].message).toContain(termPath);
+  });
+
   it('не разрешает замену за пределами выборочной проверки', () => {
     const focus = ['guide.before'];
     const result = validateResponse(7, { ...review, focus }, JSON.stringify({ ...report, review: [{ ...section, checked: focus }] }));

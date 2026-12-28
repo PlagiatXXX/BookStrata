@@ -4,7 +4,9 @@ import { locate, overlaps, reviewSections, validateInput, type Section } from ".
 import { equal, fieldAt, undoImport } from "./compare";
 import { currentOmission } from "./omissions";
 import { explainError } from "./repairPrompt";
-import { intersects, reviewGroup, reviewOverview, withReviewProgress, type ReviewRow, type Decision } from "./review";
+import { intersects, reviewGroup, reviewOverview, withReviewProgress, type ReviewRow, type Decision, type FactReview } from "./review";
+import { shiftPaths } from "./fields";
+import { suggestedStatus } from "./progress";
 import { buildReviewSnapshot } from "./reviewSnapshot";
 
 export type Correction = { row: ReviewRow; value?: unknown; confirm?: boolean };
@@ -32,9 +34,10 @@ export function confirmedRows(rows: ReviewRow[], section?: Section) {
       || (!intersects(item.path, other.path) && eligible(other))));
 }
 
-function recordDecision(data: EditorialPayload, row: ReviewRow, action: Decision["action"], comment?: string) {
+function recordDecision(data: EditorialPayload, row: ReviewRow, action: Decision["action"], comment?: string, applied?: Decision['applied']) {
   if (action === "rejected" && !comment?.trim()) throw new Error("Укажите причину отклонения.");
-  const decision = { path: row.decisionPath, action, ...(comment?.trim() && { comment: comment.trim() }) };
+  const decision = { path: row.decisionPath, action, ...(comment?.trim() && { comment: comment.trim() }),
+    ...(action === 'edited' && { applied: structuredClone(applied) }) };
   const reviews = data.reviews?.map(entry => entry.snapshot.revision !== row.revision ? entry : {
     ...entry, decisions: [...entry.decisions?.filter(item => item.path !== row.decisionPath) ?? [], decision],
   });
@@ -43,6 +46,24 @@ function recordDecision(data: EditorialPayload, row: ReviewRow, action: Decision
 
 export function decide(data: EditorialPayload, bookId: number, row: ReviewRow, action: "deferred" | "rejected" | "confirmed", comment?: string) {
   return withReviewProgress(recordDecision(data, row, action, comment), bookId);
+}
+
+export function deferFact(data: EditorialPayload, bookId: number, fact: FactReview) {
+  const updated = fact.issues.reduce<EditorialPayload>((next, row) =>
+    row.decision || !overlaps(row.path, fact.path) ? next : recordDecision(next, row, "deferred"), data);
+  return withReviewProgress(updated, bookId);
+}
+
+export function excludeFact(data: EditorialPayload, bookId: number, fact: FactReview, confirm = false) {
+  const { index, item } = fact;
+  const current = data.contextChain?.[index];
+  if (!current || current.quoteKind || !equal(current, item)) throw new Error("Список изменился. Сверьте факт ещё раз.");
+  const path = `contextChain[${index}]`;
+  const protectedItem = data.locks?.some(key => intersects(key, path)) || data.omissions?.some(o => o.manual && intersects(o.path, path));
+  if (protectedItem && !confirm) throw new Error("Подтвердите исключение закреплённого факта.");
+  const next = { ...data, ...shiftPaths(data, "contextChain", index), contextChain: data.contextChain!.filter((_, i) => i !== index) };
+  next.progress = { ...data.progress, chain: suggestedStatus(next, "chain") };
+  return withReviewProgress(next, bookId);
 }
 
 export function undoCorrections(before: EditorialPayload, after: EditorialPayload, current: EditorialPayload, bookId: number) {
@@ -147,7 +168,9 @@ export function applyCorrections(data: EditorialPayload, bookId: number, changes
       }
       parent[keys.at(-1)!] = structuredClone(value);
     }
-    next = recordDecision(next, row, manual ? "edited" : "accepted");
+    // Предложение уже есть в отчёте. Для собственной замены сохраняем проверенное значение,
+    // иначе последующую правку того же поля нельзя отличить от принятого решения.
+    next = recordDecision(next, row, manual ? "edited" : "accepted", undefined, value as Decision['applied']);
   }
   if (next.dna && next.dna.analysis !== data.dna?.analysis) next.dna.analysisPublic = !!next.dna.analysis?.trim();
   if (!equal(next.book.authors, data.book.authors)) {

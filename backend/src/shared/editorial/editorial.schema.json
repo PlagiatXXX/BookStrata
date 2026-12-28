@@ -50,7 +50,7 @@
       "id":{"$ref":"#/definitions/str"},"title":{"$ref":"#/definitions/str"},"url":{"$ref":"#/definitions/url"},"date":{"$ref":"#/definitions/date"},"status":{"enum":["read","found"]},"scope":{"$ref":"#/definitions/maybe"},"fields":{"$ref":"#/definitions/list"},"note":{"$ref":"#/definitions/str"}
     },"if":{"properties":{"status":{"const":"found"}}},"then":{"properties":{"fields":{"maxItems":0},"scope":{"type":"null"}}},"else":{"properties":{"scope":{"type":"string"}}}},
     "rating":{"type":"object","additionalProperties":false,"required":["site","score","scale","count","method","date","ref"],"properties":{
-      "site":{"enum":["ЛитРес","LiveLib","MyBook","Goodreads","The StoryGraph"]},"score":{"type":["number","null"],"minimum":0},"scale":{"type":["number","null"],"exclusiveMinimum":0},"count":{"type":["integer","null"],"minimum":1},"method":{"enum":["visible","structured"]},"date":{"$ref":"#/definitions/date"},"ref":{"$ref":"#/definitions/str"}
+      "site":{"enum":["ЛитРес","LiveLib","MyBook","Читай-город","Goodreads","The StoryGraph"]},"score":{"type":["number","null"],"minimum":0},"scale":{"type":["number","null"],"exclusiveMinimum":0},"count":{"type":["integer","null"],"minimum":1},"method":{"enum":["visible","structured"]},"date":{"$ref":"#/definitions/date"},"ref":{"$ref":"#/definitions/str"}
     }},
     "check":{"type":"object","additionalProperties":false,"required":["status","note","refs"],"properties":{"status":{"$ref":"#/definitions/str"},"note":{"$ref":"#/definitions/str"},"refs":{"$ref":"#/definitions/list"}},
       "if":{"properties":{"status":{"enum":["confirmed","absent","not_found","possible"]}}},
@@ -64,7 +64,7 @@
       "title":{"$ref":"#/definitions/str"},"authors":{"$ref":"#/definitions/list"},"originalTitle":{"$ref":"#/definitions/maybe"},"firstYear":{"$ref":"#/definitions/year"},"serialYears":{"$ref":"#/definitions/maybe"},"firstVolumeYear":{"$ref":"#/definitions/year"},
       "contents":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["title","year"],"properties":{"title":{"$ref":"#/definitions/str"},"year":{"$ref":"#/definitions/year"}}}},
       "series":{"$ref":"#/definitions/series"},"genre":{"$ref":"#/definitions/maybe"},"genreReason":{"$ref":"#/definitions/maybe"},"tags":{"type":"array","items":{"$ref":"#/definitions/str"},"maxItems":8,"uniqueItems":true},"description":{"$ref":"#/definitions/maybe"},
-      "edition":{"$ref":"#/definitions/edition"},"ratings":{"type":"array","maxItems":5,"items":{"$ref":"#/definitions/rating"}},"service":{"$ref":"#/definitions/service"}
+      "edition":{"$ref":"#/definitions/edition"},"ratings":{"type":"array","maxItems":6,"items":{"$ref":"#/definitions/rating"}},"service":{"$ref":"#/definitions/service"}
     }},
     "passportOut":{"type":"object","additionalProperties":false,"required":["id","book","sources","alerts"],"properties":{
       "id":{"$ref":"#/definitions/str"},"book":{"$ref":"#/definitions/book"},"sources":{"type":"array","items":{"$ref":"#/definitions/citation"}},"alerts": {"$ref":"#/definitions/list"},

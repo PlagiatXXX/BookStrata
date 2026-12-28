@@ -3,6 +3,15 @@ import { draftFixture } from "./fixtures.test-utils";
 import { firstUnfinished, suggestedStatus, dnaCount, editSection } from "./progress";
 
 describe("Прогресс редактора", () => {
+  it("разрешает закончить №4 без фактов и цитаты, но не скрывает ошибки импорта", () => {
+    const data = draftFixture().payload;
+    expect(suggestedStatus(data, "chain")).toBe("processed");
+    expect(suggestedStatus({ ...data, contextChain: [] }, "chain")).toBe("processed");
+    expect(suggestedStatus({ ...data, contextChain: [], omissions: [{ path: "contextChain", reason: "insufficient_materials" }] }, "chain")).toBe("processed");
+    expect(suggestedStatus({ ...data, contextChain: [], alerts: { chain: ["Ошибка ссылки"] } }, "chain")).toBe("attention");
+    expect(suggestedStatus({ ...data, contextChain: [{ title: "Не дописан" }] }, "chain")).toBe("attention");
+  });
+
   it("пропускает обработанные и неприменимые разделы и возвращает к замечаниям", () => {
     const { progress } = draftFixture().payload;
     expect(firstUnfinished({ ...progress, passport: "processed", guide: "not_applicable", dna: "attention" })).toBe("dna");

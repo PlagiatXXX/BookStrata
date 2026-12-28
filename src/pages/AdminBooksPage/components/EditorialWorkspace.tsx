@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { useBlocker } from "react-router-dom";
-import { useMutation } from "@tanstack/react-query";
+import { Link, useBlocker } from "react-router-dom";
+import { useIsMutating, useMutation } from "@tanstack/react-query";
+import { createSeriesKey } from '../hooks/useEditorialMatching';
 import { ArrowLeft, ArrowRight, Check, Save } from "lucide-react";
 import { useAuth } from "@/hooks/useAuthContext";
 import { uploadBookCover, type EditorialPayload, type PublicationConfirmation } from "@/lib/adminBooksApi";
 import { PublicationComparison } from './MergeModal';
+import { PublicationError, PublicationPanel } from './PublicationPanel';
+import { NoticeList } from './PublicationHistory';
+import { prepareReview, reviewPrompt } from '../editorial/reviewSnapshot';
+import { publicationText } from '../editorial/publication';
 import { useEditorialDraft } from "../hooks/useEditorialDraft";
 import { useEditorialRecovery } from "../hooks/useEditorialRecovery";
 import { checkFields } from "../editorial/fields";
@@ -38,6 +43,7 @@ function Workspace({ adminId, bookId, onClose }: Props & { adminId: number }) {
   const [leaving, setLeaving] = useState(false);
   const [selected, setSelected] = useState<Section>();
   const [fieldError, setFieldError] = useState<string>();
+  const [recheck, setRecheck] = useState<{ revision: string; copied?: boolean }>();
   const exitDialog = useRef<HTMLDialogElement>(null);
   const upload = useMutation({
     mutationFn: uploadBookCover,
@@ -48,19 +54,20 @@ function Workspace({ adminId, bookId, onClose }: Props & { adminId: number }) {
   });
   const { publication } = draft;
   const result = publication.data;
-  const busy = saving || upload.isPending || draft.reloading || publication.isPending;
-  const blocker = useBlocker(dirty || upload.isPending || publication.isPending);
+  const creatingSeries = useIsMutating({ mutationKey: createSeriesKey }) > 0;
+  const busy = saving || upload.isPending || draft.reloading || publication.isPending || creatingSeries;
+  const blocker = useBlocker(dirty || upload.isPending || publication.isPending || creatingSeries);
   const conflict = draft.conflict || (!!changes && changes.expectedVersion !== server?.version);
 
   useEffect(() => {
-    if (!dirty && !upload.isPending && !publication.isPending) return;
+    if (!dirty && !upload.isPending && !publication.isPending && !creatingSeries) return;
     function preventExit(event: BeforeUnloadEvent) {
       event.preventDefault();
       event.returnValue = true;
     }
     window.addEventListener("beforeunload", preventExit);
     return () => window.removeEventListener("beforeunload", preventExit);
-  }, [dirty, upload.isPending, publication.isPending]);
+  }, [dirty, upload.isPending, publication.isPending, creatingSeries]);
 
   useEffect(() => {
     if (blocker.state === "blocked") exitDialog.current?.showModal();
@@ -81,17 +88,32 @@ function Workspace({ adminId, bookId, onClose }: Props & { adminId: number }) {
     return true;
   }
 
-  async function publish(confirmation?: PublicationConfirmation) {
+  async function publish(confirmation?: PublicationConfirmation, revised?: EditorialPayload) {
     if (busy || conflict || !payload) return;
-    const error = checkFields(payload);
+    const error = checkFields(revised ?? payload);
     if (error) {
       select(error.section);
       setFieldError(error.message);
       return;
     }
     setFieldError(undefined);
-    window.scrollTo(0, 0);
-    if (await draft.publish(confirmation)) await recovery.clear();
+    if (!revised) window.scrollTo(0, 0);
+    if (await draft.publish(confirmation, revised)) await recovery.clear();
+  }
+
+  async function recheckChanges(paths: string[]) {
+    if (busy || conflict || !payload) return;
+    const request = prepareReview(bookId, payload, paths);
+    if (!request.next) { setFieldError(publicationText(request.error, payload)); return; }
+    setFieldError(undefined);
+    const { revision } = request.snapshot;
+    setRecheck({ revision });
+    edit(request.next);
+    select('review');
+    try {
+      await navigator.clipboard.writeText(reviewPrompt(request.snapshot));
+      setRecheck({ revision, copied: true });
+    } catch { setRecheck({ revision, copied: false }); }
   }
 
   async function leave(withSave: boolean) {
@@ -114,6 +136,7 @@ function Workspace({ adminId, bookId, onClose }: Props & { adminId: number }) {
   }
 
   function select(section: Section) {
+    if (creatingSeries) return;
     setSelected(section);
     window.scrollTo(0, 0);
   }
@@ -134,8 +157,10 @@ function Workspace({ adminId, bookId, onClose }: Props & { adminId: number }) {
     return <main className={`${container} p-4 sm:p-8`}>{back}
       <section className="mx-auto mt-12 max-w-xl space-y-5">
         <h1 className="text-2xl font-semibold">Книга опубликована</h1>
-        <a className={primary} href={`/books/${result.slug}`}>Открыть страницу книги</a>
-        {!!result.warnings.length && <ul className="list-disc space-y-2 pl-5 text-[var(--ink-1)]">{result.warnings.map(text => <li key={text}>{text}</li>)}</ul>}
+        <Link className={primary} to={`/books/${result.slug}`}>Открыть страницу книги</Link>
+        {!!result.warnings.length && <details><summary className="cursor-pointer py-2">Журнал публикации · {result.warnings.length}</summary>
+          <NoticeList messages={result.warnings.map(line => publicationText(line, payload))} />
+        </details>}
       </section>
     </main>;
   }
@@ -162,6 +187,7 @@ function Workspace({ adminId, bookId, onClose }: Props & { adminId: number }) {
   }
 
   const active = selected ?? firstUnfinished(payload.progress);
+  const lastReview = payload.reviews?.at(-1);
   const status = payload.progress[active];
   const next = sections[sections.indexOf(active) + 1];
   const savedAt = server.updatedAt && new Date(server.updatedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
@@ -209,7 +235,7 @@ function Workspace({ adminId, bookId, onClose }: Props & { adminId: number }) {
                   <Save size={16} aria-hidden className="hidden sm:block" />Сохранить черновик
                 </button>
                 {result?.status !== 'review' && <button type="button" className={`${secondary} max-sm:px-2`} disabled={busy || conflict} onClick={() => void publish()}>
-                  {publication.isPending ? 'Публикуем…' : 'Опубликовать'}
+                  {publication.isPending ? (publication.variables.preview ? 'Проверяем…' : 'Публикуем…') : 'Опубликовать'}
                 </button>}
               </div>
             </div>
@@ -218,9 +244,12 @@ function Workspace({ adminId, bookId, onClose }: Props & { adminId: number }) {
             <EditorialProgress data={payload} active={active} onSelect={select} />
             <form onSubmit={e => e.preventDefault()} className="min-w-0 max-w-4xl space-y-6 lg:border-l lg:border-[var(--ink-1)]/20 lg:pl-10">
               {fieldError && <p role="alert" className="text-[var(--collection-primary)]">{fieldError}</p>}
-              {publication.error && !conflict && <p className="border-l-2 border-[var(--collection-primary)] pl-4" role="alert">{publication.error.message}. Правки остались в форме.</p>}
+              {publication.error && !conflict && <PublicationError error={publication.error} data={payload} />}
               {result?.status === 'review' && <PublicationComparison key={result.token} review={result} busy={busy || conflict}
-                confirm={value => void publish(value)} postpone={() => publication.reset()} />}
+                confirm={value => void publish(value)} postpone={() => publication.reset()}>
+                {main => <PublicationPanel data={payload} review={result} main={main} recheck={paths => void recheckChanges(paths)}
+                  change={patch => void publish(undefined, editSection(payload, 'passport', patch))} />}
+              </PublicationComparison>}
               {recovery.unavailable && <p role="alert">Хранилище браузера недоступно. Сохраняйте черновик на сервере перед перерывом.</p>}
               {upload.error && <p role="alert">Не удалось загрузить обложку. {upload.error.message}</p>}
               {draft.saveError && !conflict && <p role="alert">{draft.saveError.message}. Введённые данные остались в форме.</p>}
@@ -243,7 +272,10 @@ function Workspace({ adminId, bookId, onClose }: Props & { adminId: number }) {
               <fieldset className="min-w-0 space-y-5" disabled={busy}>
                 <EditorialImport active={active} bookId={bookId} data={payload} edit={update} savedVersion={server.version} />
                 <EditorialFields key={active} data={payload} section={active} edit={update} upload={file => upload.mutate(file)} />
-                <EditorialReview active={active === "review"} data={payload} bookId={bookId} edit={update} savedVersion={server.version} />
+                {active === 'review' && recheck && lastReview?.snapshot.revision === recheck.revision && !lastReview.report && recheck.copied !== undefined &&
+                  <p role={recheck.copied ? 'status' : 'alert'}>{recheck.copied ? 'Запрос перепроверки скопирован. Передайте его в новый диалог.'
+                    : 'Нет доступа к буферу. Раскройте отправленный снимок и скопируйте запрос вручную.'}</p>}
+                <EditorialReview key={recheck?.revision} active={active === "review"} data={payload} bookId={bookId} edit={update} savedVersion={server.version} />
               </fieldset>
               <div className="space-y-4 border-t border-[var(--ink-1)]/20 pt-5">
                 {active === "dna" && dnaCount(payload) < 6 && <p className="text-sm text-[var(--ink-1)]">Заполнено осей: {dnaCount(payload)}/6. При публикации потребуется проверить неполный ДНК.</p>}

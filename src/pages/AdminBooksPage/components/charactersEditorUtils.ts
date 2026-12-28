@@ -1,9 +1,10 @@
 // src/pages/AdminBooksPage/components/charactersEditorUtils.ts
 // Утилиты, константы, валидация и нормализация персонажей книги для админки.
 
-import type { BookCharacterInput } from "@/lib/adminBooksApi";
+import type { AdminCharacterSearchItem, BookCharacterInput } from "@/lib/adminBooksApi";
 import type { BookCharacterView, CharacterRole } from "@/lib/bookApi";
 import { parseAiJson } from "@/utils/aiJson";
+import { characterMatch, characterSeriesContext } from '../../../../backend/src/shared/editorial/characterMatch';
 
 export const ROLE_OPTIONS: Array<{ value: CharacterRole; label: string }> = [
   { value: "protagonist", label: "Главный герой" },
@@ -143,23 +144,26 @@ export function normalizeCharactersForSave(
   }));
 }
 
-/**
- * Оставляет только точные совпадения имени (или алиаса) с запросом.
- * Бэкендовый поиск подстрочный («contains»): «Марк» находит «Ремарка», но это
- * разные герои — спрашивать «тот же герой или новый» нужно только при
- * полном равенстве имени без учёта регистра и пробелов по краям.
- */
+// При новой привязке пустое поле импорта не означает «очистить вселенную».
+export function characterLink(character: BookCharacterInput, candidate: AdminCharacterSearchItem) {
+  return {
+    characterId: candidate.id,
+    universeSlug: character.universeSlug?.trim() || candidate.universeSlug,
+  };
+}
+
+export function characterSourceLabel(item: AdminCharacterSearchItem, seriesId: number | null) {
+  const { comparable, otherSeries } = characterSeriesContext(seriesId, item.contexts ?? []);
+  const authors = [...new Set(comparable.map(book => book.author?.trim()).filter(Boolean))];
+  return [authors.slice(0, 2).join(', '), authors.length > 2 && `ещё ${authors.length - 2}`, otherSeries && 'Другой цикл']
+    .filter(Boolean).join(' · ');
+}
+
 export function filterExactCharacterMatches<T extends { name: string; aliases: readonly string[] }>(
   query: string,
   items: readonly T[],
 ): T[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
-  return items.filter(
-    (item) =>
-      item.name.trim().toLowerCase() === q ||
-      item.aliases.some((alias) => alias.trim().toLowerCase() === q),
-  );
+  return items.filter(item => characterMatch(query, item));
 }
 
 /**
@@ -172,6 +176,8 @@ export function validateBookCharacters(
   if (items.length > 20) {
     return "Максимум 20 персонажей в одной книге";
   }
+  const ids = items.flatMap(item => item.characterId ? [item.characterId] : []);
+  if (new Set(ids).size !== ids.length) return 'Персонаж каталога выбран несколько раз';
 
   for (let i = 0; i < items.length; i += 1) {
     const item = items[i];

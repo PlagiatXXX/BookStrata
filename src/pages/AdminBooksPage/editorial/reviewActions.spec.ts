@@ -3,6 +3,7 @@ import { issue, reportFor, reviewForm } from "./review.test-utils";
 import { buildReviewSnapshot } from "./reviewSnapshot";
 import { importReview, reviewOverview } from "./review";
 import { applyCorrections, decide, confirmedRows } from "./reviewActions";
+import { publicationChanges } from './publication';
 
 function setup(rows: ReturnType<typeof issue>[], data = reviewForm()) {
   const snapshot = buildReviewSnapshot(10, data);
@@ -11,6 +12,31 @@ function setup(rows: ReturnType<typeof issue>[], data = reviewForm()) {
 }
 
 describe("Решения проверяющего", () => {
+  it('различает принятое предложение, собственную замену и последующую ручную правку по текущему значению', () => {
+    const data = reviewForm();
+    data.insights = { terms: [{ term: 'Сосна', definition: 'Лесное дерево' }] };
+    const { form, items } = setup([issue('book.firstYear', 1910, 1900), issue('guide.howToRead', 'Вслух', 'Молча'),
+      issue('insights.terms[0].definition', 'Лесное дерево', 'Хвойное дерево')], data);
+    const next = applyCorrections(form, 10, [{ row: items[0] }, { row: items[1], value: 'Попеременно' }, { row: items[2] }]);
+    next.book.firstYear = 1901;
+    const changes = publicationChanges(next, reviewOverview(next, 10));
+    expect(changes).toEqual(expect.arrayContaining([
+      { path: 'book.firstYear', origin: 'Изменено после проверки', label: 'Год первой публикации' },
+      { path: 'guide.howToRead', origin: 'Исправлено редактором', label: 'Как читать' },
+      { path: 'insights.terms[0].definition', origin: 'Исправлено по результатам проверки', label: 'Сосна · Определение' },
+    ]));
+    next.guide!.howToRead = 'Позже';
+    expect(publicationChanges(next, reviewOverview(next, 10)).find(item => item.path === 'guide.howToRead')?.origin).toBe('Изменено после проверки');
+  });
+
+  it('не приписывает проверяющей модели дальнейшие изменения других полей той же группы', () => {
+    const { form, items } = setup([issue('book.series.number', 1, 2)]);
+    const next = applyCorrections(form, 10, [{ row: items[0] }]);
+    expect(publicationChanges(next, reviewOverview(next, 10))[0]).toMatchObject({ path: 'book.series', origin: 'Исправлено по результатам проверки' });
+    next.book.series!.name = 'Другой цикл';
+    expect(publicationChanges(next, reviewOverview(next, 10))[0].origin).toBe('Изменено после проверки');
+  });
+
   it('готовит замену анализа для читателей только после принятия правки', () => {
     const data = reviewForm();
     data.dna = { analysis: 'Внутренняя заметка' };
