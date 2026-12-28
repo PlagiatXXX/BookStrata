@@ -256,7 +256,7 @@ function AudienceCard({ guide }: { guide: ReadingGuide }) {
             <CheckCircle2 className="h-5 w-5 text-emerald-400" />
             Кому понравится
           </h3>
-          <AudienceText value={likes} className={textClass} />
+          <AudienceText kind="likes" value={likes} className={textClass} />
         </div>
       )}
 
@@ -278,7 +278,7 @@ function AudienceCard({ guide }: { guide: ReadingGuide }) {
             <XCircle className="h-5 w-5 text-rose-400" />
             Кому пропустить
           </h3>
-          <AudienceText value={friction} className={textClass} />
+          <AudienceText kind="friction" value={friction} className={textClass} />
         </div>
       )}
     </div>

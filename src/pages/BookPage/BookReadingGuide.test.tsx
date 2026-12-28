@@ -1,8 +1,11 @@
 // src/pages/BookPage/BookReadingGuide.test.tsx
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { BookReadingGuide } from "./BookReadingGuide";
+import { ComicReadingGuide } from "./comic/sections/ComicReadingGuide";
 import type { ReadingGuide } from "@/lib/bookApi";
+
+vi.mock("motion/react", async importOriginal => ({ ...await importOriginal<object>(), useInView: () => true }));
 
 const guide: ReadingGuide = {
   short_hook: "История любви и мифа об американской мечте.",
@@ -21,6 +24,36 @@ const guide: ReadingGuide = {
 };
 
 describe("BookReadingGuide", () => {
+  it.each([
+    { name: "Классика", Guide: BookReadingGuide },
+    { name: "Комикс", Guide: ComicReadingGuide },
+  ])("$name: выделяет маркером только подзаголовки, отдельно для рекомендаций и предостережений", async ({ Guide }) => {
+    const likes = [{ preference: "Если нравятся флешбэки", reason: "Сюжет меняет время действия." }];
+    const friction = [{ preference: "Если ждёте быстрого начала", reason: "Вступление занимает три главы." }];
+    const { container } = render(<Guide guide={{ ...guide, likes, friction }} />);
+    // В happy-dom нет вёрстки. Задаём перенос строки до загрузки rough-notation.
+    const lines = [new DOMRect(0, 0, 150, 20), new DOMRect(0, 22, 80, 20)];
+    for (const { preference } of [...likes, ...friction]) {
+      const label = screen.getByText(preference).parentElement!;
+      vi.spyOn(label, "getClientRects").mockReturnValue(Object.assign(lines, { item: (i: number) => lines[i] ?? null }));
+    }
+    await vi.dynamicImportSettled();
+    expect(container.querySelectorAll("svg.rough-annotation")).toHaveLength(2);
+    for (const [preference, color] of [
+      [likes[0].preference, "rgba(16, 185, 100, 0.38)"],
+      [friction[0].preference, "rgba(239, 68, 68, 0.42)"],
+    ]) {
+      const label = screen.getByText(preference).parentElement!;
+      expect(label.textContent).toBe(preference);
+      const strokes = label.previousElementSibling?.querySelectorAll("path");
+      expect(strokes).toHaveLength(2);
+      strokes?.forEach(stroke => {
+        expect(stroke).toHaveAttribute("stroke", color);
+        expect(Number(stroke.getAttribute("stroke-width"))).toBeGreaterThan(15);
+      });
+    }
+  });
+
   it("не повторяет старые советы в акцентах и сохраняет отличающийся список", () => {
     const howToRead = "Не спешите.";
     const before = ["Начните с первой части."];

@@ -190,7 +190,7 @@ export function ComicReadingGuide({ guide }: ComicReadingGuideProps) {
                 <h3 className="bpc-font-comic text-sm text-[#7fe0ac] mb-2.5">
                   ✓ Зайдёт, если…
                 </h3>
-                <AudienceText value={likes} className={textClass} />
+                <AudienceText kind="likes" value={likes} className={textClass} />
               </div>
             )}
             {hasBoth && (
@@ -206,7 +206,7 @@ export function ComicReadingGuide({ guide }: ComicReadingGuideProps) {
                 <h3 className="bpc-font-comic text-sm text-[#ff7aa2] mb-2.5">
                   ✗ Пропусти, если…
                 </h3>
-                <AudienceText value={friction} className={textClass} />
+                <AudienceText kind="friction" value={friction} className={textClass} />
               </div>
             )}
           </div>
