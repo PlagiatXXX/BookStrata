@@ -1,13 +1,13 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { MemoryRouter } from "react-router-dom";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HelmetProvider } from "react-helmet-async";
 import type { CollectionItem } from "@/types/collection";
 
-vi.mock("@/hooks/useAuthContext", () => ({
-  useAuth: () => ({ user: null, isAuthenticated: false }),
-}));
+const auth = vi.hoisted(() => vi.fn((): { user: { userId: number } | null; isAuthenticated: boolean } =>
+  ({ user: null, isAuthenticated: false })));
+vi.mock("@/hooks/useAuthContext", () => ({ useAuth: auth }));
 
 const toggleStatus = vi.fn();
 vi.mock("@/hooks/useBookshelf", () => ({
@@ -48,16 +48,37 @@ function renderLayout(collection: CollectionItem) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
+  const router = createMemoryRouter([
+    { path: "/collections/:slug", element: <DefaultCollectionLayout collection={collection} /> },
+    { path: "*", element: <div /> },
+  ], { initialEntries: [`/collections/${collection.slug}`] });
+  const result = render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
-        <HelmetProvider>
-          <DefaultCollectionLayout collection={collection} />
-        </HelmetProvider>
-      </MemoryRouter>
+      <HelmetProvider><RouterProvider router={router} /></HelmetProvider>
     </QueryClientProvider>,
   );
+  return { ...result, router };
 }
+
+describe("DefaultCollectionLayout — переходы без перезагрузки", () => {
+  it.each([
+    ["Главная", "/"], ["Рейтинги", "/rankings"], ["Фэнтези", "/topics/fantasy"],
+  ])("хлебная крошка «%s» открывает %s в роутере", (name, path) => {
+    const { router } = renderLayout(makeCollection({ categoryId: "fantasy" }));
+    const link = screen.getByRole("link", { name });
+    expect(link).toHaveAttribute("href", path);
+    fireEvent.click(link, { detail: 1 });
+    expect(router.state.location.pathname).toBe(path);
+  });
+
+  it("передаёт подборку в редактор через внутренний маршрут", () => {
+    auth.mockReturnValueOnce({ user: { userId: 5 }, isAuthenticated: true });
+    const { router } = renderLayout(makeCurated({ slug: "my-collection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Составить свой рейтинг" }));
+    expect(router.state.location.pathname).toBe("/tier-lists/new");
+    expect(new URLSearchParams(router.state.location.search).get("fork")).toBe("my-collection");
+  });
+});
 
 describe("DefaultCollectionLayout — byline автора", () => {
   it("literary: показывает «Автор: Фёдор»", async () => {

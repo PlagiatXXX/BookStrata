@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import { DuelSection } from "./DuelSection";
 import type { ReadingDnaResponseData, ReadingDnaDuelResultData } from "@/lib/readingDnaApi";
 import * as readingDnaApi from "@/lib/readingDnaApi";
@@ -10,7 +11,7 @@ function renderDuel(ui: React.ReactElement) {
     defaultOptions: { queries: { retry: false } },
   });
   return render(
-    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}><MemoryRouter>{ui}</MemoryRouter></QueryClientProvider>
   );
 }
 

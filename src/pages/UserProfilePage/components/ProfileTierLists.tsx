@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { Link } from "react-router-dom"
 import { Heart, BookOpen, ExternalLink } from "lucide-react"
 import type { TierListShort } from "@/lib/tierListApi"
 import { Spinner } from "@/components/Spinner"
@@ -66,14 +67,14 @@ export function ProfileTierLists({
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
         <h2 className="h" style={{ margin: 0 }}>Публичные тир-листы</h2>
         {isOwner && (
-          <a
-            href="/dashboard"
+          <Link
+            to="/dashboard"
             className="btn"
             style={{ padding: "6px 14px", minHeight: 34, fontSize: 13, textDecoration: "none" }}
           >
             <ExternalLink size={13} aria-hidden="true" />
             Управлять в дашборде
-          </a>
+          </Link>
         )}
       </div>
 

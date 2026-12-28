@@ -2,6 +2,7 @@
 
 import { describe, it, expect, vi } from "vitest"
 import { render, screen, fireEvent } from "@testing-library/react"
+import { MemoryRouter } from "react-router-dom"
 import { ProfileOverview } from "./ProfileOverview"
 import type { PublicUserDna } from "@/lib/userApi"
 import type { TierListShort } from "@/lib/tierListApi"
@@ -56,7 +57,7 @@ function renderOverview(overrides?: Partial<Parameters<typeof ProfileOverview>[0
     onOpenTierList: vi.fn(),
     ...overrides,
   }
-  return render(<ProfileOverview {...props} />)
+  return render(<ProfileOverview {...props} />, { wrapper: MemoryRouter })
 }
 
 describe("ProfileOverview", () => {

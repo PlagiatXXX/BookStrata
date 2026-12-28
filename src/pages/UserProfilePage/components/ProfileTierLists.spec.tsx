@@ -2,6 +2,7 @@
 
 import { describe, it, expect, vi } from "vitest"
 import { render, screen, fireEvent } from "@testing-library/react"
+import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { ProfileTierLists } from "./ProfileTierLists"
 import type { TierListShort } from "@/lib/tierListApi"
 
@@ -131,12 +132,17 @@ describe("ProfileTierLists", () => {
 
   it("у владельца есть ссылка «Управлять в дашборде», у посетителя — нет", () => {
     const { unmount } = render(
-      <ProfileTierLists tierLists={[]} isLoading={false} isOwner onOpen={vi.fn()} />,
+      <MemoryRouter><Routes>
+        <Route path="/" element={<ProfileTierLists tierLists={[]} isLoading={false} isOwner onOpen={vi.fn()} />} />
+        <Route path="/dashboard" element={<h1>Дашборд</h1>} />
+      </Routes></MemoryRouter>,
     )
     expect(screen.getByRole("link", { name: "Управлять в дашборде" })).toHaveAttribute(
       "href",
       "/dashboard",
     )
+    fireEvent.click(screen.getByRole("link", { name: "Управлять в дашборде" }))
+    expect(screen.getByRole("heading", { name: "Дашборд" })).toBeVisible()
     unmount()
 
     render(

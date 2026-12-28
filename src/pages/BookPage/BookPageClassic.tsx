@@ -491,13 +491,13 @@ export function BookPageClassic({
                           </button>
                         </div>
                       )}
-                      <a
-                        href="/tier-lists"
+                      <Link
+                        to="/templates"
                         className="mt-1 flex w-full items-center gap-2 rounded-[12px] px-3 py-2 bp-font-body text-[13px] leading-[18px] text-(--bp-on-surface-variant) transition-colors hover:bg-(--bp-surface-container) hover:text-(--bp-on-surface)"
                       >
                         <Icon name="edit" className="text-base" />
                         Редактор тир-листов
-                      </a>
+                      </Link>
                     </div>
                   </div>
                 )}

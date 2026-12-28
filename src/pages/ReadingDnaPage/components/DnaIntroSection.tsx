@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Compass,
   Swords,
@@ -968,23 +969,23 @@ export function DnaIntroSection({
           }`}
         >
           Хотите узнать подробнее? Читайте статьи{" "}
-          <a
-            href="/blog/kakoy-ya-chitatel"
+          <Link
+            to="/blog/kakoy-ya-chitatel"
             className={`underline underline-offset-2 ${
               isDark ? "text-amber-400 hover:text-amber-300" : "text-amber-800 hover:text-amber-700"
             }`}
           >
             «Какой я читатель: тест на читательский ДНК»
-          </a>{" "}
+          </Link>{" "}
           и{" "}
-          <a
-            href="/blog/matematika-chitatelskogo-dnk"
+          <Link
+            to="/blog/matematika-chitatelskogo-dnk"
             className={`underline underline-offset-2 ${
               isDark ? "text-amber-400 hover:text-amber-300" : "text-amber-800 hover:text-amber-700"
             }`}
           >
             «Математика читательского ДНК»
-          </a>
+          </Link>
           .
         </p>
       </section>

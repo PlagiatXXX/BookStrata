@@ -87,7 +87,7 @@ export default function CelebrityPage() {
     if (readIds.length > 0) {
       params.set('readIds', readIds.join(','));
     }
-    window.location.href = `/tier-lists/new?${params.toString()}`;
+    navigate(`/tier-lists/new?${params.toString()}`);
   }, [authUser, navigate, slug, statuses]);
 
   // Статистика

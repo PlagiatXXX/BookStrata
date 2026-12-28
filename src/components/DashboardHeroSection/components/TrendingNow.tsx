@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { Globe, TrendingUp, ExternalLink } from "lucide-react"
+import { Link } from "react-router-dom"
 import { getExternalNews, type ExternalNewsItem } from "@/lib/externalNewsApi"
 import "./TrendingNow.css"
 
@@ -55,12 +56,12 @@ export function TrendingNow() {
             <TrendingUp size={20} />
             Сейчас обсуждают
           </h2>
-          <a
-            href="/community#news"
+          <Link
+            to="/community#news"
             className="trending-now__link"
           >
             Все новости →
-          </a>
+          </Link>
         </div>
 
         <div className="trending-now__grid">

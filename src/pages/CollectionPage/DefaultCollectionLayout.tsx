@@ -277,7 +277,7 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
     if (readIds.length > 0) {
       params.set("readIds", readIds.join(","));
     }
-    window.location.href = `/tier-lists/new?${params.toString()}`;
+    navigate(`/tier-lists/new?${params.toString()}`);
   }, [currentUserId, navigate, collection.slug, statuses]);
 
   const sanitizedContent = useMemo(() => {
@@ -376,16 +376,16 @@ export function DefaultCollectionLayout({ collection }: DefaultCollectionLayoutP
           style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: '0.8125rem' }}
         >
           <nav className="flex items-center flex-wrap gap-1.5 sm:gap-2" style={{ color: '#d8c3ad' }}>
-            <a href="/" className="hover:text-[#f59e0b] transition-colors flex items-center gap-1">
+            <Link to="/" className="hover:text-[#f59e0b] transition-colors flex items-center gap-1">
               <Home size={14} className="sm:w-4 sm:h-4" />
               <span className="hidden sm:inline">Главная</span>
-            </a>
+            </Link>
             <span style={{ color: '#534434' }}>/</span>
-            <a href="/rankings" className="hover:text-[#f59e0b] transition-colors">Рейтинги</a>
+            <Link to="/rankings" className="hover:text-[#f59e0b] transition-colors">Рейтинги</Link>
             <span style={{ color: '#534434' }}>/</span>
             {genreCategory && (
               <>
-                <a href={`/topics/${genreCategory.id}`} className="hover:text-[#f59e0b] transition-colors">{genreCategory.label}</a>
+                <Link to={`/topics/${genreCategory.id}`} className="hover:text-[#f59e0b] transition-colors">{genreCategory.label}</Link>
                 <span style={{ color: '#534434' }}>/</span>
               </>
             )}

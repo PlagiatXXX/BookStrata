@@ -1,7 +1,8 @@
 /// <reference types="vitest/globals" />
 
 import { describe, it, expect } from "vitest"
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
+import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { ProfileDnaCard } from "./ProfileDnaCard"
 import type { PublicUserDna } from "@/lib/userApi"
@@ -12,7 +13,7 @@ function renderWithClient(ui: React.ReactElement) {
   })
   return render(
     <QueryClientProvider client={queryClient}>
-      {ui}
+      <MemoryRouter>{ui}</MemoryRouter>
     </QueryClientProvider>
   )
 }
@@ -26,17 +27,22 @@ const dna: PublicUserDna = {
 
 describe("ProfileDnaCard", () => {
   it("полученная ДНК: вся карточка — ссылка на читательский билет", () => {
-    render(<ProfileDnaCard dna={dna} isOwner={false} />)
+    render(<MemoryRouter><Routes>
+      <Route path="/" element={<ProfileDnaCard dna={dna} isOwner={false} />} />
+      <Route path="/reading-dna" element={<h1>Билет</h1>} />
+    </Routes></MemoryRouter>)
 
     const link = screen.getByRole("link", { name: /Архивариус/ })
     expect(link).toHaveAttribute(
       "href",
       "/reading-dna?ticket=BS-7492-X",
     )
+    fireEvent.click(link)
+    expect(screen.getByRole("heading", { name: "Билет" })).toBeVisible()
   })
 
   it("у владельца карточка также ведёт на просмотр билета", () => {
-    render(<ProfileDnaCard dna={dna} isOwner={true} />)
+    renderWithClient(<ProfileDnaCard dna={dna} isOwner={true} />)
 
     const link = screen.getByRole("link", { name: /Архивариус/ })
     expect(link).toHaveAttribute(
@@ -46,7 +52,7 @@ describe("ProfileDnaCard", () => {
   })
 
   it("карточка показывает архетип, девиз и номер билета", () => {
-    render(<ProfileDnaCard dna={dna} isOwner={false} />)
+    renderWithClient(<ProfileDnaCard dna={dna} isOwner={false} />)
 
     expect(screen.getByText("Архивариус")).toBeInTheDocument()
     expect(screen.getByText(/Каждая книга — файл в каталоге/)).toBeInTheDocument()
@@ -54,7 +60,7 @@ describe("ProfileDnaCard", () => {
   })
 
   it("без ДНК у владельца — подзаголовок и CTA «Пройти тест» на /reading-dna", () => {
-    render(<ProfileDnaCard dna={null} isOwner />)
+    renderWithClient(<ProfileDnaCard dna={null} isOwner />)
 
     expect(screen.getByText("Литературный психотип, оси восприятия и совместимость")).toBeInTheDocument()
     expect(screen.getByText(/Вы ещё не прошли тест на читательский ДНК/)).toBeInTheDocument()

@@ -1,4 +1,5 @@
 import { ExternalLink } from "lucide-react"
+import { Link } from "react-router-dom"
 import type { PublicUserDna } from "@/lib/userApi"
 import type { DnaAxesData, DnaBookItemData } from "@/lib/readingDnaApi"
 import { ArchivalTicketCard } from "@/pages/ReadingDnaPage/components/ArchivalTicketCard"
@@ -43,9 +44,9 @@ export function ProfileDnaCard({
               Вы ещё не прошли тест на читательский ДНК. Пройдите 6 осей восприятия, найдите свой архетип и откройте литературных близнецов.
             </p>
             <div>
-              <a href="/reading-dna" className="btn pri" style={{ textDecoration: "none", display: "inline-flex" }}>
+              <Link to="/reading-dna" className="btn pri" style={{ textDecoration: "none", display: "inline-flex" }}>
                 Пройти тест
-              </a>
+              </Link>
             </div>
           </div>
         ) : (
@@ -66,13 +67,13 @@ export function ProfileDnaCard({
         <h2 className="h" style={{ margin: 0 }}>
           Читательский ДНК
         </h2>
-        <a href={ticketHref} className="profile-dna-card__export">
+        <Link to={ticketHref} className="profile-dna-card__export">
           <ExternalLink size={13} aria-hidden="true" />
           Экспорт карты
-        </a>
+        </Link>
       </div>
-      <a
-        href={ticketHref}
+      <Link
+        to={ticketHref}
         className="block transition-transform hover:scale-[1.01]"
         style={{ textDecoration: "none" }}
         aria-label={`${dna.archetypeName} #${dna.ticketNumber}`}
@@ -108,7 +109,7 @@ export function ProfileDnaCard({
             )}
           </div>
         )}
-      </a>
+      </Link>
     </section>
   )
 }

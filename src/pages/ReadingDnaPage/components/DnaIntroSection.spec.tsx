@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
+import { MemoryRouter } from "react-router-dom";
 import { DnaIntroSection } from "./DnaIntroSection";
 import type { DnaArchetypeCatalogItem } from "@/lib/readingDnaApi";
 
@@ -11,7 +12,7 @@ function renderWithClient(ui: React.ReactElement) {
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      {ui}
+      <MemoryRouter>{ui}</MemoryRouter>
     </QueryClientProvider>
   );
 }

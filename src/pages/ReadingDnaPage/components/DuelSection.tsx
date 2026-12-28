@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import {
@@ -804,15 +805,15 @@ export function DuelSection({
 
               {activeCelebritySlug && (
                 <div className="pt-2 border-t border-current/10 flex justify-end">
-                  <a
-                    href={`/celebrities/${activeCelebritySlug}`}
+                  <Link
+                    to={`/celebrities/${activeCelebritySlug}`}
                     className={`inline-flex items-center gap-1.5 text-xs font-semibold hover:underline ${
                       isDark ? "text-[#f3d999]" : "text-[#3b6ea8]"
                     }`}
                   >
                     <span>Открыть полку знаменитости</span>
                     <ExternalLink size={12} />
-                  </a>
+                  </Link>
                 </div>
               )}
             </div>

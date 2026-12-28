@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ExternalNewsItem } from "@/lib/externalNewsApi";
 
@@ -46,17 +47,25 @@ describe("TrendingNow", () => {
     vi.clearAllMocks();
   });
 
-  it("рендерит ссылку /community#news вместо кнопки", () => {
+  it("открывает раздел новостей через роутер, сохраняя якорь", () => {
     mockUseQuery.mockReturnValue({
       data: fakeNews,
       isLoading: false,
     });
 
-    render(<TrendingNow />);
+    function Community() {
+      return <span>{useLocation().hash}</span>;
+    }
+    render(<MemoryRouter><Routes>
+      <Route path="/" element={<TrendingNow />} />
+      <Route path="/community" element={<Community />} />
+    </Routes></MemoryRouter>);
 
     const link = screen.getByRole("link", { name: /все новости/i });
     expect(link).toBeInTheDocument();
     expect(link).toHaveAttribute("href", "/community#news");
+    fireEvent.click(link);
+    expect(screen.getByText("#news")).toBeVisible();
   });
 
   it("возвращает null при isLoading", () => {
@@ -85,7 +94,7 @@ describe("TrendingNow", () => {
       isLoading: false,
     });
 
-    render(<TrendingNow />);
+    render(<TrendingNow />, { wrapper: MemoryRouter });
     expect(screen.getByText("Сейчас обсуждают")).toBeInTheDocument();
   });
 
@@ -95,7 +104,7 @@ describe("TrendingNow", () => {
       isLoading: false,
     });
 
-    render(<TrendingNow />);
+    render(<TrendingNow />, { wrapper: MemoryRouter });
     expect(screen.getByText("Новость 1")).toBeInTheDocument();
     expect(screen.getByText("Новость 2")).toBeInTheDocument();
   });
@@ -106,7 +115,7 @@ describe("TrendingNow", () => {
       isLoading: false,
     });
 
-    render(<TrendingNow />);
+    render(<TrendingNow />, { wrapper: MemoryRouter });
 
     // В компоненте не должно быть <button>
     const buttons = screen.queryAllByRole("button");

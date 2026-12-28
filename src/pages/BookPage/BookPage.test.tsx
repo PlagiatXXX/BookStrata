@@ -1193,6 +1193,7 @@ describe("BookPage", () => {
     // Счётчик в кнопке = число своих списков, где книга уже лежит
     await userEvent.click(await screen.findByText("В тир-листах: 2"));
 
+    expect(screen.getByRole("link", { name: /Редактор тир-листов/ })).toHaveAttribute("href", "/templates");
     expect(await screen.findByText("Ряд: S")).toBeInTheDocument();
     expect(screen.getByText("Без ряда")).toBeInTheDocument();
 

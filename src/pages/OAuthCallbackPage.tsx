@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { refreshAccessToken } from "@/lib/authApi"
 import { StorageService } from "@/lib/storage"
 
@@ -44,7 +44,7 @@ export default function OAuthCallbackPage() {
           </div>
           <h2 className="text-lg font-semibold text-slate-800 mb-2">Ошибка входа</h2>
           <p className="text-sm text-slate-500 mb-4">{error}</p>
-          <a href="/auth" className="text-sm text-orange-500 hover:underline">Вернуться ко входу</a>
+          <Link to="/auth" className="text-sm text-orange-500 hover:underline">Вернуться ко входу</Link>
         </div>
       </div>
     )
