@@ -703,7 +703,7 @@ describe("BookPage", () => {
     expect(screen.getAllByText("И вот я снова в том лете")).toHaveLength(1);
   });
 
-  it("в рубрике «За страницами книги» можно поделиться фактом, источники скрыты", async () => {
+  it("в рубрике «За страницами книги» можно поделиться фактом и открыть его источник", async () => {
     mockedUseBook.mockReturnValue({
       data: bookPageData,
       isLoading: false,
@@ -714,8 +714,8 @@ describe("BookPage", () => {
 
     const facts = within(await screen.findByRole("region", { name: "За страницами книги" }));
     expect(facts.getByRole("button", { name: /Поделиться фактом/ })).toBeVisible();
-    expect(facts.queryByRole("button", { name: /Источник/ })).toBeNull();
-    expect(facts.queryByText(/Письма редактора/)).toBeNull();
+    await userEvent.click(facts.getByRole("button", { name: "Источник" }));
+    expect(screen.getByRole("link", { name: /Письма редактора/ })).toHaveAttribute("href", "https://example.com/letters");
   });
 
   it("всплывающего опроса о цели визита больше нет (§9.4)", async () => {

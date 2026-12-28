@@ -5,6 +5,7 @@ import {
   ComicPanel,
   ComicSectionTitle,
 } from "../ui/ComicPrimitives";
+import { ContextSources } from "../../ContextSources";
 import { FactShareButton } from "../../FactShareButton";
 import { factAnchor } from "../../factLinks";
 
@@ -67,12 +68,14 @@ export function ComicContextChain({
                 <p className="text-[13.5px] leading-relaxed text-(--bpc-body) wrap-break-word">
                   {item.text}
                 </p>
-                <FactShareButton
-                  className="self-end"
-                  variant="comic"
-                  factNumber={firstFactNumber + idx}
-                  anchorId={factAnchor(firstFactNumber + idx)}
-                />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <ContextSources sources={item.sources} variant="comic" />
+                  <FactShareButton
+                    variant="comic"
+                    factNumber={firstFactNumber + idx}
+                    anchorId={factAnchor(firstFactNumber + idx)}
+                  />
+                </div>
               </ComicPanel>
             );
           })}

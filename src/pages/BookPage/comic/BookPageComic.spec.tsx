@@ -579,12 +579,12 @@ describe("BookPageComic (Вариант B)", () => {
     expect(screen.getAllByText("Начните с первой части.")).toHaveLength(1);
   });
 
-  it("в «За страницами книги» оставляет возможность поделиться фактом и скрывает его источники", () => {
+  it("в «За страницами книги» позволяет поделиться фактом и посмотреть источник", async () => {
     renderComic(makeProps());
     const facts = within(screen.getByRole("region", { name: "За страницами книги" }));
     expect(facts.getByRole("button", { name: /Поделиться фактом/ })).toBeVisible();
-    expect(facts.queryByRole("button", { name: /Источник/ })).toBeNull();
-    expect(facts.queryByText(/История романа/)).toBeNull();
+    await userEvent.click(facts.getByRole("button", { name: "Источник" }));
+    expect(screen.getByRole("link", { name: /История романа/ })).toHaveAttribute("href", "https://example.com/history");
   });
 
   it("блок «Книга» в hero, остальные — в рубрике, цитата под рубрикой", () => {
