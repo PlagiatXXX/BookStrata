@@ -155,7 +155,7 @@ export function BookPageClassic({
       <Header showSearch={false} />
 
       <div className="book-page-content flex min-h-screen flex-col">
-        <main className="book-page-main mx-auto grid w-full flex-1 grid-cols-1 gap-y-5 pb-16 pt-24 md:gap-y-8 md:pt-28 lg:grid-cols-[clamp(200px,22vw,288px)_minmax(0,1fr)] lg:gap-x-10 xl:grid-cols-[clamp(220px,18vw,320px)_minmax(0,1fr)_280px] xl:grid-rows-[auto_auto_1fr]">
+        <main className="book-page-main mx-auto grid w-full flex-1 grid-cols-1 gap-y-5 pb-16 pt-24 md:gap-y-8 md:pt-28 lg:grid-cols-[clamp(200px,22vw,288px)_minmax(0,1fr)] lg:gap-x-10 xl:grid-cols-[clamp(220px,18vw,320px)_minmax(0,1fr)_248px] xl:grid-rows-[auto_auto_1fr]">
           {/* Кнопка «Назад» + крошки */}
           <div className="col-span-full flex items-center justify-between">
             <button
@@ -243,7 +243,7 @@ export function BookPageClassic({
                 <h1 className="bp-font-display text-[clamp(32px,4.2vw,56px)] font-bold leading-[1.08] tracking-[-0.5px] text-(--bp-on-surface)">
                   {book.title}
                 </h1>
-                <BookEdition info={book.editorialInfo} />
+                <BookEdition info={book.editorialInfo} publishedYear={book.publishedYear} />
                 {book.author && (
                   <h2 className="bp-font-headline mt-1 inline-block text-[28px] font-semibold leading-[34px] text-(--bp-primary)">
                     <BookAuthors book={book} author={author} className="underline-offset-4 hover:underline" />

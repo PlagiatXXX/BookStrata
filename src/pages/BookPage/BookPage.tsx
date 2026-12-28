@@ -152,6 +152,7 @@ export default function BookPage() {
 
   const bookJsonLd = buildBookJsonLd({
     ...book,
+    authorSlug: data.author?.slug,
     url: `${SITE_URL}/books/${canonicalSlug}`,
     comments: comments.items,
     characters,

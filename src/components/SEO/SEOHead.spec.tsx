@@ -57,6 +57,13 @@ describe("SEOHead", () => {
     expect(getPersonJsonLd()).toBeUndefined();
   });
 
+  it("различает страницу автора и самого автора, на которого ссылаются книги", () => {
+    render(<SEOHead title="Данте" url="/authors/dante" person={{ name: "Данте" }} />);
+    expect(getPersonJsonLd()?.["@id"]).toBe("https://bookstrata.ru/authors/dante#person");
+    const page = getJsonLdScripts().find((ld) => ld["@type"] === "WebPage");
+    expect(page?.["@id"]).toBe("https://bookstrata.ru/authors/dante");
+  });
+
   it("рендерит Person JSON-LD при передаче person", () => {
     render(
       <SEOHead

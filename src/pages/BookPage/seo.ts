@@ -2,7 +2,9 @@
 // Утилиты SEO для страницы книги: meta description и JSON-LD (Schema.org Book).
 // Вынесены в отдельный файл — react-refresh запрещает экспорт не-компонентов
 // из файлов компонентов.
-import type { BookComment, ReadingGuide } from "@/lib/bookApi";
+import { entityLink, seriesPosition } from "@/components/SEO/entities";
+import type { BookComment, BookPageData, ReadingGuide } from "@/lib/bookApi";
+import { editionPublisher, editorialAuthors } from "./bookCredits";
 
 /** Лимит длины meta description страницы книги (влезает в сниппет выдачи). */
 const DESCRIPTION_LIMIT = 160;
@@ -94,6 +96,34 @@ export function buildDescriptionSnippet(book: BookDescriptionInput): string {
   return `${prefix}${summary}`;
 }
 
+function uniqueLabels(values: (string | null | undefined)[]) {
+  return [...new Set(values.map((value) => value?.trim() ?? "").filter(Boolean))];
+}
+
+function people(names?: string[]) {
+  return uniqueLabels(names ?? []).map((name) => ({ "@type": "Person", name }));
+}
+
+type BookCredits = Pick<BookPageData["book"], "author" | "editorialInfo" | "authorLinks"> & {
+  /** Связь старой карточки без позиционного списка авторов. */
+  authorSlug?: string | null;
+  /** Канонический URL страницы книги. */
+  url: string;
+};
+
+function bookAuthorsJsonLd(book: BookCredits) {
+  if (!book.author?.trim() || book.editorialInfo?.anonymous) return [];
+  const linked = editorialAuthors(book);
+  const authors = linked?.length ? linked : [{ name: book.author, slug: book.authorSlug }];
+  return authors.filter(({ name }) => name.trim()).map(({ name, slug }) => ({
+    "@type": "Person",
+    name: name.trim(),
+    ...(slug?.trim()
+      ? entityLink(new URL(`/authors/${slug.trim()}`, book.url).href, "person")
+      : {}),
+  }));
+}
+
 /**
  * JSON-LD (Schema.org Book) для страницы книги.
  * aggregateRating намеренно НЕ размечаем (решение 14.08): редакторский
@@ -107,9 +137,8 @@ export function buildDescriptionSnippet(book: BookDescriptionInput): string {
  * НЕ добавляем: сгенерированный ИИ «отзыв организации» — триггер
  * спам-фильтров поисковиков на все rich-результаты сайта.
  */
-export function buildBookJsonLd(book: {
+export function buildBookJsonLd(book: BookCredits & {
   title: string;
-  author: string | null;
   coverImageUrl: string | null;
   /** OG-изображение книги 1200×630 (если сгенерировано) */
   ogImageUrl?: string | null;
@@ -121,8 +150,6 @@ export function buildBookJsonLd(book: {
   pageCount?: number | null;
   /** AI-паспорт «Гид по чтению» (Book.readingGuide), опционально */
   readingGuide?: ReadingGuide | null;
-  /** Канонический URL страницы книги (для url и mainEntityOfPage) */
-  url: string;
   /** Комментарии / мысли читателей для микроразметки Schema.org Comment */
   comments?: BookComment[] | null;
   /** Ключевые персонажи книги для микроразметки Schema.org Person */
@@ -134,13 +161,14 @@ export function buildBookJsonLd(book: {
 }): Record<string, unknown> {
   const guide = book.readingGuide ?? null;
 
-  const validChars = Array.from(
-    new Set(
-      (book.characters ?? [])
-        .map((c) => c.name?.trim())
-        .filter((name): name is string => Boolean(name)),
-    ),
-  );
+  const info = book.editorialInfo;
+  const alternateNames = uniqueLabels([info?.originalTitle, ...(info?.alternateTitles ?? [])])
+    .filter((name) => name !== book.title.trim());
+  const authors = bookAuthorsJsonLd(book);
+  const publisher = editionPublisher(info?.edition?.publisher);
+  const translators = people(info?.edition?.translators);
+  const illustrators = people(info?.edition?.illustrators);
+  const characters = people(book.characters?.map((character) => character.name));
 
   const activeComments = (book.comments ?? [])
     .filter((c) => !c.isDeleted && c.content?.trim())
@@ -202,10 +230,13 @@ export function buildBookJsonLd(book: {
   return {
     "@context": "https://schema.org",
     "@type": "Book",
+    ...entityLink(book.url, "book"),
     name: book.title,
-    ...(book.author
-      ? { author: { "@type": "Person", name: book.author } }
-      : {}),
+    ...(alternateNames.length ? { alternateName: alternateNames } : {}),
+    ...(authors.length ? { author: authors.length === 1 ? authors[0] : authors } : {}),
+    ...(publisher ? { publisher: { "@type": "Organization", name: publisher } } : {}),
+    ...(translators.length ? { translator: translators } : {}),
+    ...(illustrators.length ? { illustrator: illustrators } : {}),
     ...imageField,
     ...(enrichedDescription ? { description: enrichedDescription } : {}),
     ...(guide?.short_hook
@@ -221,19 +252,16 @@ export function buildBookJsonLd(book: {
       ? { numberOfPages: book.pageCount }
       : {}),
     inLanguage: "ru",
-    url: book.url,
     mainEntityOfPage: { "@type": "WebPage", "@id": book.url },
     ...(jsonLdComments ? { comment: jsonLdComments } : {}),
-    ...(validChars.length > 0
-      ? { character: validChars.map((name) => ({ "@type": "Person", name })) }
-      : {}),
+    ...(characters.length ? { character: characters } : {}),
     ...(book.series
       ? {
+          ...seriesPosition(book.seriesOrder),
           isPartOf: {
             "@type": "BookSeries",
             name: book.series.name,
-            url: `${new URL(book.url).origin}/series/${book.series.slug}`,
-            ...(book.seriesOrder != null ? { position: book.seriesOrder } : {}),
+            ...entityLink(new URL(`/series/${book.series.slug}`, book.url).href, "series"),
           },
         }
       : {}),

@@ -1,3 +1,4 @@
+import { entityLink, seriesPosition } from "@/components/SEO/entities";
 import type { SeriesDetail } from "@/lib/seriesApi";
 import { pluralize } from "@/lib/plural";
 import {
@@ -38,25 +39,31 @@ export function buildSeriesJsonLd(
     "@context": "https://schema.org",
     "@type": "BookSeries",
     name: series.name,
-    url,
+    ...entityLink(url, "series"),
     inLanguage: "ru",
     description,
     ...(stats.totalBooks > 0 ? { numberOfItems: stats.totalBooks } : {}),
     ...(stats.genres.length > 0 ? { genre: stats.genres } : {}),
     ...(heroCover ? { image: heroCover } : {}),
     ...(series.author
-      ? { author: { "@type": "Person", name: series.author.name } }
+      ? {
+          author: {
+            "@type": "Person",
+            name: series.author.name,
+            ...(series.author.slug
+              ? entityLink(`${SITE_URL}/authors/${series.author.slug}`, "person")
+              : {}),
+          },
+        }
       : {}),
     ...(series.books.length > 0
       ? {
-          hasPart: series.books.map((book, idx) => ({
+          // У цикла есть только общая строка имён. Авторов каждой книги указывает её карточка с тем же @id.
+          hasPart: series.books.map((book) => ({
             "@type": "Book",
-            position: book.seriesOrder ?? idx + 1,
+            ...seriesPosition(book.seriesOrder),
             name: book.title,
-            ...(book.slug ? { url: `${SITE_URL}/books/${book.slug}` } : {}),
-            ...(book.author
-              ? { author: { "@type": "Person", name: book.author } }
-              : {}),
+            ...(book.slug ? entityLink(`${SITE_URL}/books/${book.slug}`, "book") : {}),
             ...(book.publishedYear
               ? { datePublished: String(book.publishedYear) }
               : {}),

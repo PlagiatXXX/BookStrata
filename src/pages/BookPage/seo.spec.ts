@@ -13,6 +13,115 @@ const baseBook = {
   url: "https://bookstrata.ru/books/bozhestvennaya-komediya",
 };
 
+describe("buildBookJsonLd — сведения о книге", () => {
+  it("отличает книгу от её страницы и сохраняет старую карточку без дополнительных полей", () => {
+    const ld = buildBookJsonLd(baseBook);
+    expect(ld["@id"]).toBe("https://bookstrata.ru/books/bozhestvennaya-komediya#book");
+    expect(ld.mainEntityOfPage).toEqual({ "@type": "WebPage", "@id": baseBook.url });
+    expect(ld.author).toEqual({ "@type": "Person", name: "Данте Алигьери" });
+    for (const key of ["alternateName", "publisher", "translator", "illustrator"]) {
+      expect(ld).not.toHaveProperty(key);
+    }
+  });
+
+  it("перечисляет оригинальное и другие названия без повторов и основного названия", () => {
+    const ld = buildBookJsonLd({
+      ...baseBook,
+      editorialInfo: {
+        originalTitle: " La divina commedia ",
+        alternateTitles: ["Божественная комедия", "La divina commedia", "  ", "Комедия"],
+        edition: {},
+      },
+    });
+    expect(ld.alternateName).toEqual(["La divina commedia", "Комедия"]);
+  });
+
+  it("привязывает соавторов по исходной позиции, не перенося общую ссылку на первого", () => {
+    const ld = buildBookJsonLd({
+      ...baseBook,
+      url: "https://example.org/books/coauthors",
+      author: "Первый, Второй, Третий",
+      authorSlug: "legacy",
+      editorialInfo: { authorNames: [" Первый ", " ", "Второй", "Третий"], edition: {} },
+      authorLinks: [{ position: 3, slug: "third" }, { position: 2, slug: "second" }],
+    });
+    expect(ld.author).toEqual([
+      { "@type": "Person", name: "Первый" },
+      { "@type": "Person", name: "Второй", url: "https://example.org/authors/second", "@id": "https://example.org/authors/second#person" },
+      { "@type": "Person", name: "Третий", url: "https://example.org/authors/third", "@id": "https://example.org/authors/third#person" },
+    ]);
+  });
+
+  it("не выдаёт автора из старого поля за автора анонимной книги", () => {
+    const ld = buildBookJsonLd({
+      ...baseBook,
+      authorSlug: "dante",
+      editorialInfo: { anonymous: true, edition: {} },
+    });
+    expect(ld).not.toHaveProperty("author");
+  });
+
+  it("указывает издательство и участников издания, не заменяя год произведения", () => {
+    const ld = buildBookJsonLd({
+      ...baseBook,
+      editorialInfo: {
+        edition: {
+          year: 2022, publisher: " АСТ ",
+          translators: ["Анна Ли", " Елена Ли ", "Анна Ли"],
+          illustrators: [" ", "Гюстав Доре"],
+        },
+      },
+    });
+    expect(ld.publisher).toEqual({ "@type": "Organization", name: "АСТ" });
+    expect(ld.translator).toEqual([
+      { "@type": "Person", name: "Анна Ли" },
+      { "@type": "Person", name: "Елена Ли" },
+    ]);
+    expect(ld.illustrator).toEqual([{ "@type": "Person", name: "Гюстав Доре" }]);
+    expect(ld.datePublished).toBe("1321");
+  });
+
+  it("не размечает скрытый формат издания, пустые сведения или повтор основного названия", () => {
+    const ld = buildBookJsonLd({
+      ...baseBook,
+      author: "  ",
+      editorialInfo: {
+        originalTitle: "Божественная комедия",
+        edition: { publisher: " eBook ", translators: [" "], illustrators: [] },
+      },
+    });
+    for (const key of ["author", "alternateName", "publisher", "translator", "illustrator"]) {
+      expect(ld).not.toHaveProperty(key);
+    }
+  });
+});
+
+describe("buildBookJsonLd — цикл", () => {
+  const series = { name: "Ведьмак", slug: "vedmak" };
+  const book = { ...baseBook, title: "Меч Предназначения", url: "https://bookstrata.ru/books/mech-prednaznacheniya" };
+
+  it("указывает номер на книге, а не на цикле", () => {
+    const ld = buildBookJsonLd({ ...book, series, seriesOrder: 2 });
+    expect(ld.position).toBe(2);
+    expect(ld.isPartOf).toEqual({
+      "@type": "BookSeries",
+      "@id": "https://bookstrata.ru/series/vedmak#series",
+      url: "https://bookstrata.ru/series/vedmak",
+      name: "Ведьмак",
+    });
+  });
+
+  it("сохраняет нулевой номер и не округляет промежуточные книги", () => {
+    expect(buildBookJsonLd({ ...book, series, seriesOrder: 0 }).position).toBe(0);
+    expect(buildBookJsonLd({ ...book, series, seriesOrder: 1.5 }).position).toBe("1.5");
+  });
+
+  it("не указывает номер без цикла или без номера", () => {
+    expect(buildBookJsonLd({ ...book, seriesOrder: 5 })).not.toHaveProperty("position");
+    expect(buildBookJsonLd({ ...book, series })).not.toHaveProperty("position");
+  });
+});
+
 describe("buildBookJsonLd — character", () => {
   it("добавляет character: [{ '@type': 'Person', name }] при наличии персонажей", () => {
     const ld = buildBookJsonLd({

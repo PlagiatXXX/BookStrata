@@ -286,6 +286,19 @@ describe("BookPageComic (Вариант B)", () => {
     expect(screen.getByText('Соавтор').closest('a')).toBeNull();
   });
 
+  it.each([
+    [2015, 'Издательство: АСТ, 2022'],
+    [2022, 'Издательство: АСТ'],
+  ] as const)('показывает издание АСТ 2022 года без повтора года с обложки (%i)', (publishedYear, publisher) => {
+    const props = makeProps();
+    const editorialInfo = { edition: { publisher: 'АСТ', year: 2022 } };
+    const book = { ...props.data.book, publishedYear, editorialInfo };
+    renderComic({ ...props, data: { ...props.data, book } });
+    expect(screen.getByText(String(publishedYear))).toBeVisible();
+    expect(screen.getByText(publisher)).toBeInTheDocument();
+    expect(screen.queryByText(/Год издания:/)).not.toBeInTheDocument();
+  });
+
   it("рендерит смысловые блоки книги (bookInsights) как в варианте A", () => {
     renderComic(makeProps());
 

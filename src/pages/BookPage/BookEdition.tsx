@@ -1,25 +1,28 @@
 import type { BookPageData } from '@/lib/bookApi';
 import { Link } from 'react-router-dom';
+import { editionPublisher, editorialAuthors } from './bookCredits';
 
 export function BookAuthors({ book, author, className }: Pick<BookPageData, 'author' | 'book'> & { className: string }) {
-  const names = book.editorialInfo?.authorNames;
-  if (!names?.length) return author?.slug ? <Link className={className} to={`/authors/${author.slug}`}>{book.author}</Link> : book.author;
-  return names.map((name, i) => {
-    const slug = book.authorLinks?.find(link => link.position === i)?.slug;
+  const authors = editorialAuthors(book);
+  if (!authors?.length) return author?.slug ? <Link className={className} to={`/authors/${author.slug}`}>{book.author}</Link> : book.author;
+  return authors.map(({ name, slug }, i) => {
     return <span key={i}>{i > 0 && ', '}{slug ? <Link className={className} to={`/authors/${slug}`}>{name}</Link> : <span>{name}</span>}</span>;
   });
 }
 
-const BOOK_FORMAT = /^(?:e[ -]?book|print|audio(?:[ -]?book)?|аудио(?:\s*книга)?|(?:электронная|печатная|бумажная)(?:\s+книга)?)$/iu;
-
-export function BookEdition({ info }: { info: BookPageData['book']['editorialInfo'] }) {
+export function BookEdition({ info, publishedYear }: {
+  info: BookPageData['book']['editorialInfo'];
+  publishedYear: number | null;
+}) {
   if (!info) return null;
   const { edition } = info;
-  const publisher = edition.publisher?.trim();
+  const publisher = editionPublisher(edition.publisher);
+  const editionYear = edition.year === publishedYear ? null : edition.year;
   const details = [
     ['Другие названия', info.alternateTitles?.join(', ')], ['Публикация по частям', info.serialYears],
-    ['Первое отдельное издание', info.firstVolumeYear === edition.year ? null : info.firstVolumeYear],
-    ['Год издания', edition.year], ['Издательство', publisher && !BOOK_FORMAT.test(publisher) ? publisher : null],
+    publisher
+      ? ['Издательство', editionYear ? `${publisher}, ${editionYear}` : publisher]
+      : ['Год издания', editionYear],
     ['Перевод', edition.translators?.join(', ')], ['Иллюстрации', edition.illustrators?.join(', ')],
     ['Составители', edition.compilers?.join(', ')], ['Цикл в оригинале', info.originalSeriesName],
     ['Состав', info.contents?.map(t => t.year ? `${t.title} (${t.year})` : t.title).join('; ')],

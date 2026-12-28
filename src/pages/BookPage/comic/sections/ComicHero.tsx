@@ -103,7 +103,7 @@ export function ComicHero({
             <h1 className="bpc-font-comic bpc-shadow-title text-[clamp(28px,5.2vw,58px)] leading-[1.02] text-(--bpc-yellow) wrap-break-word mb-2">
               {book.title}
             </h1>
-            <BookEdition info={book.editorialInfo} />
+            <BookEdition info={book.editorialInfo} publishedYear={book.publishedYear} />
 
             {book.author && (
               <div className="bpc-font-comic text-xs sm:text-sm tracking-[0.12em] text-[#ff9dc0] mb-1.5">

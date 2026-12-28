@@ -1,6 +1,7 @@
 import { COMMUNITY_LINKS } from "@/lib/communityLinks";
 import { useEffect } from "react";
 import { Helmet } from "react-helmet-async";
+import { entityLink } from "./entities";
 
 const SITE_NAME = "BookStrata";
 const DEFAULT_DESC = "BookStrata — твоё книжное пространство. Создавайте тир-листы, ведите личную библиотеку, находите книги по вкусу с ИИ и делитесь впечатлениями.";
@@ -243,7 +244,7 @@ export function SEOHead({
         "@context": "https://schema.org",
         "@type": "Person",
         name: person.name,
-        url: pageUrl,
+        ...(url ? entityLink(pageUrl, "person") : { url: pageUrl }),
         image: person.image || imageUrl,
         description: person.description || description,
         ...(person.knowsAbout ? { knowsAbout: person.knowsAbout } : {}),
@@ -255,6 +256,7 @@ export function SEOHead({
   const webpageJsonLd = {
     "@context": "https://schema.org",
     "@type": "WebPage",
+    ...(url ? { "@id": pageUrl } : {}),
     name: pageTitle,
     description,
     url: pageUrl,

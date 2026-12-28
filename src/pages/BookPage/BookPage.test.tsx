@@ -239,6 +239,19 @@ describe("BookPage", () => {
     expect(screen.getByRole('link', { name: 'Второй' })).toHaveAttribute('href', '/authors/second');
   });
 
+  it.each([
+    [2015, 'Издательство: АСТ, 2022'],
+    [2022, 'Издательство: АСТ'],
+  ] as const)('показывает издание АСТ 2022 года без повтора года из шапки (%i)', (publishedYear, publisher) => {
+    const editorialInfo = { edition: { publisher: 'АСТ', year: 2022 } };
+    const book = { ...bookPageData.book, publishedYear, editorialInfo };
+    mockedUseBook.mockReturnValue({ data: { ...bookPageData, book }, isLoading: false, isError: false } as never);
+    renderPage();
+    expect(screen.getByText(String(publishedYear))).toBeVisible();
+    expect(screen.getByText(publisher)).toBeInTheDocument();
+    expect(screen.queryByText(/Год издания:/)).not.toBeInTheDocument();
+  });
+
   it("рендерит hero: название, автор, жанр, год, теги и блок рейтинга", async () => {
     mockedUseBook.mockReturnValue({
       data: bookPageData,
@@ -1231,6 +1244,25 @@ describe("BookPage", () => {
     ).toBe("Великий Гэтсби — Ф. Скотт Фицджеральд | BookStrata");
   });
 
+  it("связывает JSON-LD старой карточки со страницей автора по данным API", async () => {
+    mockedUseBook.mockReturnValue({ data: bookPageData, isLoading: false, isError: false } as never);
+    renderPage();
+
+    await waitFor(() => {
+      const books = Array.from(
+        document.querySelectorAll('script[type="application/ld+json"]'),
+        (script) => JSON.parse(script.textContent || "{}"),
+      ).filter((ld) => ld["@type"] === "Book");
+      expect(books).toHaveLength(1);
+      expect(books[0].author).toEqual({
+        "@type": "Person",
+        "@id": "https://bookstrata.ru/authors/f-skott-fitsdzherald#person",
+        url: "https://bookstrata.ru/authors/f-skott-fitsdzherald",
+        name: "Ф. Скотт Фицджеральд",
+      });
+    });
+  });
+
   it("meta description собирается из блоков страницы", async () => {
     mockedUseBook.mockReturnValue({
       data: bookPageData,
@@ -1736,6 +1768,7 @@ describe("BookPage: мобильная адаптивность действий
     expect(heroGrid).toHaveClass("lg:grid-cols-subgrid");
     expect(heroGrid!.parentElement).toHaveClass(
       "lg:grid-cols-[clamp(200px,22vw,288px)_minmax(0,1fr)]",
+      "xl:grid-cols-[clamp(220px,18vw,320px)_minmax(0,1fr)_248px]",
     );
     expect(heroGrid!.querySelector(".book-3d-parallax-inner")).toHaveClass("lg:w-full");
   });

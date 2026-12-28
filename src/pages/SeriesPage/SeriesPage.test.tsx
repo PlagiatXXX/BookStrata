@@ -116,11 +116,44 @@ describe("SeriesPage", () => {
   it("формирует валидный JSON-LD BookSeries с hasPart", () => {
     const ld = buildSeriesJsonLd(SAMPLE_SERIES, "https://cdn.example.com/1.jpg");
     expect(ld["@type"]).toBe("BookSeries");
+    expect(ld["@id"]).toBe("https://bookstrata.ru/series/vedmak#series");
+    expect(ld.author).toMatchObject({
+      "@id": "https://bookstrata.ru/authors/andzhej-sapkovskij#person",
+      url: "https://bookstrata.ru/authors/andzhej-sapkovskij",
+    });
     expect(ld.name).toBe("Ведьмак");
-    expect(Array.isArray(ld.hasPart)).toBe(true);
-    expect((ld.hasPart as Array<{ name: string }>)[0].name).toBe(
-      "Последнее желание",
-    );
+    expect(ld.hasPart).toMatchObject([
+      { "@id": "https://bookstrata.ru/books/poslednee-zhelanie#book", name: "Последнее желание", position: 1 },
+      { "@id": "https://bookstrata.ru/books/mech-prednaznacheniya#book", position: 2 },
+    ]);
+  });
+
+  it("не добавляет к связанной книге фиктивного автора из строки с именами соавторов", () => {
+    const ld = buildSeriesJsonLd({
+      ...SAMPLE_SERIES,
+      books: [{ ...SAMPLE_SERIES.books[0], author: "Первый, Второй" }],
+    }, null);
+    const [book] = ld.hasPart as Record<string, unknown>[];
+    expect(book["@id"]).toBe("https://bookstrata.ru/books/poslednee-zhelanie#book");
+    expect(book).not.toHaveProperty("author");
+    expect(ld.author).toMatchObject({ name: "Анджей Сапковский" });
+  });
+
+  it("не подменяет номер индексом в списке и не придумывает ссылки, если slug неизвестен", () => {
+    const ld = buildSeriesJsonLd({
+      ...SAMPLE_SERIES,
+      author: { id: 7, name: "Анджей Сапковский", slug: null },
+      books: [
+        { ...SAMPLE_SERIES.books[0], slug: null, seriesOrder: null },
+        { ...SAMPLE_SERIES.books[1], seriesOrder: 1.5 },
+      ],
+    }, null);
+    const books = ld.hasPart as Record<string, unknown>[];
+    expect(books[0]).not.toHaveProperty("position");
+    expect(books[0]).not.toHaveProperty("@id");
+    expect(books[0]).not.toHaveProperty("url");
+    expect(books[1].position).toBe("1.5");
+    expect(ld.author).toEqual({ "@type": "Person", name: "Анджей Сапковский" });
   });
 
   it("рендерит summary, возрастной рейтинг, бейджи характера, авто-лид, блок Reading DNA и FAQ", async () => {
