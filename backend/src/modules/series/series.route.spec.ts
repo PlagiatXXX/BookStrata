@@ -81,6 +81,34 @@ describe("series.route", () => {
     await app.close();
   });
 
+  it("POST /api/admin/series передаёт имя автора из паспорта только при явном создании пары", async () => {
+    serviceMock.findOrCreateSeriesByName.mockResolvedValue({ id: 7, authorId: 19 });
+    const app = await buildApp();
+    const res = await app.inject({
+      method: "POST", url: "/api/admin/series",
+      payload: { name: "Ночь дьявола", authorName: " Пенелопа Дуглас ", findOrCreate: true },
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().data).toMatchObject({ id: 7, authorId: 19 });
+    expect(serviceMock.findOrCreateSeriesByName).toHaveBeenCalledWith("Ночь дьявола", { name: "Пенелопа Дуглас" });
+    await app.close();
+  });
+
+  it.each([
+    { authorName: "Пенелопа Дуглас" },
+    { authorName: "Пенелопа Дуглас", authorId: 4, findOrCreate: true },
+    { authorName: "  ", findOrCreate: true },
+    { authorName: "Пенелопа\nДругой автор", findOrCreate: true },
+    { authorName: "Пенелопа Дуглас", findOrCreate: "false" },
+  ])("не создаёт записи при некорректных параметрах автора: %j", async payload => {
+    const app = await buildApp();
+    const res = await app.inject({ method: "POST", url: "/api/admin/series", payload: { name: "Цикл", ...payload } });
+    expect(res.statusCode).toBe(400);
+    expect(serviceMock.findOrCreateSeriesByName).not.toHaveBeenCalled();
+    expect(serviceMock.createSeries).not.toHaveBeenCalled();
+    await app.close();
+  });
+
   it("POST /api/admin/series поддерживает findOrCreate", async () => {
     serviceMock.findOrCreateSeriesByName.mockResolvedValue({
       id: 1,

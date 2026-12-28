@@ -12,11 +12,14 @@ const prismaMock = vi.hoisted(() => ({
   },
   author: {
     findUnique: vi.fn(),
+    findMany: vi.fn(),
+    create: vi.fn(),
   },
   book: {
     count: vi.fn(),
   },
   $queryRaw: vi.fn(),
+  $transaction: vi.fn(),
 }));
 
 vi.mock("../../lib/prisma.js", () => ({
@@ -42,6 +45,7 @@ import { ConflictError, NotFoundError } from "../../lib/errors.js";
 describe("series.service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    prismaMock.$transaction.mockReset().mockImplementation(fn => fn(prismaMock));
   });
 
   it("createSeries генерирует slug с разрешением коллизии (-2)", async () => {
@@ -86,6 +90,97 @@ describe("series.service", () => {
 
     expect(res).toEqual(existing);
     expect(prismaMock.series.create).not.toHaveBeenCalled();
+  });
+
+  it("создаёт отсутствующих автора и цикл с адресами в одной транзакции", async () => {
+    const author = { id: 19, name: 'Пенелопа Дуглас', slug: 'penelopa-duglas' };
+    const tx = {
+      $queryRaw: vi.fn(),
+      author: {
+        findMany: vi.fn().mockResolvedValue([]),
+        findUnique: vi.fn(async ({ where }) => where.id === 19 ? author : null),
+        create: vi.fn().mockResolvedValue(author),
+      },
+      series: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        findUnique: vi.fn().mockResolvedValue(null),
+        create: vi.fn(async ({ data }) => ({ ...data, id: 7, author })),
+      },
+    };
+    prismaMock.$transaction.mockImplementationOnce(fn => fn(tx));
+    const result = await findOrCreateSeriesByName('Ночь дьявола', { name: author.name });
+    expect(result).toMatchObject({ id: 7, authorId: 19, slug: expect.stringMatching(/^noch/) });
+    expect(tx.author.create).toHaveBeenCalledWith({ data: { name: author.name, slug: author.slug } });
+    expect(tx.series.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ authorId: 19 }) }));
+    expect(prismaMock.author.create).not.toHaveBeenCalled();
+    expect(prismaMock.series.create).not.toHaveBeenCalled();
+  });
+
+  it('переиспользует автора с другим написанием и его цикл при повторном запросе', async () => {
+    const author = { id: 19, name: 'Фёдор Достоевский', slug: 'fedor-dostoevskij' };
+    prismaMock.author.findMany.mockResolvedValue([author]);
+    prismaMock.author.findUnique.mockResolvedValue(author);
+    prismaMock.series.findFirst.mockImplementation(async ({ where }) => where.authorId === 19 ? { id: 7, authorId: 19 } : null);
+    const result = await findOrCreateSeriesByName('Цикл', { name: 'Федор Достоевский' });
+    expect(result).toMatchObject({ id: 7, authorId: 19 });
+    expect(prismaMock.author.create).not.toHaveBeenCalled();
+    expect(prismaMock.series.create).not.toHaveBeenCalled();
+  });
+
+  it('при нескольких совпадениях по нормализованному имени требует ручного выбора', async () => {
+    prismaMock.author.findMany.mockResolvedValue([{ id: 5, name: 'А. С. Пушкин' }, { id: 8, name: 'А.С.Пушкин' }]);
+    await expect(findOrCreateSeriesByName('Сказки', { name: 'А.С. Пушкин' })).rejects.toThrow(ConflictError);
+    expect(prismaMock.author.create).not.toHaveBeenCalled();
+    expect(prismaMock.series.create).not.toHaveBeenCalled();
+  });
+
+  it('просит повторить поиск пары, если после пустой выдачи появился одноимённый цикл другого автора', async () => {
+    const author = { id: 19, name: 'Пенелопа Дуглас', slug: 'penelopa-duglas' };
+    prismaMock.author.findMany.mockResolvedValue([author]);
+    prismaMock.author.findUnique.mockResolvedValue(author);
+    prismaMock.series.findFirst.mockImplementation(async ({ where }) =>
+      where.authorId === 19 ? null : { id: 8, name: 'Ночь дьявола', authorId: 42 });
+    prismaMock.series.findUnique.mockResolvedValue(null);
+    prismaMock.series.create.mockResolvedValue({ id: 9, authorId: 19 });
+    await expect(findOrCreateSeriesByName('Ночь дьявола', { name: author.name })).rejects.toThrow(ConflictError);
+    expect(prismaMock.series.create).not.toHaveBeenCalled();
+  });
+
+  it("при создании с автором не подставляет одноимённый цикл другого автора", async () => {
+    prismaMock.series.findFirst.mockImplementation(async ({ where }: { where: { authorId?: number } }) =>
+      where.authorId === 7 ? null : { id: 1, authorId: 9 });
+    prismaMock.author.findUnique.mockResolvedValue({ id: 7 });
+    prismaMock.series.findUnique.mockResolvedValue(null);
+    prismaMock.series.create.mockResolvedValue({ id: 2, name: 'Башня', slug: 'bashnya', authorId: 7 });
+    expect(await findOrCreateSeriesByName('Башня', 7)).toMatchObject({ id: 2, authorId: 7 });
+  });
+
+  it('два параллельных создания цикла одного автора возвращают одну запись', async () => {
+    const saved: { id: number; slug: string }[] = [];
+    // Отдельные транзакции ждут друг друга только при захвате одной и той же блокировки.
+    const locks = new Map<string, Promise<void>>();
+    prismaMock.$transaction.mockImplementation(async fn => {
+      let unlock: (() => void) | undefined;
+      const tx = { ...prismaMock, $queryRaw: async (sql: TemplateStringsArray, key: string) => {
+        if (!sql.join('').includes('pg_advisory_xact_lock')) return [];
+        const previous = locks.get(key.toLowerCase());
+        locks.set(key.toLowerCase(), new Promise<void>(done => { unlock = done; }));
+        await previous;
+        return [];
+      } };
+      try { return await fn(tx); } finally { unlock?.(); }
+    });
+    prismaMock.series.findFirst.mockImplementation(async () => saved[0] ?? null);
+    prismaMock.author.findUnique.mockResolvedValue({ id: 7 });
+    prismaMock.series.findUnique.mockImplementation(async ({ where }) => saved.find(row => row.slug === where.slug) ?? null);
+    prismaMock.series.create.mockImplementation(async ({ data }) => {
+      const record = { ...data, id: saved.length + 1 };
+      saved.push(record);
+      return record;
+    });
+    const [a, b] = await Promise.all([findOrCreateSeriesByName(' Дюна ', 7), findOrCreateSeriesByName('дюна', 7)]);
+    expect(a.id).toBe(b.id);
+    expect(saved).toHaveLength(1);
   });
 
   it("updateSeries обновляет название без изменения slug", async () => {

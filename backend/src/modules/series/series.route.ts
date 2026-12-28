@@ -16,9 +16,9 @@ import {
   updateSeries,
 } from "./series.service.js";
 import {
+  createSeriesRequestSchema,
   listSeriesQuerySchema,
   publicListSeriesQuerySchema,
-  type CreateSeriesInput,
   type UpdateSeriesInput,
 } from "./series.schema.js";
 
@@ -62,12 +62,15 @@ export const adminSeriesRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // POST /api/admin/series — создать цикл (или findOrCreate при inline-вводе)
-  fastify.post<{
-    Body: CreateSeriesInput & { findOrCreate?: boolean };
-  }>("/", async (request, reply) => {
-    const { findOrCreate, ...payload } = request.body ?? ({} as CreateSeriesInput);
+  fastify.post("/", async (request, reply) => {
+    const parsed = createSeriesRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      const message = parsed.error.issues[0]?.message ?? "Некорректные данные цикла";
+      return reply.code(400).send(createApiError(ErrorCodes.VALIDATION_ERROR, message));
+    }
+    const { findOrCreate, authorName, ...payload } = parsed.data;
     const series = findOrCreate
-      ? await findOrCreateSeriesByName(payload.name ?? "", payload.authorId)
+      ? await findOrCreateSeriesByName(payload.name, authorName ? { name: authorName } : payload.authorId)
       : await createSeries(payload);
     return reply.code(201).send(createSuccessResponse(series));
   });

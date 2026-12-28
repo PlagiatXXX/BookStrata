@@ -24,6 +24,16 @@ export const createSeriesSchema = z.object({
 
 export const updateSeriesSchema = createSeriesSchema.partial();
 
+// Создание автора разрешено только при явном запросе из паспорта, не при PATCH цикла.
+export const createSeriesRequestSchema = createSeriesSchema.extend({
+  findOrCreate: z.boolean().optional(),
+  authorName: z.string().trim().min(1, 'Укажите имя автора').max(100)
+    .regex(/^[^«»\r\n]+$/, 'Укажите имя одного автора').optional(),
+}).refine(
+  ({ authorName, authorId, findOrCreate }) => authorName === undefined || (findOrCreate && authorId == null),
+  { message: 'Для создания автора укажите только его имя и включите поиск цикла' },
+);
+
 export const listSeriesQuerySchema = z.object({
   q: z.string().trim().max(200).optional(),
   page: z.coerce.number().int().min(1).default(1),

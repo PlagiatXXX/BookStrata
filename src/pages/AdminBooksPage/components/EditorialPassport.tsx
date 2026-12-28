@@ -2,6 +2,7 @@ import { ImagePlus } from "lucide-react";
 import type { EditorialPayload } from "@/lib/adminBooksApi";
 import { lines, numberOrNull } from "../editorial/fields";
 import { control, Field, More, pair, secondary } from "./EditorialControls";
+import { EditorialSeries } from './EditorialMatching';
 import { ratingIdentity } from '../../../../backend/src/shared/editorial/ratings';
 
 interface Props {
@@ -110,6 +111,7 @@ export function EditorialPassport({ data, change, upload }: Props) {
             <Field label="Цикл" path="book.series.name" value={book.series?.name} onChange={name => update({ series: { ...book.series, id: null, name } })} />
             <Field label="Номер в цикле" path="book.series.number" type="number" value={book.series?.number} onChange={v => update({ series: { ...book.series, number: numberOrNull(v) } })} />
           </div>
+          <EditorialSeries key={book.series?.name} book={book} change={change} />
           <Field label="Теги" hint="По одному на строку" path="book.tags" rows={3} value={book.tags?.join("\n")} onChange={v => update({ tags: lines(v) })} />
           <Field label="Адрес книги (slug)" path="book.slug" value={book.slug} onChange={slug => update({ slug })} />
         </More>

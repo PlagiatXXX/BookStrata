@@ -1,8 +1,8 @@
 import { useId } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listAdminAuthors } from "@/lib/adminAuthorsApi";
 import { searchAdminCharacters } from "@/lib/adminBooksApi";
-import { listAdminSeries } from "@/lib/seriesApi";
+import { createAdminSeries, listAdminSeries } from "@/lib/seriesApi";
 
 export type CatalogKind = "author" | "series" | "character";
 
@@ -11,6 +11,7 @@ interface Candidate {
   name: string;
   details: string;
   href?: string;
+  authorId?: number | null;
 }
 
 async function search(kind: CatalogKind, q: string, page: number): Promise<{ items: Candidate[]; more: boolean }> {
@@ -27,7 +28,7 @@ async function search(kind: CatalogKind, q: string, page: number): Promise<{ ite
   if (kind === "series") {
     const { items, total, limit } = await listAdminSeries({ q, page });
     return {
-      items: items.map(({ id, name, slug, author, description }) => ({ id, name,
+      items: items.map(({ id, name, slug, author, authorId, description }) => ({ id, name, authorId,
         details: [author?.name, description].filter(Boolean).join(" · "),
         href: slug ? `/series/${encodeURIComponent(slug)}` : undefined,
       })),
@@ -44,12 +45,35 @@ async function search(kind: CatalogKind, q: string, page: number): Promise<{ ite
 }
 
 // Результаты монтируются только по команде. Поиск может содержать служебное имя.
-export function useEditorialMatching(kind: CatalogKind, q: string, page: number) {
+export function useEditorialMatching(kind: CatalogKind, q: string, page: number, enabled = true) {
   const scope = useId();
   return useQuery({
     queryKey: ["editorial-matching", scope, kind, q, page],
-    queryFn: () => search(kind, q, page),
+    queryFn: () => search(kind, q, page), enabled,
     gcTime: 0, retry: false, networkMode: "always",
     refetchOnReconnect: false, refetchOnWindowFocus: false,
+  });
+}
+
+export const createSeriesKey = ['editorial-create-series'];
+
+type SeriesInput = { name: string } & ({ authorId: number | null } | { authorName: string });
+
+export function useCreateEditorialSeries() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: createSeriesKey, retry: false, networkMode: 'always', gcTime: 0,
+    mutationFn: async (input: SeriesInput) => {
+      const series = await createAdminSeries({ ...input, findOrCreate: true });
+      if ('authorName' in input && !series.authorId) {
+        throw new Error('Сервер не вернул автора цикла. Проверьте записи в каталоге.');
+      }
+      return series;
+    },
+    onSuccess: (_, input) => {
+      void client.invalidateQueries({ queryKey: ['admin', 'series'] });
+      if ('authorName' in input) void client.invalidateQueries({ queryKey: ['admin', 'authors'] });
+      void client.invalidateQueries({ queryKey: ['editorial-matching'], refetchType: 'none' });
+    },
   });
 }

@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { isPrismaP2002 } from "../../lib/slug.js";
 import { ConflictError, NotFoundError } from "../../lib/errors.js";
+import { createAuthorService, normalizeAuthorName } from "../authors/authors.service.js";
 import {
   createSeriesSchema,
   updateSeriesSchema,
@@ -177,11 +178,11 @@ function formatSeriesBook(raw: RawSeriesBook) {
   };
 }
 
-async function findAvailableSlug(baseName: string): Promise<string> {
+async function findAvailableSlug(baseName: string, db: Prisma.TransactionClient): Promise<string> {
   const slugBase = slugifySeriesName(baseName);
   for (let attempt = 1; attempt <= 20; attempt++) {
     const candidate = attempt === 1 ? slugBase : `${slugBase}-${attempt}`;
-    const existing = await prisma.series.findUnique({
+    const existing = await db.series.findUnique({
       where: { slug: candidate },
       select: { id: true },
     });
@@ -190,9 +191,9 @@ async function findAvailableSlug(baseName: string): Promise<string> {
   return `${slugBase}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-async function assertAuthorExists(authorId: number | null | undefined) {
+async function assertAuthorExists(authorId: number | null | undefined, db: Prisma.TransactionClient = prisma) {
   if (authorId == null) return;
-  const author = await prisma.author.findUnique({
+  const author = await db.author.findUnique({
     where: { id: authorId },
     select: { id: true },
   });
@@ -201,55 +202,68 @@ async function assertAuthorExists(authorId: number | null | undefined) {
   }
 }
 
-export async function createSeries(rawInput: CreateSeriesInput) {
-  const input = createSeriesSchema.parse(rawInput);
-  await assertAuthorExists(input.authorId);
+async function insertSeries(db: Prisma.TransactionClient, input: CreateSeriesInput) {
+  await assertAuthorExists(input.authorId, db);
+  const slug = await findAvailableSlug(input.name, db);
+  return db.series.create({
+    data: {
+      name: input.name, slug, description: input.description?.trim() || null,
+      coverImageUrl: input.coverImageUrl?.trim() || null, authorId: input.authorId ?? null,
+    },
+    include: {
+      author: { select: SERIES_AUTHOR_SELECT },
+      _count: { select: { books: true } },
+    },
+  });
+}
 
-  const normalizedDescription = input.description?.trim() || null;
-  const normalizedCover = input.coverImageUrl?.trim() || null;
-
+// После конфликта уникальности PostgreSQL требует повторить всю транзакцию.
+async function retrySeriesSlug<T>(write: () => Promise<T>) {
   for (let retry = 0; retry < 5; retry++) {
-    const slug = await findAvailableSlug(input.name);
     try {
-      return await prisma.series.create({
-        data: {
-          name: input.name,
-          slug,
-          description: normalizedDescription,
-          coverImageUrl: normalizedCover,
-          authorId: input.authorId ?? null,
-        },
-        include: {
-          author: { select: SERIES_AUTHOR_SELECT },
-          _count: { select: { books: true } },
-        },
-      });
+      return await write();
     } catch (error) {
-      if (isPrismaP2002(error) && retry < 4) {
-        continue;
-      }
-      throw error;
+      if (!isPrismaP2002(error)) throw error;
     }
   }
 
   throw new ConflictError("Не удалось сгенерировать уникальный slug для цикла");
 }
 
+export async function createSeries(rawInput: CreateSeriesInput) {
+  const input = createSeriesSchema.parse(rawInput);
+  return retrySeriesSlug(() => insertSeries(prisma, input));
+}
+
 export async function findOrCreateSeriesByName(
   name: string,
-  authorId?: number | null,
+  author?: number | null | { name: string },
 ) {
-  const trimmed = name.trim();
-  const existing = await prisma.series.findFirst({
-    where: { name: { equals: trimmed, mode: "insensitive" } },
-    include: {
-      author: { select: SERIES_AUTHOR_SELECT },
-      _count: { select: { books: true } },
-    },
-  });
-  if (existing) return existing;
-
-  return createSeries({ name: trimmed, authorId: authorId ?? null });
+  const byName = author != null && typeof author === 'object';
+  const input = createSeriesSchema.parse({ name, authorId: byName ? null : author });
+  return retrySeriesSlug(() => prisma.$transaction(async tx => {
+    let authorId = input.authorId;
+    if (byName) {
+      // Два редактора могут создавать разные циклы ещё не заведённого автора.
+      const authorKey = `author:${normalizeAuthorName(author.name)}`;
+      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${authorKey}, 0))`;
+      const found = await createAuthorService(tx).findOrCreate(author.name, { requireUnique: true });
+      authorId = found.id;
+    }
+    // До подтверждения автора важны все совпадения по названию, в том числе у других авторов.
+    const key = `series:${input.name}`;
+    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(lower(${key}), 0))`;
+    const seriesName = { equals: input.name, mode: 'insensitive' as const };
+    const existing = await tx.series.findFirst({
+      where: { name: seriesName, authorId },
+      include: { author: { select: SERIES_AUTHOR_SELECT }, _count: { select: { books: true } } },
+    });
+    if (existing) return existing;
+    if (byName && await tx.series.findFirst({ where: { name: seriesName }, select: { id: true } })) {
+      throw new ConflictError('В каталоге уже есть цикл с таким названием. Повторите поиск и проверьте автора.');
+    }
+    return insertSeries(tx, { ...input, authorId });
+  }, { isolationLevel: 'ReadCommitted' }));
 }
 
 export async function updateSeries(id: number, rawInput: UpdateSeriesInput) {

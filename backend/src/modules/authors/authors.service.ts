@@ -1,8 +1,8 @@
 // backend/src/modules/authors/authors.service.ts
-import { ValidationError } from "../../lib/errors.js";
+import { ConflictError, ValidationError } from "../../lib/errors.js";
 import { createLogger } from "../../lib/logger.js";
 import { slugify } from "../../utils/slugify.js";
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import type { AuthorBookDto, AuthorPageData } from "./authors.schema.js";
 
 const logger = createLogger("Authors", { color: "cyan" });
@@ -128,16 +128,17 @@ function collectAdaptationFacts(
 }
 
 
-export function createAuthorService(prisma: PrismaClient) {
+export function createAuthorService(prisma: Prisma.TransactionClient) {
   /**
    * Найти автора по точному имени (case-insensitive), затем fallback по
    * нормализованному имени (ё→е, пробелы в инициалах).
    */
-  const findByName = async (name: string): Promise<AuthorResult | null> => {
+  const findByName = async (name: string, options?: { requireUnique: boolean }): Promise<AuthorResult | null> => {
     const trimmed = name.trim();
     if (!trimmed) return null;
 
-    const exact = await prisma.author.findFirst({
+    // Для привязки из паспорта нужно исключить совпадения и в других написаниях.
+    const exact = options?.requireUnique ? null : await prisma.author.findFirst({
       where: {
         name: { equals: trimmed, mode: "insensitive" },
       },
@@ -163,7 +164,11 @@ export function createAuthorService(prisma: PrismaClient) {
             select: { id: true, name: true },
           })) ?? [])
         : [];
-    const matched = candidates.find((a) => normalizeAuthorName(a.name) === normTarget);
+    const matches = candidates.filter((a) => normalizeAuthorName(a.name) === normTarget);
+    if (options?.requireUnique && matches.length > 1) {
+      throw new ConflictError('Найдено несколько авторов. Выберите автора в разделе «Сопоставление с каталогом».');
+    }
+    const [matched] = matches;
     if (!matched) return null;
 
     const author = await prisma.author.findUnique({
@@ -186,14 +191,14 @@ export function createAuthorService(prisma: PrismaClient) {
    * Если автор с таким именем уже существует (case-insensitive) — возвращаем его.
    * Если нет — создаём нового с транслитерированным slug.
    */
-  const findOrCreate = async (name: string): Promise<AuthorResult> => {
+  const findOrCreate = async (name: string, options?: { requireUnique: boolean }): Promise<AuthorResult> => {
     const trimmed = name.trim();
     if (!trimmed) {
       throw new ValidationError("Author name cannot be empty");
     }
 
     // Пробуем найти существующего
-    const existing = await findByName(trimmed);
+    const existing = await findByName(trimmed, options);
     if (existing) {
       logger.debug(`Found existing author: "${trimmed}" (id=${existing.id})`);
       return existing;

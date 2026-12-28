@@ -96,6 +96,7 @@ export interface CreateSeriesPayload {
   description?: string | null;
   coverImageUrl?: string | null;
   authorId?: number | null;
+  authorName?: string;
   findOrCreate?: boolean;
 }
 
