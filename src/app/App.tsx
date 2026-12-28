@@ -14,7 +14,7 @@ import { PromptSurface } from "@/prompts/PromptSurface";
 import { usePromptOrchestrator } from "@/prompts/PromptProvider";
 import { restoreBookReturnScroll } from "@/utils/bookNavigation";
 import { AppProviders } from "./AppProviders";
-import { getWaveLoadingHold, subscribeToWaveLoading, wavePageReady } from "@/ui/navigationWave/wave";
+import { NAV_WAVE_ENABLED, getWaveLoadingHold, subscribeToWaveLoading, wavePageReady } from "@/ui/navigationWave/wave";
 import "../styles/sileo-custom.css";
 
 function WaveCommit({ pathname, loading = false }: { pathname: string; loading?: boolean }) {
@@ -39,8 +39,8 @@ function AppShellInner() {
   useAnalyticsTracker();
   usePresence({ pathname, userId: user?.userId, isAuthLoading });
 
-  const page = <main><Outlet />{import.meta.env.DEV && <WaveCommit pathname={pathname} />}</main>;
-  const loading = <><RouteLoadingFallback />{import.meta.env.DEV && <WaveCommit pathname={pathname} loading />}</>;
+  const page = <main><Outlet />{NAV_WAVE_ENABLED && <WaveCommit pathname={pathname} />}</main>;
+  const loading = <><RouteLoadingFallback />{NAV_WAVE_ENABLED && <WaveCommit pathname={pathname} loading />}</>;
   return (
     <>
       {hasLandingSnapshot && pathname === "/" ? page : (

@@ -1,6 +1,8 @@
 import { prepareDust } from "./particles";
 import waveCss from "./wave.css?inline";
 
+export const NAV_WAVE_ENABLED = import.meta.env.VITE_NAV_WAVE !== "0";
+
 const DURATION = 600;
 const COMMIT_LIMIT = 250;
 // Холодный чанк может успеть отрисоваться после задержки Suspense (~300 мс).
@@ -31,7 +33,7 @@ export function wavePageReady(path: string, loading = false) {
 
 /** true — навигация передана браузеру. navigate возвращает false, если нового кадра не будет. */
 export function startWave(event: MouseEvent, navigate: () => boolean | void, onCancel?: () => void): boolean {
-  if (!import.meta.env.DEV || import.meta.env.VITE_NAV_WAVE === "0") return false;
+  if (!NAV_WAVE_ENABLED) return false;
   active?.stop();
   if (!document.startViewTransition || !event.detail || event.button !== 0 ||
       event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||

@@ -60,8 +60,24 @@ describe("Волна навигации — жизненный цикл", () => 
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     if (original) Object.defineProperty(document, "startViewTransition", original);
     else Reflect.deleteProperty(document, "startViewTransition");
+  });
+
+  it.each([
+    { flag: undefined, enabled: true },
+    { flag: "1", enabled: true },
+    { flag: "0", enabled: false },
+  ])("в production при VITE_NAV_WAVE=$flag запуск волны: $enabled", async ({ flag, enabled }) => {
+    vi.stubEnv("DEV", false);
+    vi.stubEnv("PROD", true);
+    vi.stubEnv("VITE_NAV_WAVE", flag);
+    vi.resetModules();
+    const wave = await import("./wave");
+
+    expect(wave.startWave(click(), vi.fn())).toBe(enabled);
+    expect(transition).toHaveBeenCalledTimes(enabled ? 1 : 0);
   });
 
   it.each([
