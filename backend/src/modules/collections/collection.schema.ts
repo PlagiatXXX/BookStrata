@@ -50,72 +50,6 @@ export const updateCollectionSchema = createCollectionSchema.partial();
 export type CreateCollectionInput = z.infer<typeof createCollectionSchema>;
 export type UpdateCollectionInput = z.infer<typeof updateCollectionSchema>;
 
-// --- JSON схемы для Swagger ---
-
-export const createCollectionJsonSchema = {
-  description: "Create a new collection",
-  tags: ["Collections"],
-  body: {
-    type: "object",
-    required: ["title", "type"],
-    properties: {
-      title: { type: "string", maxLength: 255 },
-      type: { type: "string", enum: ["curated", "literary"] },
-      content: { type: "string" },
-      excerpt: { type: "string", maxLength: 300 },
-      coverImageUrl: { type: "string" },
-      categoryId: { type: "string" },
-      bookCovers: { type: "array", items: { type: "string" } },
-      tags: { type: "array", items: { type: "string" } },
-      isPublished: { type: "boolean" },
-      order: { type: "integer" },
-      theme: { type: "string", nullable: true },
-    },
-  },
-  // response-блок сознательно убран: реальный ответ — { data: collection } c полным
-  // набором полей, объявлять частичную форму нельзя — fast-json-stringify вырежет остальные
-  // (ловушка того же класса, что register в auth 11.10.2026)
-};
-
-export const getCollectionsJsonSchema = {
-  description: "Get all collections (published or all for admin)",
-  tags: ["Collections"],
-  querystring: {
-    type: "object",
-    properties: {
-      type: { type: "string", enum: ["curated", "literary"] },
-      categoryId: { type: "string" },
-      isPublished: { type: "string" },
-      page: { type: "string", default: "1" },
-      pageSize: { type: "string", default: "50" },
-    },
-  },
-};
-
-export const getCollectionBySlugJsonSchema = {
-  description: "Get a collection by slug",
-  tags: ["Collections"],
-  params: {
-    type: "object",
-    required: ["slug"],
-    properties: {
-      slug: { type: "string" },
-    },
-  },
-};
-
-export const updateCollectionJsonSchema = {
-  description: "Update a collection",
-  tags: ["Collections"],
-  params: {
-    type: "object",
-    required: ["id"],
-    properties: {
-      id: { type: "integer" },
-    },
-  },
-};
-
 export const parseUrlSchema = z.object({
   url: z.string().url("Некорректный URL"),
 });
@@ -129,15 +63,3 @@ export const matchBookSchema = z.object({
 });
 
 export type MatchBookInput = z.infer<typeof matchBookSchema>;
-
-export const deleteCollectionJsonSchema = {
-  description: "Delete a collection",
-  tags: ["Collections"],
-  params: {
-    type: "object",
-    required: ["id"],
-    properties: {
-      id: { type: "integer" },
-    },
-  },
-};

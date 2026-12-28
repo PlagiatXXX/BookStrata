@@ -44,8 +44,3 @@ export function setCachedResponse(
   })
   logger.info('Cache set', { key: key.slice(0, 8) })
 }
-
-export function clearCache(): void {
-  memoryCache.clear()
-  logger.info('Cache cleared')
-}

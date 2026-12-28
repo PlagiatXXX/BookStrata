@@ -237,9 +237,5 @@ export const archetypeCatalogItemSchema = z.object({
 
 export type ArchetypeCatalogItem = z.infer<typeof archetypeCatalogItemSchema>;
 
-export const dnaArchetypesResponseSchema = z.object({
-  archetypes: z.array(archetypeCatalogItemSchema),
-});
-
 
 export type ReadingDnaResponse = z.infer<typeof readingDnaResponseSchema>;

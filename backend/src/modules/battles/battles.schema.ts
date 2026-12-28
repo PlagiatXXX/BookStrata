@@ -87,11 +87,6 @@ export const applyToBattleSchema = {
   },
 };
 
-export const reviewApplicationParamsSchema = z.object({
-  id: z.string(),
-  applicationId: z.coerce.number(),
-});
-
 export const reviewApplicationBodySchema = z.object({
   status: z.enum(['approved', 'rejected']),
 });

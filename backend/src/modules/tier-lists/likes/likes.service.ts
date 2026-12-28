@@ -110,12 +110,3 @@ export async function getLikesWithStatus(tierListId: string, userId?: number) {
     isLiked: !!(tierList as unknown as { likes: { id: number }[] }).likes?.length,
   };
 }
-
-// Получить все ID лайкнутых тир-листов пользователя
-export async function getLikedTierListIds(userId: number) {
-  const likes = await prisma.tierListLike.findMany({
-    where: { userId },
-    select: { tierListId: true },
-  });
-  return likes.map((like) => like.tierListId);
-}

@@ -79,10 +79,3 @@ export class RateLimitError extends AppError {
     super(429, ErrorCodes.RATE_LIMIT_EXCEEDED, message);
   }
 }
-
-// ─── Хелпер для проверки типа ───────────────────────────────────
-
-/** Проверяет, является ли ошибка типизированной ошибкой приложения */
-export function isAppError(error: unknown): error is AppError {
-  return error instanceof AppError;
-}

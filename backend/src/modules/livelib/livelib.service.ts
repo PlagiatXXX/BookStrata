@@ -1,4 +1,3 @@
-import * as cheerio from "cheerio";
 import { createLogger } from "../../lib/logger.js";
 import {
   getFromCache,
@@ -16,73 +15,6 @@ const CACHE_TTL = 300;
 const MAX_PAGES_PER_LIST = 50; // до ~1000 книг на список
 const PAGE_ATTEMPTS = 2;
 const PAGE_RETRY_DELAY_MS = 400;
-
-/**
- * @deprecated LiveLib перешёл на Next.js SPA — данные больше не в HTML.
- * Оставлено для обратной совместимости тестов.
- */
-export interface LiveLibBookRaw {
-  title: string;
-  author: string;
-  coverImageUrl: string | null;
-  liveLibUrl: string;
-}
-
-/**
- * @deprecated LiveLib перешёл на Next.js SPA — используется RSC payload.
- * Оставлено для обратной совместимости тестов.
- */
-export function extractBooksFromHtml(html: string): LiveLibBookRaw[] {
-  const $ = cheerio.load(html);
-
-  const books: LiveLibBookRaw[] = [];
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  function extractCover($el: cheerio.Cheerio<any>): string | null {
-    const $img = $el.find("img");
-    const pagespeedLazy = $img.attr("data-pagespeed-lazy-src");
-    if (pagespeedLazy) return pagespeedLazy;
-    const dataSrc = $img.attr("data-src");
-    if (dataSrc) return dataSrc;
-    const style = $el.attr("style") || "";
-    const match = style.match(/url\(([^)]+)\)/);
-    if (match?.[1]) return match[1];
-    const src = $img.attr("src");
-    if (src && !src.startsWith("/pagespeed_static/")) return src;
-    return null;
-  }
-
-  $(".object-wrapper.object-edition").each((_, el) => {
-    const $el = $(el);
-    const title = $el.find(".brow-title a.title").text().trim();
-    if (!title) return;
-    const author = $el.find("a.description").first().text().trim();
-    const coverImageUrl = extractCover($el.find(".object-cover"));
-    const liveLibUrl =
-      $el.find(".ll-redirect").attr("data-link") ||
-      $el.find(".brow-title a.title").attr("href") ||
-      "";
-    books.push({ title, author, coverImageUrl, liveLibUrl });
-  });
-
-  if (books.length === 0) {
-    $("li.slide-book__item").each((_, el) => {
-      const $el = $(el);
-      const title = $el.find("a.slide-book__title").text().trim();
-      if (!title) return;
-      const author = $el.find("a.slide-book__author").text().trim();
-      const $coverImg = $el.find(".slide-book__link");
-      const coverImageUrl = extractCover($coverImg);
-      const liveLibUrl =
-        $el.find(".slide-book__link").attr("href") ||
-        $el.find("a.slide-book__title").attr("href") ||
-        "";
-      books.push({ title, author, coverImageUrl, liveLibUrl });
-    });
-  }
-
-  return books;
-}
 
 /** Реалистичные браузерные заголовки, чтобы LiveLib не блокировал */
 const BROWSER_HEADERS: Record<string, string> = {

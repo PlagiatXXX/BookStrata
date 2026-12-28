@@ -33,26 +33,6 @@ export async function deleteFromCache(key: string): Promise<void> {
   }
 }
 
-export async function clearPattern(pattern: string): Promise<void> {
-  try {
-    let cursor = '0'
-    const pipeline = redis.pipeline()
-
-    do {
-      const result = await redis.scan(cursor, 'MATCH', pattern, 'COUNT', 100)
-      cursor = result[0]
-      const keys = result[1]
-      if (keys.length > 0) {
-        pipeline.del(...keys)
-      }
-    } while (cursor !== '0')
-
-    await pipeline.exec()
-  } catch (error) {
-    console.error(`Cache CLEAR error for pattern ${pattern}:`, error);
-  }
-}
-
 /**
  * Захват распределённого лока (setnx + TTL, атомарно).
  * Возвращает true, если лок захвачен; false — если уже занят.

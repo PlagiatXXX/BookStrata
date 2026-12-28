@@ -1182,13 +1182,6 @@ const STATS_CACHE_TTL_MS = 60_000;
 let statsCache: { data: ArchetypeStatsResult; expiresAt: number } | null = null;
 
 /**
- * Сбрасывает кэш статистики архетипов (для тестов).
- */
-export function clearArchetypeStatsCache(): void {
-  statsCache = null;
-}
-
-/**
  * Реальное распределение архетипов по базе данных (с кэшем на 60 секунд).
  */
 export async function getArchetypeStats(): Promise<ArchetypeStatsResult> {

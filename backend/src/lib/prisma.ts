@@ -1,12 +1,10 @@
-import { PrismaClient, Prisma } from "@prisma/client";
+import { PrismaClient } from "@prisma/client";
 import { config } from "../config/env.js";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-const MAX_RETRIES = 3;
-const RETRY_DELAY_MS = 2000;
 const DEFAULT_SLOW_QUERY_THRESHOLD_MS = 500;
 const IGNORED_DEV_QUERIES = new Set([
   "BEGIN",
@@ -33,33 +31,6 @@ function shouldLogSlowQuery(query: string, duration: number): boolean {
 
   const normalizedQuery = query.trim().toUpperCase();
   return !IGNORED_DEV_QUERIES.has(normalizedQuery);
-}
-
-/**
- * Обёртка с retry-логикой для Prisma-клиента.
- * Автоматически повторяет запросы при PrismaClientInitializationError
- * (например, когда Neon "просыпается").
- */
-async function withRetry<T>(
-  fn: () => Promise<T>,
-  retries = MAX_RETRIES,
-): Promise<T> {
-  try {
-    return await fn();
-  } catch (error) {
-    // PrismaClientInitializationError — ошибка подключения к БД
-    if (
-      error instanceof Prisma.PrismaClientInitializationError &&
-      retries > 0
-    ) {
-      console.warn(
-        `[Prisma Retry] Ошибка подключения к БД. Повторная попытка через ${RETRY_DELAY_MS}мс... (осталось попыток: ${retries - 1})`,
-      );
-      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-      return withRetry(fn, retries - 1);
-    }
-    throw error;
-  }
 }
 
 /**
@@ -126,46 +97,5 @@ if (config.NODE_ENV === "development") {
 if (config.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
 }
-
-type PrismaCallable = (...args: unknown[]) => unknown;
-
-// Экспортируем прокси-объект с автоматическим retry для всех методов
-export const prismaWithRetry = new Proxy(prisma, {
-  get(target, prop, receiver) {
-    const original = Reflect.get(target, prop, receiver) as unknown;
-
-    // Если это функция — оборачиваем с retry
-    if (typeof original === "function") {
-      return (...args: unknown[]) =>
-        withRetry(() =>
-          Promise.resolve((original as PrismaCallable).apply(target, args)),
-        );
-    }
-
-    // Если это модель (user, tierList и т.д.) — оборачиваем все методы модели
-    if (original && typeof original === "object") {
-      return new Proxy(original, {
-        get(modelTarget, modelProp, modelReceiver) {
-          const modelMethod = Reflect.get(
-            modelTarget,
-            modelProp,
-            modelReceiver,
-          ) as unknown;
-          if (typeof modelMethod === "function") {
-            return (...args: unknown[]) =>
-              withRetry(() =>
-                Promise.resolve(
-                  (modelMethod as PrismaCallable).apply(modelTarget, args),
-                ),
-              );
-          }
-          return modelMethod;
-        },
-      });
-    }
-
-    return original;
-  },
-});
 
 export default prisma;

@@ -49,22 +49,6 @@ export async function resolveSlugRedirect(slug: string): Promise<string | null> 
   return book.slug;
 }
 
-/** Published-книга по актуальному slug (не по истории). */
-export async function findPublishedBookBySlug(slug: string): Promise<PublishedBookMeta | null> {
-  const book = await findBookBySlugForRedirect(slug);
-  if (!book || book.status !== "published" || book.mergedIntoId) {
-    return null;
-  }
-  return {
-    slug: book.slug,
-    title: book.title,
-    author: book.author,
-    description: book.description,
-    coverImageUrl: book.coverImageUrl,
-    ogImageUrl: book.ogImageUrl,
-  };
-}
-
 export interface BookRedirectMeta extends PublishedBookMeta {
   status: string;
   mergedIntoId: number | null;
@@ -74,7 +58,7 @@ export interface BookRedirectMeta extends PublishedBookMeta {
  * Книга по slug для публичного роута — одним запросом, включая mergedIntoId.
  * Слитая книга в норме теряет slug (mergeGroup: slug=null + BookSlugHistory),
  * но у легаси-записей slug мог остаться — такой URL обязан уходить 301 на канон,
- * а не 404 и не 200-дублем (findPublishedBookBySlug её уже не отдаёт).
+ * а не 404 и не 200-дублем.
  */
 export async function findBookBySlugForRedirect(
   slug: string,

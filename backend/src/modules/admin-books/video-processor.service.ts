@@ -97,14 +97,6 @@ export function buildFfmpegFilterArgs(options: ProcessVideoOptions = {}): string
   ]
 }
 
-export function buildFfmpegVideoFilter(
-  aspectRatio: VideoAspectRatio = '2:3',
-  cropPosition: CropPosition = 'center',
-): string {
-  const args = buildFfmpegFilterArgs({ aspectRatio, cropPosition })
-  return args[1] ?? 'scale=540:-2'
-}
-
 /**
  * Обрабатывает видео живой обложки:
  * 1. Сжимает через ffmpeg (H.264, scale 540:-2, CRF 25, no audio, faststart).

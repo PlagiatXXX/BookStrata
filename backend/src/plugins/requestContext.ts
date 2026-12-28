@@ -16,14 +16,6 @@ export interface RequestStore {
 export const requestContextAls = new AsyncLocalStorage<RequestStore>();
 
 /**
- * Получить контекст текущего запроса (requestId, userId).
- * Вне HTTP-запроса (cron, тесты) возвращает undefined.
- */
-export function getRequestContext(): RequestStore | undefined {
-  return requestContextAls.getStore();
-}
-
-/**
  * Получить requestId текущего запроса.
  * Вне HTTP-запроса возвращает undefined.
  */

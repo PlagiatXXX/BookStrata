@@ -137,37 +137,6 @@ export const updatePlacementsSchema = {
   },
 };
 
-export const saveTiersSchema = {
-  description: 'Save tier definitions',
-  tags: ['Tier Lists'],
-  params: {
-    type: 'object',
-    required: ['id'],
-    properties: {
-      id: { type: 'string' },
-    },
-  },
-  body: {
-    type: 'object',
-    required: ['tiers'],
-    properties: {
-      tiers: {
-        type: 'array',
-        items: {
-          type: 'object',
-          required: ['title', 'color', 'rank'],
-          properties: {
-            id: { type: 'number' },
-            title: { type: 'string' },
-            color: { type: 'string' },
-            rank: { type: 'number' },
-          },
-        },
-      },
-    },
-  },
-};
-
 export const addBooksSchema = {
   description: 'Add books to tier list',
   tags: ['Tier Lists'],

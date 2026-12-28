@@ -61,13 +61,6 @@ export function requireRole(...allowedRoles: RoleName[]) {
 }
 
 /**
- * Упрощённый middleware для проверки одной роли
- */
-export function requireSingleRole(role: RoleName) {
-  return requireRole(role);
-}
-
-/**
  * Middleware для проверки прав администратора или модератора
  */
 export async function requireAdminOrModerator(
