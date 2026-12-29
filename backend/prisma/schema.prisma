@@ -96,6 +96,57 @@ enum BookCatalogStatus {
   published
 }
 
+enum RegistryConfidence {
+  high
+  medium
+  low
+}
+
+enum RegistryDecision {
+  pending
+  confirmed
+  dismissed
+}
+
+model RegistryRecord {
+  number   Int             @id
+  material String
+  matches  RegistryMatch[]
+}
+
+model RegistryMatch {
+  id          Int                @id @default(autoincrement())
+  bookId      Int
+  number      Int
+  fingerprint String
+  confidence  RegistryConfidence
+  reason      String
+  decision    RegistryDecision   @default(pending)
+  version     Int                @default(1)
+  book        Book               @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  record      RegistryRecord     @relation(fields: [number], references: [number], onDelete: Cascade)
+
+  @@unique([bookId, number])
+  @@index([number])
+  @@index([decision, confidence, id])
+}
+
+model RegistryPending {
+  bookId Int  @id
+  book   Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+}
+
+model RegistryImport {
+  id         Int      @id @default(autoincrement())
+  importedAt DateTime @default(now())
+  active     Int
+  added      Int
+  changed    Int
+  removed    Int
+  checked    Int
+  newMatches Int
+}
+
 enum BookSource {
   google_books
   open_library
@@ -154,6 +205,8 @@ mergedIntoId    Int?            // Аудит дедупа: id книги-кан
 user            User?           @relation("BookToUser", fields: [userId], references: [id], onDelete: SetNull)
 createdBy       User?           @relation("BookCreator", fields: [createdById], references: [id], onDelete: SetNull)
 editionMatch    BookEditionMatch?
+registryMatches RegistryMatch[]
+registryPending RegistryPending?
 placements      BookPlacement[]
 ratings         BookRating[]
 statuses        BookStatus[]

@@ -458,6 +458,8 @@ fastify.register(adminPresenceRoutes, { prefix: "/api/admin/presence" });
 // Admin: каталог книг (Фаза 7, seobook.md)
 import { adminBooksRoutes } from "../src/modules/admin-books/admin-books.route.js";
 fastify.register(adminBooksRoutes, { prefix: "/api/admin/books" });
+import { registryRoutes } from "./modules/minjust/registry.route.js";
+fastify.register(registryRoutes, { prefix: "/api/admin/minjust" });
 
 // Admin: контент страницы автора (ручной контент)
 import { adminAuthorsRoutes } from "./modules/admin-authors/admin-authors.route.js";

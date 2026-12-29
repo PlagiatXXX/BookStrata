@@ -43,6 +43,7 @@
     "ajv-formats": "^3.0.1",
     "bcryptjs": "^3.0.3",
     "cheerio": "1.2.0",
+    "csv-parse": "^6.2.1",
     "disposable-email-domains": "1.0.62",
     "dotenv": "^17.2.3",
     "fastify": "^5.7.1",
