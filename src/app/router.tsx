@@ -62,6 +62,7 @@ const CelebritiesPage = lazy(() => import("@/pages/CelebritiesPage/CelebritiesPa
 const CelebrityPage = lazy(() => import("@/pages/CelebrityPage/CelebrityPage"));
 const AdminCelebritiesPage = lazy(() => import("@/pages/AdminCelebritiesPage/AdminCelebritiesPage"));
 const AdminBooksPage = lazy(() => import("@/pages/AdminBooksPage/AdminBooksPage"));
+const AdminRegistryPage = lazy(() => import("@/pages/AdminRegistryPage/AdminRegistryPage"));
 const AdminSeriesPage = lazy(() => import("@/pages/AdminSeriesPage"));
 const AdminAuthorsPage = lazy(() => import("@/pages/AdminAuthorsPage/AdminAuthorsPage"));
 const AdminSubscriptionsPage = lazy(() => import("@/pages/AdminSubscriptionsPage"));
@@ -162,6 +163,14 @@ const appRoutes: RouteObject[] = [
         element: (
           <AdminGuard>
             <AdminBooksPage />
+          </AdminGuard>
+        ),
+      },
+      {
+        path: "/admin/minjust",
+        element: (
+          <AdminGuard>
+            <AdminRegistryPage />
           </AdminGuard>
         ),
       },

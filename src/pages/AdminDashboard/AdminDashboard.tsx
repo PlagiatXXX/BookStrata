@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Newspaper, BookOpen, Users, Crown, Sword, Heart, MessageCircle, MessageSquare, BarChart3, ArrowLeft, ShieldAlert, MailQuestion, Library, Feather, Layers, Ticket } from 'lucide-react'
 import { getAdminDashboardStats } from '@/lib/adminStatsApi'
 import { useAuth } from '@/hooks/useAuthContext'
+import { RegistrySummaryCard } from '@/pages/AdminRegistryPage/RegistrySummaryCard'
 
 interface AdminSection {
   title: string
@@ -238,6 +239,8 @@ export default function AdminDashboard() {
             Управление контентом и пользователями
           </p>
         </div>
+
+        {user?.role === 'admin' && <RegistrySummaryCard />}
 
         {/* Admin Sections Grid */}
         <div className="grid gap-4 sm:grid-cols-2">

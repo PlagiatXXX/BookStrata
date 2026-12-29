@@ -4,6 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import AdminDashboard from "./AdminDashboard";
+import { getRegistrySummary } from '@/lib/minjustApi';
+
+vi.mock('@/lib/minjustApi', () => ({ getRegistrySummary: vi.fn() }));
 
 const mockNavigate = vi.fn();
 vi.mock("react-router-dom", async () => {
@@ -70,6 +73,35 @@ describe("AdminDashboard", () => {
       loginWithData: vi.fn(),
     });
     vi.mocked(getAdminDashboardStats).mockResolvedValue(mockStats as any);
+    vi.mocked(getRegistrySummary).mockResolvedValue({history:[],pendingHigh:0,flaggedBookIds:[]});
+  });
+
+  it('показывает администратору ссылку на ещё не загруженный реестр', async () => {
+    renderComponent();
+    expect(await screen.findByText('Реестр не загружен')).toBeVisible();
+    expect(screen.getByRole('link',{name:/Реестр Минюста/})).toHaveAttribute('href','/admin/minjust');
+  });
+
+  it('не запрашивает реестр для модератора', () => {
+    const auth = useAuth();
+    vi.mocked(useAuth).mockReturnValue({...auth,user:{...auth.user!,role:'moderator'}});
+    renderComponent();
+    expect(screen.queryByText('Реестр Минюста')).toBeNull();
+    expect(getRegistrySummary).not.toHaveBeenCalled();
+  });
+
+  it.each([[-1,false],[0,true]] as const)('напоминает через семь суток (смещение %i мс), считает только сильные сигналы', async (delta, due) => {
+    const date = new Date('2026-11-01T09:00:00Z');
+    vi.spyOn(Date,'now').mockReturnValue(date.getTime() + 7 * 86400000 + delta);
+    try {
+      vi.mocked(getRegistrySummary).mockResolvedValue({
+        history:[{id:2,importedAt:date.toISOString(),active:5230,added:0,removed:1,changed:2,checked:520,newMatches:12}],
+        pendingHigh:3,flaggedBookIds:[2,3,4,5],
+      });
+      renderComponent();
+      expect(await screen.findByText('Высокая уверенность: 3')).toBeVisible();
+      expect(!!screen.queryByText('Пора обновить реестр')).toBe(due);
+    } finally { vi.restoreAllMocks(); }
   });
 
   it("рендерит заголовок админ-панели и карточку «Подписки» в активном состоянии", async () => {
