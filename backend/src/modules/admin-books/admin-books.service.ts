@@ -549,6 +549,7 @@ export async function getBookAdmin(id: number, tx?: Prisma.TransactionClient) {
   const book = await (tx ?? prisma).book.findUnique({
     where: { id },
     select: {
+      ...editorialState,
       id: true,
       title: true,
       author: true,
@@ -594,7 +595,8 @@ export async function getBookAdmin(id: number, tx?: Prisma.TransactionClient) {
     return null;
   }
   const characters = tx ? await getBookCharactersView(id, tx) : await getBookCharactersView(id);
-  return { ...book, characters };
+  const { editorialDraft, editorialPublications, ...detail } = book;
+  return { ...detail, characters, editorialProtected: Boolean(editorialDraft || editorialPublications?.length) };
 }
 
 /** Заменяет список персонажей книги после проверки её существования. */

@@ -922,6 +922,15 @@ describe("Admin Books Routes", () => {
     });
   });
 
+  it('по прямой ссылке возвращает признак защищённой книги без данных черновика', async () => {
+    mocks.prisma.book.findUnique.mockResolvedValueOnce({ ...bookRow, editorialDraft: { version: 3 }, editorialPublications: [] });
+    const res = await app.inject({ method: 'GET', url: '/api/admin/books/10', headers: { authorization: 'Bearer admin-token' } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data.editorialProtected).toBe(true);
+    expect(res.json().data).not.toHaveProperty('editorialDraft');
+    expect(res.json().data).not.toHaveProperty('editorialPublications');
+  });
+
   describe("PATCH /:id — правка полей и slug", () => {
     it("сброс isTrending инвалидирует кэш трендов", async () => {
       mocks.prisma.book.findUnique.mockResolvedValueOnce({ ...bookRow, id: 10 } as any);
