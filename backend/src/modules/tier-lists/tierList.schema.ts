@@ -18,6 +18,19 @@ export const togglePublicBodySchema = z.object({
   isPublic: z.boolean(),
 });
 
+export const adminBookCoverSchema = z.object({
+  params: z.object({
+    id: z.string().min(1),
+    bookId: z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.int32().positive()),
+  }),
+  body: z.strictObject({
+    coverImageUrl: z.string().regex(/^data:image\/(jpeg|png|webp|gif|avif);base64,[A-Za-z0-9+/]+={0,2}$/),
+    expectedCoverImageUrl: z.string().nullable(),
+  }),
+});
+
+export type AdminBookCoverInput = z.infer<typeof adminBookCoverSchema>;
+
 // Подборка «Мои любимые книги»: год опционален, 2000–2100
 export const favoritesPreviewQuerySchema = z.object({
   year: z.coerce.number().int().min(2000).max(2100).optional(),

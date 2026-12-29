@@ -26,7 +26,8 @@ import {
 } from "./tierList.favorites.service.js";
 import { addBooksToTierList } from "./tierList.service.js";
 import { ErrorCodes, createApiError, createSuccessResponse } from "../../lib/api-response.js";
-import { isStaff } from "../../middleware/requireRole.js";
+import { isStaff, requireRole } from "../../middleware/requireRole.js";
+import { replacePlacementCover } from "./adminCover.service.js";
 
 // Логгер для роутов тир-листов
 const logger = createLogger("TierListsRoutes", { color: "cyan" });
@@ -55,6 +56,22 @@ async function runWithConcurrency<T, R>(
     results.push(...batchResults)
   }
   return results
+}
+
+export async function adminTierListRoutes(fastify: FastifyInstance) {
+  fastify.put('/:id/books/:bookId/cover', {
+    preHandler: [authMiddleware, requireRole('admin')],
+    schema: { tags: ['Tier Lists'], description: 'Заменить обложку книги в одном тир-листе (администратор)' },
+  }, async (request, reply) => {
+    const input = schema.adminBookCoverSchema.safeParse({ params: request.params, body: request.body });
+    if (!input.success) {
+      return reply.code(400).send(createApiError(ErrorCodes.INVALID_INPUT, 'Проверьте книгу и формат обложки'));
+    }
+    const { tierListId, coverImageUrl } = await replacePlacementCover(input.data);
+    request.log.info({ adminId: request.user!.userId, tierListId, bookId: input.data.params.bookId },
+      'Администратор заменил обложку книги в тир-листе');
+    return createSuccessResponse({ coverImageUrl });
+  });
 }
 
 export async function tierListRoutes(fastify: FastifyInstance) {
