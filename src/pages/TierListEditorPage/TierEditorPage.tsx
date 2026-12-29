@@ -15,6 +15,7 @@ import { EditorModals } from "./components/EditorModals";
 import { SaveConflictDialog } from './components/SaveConflictDialog';
 import { EditorLayout } from "./components/EditorLayout";
 import { EditorMainContent } from "./components/EditorMainContent";
+import { AdminBookCovers } from "./components/AdminBookCovers";
 import { EditorScreens } from "./components/EditorScreens";
 import { StreamModeExitButton } from "./components/StreamModeExitButton";
 import { TierListTextBreakdown } from "./components/TierListTextBreakdown";
@@ -248,6 +249,8 @@ const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
   // только staff (admin/moderator) — для него тоже read-only.
   // У локального черновика ещё нет владельца в API, даже после регистрации.
   const isReadOnly = effectiveTierListId !== "new" && !isOwner && (isPublic || !!apiData);
+  const adminCoverList = isReadOnly && !isStreamMode && authUser?.role === 'admin' && apiData?.user
+    ? apiData : undefined;
 
   // ========== ДЕМО-РЕЖИМ (часть 1: книги гостевой полки) ==========
 
@@ -341,7 +344,7 @@ const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
 
   // Получаем функции из хука useTierList
   const {
-    listData,
+    listData: editorData,
     dispatch,
     handleDragEnd,
     deleteBook,
@@ -354,6 +357,8 @@ const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
     updateBook,
     moveBookToContainer,
   } = useTierList(effectiveInitialData, !hasUnsavedChanges);
+  // Редактор инициализирует черновик один раз. Администратору нужны актуальные данные после замены или конфликта.
+  const listData = adminCoverList ? initialDataForHook : editorData;
 
   const chooseStart = (choice: GuestStart) => {
     setGuestStart(choice);
@@ -1305,6 +1310,7 @@ const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
               </p>
             </div>
           )}
+          <AdminBookCovers list={adminCoverList}>
           <EditorMainContent
             onImportFromLiveLib={yearReview ? () => chooseStart('livelib') : undefined}
             listData={listData}
@@ -1357,6 +1363,8 @@ const TierListEditorContent = ({ yearReview }: { yearReview: boolean }) => {
               setIsStreamMode(!isStreamMode)
             }
           />
+
+          </AdminBookCovers>
 
           {!isStreamMode && effectiveTierListId && effectiveTierListId !== "new" && (
             <SimilarTierListsCarousel tierListId={effectiveTierListId} initialSimilar={apiData?.similar} />

@@ -3,6 +3,8 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { BookCover } from "@/ui/BookCover";
 import { LandedBookContext } from "./LandedBookContext";
+import { ReplaceCoverContext } from "./ReplaceCoverContext";
+import { ImagePlus } from "lucide-react";
 import { slamCard } from "@/utils/bookSlam";
 import type { Book } from "@/types";
 
@@ -32,6 +34,7 @@ export const SortableBookCover = memo(
     // внешний див занят FLIP-трансформами dnd-kit, конфликтовать нельзя.
     // landingKey в зависимостях: повторный бросок той же книги перезапускает эффект.
     const landed = useContext(LandedBookContext);
+    const replaceCover = useContext(ReplaceCoverContext);
     const isLanded = landed?.bookId === book.id;
     const landingKey = landed?.landingKey ?? 0;
     const landRef = useRef<HTMLDivElement>(null);
@@ -55,11 +58,10 @@ export const SortableBookCover = memo(
       <div
         ref={setNodeRef}
         style={style}
-        className="relative cursor-grab active:cursor-grabbing select-none"
-        {...attributes}
-        {...listeners}
+        className={`relative select-none ${replaceCover ? '' : 'cursor-grab active:cursor-grabbing'}`}
+        {...(replaceCover ? {} : { ...attributes, ...listeners })}
       >
-        <div ref={landRef} data-book-land-target="" className="relative">
+        <div ref={landRef} data-book-land-target="" className="group/cover relative">
           <BookCover
             book={book}
             onDelete={onDelete}
@@ -69,6 +71,23 @@ export const SortableBookCover = memo(
             isDraggable={false}
             linkToBook={linkToBook}
           />
+          {replaceCover && (
+            <button
+              type="button"
+              data-html2canvas-ignore="true"
+              className="absolute top-0 right-0 z-10 grid size-7 cursor-pointer place-items-center rounded-bl-md bg-black/80 text-white
+                transition-opacity duration-150 hover:bg-black focus-visible:ring-2 focus-visible:ring-(--theme-focus)
+                md:pointer-fine:opacity-0 md:pointer-fine:group-hover/cover:opacity-100 md:pointer-fine:group-focus-within/cover:opacity-100"
+              aria-label={`Заменить обложку «${book.title}»`}
+              title="Заменить обложку в этом тир-листе"
+              onClick={event => {
+                event.stopPropagation();
+                replaceCover(book);
+              }}
+            >
+              <ImagePlus size={16} aria-hidden />
+            </button>
+          )}
         </div>
         {isOver && !isDragging && (
           <div

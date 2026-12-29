@@ -93,6 +93,7 @@ async function request<T>(
 ): Promise<T> {
   // Пытаемся выполнить запрос. На 401 — один раз пробуем refresh и повторяем.
   const MAX_ATTEMPTS = 2;
+  const binary = typeof Blob !== 'undefined' && data instanceof Blob;
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -103,10 +104,10 @@ async function request<T>(
       cache: "no-store",
       credentials: "include",
       headers: {
-        ...(data !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(data !== undefined ? { "Content-Type": binary ? data.type || 'application/octet-stream' : 'application/json' } : {}),
         ...getAuthHeader(),
       },
-      ...(data !== undefined ? { body: JSON.stringify(data) } : {}),
+      ...(data !== undefined ? { body: binary ? data : JSON.stringify(data) } : {}),
     });
 
     // 401 — пытаемся refresh токен и повторяем запрос

@@ -382,12 +382,24 @@ export async function uploadBookCover(
   return result;
 }
 
+export async function replaceAdminBookCover(
+  tierListId: string,
+  bookId: string,
+  expectedCoverImageUrl: string | null,
+  file: File,
+) {
+  return apiClient.put<{ coverImageUrl: string }>(
+    `/admin/tier-lists/${tierListId}/books/${bookId}/cover`,
+    { coverImageUrl: await fileToBase64(file), expectedCoverImageUrl },
+  );
+}
+
 function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.readAsDataURL(file);
     reader.onload = () => resolve(reader.result as string);
-    reader.onerror = (error) => reject(error);
+    reader.onerror = () => reject(new Error('Не удалось прочитать файл. Выберите изображение заново.'));
+    reader.readAsDataURL(file);
   });
 }
 
