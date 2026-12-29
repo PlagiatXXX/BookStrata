@@ -17,6 +17,9 @@ vi.mock("@/ui/Header", () => ({ Header: () => null }));
 vi.mock("@/ui/Footer", () => ({ Footer: () => null }));
 vi.mock("@/ui/MobileBottomNav", () => ({ MobileBottomNav: () => null }));
 vi.mock("@/hooks/useAuthContext", () => ({ useAuth: () => ({ user: { userId: 1, role: "admin" } }) }));
+vi.mock('@/lib/minjustApi', () => ({
+  getRegistrySummary: vi.fn().mockResolvedValue({ history: [], pendingHigh: 1, flaggedBookIds: [10] }),
+}));
 
 vi.mock("@/lib/adminBooksApi", () => ({
   listAdminBooks: vi.fn(),
@@ -77,8 +80,8 @@ const bookDetail = {
   slugHistory: [],
 };
 
-function renderWithEditor() {
-  const router = createMemoryRouter([{ path: '/', element: <AdminBooksPage /> }]);
+function renderWithEditor(url = '/') {
+  const router = createMemoryRouter([{ path: '/', element: <AdminBooksPage /> }], {initialEntries:[url]});
   render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider>);
   return router;
 }
@@ -134,6 +137,35 @@ describe("AdminBooksPage (Фаза 7)", () => {
     mockedMerge.mockResolvedValue({ ...bookRow } as never);
     mockedEnrich.mockResolvedValue({ updated: ["title"] });
     mockedUpdate.mockResolvedValue(bookDetail);
+  });
+
+  it('показывает метку реестра только у отмеченных книг', async () => {
+    mockedList.mockResolvedValue({items:[bookRow,{...bookRow,id:11,title:'Другая книга'}],total:2});
+    renderPage();
+    expect(await screen.findByText('Реестр Минюста')).toBeVisible();
+    expect(screen.getByText('Реестр Минюста').closest('tr')).toHaveTextContent(bookRow.title);
+  });
+
+  it.each([true, false])('открывает книгу вне текущей страницы по ID, новый редактор: %s', async enabled => {
+    mockedList.mockResolvedValue({items:[],total:0,editorialEnabled:enabled});
+    vi.mocked(adminBooksApi.getEditorialDraft).mockResolvedValue(draftFixture());
+    const router = renderWithEditor('/?bookId=10');
+    if (enabled) {
+      expect(await screen.findByRole('heading', { name:'Паспорт книги' })).toBeVisible();
+      expect(router.state.location.search).toBe('?editorial=10');
+      expect(mockedDetail).not.toHaveBeenCalled();
+    } else {
+      expect(await screen.findByDisplayValue('1877')).toBeVisible();
+      expect(mockedDetail).toHaveBeenCalledWith(10);
+      expect(router.state.location.search).toBe('');
+    }
+  });
+
+  it('не предлагает прямую правку защищённой книги по ссылке', async () => {
+    mockedDetail.mockResolvedValue({...bookDetail,editorialProtected:true});
+    renderWithEditor('/?bookId=10');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Только чтение');
+    expect(screen.queryByDisplayValue('1877')).toBeNull();
   });
 
   describe('общий режим редактора', () => {

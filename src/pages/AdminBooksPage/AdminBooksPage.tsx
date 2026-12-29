@@ -4,12 +4,14 @@
 // редактор книги (поля, slug с историей, contextChain, ручная публикация,
 // обогащение Google Books), ручной merge дублей,
 // модерация комментариев.
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, EyeOff, Search, MessageSquare, Pencil, Plus } from "lucide-react";
 import { DashboardLayout } from "@/layouts/DashboardLayout/DashboardLayout";
 import { listAdminBooks } from "@/lib/adminBooksApi";
+import { useAuth } from '@/hooks/useAuthContext';
+import { useRegistrySummary } from '@/pages/AdminRegistryPage/hooks/useRegistry';
 import { SERIES_ROLE_FILTER_OPTIONS } from "@/lib/seriesRoles";
 import { useAdminBooks } from "./hooks/useAdminBooks";
 import { BookEditModal } from "./components/BookEditModal";
@@ -34,6 +36,21 @@ export default function AdminBooksPage() {
   }
   const h = useAdminBooks(openWorkspace, workspaceOpen);
   const editBook = h.editorialEnabled ? openWorkspace : h.setEditingId;
+  const isAdmin = useAuth().user?.role === 'admin';
+  const registry = useRegistrySummary(isAdmin && !workspaceOpen);
+  const flagged = new Set(isAdmin ? registry.data?.flaggedBookIds : []);
+
+  // Прямую ссылку обрабатываем один раз, после получения актуального режима редактора.
+  const { editorModeReady, editorialEnabled, setEditingId } = h;
+  useEffect(() => {
+    const id = Number(params.get('bookId'));
+    if (!editorModeReady || workspaceOpen || !Number.isSafeInteger(id) || id < 1 || id > 2147483647) return;
+    const next = new URLSearchParams(params);
+    next.delete('bookId');
+    if (editorialEnabled) next.set('editorial', String(id));
+    else setEditingId(id);
+    setParams(next, { replace: true });
+  }, [params, setParams, editorModeReady, editorialEnabled, setEditingId, workspaceOpen]);
 
   const [mergeQuery, setMergeQuery] = useState("");
 
@@ -49,7 +66,8 @@ export default function AdminBooksPage() {
     h.publishMutation.mutate(h.editingId);
   };
 
-  const editingBook = h.detail;
+  const readOnlyDetail = h.detail?.editorialProtected || h.detail?.mergedIntoId != null;
+  const editingBook = readOnlyDetail ? null : h.detail;
   const totalPages = Math.max(1, Math.ceil(h.total / h.pageSize));
 
   if (workspaceOpen) {
@@ -75,6 +93,12 @@ export default function AdminBooksPage() {
           <span className="text-sm">Назад в админку</span>
         </button>
 
+        {h.editingId !== null && !h.detailLoading && !editingBook && (
+          <p role="alert" className="mb-4 text-sm text-[var(--ink-1)]">
+            {readOnlyDetail ? 'Только чтение: для этой книги нужен новый редактор.' : 'Не удалось открыть книгу.'}{' '}
+            <button type="button" className="underline" onClick={() => h.setEditingId(null)}>Закрыть</button>
+          </p>
+        )}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-extrabold text-[var(--ink-0)]">Каталог книг</h1>
@@ -284,6 +308,7 @@ export default function AdminBooksPage() {
                             {b.mergedIntoId ? <span className="mr-1 text-xs text-red-400">[дубль]</span> : null}
                             {b.title}
                           </button>
+                          {flagged.has(b.id) && <span className="mr-1 inline-block rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-300 light:text-amber-900">Реестр Минюста</span>}
                           {readOnly && <p className="text-xs text-[var(--ink-1)]">Только чтение: редактор временно отключён</p>}
                           {b.draftTitle && <p className="truncate text-xs text-[var(--ink-1)]">Черновик: {b.draftTitle}</p>}
                           {b._count.placements > 0 && (

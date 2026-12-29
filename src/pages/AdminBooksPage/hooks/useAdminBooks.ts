@@ -270,6 +270,7 @@ export function useAdminBooks(openWorkspace?: (bookId: number) => void, workspac
     editorialLocked: listQuery.isError ? undefined : listQuery.data?.editorialLocked,
     editorModeMutation,
     canCreate: listQuery.isSuccess && !editorModeMutation.isPending,
+    editorModeReady: listQuery.isSuccess && !listQuery.isFetching && !editorModeMutation.isPending,
     items: listQuery.data?.items ?? [],
     total: listQuery.data?.total ?? 0,
     loading: listQuery.isLoading,
