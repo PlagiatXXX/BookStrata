@@ -79,7 +79,8 @@
     "axis":{"type":"object","additionalProperties":false,"required":["value","level","reason","sources"],"properties":{
       "value":{"type":["integer","null"],"minimum":0,"maximum":100},"level":{"enum":["insufficient","preliminary","medium","good","high"]},"reason":{"$ref":"#/definitions/str"},
       "sources":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["type","title","url","date","scope"],"properties":{"type":{"$ref":"#/definitions/str"},"title":{"$ref":"#/definitions/str"},"url":{"$ref":"#/definitions/url"},"date":{"$ref":"#/definitions/date"},"scope":{"$ref":"#/definitions/str"}}}}
-    },"if":{"properties":{"level":{"const":"insufficient"}}},"then":{"properties":{"value":{"type":"null"}}},"else":{"properties":{"value":{"type":"integer"},"sources":{"minItems":1}}}},
+    },"$comment":"В снимке №7 при недостатке данных сохраняем как ручной балл, так и отсутствие оценки.",
+      "if":{"properties":{"level":{"const":"insufficient"}}},"else":{"properties":{"value":{"type":"integer"},"sources":{"minItems":1}}}},
     "dna":{"type":"object","additionalProperties":false,"required":["analysis","storyFocus","emotionalWeight","pace","darkness","scope","complexity"],"properties":{
       "analysis":{"$ref":"#/definitions/maybe"},"storyFocus":{"$ref":"#/definitions/axis"},"emotionalWeight":{"$ref":"#/definitions/axis"},"pace":{"$ref":"#/definitions/axis"},"darkness":{"$ref":"#/definitions/axis"},"scope":{"$ref":"#/definitions/axis"},"complexity":{"$ref":"#/definitions/axis"}
     }},
@@ -88,8 +89,8 @@
     "dnaOut":{"allOf":[
       {"$ref":"#/definitions/dnaCard"},
       {"properties":{"dna":{
-        "$comment":"В ответе №3 все поля ДНК, кроме analysis, — оси с обязательным баллом. В снимке №7 допустимы старые пропуски.",
-        "properties":{"analysis":{}},"additionalProperties":{"properties":{"value":{"type":"integer"}}}
+        "$comment":"В новом ответе №3 каждая ось требует балл, уровень уверенности и источник.",
+        "properties":{"analysis":{}},"additionalProperties":{"properties":{"value":{"type":"integer"},"level":{"not":{"const":"insufficient"}}}}
       }}}
     ]},
     "quoteIcon":{"required":["icon"],"properties":{"icon":{"const":"format_quote"}}},

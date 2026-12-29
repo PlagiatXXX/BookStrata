@@ -57,6 +57,30 @@ describe("Разбор отчёта №7", () => {
     expect(screen.getByText(/Изменилось произведение или автор/)).toHaveTextContent(/можно опубликовать без повторной проверки/i);
   });
 
+  it('копирует всю карточку с ручной оценкой ДНК и семью героями без источников, принимает отчёт без потери данных', async () => {
+    const form = reviewForm();
+    form.dna = { emotionalWeight: { value: 60, reason: 'Оценка редактора' } };
+    form.characters = Array.from({ length: 7 }, (_, i) => ({
+      key: `c${i + 1}`, name: `Герой ${i + 1}`, role: 'supporting', description: 'Персонаж повести.', sources: [],
+    }));
+    const original = structuredClone(form);
+    const { user, data } = setup(form);
+    await user.click(screen.getByRole('button', { name: 'Скопировать промпт проверки' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    const text = await navigator.clipboard.readText();
+    const snapshot = JSON.parse(text.trim().split('\n').at(-1)!);
+    expect(snapshot).toEqual(data().reviews?.at(-1)?.snapshot);
+    expect(snapshot.focus).toEqual([]);
+    expect(snapshot.card[2].dna.emotionalWeight).toEqual({
+      value: 60, reason: 'Оценка редактора', level: 'insufficient', sources: [],
+    });
+    expect(snapshot.card[5].characters).toHaveLength(7);
+    paste(reportFor(snapshot, [issue('dna.emotionalWeight.value', 60, 55)]));
+    expect(data().reviews?.at(-1)?.report).toBeDefined();
+    expect(data().dna).toEqual(original.dna);
+    expect(data().characters).toEqual(original.characters);
+  });
+
   it("копирует проверку старой карточки без подмены ролей и принимает отчёт по исходным данным", async () => {
     const form = characterForm();
     const characters = ["protagonist", "protagonist", "antagonist", "antagonist", "minor"].map((role, i) => ({

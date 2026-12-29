@@ -289,7 +289,22 @@ describe('Формат редакторского обмена', () => {
     const run = (d: object) => validateResponse(3, inputs[2], JSON.stringify({ ...base, dna: d }));
     expect(run({ ...dna, pace: { ...axis, value: 0 } }).status).toBe('valid');
     expect(run({ ...dna, pace: { ...axis, value: null, level: 'insufficient', sources: [] } }).status).not.toBe('valid');
+    for (const sources of [[], axis.sources]) {
+      const result = run({ ...dna, emotionalWeight: { ...axis, level: 'insufficient', sources } });
+      expect(result.status).not.toBe('valid');
+      expect(Object.keys(result.groups)).not.toContain('dna.emotionalWeight');
+    }
     expect(run({ ...dna, pace: { ...axis, sources: [] } }).status).not.toBe('valid');
+  });
+
+  it('шаг 7: принимает ручные баллы без подтверждения, сохраняя границы и проверку источников', () => {
+    const errors = (value: number | null, level = 'insufficient') => {
+      const draft = { ...dna, emotionalWeight: { ...axis, value, level, sources: [] } };
+      return validateInput(7, { ...review, card: card.map((row, i) => i === 2 ? { ...base, dna: draft } : row) });
+    };
+    for (const score of [0, 60, 100, null]) expect(errors(score)).toEqual([]);
+    for (const score of [-1, 1.5, 101]) expect(errors(score)).toContainEqual(expect.objectContaining({ path: 'card[2].dna.emotionalWeight.value' }));
+    expect(errors(60, 'high')).toContainEqual(expect.objectContaining({ path: 'card[2].dna.emotionalWeight.sources' }));
   });
 
   it('находит пустую ось при ошибке соседней оси, но принимает старый снимок с пропуском', () => {
